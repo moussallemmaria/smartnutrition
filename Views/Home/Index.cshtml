@@ -1,8 +1,66 @@
 ﻿@{
-    ViewData["Title"] = "Home Page";
+    ViewData["Title"] = "Welcome";
 }
 
-<div class="text-center">
-    <h1 class="display-4">Welcome</h1>
-    <p>Learn about <a href="https://learn.microsoft.com/aspnet/core">building Web apps with ASP.NET Core</a>.</p>
+<div class="row justify-content-center">
+    <div class="col-md-8 col-lg-6">
+        <h1 class="h3 mb-3 text-center">Welcome to SmartNutrition</h1>
+
+        <ul class="nav nav-tabs" role="tablist">
+            <li class="nav-item" role="presentation">
+                <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#signin-pane" type="button" role="tab">Sign In</button>
+            </li>
+            <li class="nav-item" role="presentation">
+                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#signup-pane" type="button" role="tab">Sign Up</button>
+            </li>
+        </ul>
+
+        <div class="tab-content border border-top-0 p-3 mb-3">
+            <div class="tab-pane fade show active" id="signin-pane" role="tabpanel">
+                <form class="auth-form" data-endpoint="/api/auth/signin" autocomplete="off">
+                    <div class="mb-2">
+                        <label class="form-label" for="signin-email">Email</label>
+                        <input class="form-control" id="signin-email" name="email" type="email" maxlength="254" required />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="signin-password">Password</label>
+                        <input class="form-control" id="signin-password" name="password" type="password" maxlength="72" autocomplete="current-password" required />
+                    </div>
+                    <button class="btn btn-primary w-100" type="submit">Sign In</button>
+                </form>
+            </div>
+
+            <div class="tab-pane fade" id="signup-pane" role="tabpanel">
+                <form class="auth-form" data-endpoint="/api/auth/signup" autocomplete="off">
+                    <div class="mb-2">
+                        <label class="form-label" for="signup-fullName">Full name</label>
+                        <input class="form-control" id="signup-fullName" name="fullName" type="text" minlength="2" maxlength="120" required />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label" for="signup-email">Email</label>
+                        <input class="form-control" id="signup-email" name="email" type="email" maxlength="254" required />
+                    </div>
+                    <div class="mb-2">
+                        <label class="form-label" for="signup-password">Password</label>
+                        <input class="form-control" id="signup-password" name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password" required />
+                        <div class="form-text">At least 8 characters.</div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label" for="signup-confirmPassword">Confirm password</label>
+                        <input class="form-control" id="signup-confirmPassword" name="confirmPassword" type="password" minlength="8" maxlength="72" autocomplete="new-password" required />
+                    </div>
+                    <button class="btn btn-primary w-100" type="submit">Create account</button>
+                </form>
+            </div>
+        </div>
+
+        <div id="auth-message" class="alert d-none" role="alert" aria-live="polite">
+            <p id="auth-message-title" class="mb-0"></p>
+            <ul id="auth-message-errors" class="mb-0 mt-2 d-none"></ul>
+        </div>
+    </div>
 </div>
+
+@section Scripts {
+    <script src="~/js/auth.js" asp-append-version="true"></script>
+}

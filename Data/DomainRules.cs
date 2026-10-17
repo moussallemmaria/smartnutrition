@@ -1,0 +1,310 @@
+namespace SmartNutrition.Data;
+
+// Allowed stored values. These match the SRS and the database design.
+// They are not payment-provider integrations.
+internal static class DomainRules
+{
+    public static class Roles
+    {
+        public const string User = "User";
+        public const string Dietitian = "Dietitian";
+        public const string ClinicAdmin = "ClinicAdmin";
+        public const string Admin = "Admin";
+
+        public static readonly string[] All =
+            [User, Dietitian, ClinicAdmin, Admin];
+    }
+
+    public static class MealTypes
+    {
+        public static readonly string[] All =
+            ["Breakfast", "Lunch", "Dinner", "Snack", "Drink"];
+    }
+
+    // FR-006 names these views. It does not name any others.
+    public static class BodyViews
+    {
+        public static readonly string[] All = ["Front", "Side", "Back"];
+    }
+
+    // FR-048 names the phone and a connected fitness service. FR-049 names manual entry.
+    public static class ActivitySources
+    {
+        public const string Phone = "Phone";
+        public const string FitnessService = "FitnessService";
+        public const string Manual = "Manual";
+
+        public static readonly string[] All = [Phone, FitnessService, Manual];
+    }
+
+    // FR-054. The question text itself is not fixed.
+    public static class QuestionKinds
+    {
+        public const string Core = "Core";
+        public const string Dynamic = "Dynamic";
+
+        public static readonly string[] All = [Core, Dynamic];
+    }
+
+    public static class PlanStatuses
+    {
+        public static readonly string[] All = ["Draft", "Active", "Completed"];
+    }
+
+    public static class AdaptationLevels
+    {
+        public static readonly string[] All = ["Basic", "Advanced"];
+    }
+
+    public static class SlotStatuses
+    {
+        public static readonly string[] All = ["Planned", "Completed", "Skipped"];
+    }
+
+    public static class PreparationModes
+    {
+        public static readonly string[] All = ["Home", "Restaurant"];
+    }
+
+    public static class FoodLogSources
+    {
+        public static readonly string[] All = ["Manual", "Plan", "AI"];
+    }
+
+    public static class PriceSources
+    {
+        public const string Recorded = "Recorded";
+        public const string Estimate = "Estimate";
+
+        public static readonly string[] All = [Recorded, Estimate];
+    }
+
+    public static class WaterScheduleStatuses
+    {
+        public static readonly string[] All = ["Planned", "Completed"];
+    }
+
+    // Features whose Free tier is "limited" without a number in the SRS.
+    // Daily meal swaps are excluded because FR-016 already sets that limit at one.
+    public static class UsageTrackedFeatures
+    {
+        public static readonly string[] All =
+        [
+            Features.AiAssistant,
+            Features.FoodPhotoAnalysis,
+            Features.RestaurantRecommendations
+        ];
+    }
+
+    public static class ReviewStatuses
+    {
+        public static readonly string[] All = ["Pending", "Reviewed"];
+    }
+
+    public static class QuestionnaireStatuses
+    {
+        public static readonly string[] All = ["Pending", "Completed"];
+    }
+
+    public static class AnalysisStatuses
+    {
+        public static readonly string[] All =
+            ["PendingConfirmation", "Confirmed", "Discarded"];
+    }
+
+    public static class GroceryListTypes
+    {
+        public static readonly string[] All = ["Basic", "Optimized"];
+    }
+
+    public static class MessageSenders
+    {
+        public static readonly string[] All = ["User", "Assistant"];
+    }
+
+    public static class MessageOutcomes
+    {
+        public static readonly string[] All = ["Answered", "Refused"];
+    }
+
+    public static class MediaTypes
+    {
+        public static readonly string[] All =
+            ["BodyPhoto", "FoodPhoto", "ProgressPhoto"];
+    }
+
+    public static class VerificationStatuses
+    {
+        public static readonly string[] All = ["Pending", "Verified", "Rejected"];
+    }
+
+    public static class AvailabilityModes
+    {
+        public static readonly string[] All = ["Online", "InPerson", "Either"];
+    }
+
+    public static class AvailabilityStatuses
+    {
+        public static readonly string[] All = ["Open", "Removed"];
+    }
+
+    public static class AppointmentModes
+    {
+        public static readonly string[] All = ["Online", "InPerson"];
+    }
+
+    public static class AppointmentStatuses
+    {
+        public static readonly string[] All =
+            ["PendingDeposit", "Booked", "Cancelled", "Completed", "Rescheduled"];
+    }
+
+    public static class AssignmentStatuses
+    {
+        public static readonly string[] All = ["Active", "Ended"];
+    }
+
+    public static class SubscriptionStatuses
+    {
+        public static readonly string[] All = ["Active", "Expired", "Cancelled"];
+    }
+
+    public static class PaymentMethods
+    {
+        public const string Card = "Card";
+        public const string Whish = "Whish";
+        public const string Omt = "OMT";
+
+        public static readonly string[] All = [Card, Whish, Omt];
+    }
+
+    public static class PaymentPurposes
+    {
+        public const string AppointmentDeposit = "AppointmentDeposit";
+        public const string Subscription = "Subscription";
+        public const string ClinicPlatformFee = "ClinicPlatformFee";
+
+        public static readonly string[] All =
+            [AppointmentDeposit, Subscription, ClinicPlatformFee];
+    }
+
+    public static class PaymentStatuses
+    {
+        public static readonly string[] All =
+            ["Pending", "Succeeded", "Failed", "Refunded"];
+    }
+
+    public static class ClinicFeeStatuses
+    {
+        public static readonly string[] All = ["Due", "Paid", "Waived"];
+    }
+
+    public static class NotificationTypes
+    {
+        public static readonly string[] All =
+        [
+            "Meal",
+            "Water",
+            "Drink",
+            "Appointment",
+            "PlanningReview",
+            "PlanGenerated",
+            "Progress"
+        ];
+    }
+
+    public static class AccessModes
+    {
+        public const string Included = "Included";
+        public const string Limited = "Limited";
+        public const string Unavailable = "Unavailable";
+        public const string Basic = "Basic";
+        public const string Advanced = "Advanced";
+        public const string Optimized = "Optimized";
+        public const string Detailed = "Detailed";
+
+        public static readonly string[] All =
+        [
+            Included,
+            Limited,
+            Unavailable,
+            Basic,
+            Advanced,
+            Optimized,
+            Detailed
+        ];
+    }
+
+    public static class Features
+    {
+        public const string NutritionAssessment = "NutritionAssessment";
+        public const string BasicMealPlan = "BasicMealPlan";
+        public const string DailyMealSwap = "DailyMealSwap";
+        public const string MultipleMealSwaps = "MultipleMealSwaps";
+        public const string MultiDayPlanEditing = "MultiDayPlanEditing";
+        public const string AiAssistant = "AiAssistant";
+        public const string FoodPhotoAnalysis = "FoodPhotoAnalysis";
+        public const string AdaptiveMealPlan = "AdaptiveMealPlan";
+        public const string GroceryList = "GroceryList";
+        public const string RestaurantRecommendations = "RestaurantRecommendations";
+        public const string BudgetOptimization = "BudgetOptimization";
+        public const string ProgressAnalytics = "ProgressAnalytics";
+        public const string WeeklyNutritionReport = "WeeklyNutritionReport";
+
+        public static readonly string[] All =
+        [
+            NutritionAssessment,
+            BasicMealPlan,
+            DailyMealSwap,
+            MultipleMealSwaps,
+            MultiDayPlanEditing,
+            AiAssistant,
+            FoodPhotoAnalysis,
+            AdaptiveMealPlan,
+            GroceryList,
+            RestaurantRecommendations,
+            BudgetOptimization,
+            ProgressAnalytics,
+            WeeklyNutritionReport
+        ];
+    }
+
+    public static class Plans
+    {
+        public static readonly Guid Free =
+            Guid.Parse("f0000001-0000-4000-8000-000000000000");
+
+        public static readonly Guid Premium =
+            Guid.Parse("f0000002-0000-4000-8000-000000000000");
+    }
+}
+
+internal static class CheckSql
+{
+    public static string In(string column, params string[] values)
+    {
+        var list = string.Join(", ", values.Select(value => $"'{value}'"));
+        return $"\"{column}\" IN ({list})";
+    }
+
+    public static string Positive(string column) => $"\"{column}\" > 0";
+
+    public static string NonNegative(string column) => $"\"{column}\" >= 0";
+
+    public static string NullOrPositive(string column) =>
+        $"\"{column}\" IS NULL OR \"{column}\" > 0";
+
+    public static string NullOrNonNegative(string column) =>
+        $"\"{column}\" IS NULL OR \"{column}\" >= 0";
+
+    public static string BothNullOrBothPresent(string left, string right) =>
+        $"(\"{left}\" IS NULL AND \"{right}\" IS NULL) OR (\"{left}\" IS NOT NULL AND \"{right}\" IS NOT NULL)";
+
+    // Three stored characters, comparable only when the codes are identical.
+    // The SRS does not name a currency or a conversion source.
+    public static string CurrencyCode(string column) =>
+        $"\"{column}\" ~ '^[A-Z]{{3}}$'";
+
+    public static string NullOrCurrencyCode(string column) =>
+        $"\"{column}\" IS NULL OR \"{column}\" ~ '^[A-Z]{{3}}$'";
+}
