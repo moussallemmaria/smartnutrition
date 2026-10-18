@@ -367,3 +367,9 @@ FodyWeavers.xsd
 !.env.example
 appsettings.Development.json
 secrets.json
+
+# Expo mobile app
+.expo/
+dist/
+web-build/
+expo-env.d.ts

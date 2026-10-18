@@ -1,0 +1,220 @@
+import { forwardRef, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { colors, radius } from '../theme';
+
+// Soft pastel blobs standing in for the radial gradients on the web welcome screen.
+export function PastelBackdrop() {
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <View style={[styles.blob, { backgroundColor: colors.yellow, top: -120, left: -110, width: 320, height: 280 }]} />
+      <View style={[styles.blob, { backgroundColor: colors.peach, top: -40, right: -130, width: 260, height: 240 }]} />
+      <View style={[styles.blob, { backgroundColor: colors.green, bottom: 40, left: -150, width: 280, height: 260 }]} />
+      <View style={[styles.blob, { backgroundColor: colors.lavender, bottom: -110, right: -110, width: 260, height: 240 }]} />
+    </View>
+  );
+}
+
+export function Brand() {
+  return (
+    <View style={styles.brand} accessibilityRole="header">
+      <View style={styles.brandmark}>
+        <Text style={styles.brandmarkEmoji}>🍐</Text>
+      </View>
+      <Text style={styles.brandText}>SmartNutrition</Text>
+    </View>
+  );
+}
+
+export function PrimaryButton({ title, onPress, loading = false, disabled = false, showArrow = true }) {
+  const inactive = disabled || loading;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: inactive, busy: loading }}
+      accessibilityLabel={title}
+      disabled={inactive}
+      onPress={onPress}
+      style={({ pressed }) => [styles.button, styles.buttonPrimary, pressed && styles.pressed, inactive && styles.buttonDisabled]}
+    >
+      {loading ? (
+        <ActivityIndicator color={colors.buttonText} />
+      ) : (
+        <Text style={styles.buttonPrimaryText}>
+          {title}
+          {showArrow ? '  →' : ''}
+        </Text>
+      )}
+    </Pressable>
+  );
+}
+
+export function GhostButton({ title, onPress, disabled = false }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [styles.button, styles.buttonGhost, pressed && styles.pressed]}
+    >
+      <Text style={styles.buttonGhostText}>{title}</Text>
+    </Pressable>
+  );
+}
+
+export const Field = forwardRef(function Field({ label, error, hint, ...inputProps }, ref) {
+  const [focused, setFocused] = useState(false);
+  return (
+    <View style={styles.field}>
+      <Text style={styles.label}>{label}</Text>
+      <TextInput
+        ref={ref}
+        accessibilityLabel={label}
+        placeholderTextColor="#A29E98"
+        style={[styles.input, focused && styles.inputFocused, error && styles.inputError]}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        {...inputProps}
+      />
+      {error ? (
+        <Text style={styles.fieldError} accessibilityLiveRegion="polite">
+          {error}
+        </Text>
+      ) : hint ? (
+        <Text style={styles.hint}>{hint}</Text>
+      ) : null}
+    </View>
+  );
+});
+
+const MESSAGE_COLORS = {
+  success: { background: colors.green, text: colors.success },
+  warning: { background: colors.yellow, text: colors.warning },
+  danger: { background: colors.pink, text: colors.danger },
+};
+
+export function MessageBox({ kind, title, errors = [] }) {
+  if (!title) return null;
+  const palette = MESSAGE_COLORS[kind] ?? MESSAGE_COLORS.danger;
+  return (
+    <View style={[styles.message, { backgroundColor: palette.background }]} accessibilityRole="alert" accessibilityLiveRegion="polite">
+      <Text style={[styles.messageTitle, { color: palette.text }]}>{title}</Text>
+      {errors.map((text) => (
+        <Text key={text} style={[styles.messageItem, { color: palette.text }]}>
+          • {text}
+        </Text>
+      ))}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  blob: {
+    position: 'absolute',
+    borderRadius: 999,
+    opacity: 0.75,
+  },
+  brand: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  brandmark: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    backgroundColor: colors.green,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  brandmarkEmoji: {
+    fontSize: 18,
+  },
+  brandText: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: colors.text,
+    letterSpacing: -0.2,
+  },
+  button: {
+    minHeight: 54,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 24,
+  },
+  buttonPrimary: {
+    backgroundColor: colors.green,
+  },
+  buttonPrimaryText: {
+    color: colors.buttonText,
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  buttonDisabled: {
+    opacity: 0.6,
+  },
+  buttonGhost: {
+    backgroundColor: colors.white,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  buttonGhostText: {
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: '600',
+  },
+  pressed: {
+    transform: [{ scale: 0.98 }],
+    opacity: 0.9,
+  },
+  field: {
+    marginBottom: 16,
+  },
+  label: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: colors.text,
+    marginBottom: 6,
+  },
+  input: {
+    minHeight: 50,
+    borderRadius: radius.input,
+    borderWidth: 1,
+    borderColor: colors.inputBorder,
+    backgroundColor: colors.white,
+    paddingHorizontal: 16,
+    fontSize: 16,
+    color: colors.text,
+  },
+  inputFocused: {
+    borderColor: colors.focus,
+    borderWidth: 2,
+  },
+  inputError: {
+    borderColor: colors.danger,
+  },
+  fieldError: {
+    marginTop: 6,
+    fontSize: 13,
+    color: colors.danger,
+  },
+  hint: {
+    marginTop: 6,
+    fontSize: 13,
+    color: colors.muted,
+  },
+  message: {
+    borderRadius: 16,
+    padding: 14,
+    marginTop: 16,
+  },
+  messageTitle: {
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  messageItem: {
+    fontSize: 13,
+    marginTop: 4,
+  },
+});

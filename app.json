@@ -1,0 +1,20 @@
+{
+  "expo": {
+    "name": "SmartNutrition",
+    "slug": "smartnutrition",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "smartnutrition",
+    "userInterfaceStyle": "light",
+    "backgroundColor": "#FFFEFC",
+    "ios": {
+      "supportsTablet": false
+    },
+    "plugins": [
+      "expo-router",
+      "expo-status-bar",
+      "expo-font"
+    ]
+  }
+}
