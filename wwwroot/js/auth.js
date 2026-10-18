@@ -1,6 +1,11 @@
-// Sign-in and sign-up forms on the home page.
+// Sign-in and sign-up forms for the mobile auth screens.
 // Access and refresh tokens are not displayed, logged, or stored, and passwords are cleared after submit.
 (() => {
+    const root = document.querySelector(".sn-app");
+    if (!root) {
+        return;
+    }
+
     const fieldLabels = {
         FullName: "Full name",
         Email: "Email",
@@ -8,9 +13,21 @@
         ConfirmPassword: "Confirm password"
     };
 
+    const copy = {
+        signin: {
+            title: "Welcome back!",
+            subtitle: "Sign in to continue your journey"
+        },
+        signup: {
+            title: "Create an account",
+            subtitle: "Join Smart Nutrition and start your journey"
+        }
+    };
+
     function showMessage(kind, title, errors) {
         const box = document.getElementById("auth-message");
-        box.className = "alert alert-" + kind;
+        box.className = "sn-message sn-message--" + kind;
+        box.classList.remove("is-hidden", "d-none");
 
         document.getElementById("auth-message-title").textContent = title;
 
@@ -56,6 +73,61 @@
         return ["danger", title, validationErrors(body)];
     }
 
+    function setMode(mode) {
+        const next = mode === "signup" ? "signup" : "signin";
+        const heading = document.getElementById("auth-heading");
+        const subtitle = document.getElementById("auth-subtitle");
+        const signinPane = document.getElementById("signin-pane");
+        const signupPane = document.getElementById("signup-pane");
+
+        if (heading) {
+            heading.textContent = copy[next].title;
+        }
+        if (subtitle) {
+            subtitle.textContent = copy[next].subtitle;
+        }
+
+        document.querySelectorAll(".sn-mode-btn[data-auth-mode]").forEach((button) => {
+            const active = button.getAttribute("data-auth-mode") === next;
+            button.classList.toggle("is-active", active);
+            button.setAttribute("aria-selected", active ? "true" : "false");
+        });
+
+        if (signinPane && signupPane) {
+            const showSignIn = next === "signin";
+            signinPane.classList.toggle("is-active", showSignIn);
+            signupPane.classList.toggle("is-active", !showSignIn);
+            signinPane.hidden = !showSignIn;
+            signupPane.hidden = showSignIn;
+        }
+    }
+
+    function openForm(mode) {
+        root.setAttribute("data-auth-stage", "form");
+        const welcome = document.querySelector(".sn-screen-welcome");
+        const form = document.querySelector(".sn-screen-form");
+        if (welcome) {
+            welcome.hidden = true;
+        }
+        if (form) {
+            form.hidden = false;
+        }
+        setMode(mode);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function backToWelcome() {
+        root.setAttribute("data-auth-stage", "welcome");
+        const welcome = document.querySelector(".sn-screen-welcome");
+        const form = document.querySelector(".sn-screen-form");
+        if (welcome) {
+            welcome.hidden = false;
+        }
+        if (form) {
+            form.hidden = true;
+        }
+    }
+
     async function submit(event) {
         event.preventDefault();
         const form = event.currentTarget;
@@ -68,6 +140,7 @@
         }
 
         button.disabled = true;
+
         try {
             const response = await fetch(endpoint, {
                 method: "POST",
@@ -95,5 +168,17 @@
 
     for (const form of document.querySelectorAll("form.auth-form")) {
         form.addEventListener("submit", submit);
+    }
+
+    for (const button of document.querySelectorAll("[data-auth-open]")) {
+        button.addEventListener("click", () => openForm(button.getAttribute("data-auth-open")));
+    }
+
+    for (const button of document.querySelectorAll("[data-auth-mode]")) {
+        button.addEventListener("click", () => setMode(button.getAttribute("data-auth-mode")));
+    }
+
+    for (const button of document.querySelectorAll("[data-auth-back]")) {
+        button.addEventListener("click", backToWelcome);
     }
 })();

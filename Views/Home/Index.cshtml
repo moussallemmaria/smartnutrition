@@ -1,66 +1,194 @@
 ﻿@{
+    Layout = "_AuthLayout";
     ViewData["Title"] = "Welcome";
 }
 
-<div class="row justify-content-center">
-    <div class="col-md-8 col-lg-6">
-        <h1 class="h3 mb-3 text-center">Welcome to SmartNutrition</h1>
+<div class="sn-app" data-auth-stage="welcome">
+    <div class="sn-shell">
+        <!-- Brand / marketing — always visible on website, condensed into mobile welcome -->
+        <aside class="sn-brand-pane" aria-label="Smart Nutrition overview">
+            <div class="sn-brand-pane-inner">
+                <div class="sn-topbar-brand">
+                    <span class="sn-brandmark sn-brandmark--sm" aria-hidden="true">🍐</span>
+                    <span>smart nutrition</span>
+                </div>
 
-        <ul class="nav nav-tabs" role="tablist">
-            <li class="nav-item" role="presentation">
-                <button class="nav-link active" data-bs-toggle="tab" data-bs-target="#signin-pane" type="button" role="tab">Sign In</button>
-            </li>
-            <li class="nav-item" role="presentation">
-                <button class="nav-link" data-bs-toggle="tab" data-bs-target="#signup-pane" type="button" role="tab">Sign Up</button>
-            </li>
-        </ul>
+                <p class="sn-eyebrow">Personalized nutrition &amp; meal planning</p>
+                <p class="sn-display sn-display--desktop">Your Nutrition, Your Journey.</p>
+                <p class="sn-lead">
+                    Plan meals, understand food, and work toward goals that fit your body,
+                    preferences, and lifestyle — on your phone or in the browser.
+                </p>
 
-        <div class="tab-content border border-top-0 p-3 mb-3">
-            <div class="tab-pane fade show active" id="signin-pane" role="tabpanel">
-                <form class="auth-form" data-endpoint="/api/auth/signin" autocomplete="off">
-                    <div class="mb-2">
-                        <label class="form-label" for="signin-email">Email</label>
-                        <input class="form-control" id="signin-email" name="email" type="email" maxlength="254" required />
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label" for="signin-password">Password</label>
-                        <input class="form-control" id="signin-password" name="password" type="password" maxlength="72" autocomplete="current-password" required />
-                    </div>
-                    <button class="btn btn-primary w-100" type="submit">Sign In</button>
-                </form>
+                <div class="sn-collage" aria-hidden="true">
+                    <article class="sn-tile sn-tile--yellow sn-tile--hero">
+                        <span class="sn-tile-emoji">🥗</span>
+                        <b>Personalized plans</b>
+                        <small>Built from your profile &amp; goals</small>
+                    </article>
+                    <article class="sn-tile sn-tile--green">
+                        <span class="sn-tile-emoji">📸</span>
+                        <b>Food insights</b>
+                    </article>
+                    <article class="sn-tile sn-tile--blue">
+                        <span class="sn-tile-emoji">💧</span>
+                        <b>Daily tracking</b>
+                    </article>
+                    <article class="sn-tile sn-tile--pink">
+                        <span class="sn-tile-emoji">👩‍⚕️</span>
+                        <b>Dietitians</b>
+                    </article>
+                    <article class="sn-tile sn-tile--lav">
+                        <span class="sn-tile-emoji">🍽️</span>
+                        <b>Recipes</b>
+                    </article>
+                    <article class="sn-tile sn-tile--peach">
+                        <span class="sn-tile-emoji">🏪</span>
+                        <b>Restaurants</b>
+                    </article>
+                </div>
+
+                <div class="sn-feature-strip" aria-hidden="true">
+                    <div class="sn-chip sn-chip--green"><span>▦</span> Plan</div>
+                    <div class="sn-chip sn-chip--blue"><span>⌗</span> Understand</div>
+                    <div class="sn-chip sn-chip--pink"><span>♡</span> Explore</div>
+                </div>
             </div>
+        </aside>
 
-            <div class="tab-pane fade" id="signup-pane" role="tabpanel">
-                <form class="auth-form" data-endpoint="/api/auth/signup" autocomplete="off">
-                    <div class="mb-2">
-                        <label class="form-label" for="signup-fullName">Full name</label>
-                        <input class="form-control" id="signup-fullName" name="fullName" type="text" minlength="2" maxlength="120" required />
+        <!-- Auth flow -->
+        <main class="sn-auth-pane-wrap">
+            <!-- Welcome (mobile primary; desktop CTA panel) -->
+            <section class="sn-screen sn-screen-welcome" aria-labelledby="welcome-heading">
+                <div class="sn-mobile-only">
+                    <div class="sn-topbar">
+                        <div class="sn-topbar-brand">
+                            <span class="sn-brandmark sn-brandmark--sm" aria-hidden="true">🍐</span>
+                            <span>smart nutrition</span>
+                        </div>
+                        <span class="sn-pill-tag">For ages 18+</span>
                     </div>
-                    <div class="mb-2">
-                        <label class="form-label" for="signup-email">Email</label>
-                        <input class="form-control" id="signup-email" name="email" type="email" maxlength="254" required />
-                    </div>
-                    <div class="mb-2">
-                        <label class="form-label" for="signup-password">Password</label>
-                        <input class="form-control" id="signup-password" name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password" required />
-                        <div class="form-text">At least 8 characters.</div>
-                    </div>
-                    <div class="mb-3">
-                        <label class="form-label" for="signup-confirmPassword">Confirm password</label>
-                        <input class="form-control" id="signup-confirmPassword" name="confirmPassword" type="password" minlength="8" maxlength="72" autocomplete="new-password" required />
-                    </div>
-                    <button class="btn btn-primary w-100" type="submit">Create account</button>
-                </form>
-            </div>
-        </div>
 
-        <div id="auth-message" class="alert d-none" role="alert" aria-live="polite">
-            <p id="auth-message-title" class="mb-0"></p>
-            <ul id="auth-message-errors" class="mb-0 mt-2 d-none"></ul>
-        </div>
+                    <div class="sn-collage sn-collage--compact" aria-hidden="true">
+                        <article class="sn-tile sn-tile--yellow sn-tile--hero">
+                            <span class="sn-tile-emoji">🥗</span>
+                            <b>Your plan</b>
+                            <small>Made for you</small>
+                        </article>
+                        <article class="sn-tile sn-tile--green"><span class="sn-tile-emoji">📸</span><b>Scan</b></article>
+                        <article class="sn-tile sn-tile--blue"><span class="sn-tile-emoji">💧</span><b>Track</b></article>
+                        <article class="sn-tile sn-tile--pink"><span class="sn-tile-emoji">🍽️</span><b>Meals</b></article>
+                        <article class="sn-tile sn-tile--lav"><span class="sn-tile-emoji">✨</span><b>AI help</b></article>
+                        <article class="sn-tile sn-tile--peach"><span class="sn-tile-emoji">🌿</span><b>Balance</b></article>
+                    </div>
+
+                    <p class="sn-eyebrow">Nutrition, made a little brighter</p>
+                    <h1 class="sn-display" id="welcome-heading">Your Nutrition, Your Journey.</h1>
+                    <p class="sn-lead">Feel good about the little choices you make every day.</p>
+
+                    <div class="sn-feature-strip" aria-hidden="true">
+                        <div class="sn-chip sn-chip--green"><span>▦</span> Plan</div>
+                        <div class="sn-chip sn-chip--blue"><span>⌗</span> Understand</div>
+                        <div class="sn-chip sn-chip--pink"><span>♡</span> Explore</div>
+                    </div>
+                </div>
+
+                <div class="sn-desktop-welcome">
+                    <h2 class="sn-form-title">Start here</h2>
+                    <p class="sn-form-sub">Create an account or sign in to access your personalized nutrition journey.</p>
+                </div>
+
+                <div class="sn-screen-actions">
+                    <button class="sn-btn sn-btn-primary" type="button" data-auth-open="signup">
+                        Create account
+                        <span aria-hidden="true">→</span>
+                    </button>
+                    <button class="sn-btn sn-btn-ghost" type="button" data-auth-open="signin">
+                        Sign in
+                    </button>
+                </div>
+            </section>
+
+            <!-- Form -->
+            <section class="sn-screen sn-screen-form" aria-labelledby="auth-heading" hidden>
+                <div class="sn-form-sheet">
+                    <header class="sn-form-top">
+                        <button class="sn-icon-btn" type="button" data-auth-back aria-label="Back">←</button>
+                        <div class="sn-form-brand">
+                            <span class="sn-brandmark sn-brandmark--sm" aria-hidden="true">🍐</span>
+                            <span>smart nutrition</span>
+                        </div>
+                        <span class="sn-icon-btn sn-icon-btn--spacer" aria-hidden="true"></span>
+                    </header>
+
+                    <div class="sn-form-intro">
+                        <h2 class="sn-form-title" id="auth-heading">Welcome back!</h2>
+                        <p class="sn-form-sub" id="auth-subtitle">Sign in to continue your journey</p>
+                    </div>
+
+                    <div class="sn-mode" role="tablist" aria-label="Account actions">
+                        <button class="sn-mode-btn is-active" type="button" role="tab" aria-selected="true" data-auth-mode="signin" id="mode-signin">Sign in</button>
+                        <button class="sn-mode-btn" type="button" role="tab" aria-selected="false" data-auth-mode="signup" id="mode-signup">Sign up</button>
+                    </div>
+
+                    <div class="sn-auth-pane is-active" id="signin-pane" role="tabpanel" aria-labelledby="mode-signin">
+                        <form class="auth-form" data-endpoint="/api/auth/signin" autocomplete="off">
+                            <div class="sn-field">
+                                <label for="signin-email">Email address</label>
+                                <input class="sn-input" id="signin-email" name="email" type="email" maxlength="254" required placeholder="you@example.com" />
+                            </div>
+                            <div class="sn-field">
+                                <label for="signin-password">Password</label>
+                                <input class="sn-input" id="signin-password" name="password" type="password" maxlength="72" autocomplete="current-password" required placeholder="Password" />
+                            </div>
+                            <p class="sn-meta-end">Forgot password?</p>
+                            <button class="sn-btn sn-btn-primary" type="submit">
+                                Sign in
+                                <span aria-hidden="true">→</span>
+                            </button>
+                        </form>
+                        <p class="sn-switch">
+                            New here?
+                            <button class="sn-text-link" type="button" data-auth-mode="signup">Create an account</button>
+                        </p>
+                    </div>
+
+                    <div class="sn-auth-pane" id="signup-pane" role="tabpanel" aria-labelledby="mode-signup" hidden>
+                        <form class="auth-form" data-endpoint="/api/auth/signup" autocomplete="off">
+                            <div class="sn-field">
+                                <label for="signup-fullName">Full name</label>
+                                <input class="sn-input" id="signup-fullName" name="fullName" type="text" minlength="2" maxlength="120" required placeholder="Your name" />
+                            </div>
+                            <div class="sn-field">
+                                <label for="signup-email">Email address</label>
+                                <input class="sn-input" id="signup-email" name="email" type="email" maxlength="254" required placeholder="you@example.com" />
+                            </div>
+                            <div class="sn-field">
+                                <label for="signup-password">Password</label>
+                                <input class="sn-input" id="signup-password" name="password" type="password" minlength="8" maxlength="72" autocomplete="new-password" required placeholder="At least 8 characters" />
+                                <p class="sn-hint">At least 8 characters.</p>
+                            </div>
+                            <div class="sn-field">
+                                <label for="signup-confirmPassword">Confirm password</label>
+                                <input class="sn-input" id="signup-confirmPassword" name="confirmPassword" type="password" minlength="8" maxlength="72" autocomplete="new-password" required placeholder="Repeat password" />
+                            </div>
+                            <button class="sn-btn sn-btn-primary" type="submit">
+                                Create account
+                                <span aria-hidden="true">→</span>
+                            </button>
+                        </form>
+                        <p class="sn-switch">
+                            Already with us?
+                            <button class="sn-text-link" type="button" data-auth-mode="signin">Sign in</button>
+                        </p>
+                    </div>
+
+                    <div id="auth-message" class="sn-message is-hidden" role="alert" aria-live="polite">
+                        <p id="auth-message-title" class="sn-message-title"></p>
+                        <ul id="auth-message-errors" class="sn-message-errors d-none"></ul>
+                    </div>
+                </div>
+            </section>
+        </main>
     </div>
 </div>
-
-@section Scripts {
-    <script src="~/js/auth.js" asp-append-version="true"></script>
-}
