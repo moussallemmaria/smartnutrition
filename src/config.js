@@ -1,4 +1,5 @@
 import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 
 // Base URL of the SmartNutrition ASP.NET Core backend (no trailing slash).
 //
@@ -10,14 +11,23 @@ import Constants from 'expo-constants';
 // is served from and the backend's HTTP port from Properties/launchSettings.json.
 // Restart `npx expo start` after editing `.env`.
 const BACKEND_DEV_PORT = 5227;
+// Windows Firewall blocks SmartNutrition.exe on the LAN. Node is allowed, so the
+// phone reaches the API through the local proxy on this port (see the running proxy).
+const PHONE_DEV_PORT = 5228;
 
 function devBackendUrl() {
   const hostUri = Constants.expoConfig?.hostUri;
-  if (!hostUri) {
-    return null;
+  if (hostUri) {
+    const host = hostUri.split(':')[0];
+    return `http://${host}:${PHONE_DEV_PORT}`;
   }
-  const host = hostUri.split(':')[0];
-  return `http://${host}:${BACKEND_DEV_PORT}`;
+
+  // The browser bundle has no Metro host. The site and the API are on this computer.
+  if (Platform.OS === 'web') {
+    return `http://localhost:${BACKEND_DEV_PORT}`;
+  }
+
+  return null;
 }
 
 const configured = process.env.EXPO_PUBLIC_API_URL?.trim();

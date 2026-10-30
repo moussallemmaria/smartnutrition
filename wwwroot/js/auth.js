@@ -1,5 +1,6 @@
-// Sign-in and sign-up forms for the mobile auth screens.
-// Access and refresh tokens are not displayed, logged, or stored, and passwords are cleared after submit.
+// Sign-in and sign-up forms for the website auth screens.
+// The access token is kept in sessionStorage so the profile page can call the API.
+// It is never shown on screen. The refresh token is not stored. Passwords are cleared after submit.
 (() => {
     const root = document.querySelector(".sn-app");
     if (!root) {
@@ -54,11 +55,31 @@
         return errors;
     }
 
+    function saveSession(body) {
+        const expiresIn = Number(body && body.expiresIn) || 3600;
+        const user = (body && body.user) || {};
+        sessionStorage.setItem("smartnutrition.session", JSON.stringify({
+            accessToken: body.accessToken,
+            expiresAt: Date.now() + expiresIn * 1000,
+            user: {
+                id: user.id,
+                email: user.email || null,
+                fullName: user.fullName || null
+            }
+        }));
+    }
+
     function describe(endpoint, status, body) {
-        if (endpoint.endsWith("/signin") && status === 200) {
-            const user = body && body.user;
-            const name = (user && (user.fullName || user.email)) || "your account";
-            return ["success", "Signed in as " + name + ".", []];
+        if (endpoint.endsWith("/signin") && status === 200 && body && body.accessToken) {
+            saveSession(body);
+            window.location.assign("/Home/Profile");
+            return null;
+        }
+
+        if (endpoint.endsWith("/signup") && status === 201 && body && body.session && body.session.accessToken) {
+            saveSession(body.session);
+            window.location.assign("/Home/Profile");
+            return null;
         }
 
         if (endpoint.endsWith("/signup") && (status === 201 || status === 202)) {
@@ -157,7 +178,11 @@
                 body = null;
             }
 
-            const [kind, title, errors] = describe(endpoint, response.status, body);
+            const described = describe(endpoint, response.status, body);
+            if (!described) {
+                return;
+            }
+            const [kind, title, errors] = described;
             showMessage(kind, title, errors);
         } catch {
             showMessage("danger", "The request could not be sent. Check your connection and try again.", []);

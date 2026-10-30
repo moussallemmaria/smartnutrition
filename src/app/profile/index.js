@@ -1,7 +1,8 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { getProfile, getProfileOptions } from '../../api/profile';
+import { useCallback, useEffect, useState } from 'react';
+import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { getProfileOptions } from '../../api/profile';
+import { getSync } from '../../api/sync';
 import { ChipList, InfoRow, Section } from '../../components/form';
 import { ScreenShell } from '../../components/ScreenShell';
 import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
@@ -28,24 +29,29 @@ export default function Profile() {
     }
 
     setState((current) => (current.status === 'ready' ? current : { status: 'loading' }));
-    const [profileResult, optionsResult] = await Promise.all([
-      getProfile(session.accessToken),
+    const [syncResult, optionsResult] = await Promise.all([
+      getSync(session.accessToken),
       getProfileOptions(session.accessToken),
     ]);
 
-    if (profileResult.unauthorized || optionsResult.unauthorized) {
+    if (syncResult.unauthorized || optionsResult.unauthorized) {
       await signOut(true);
       return;
     }
 
-    if (profileResult.notFound) {
-      setState({ status: 'empty', session });
-    } else if (!profileResult.ok) {
-      setState({ status: 'error', message: profileResult });
+    if (!syncResult.ok) {
+      setState({ status: 'error', message: syncResult });
+    } else if (!syncResult.sync.profile) {
+      setState({ status: 'empty', session, account: syncResult.sync.account });
     } else if (!optionsResult.ok) {
       setState({ status: 'error', message: optionsResult });
     } else {
-      setState({ status: 'ready', profile: profileResult.profile, options: optionsResult.options });
+      setState({
+        status: 'ready',
+        profile: syncResult.sync.profile,
+        options: optionsResult.options,
+        sync: syncResult.sync,
+      });
     }
   }, [signOut]);
 
@@ -54,6 +60,13 @@ export default function Profile() {
       load();
     }, [load]),
   );
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'active') load();
+    });
+    return () => subscription.remove();
+  }, [load]);
 
   const signOutButton = (
     <Pressable
@@ -87,7 +100,8 @@ export default function Profile() {
   }
 
   if (state.status === 'empty') {
-    const firstName = state.session.user?.fullName?.split(' ')[0];
+    const name = state.account?.fullName || state.session.user?.fullName;
+    const firstName = name?.split(' ')[0];
     return (
       <ScreenShell right={signOutButton}>
         <View style={styles.welcome}>
@@ -98,13 +112,16 @@ export default function Profile() {
           <Text style={styles.welcomeText}>
             Tell us a little about yourself so your nutrition assessment and meal plans fit you.
           </Text>
+          <Text style={styles.welcomeText}>
+            Anything you save stays on your account, so it appears when you sign in on another device.
+          </Text>
           <PrimaryButton title="Set up profile" onPress={() => router.push('/profile/edit')} />
         </View>
       </ScreenShell>
     );
   }
 
-  const { profile, options } = state;
+  const { profile, options, sync } = state;
   const initial = profile.fullName?.trim()?.[0]?.toUpperCase() ?? '🙂';
   const budget =
     profile.dailyBudget != null ? `${Number(profile.dailyBudget).toLocaleString()} ${profile.budgetCurrency}` : null;
@@ -123,6 +140,31 @@ export default function Profile() {
         </View>
       </View>
       <PrimaryButton title="Edit profile" onPress={() => router.push('/profile/edit')} showArrow={false} />
+      <Section icon="🔄" tint={colors.blue} title="On your account">
+        <Text style={styles.muted}>
+          This information is stored with your login. Signing in on another device shows the same account, profile, meal plan, progress, and tracking.
+        </Text>
+        <InfoRow
+          label="Meal plan"
+          value={
+            sync.currentMealPlan
+              ? `${sync.currentMealPlan.startDate} to ${sync.currentMealPlan.endDate}`
+              : null
+          }
+        />
+        <InfoRow
+          label="Latest progress"
+          value={
+            sync.latestProgress
+              ? `${sync.latestProgress.recordedOn}${sync.latestProgress.weightKg != null ? `, ${Number(sync.latestProgress.weightKg)} kg` : ''}`
+              : null
+          }
+        />
+        <InfoRow
+          label="Tracking"
+          value={`${sync.tracking.foodLogCount} meals, ${sync.tracking.waterLogCount} water, ${sync.tracking.activityLogCount} activity`}
+        />
+      </Section>
 
       {profile.requiresDietitianReview ? (
         <MessageBox

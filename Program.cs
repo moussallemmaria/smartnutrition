@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using SmartNutrition.Auth;
 using SmartNutrition.Data;
 using SmartNutrition.Profiles;
+using SmartNutrition.Sync;
 
 namespace SmartNutrition
 {
@@ -54,6 +55,7 @@ namespace SmartNutrition
             builder.Services.AddSingleton<IUserDatabase, NpgsqlUserDatabase>();
             builder.Services.AddSingleton(TimeProvider.System);
             builder.Services.AddScoped<ProfileService>();
+            builder.Services.AddScoped<SyncService>();
 
             // JWT settings come from the host environment or user secrets.
             // HomeController stays public because no fallback authorization policy is set.
@@ -65,6 +67,18 @@ namespace SmartNutrition
 
             // Add services to the container.
             builder.Services.AddControllersWithViews();
+
+            // The Expo web app runs on port 8081 and calls this API in the browser.
+            if (builder.Environment.IsDevelopment())
+            {
+                builder.Services.AddCors(options =>
+                {
+                    options.AddPolicy("ExpoWeb", policy =>
+                        policy.SetIsOriginAllowed(IsLocalExpoWebOrigin)
+                            .AllowAnyHeader()
+                            .AllowAnyMethod());
+                });
+            }
 
             var app = builder.Build();
 
@@ -78,6 +92,10 @@ namespace SmartNutrition
 
             app.UseHttpsRedirection();
             app.UseRouting();
+            if (app.Environment.IsDevelopment())
+            {
+                app.UseCors("ExpoWeb");
+            }
             app.UseRateLimiter();
 
             app.UseAuthentication();
@@ -91,6 +109,25 @@ namespace SmartNutrition
                 .WithStaticAssets();
 
             app.Run();
+        }
+
+        private static bool IsLocalExpoWebOrigin(string origin)
+        {
+            if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri) || uri.Port != 8081)
+            {
+                return false;
+            }
+
+            if (uri.Host is "localhost" or "127.0.0.1")
+            {
+                return true;
+            }
+
+            var parts = uri.Host.Split('.');
+            return parts.Length == 4
+                && parts[0] == "192"
+                && parts[1] == "168"
+                && parts.All(part => byte.TryParse(part, out _));
         }
     }
 }

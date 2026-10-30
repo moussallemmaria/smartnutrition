@@ -1,0 +1,21 @@
+@{
+    Layout = "_AuthLayout";
+    ViewData["Title"] = "Your profile";
+}
+
+<div class="sn-profile">
+    <header class="sn-profile-bar">
+        <div class="sn-topbar-brand">
+            <span class="sn-brandmark sn-brandmark--sm" aria-hidden="true">🍐</span>
+            <span>smart nutrition</span>
+        </div>
+        <button type="button" id="profile-signout" class="sn-btn sn-btn-ghost sn-btn--inline">Sign out</button>
+    </header>
+    <main id="profile-main" class="sn-profile-main" aria-live="polite">
+        <p class="sn-profile-muted">Loading your profile…</p>
+    </main>
+</div>
+
+@section Scripts {
+    <script src="~/js/profile.js" asp-append-version="true"></script>
+}
