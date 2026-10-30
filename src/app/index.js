@@ -1,10 +1,18 @@
 import { router } from 'expo-router';
+import { useEffect } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Brand, GhostButton, PastelBackdrop, PrimaryButton } from '../components/ui';
+import { loadSession } from '../session';
 import { colors, radius } from '../theme';
 
 export default function Welcome() {
+  useEffect(() => {
+    loadSession().then((session) => {
+      if (session) router.replace('/profile');
+    });
+  }, []);
+
   return (
     <View style={styles.root}>
       <PastelBackdrop />

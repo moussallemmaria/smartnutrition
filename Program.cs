@@ -2,6 +2,7 @@
 using Microsoft.EntityFrameworkCore;
 using SmartNutrition.Auth;
 using SmartNutrition.Data;
+using SmartNutrition.Profiles;
 
 namespace SmartNutrition
 {
@@ -41,12 +42,18 @@ namespace SmartNutrition
             }
 
             // Owner connection for postgres. It bypasses row-level security.
-            // No user-scoped session is registered: setting a custom session
-            // variable, or SET ROLE authenticated, does not by itself make
-            // auth.uid() trustworthy on this login. Controllers must not use
-            // this context to read or write one user's records.
+            // Setting a custom session variable, or SET ROLE authenticated, does
+            // not by itself make auth.uid() trustworthy on this login. Controllers
+            // must not use this context to read or write one user's records.
             builder.Services.AddDbContext<ApplicationDbContext>(options =>
                 options.UseNpgsql(connectionString));
+
+            // User data goes through ConnectionStrings:UserConnection, a restricted
+            // login without BYPASSRLS. Until it is configured, user-data endpoints
+            // answer 503. See Docs/implementation/user-scoped-database-access.md.
+            builder.Services.AddSingleton<IUserDatabase, NpgsqlUserDatabase>();
+            builder.Services.AddSingleton(TimeProvider.System);
+            builder.Services.AddScoped<ProfileService>();
 
             // JWT settings come from the host environment or user secrets.
             // HomeController stays public because no fallback authorization policy is set.

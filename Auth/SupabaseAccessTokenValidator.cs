@@ -47,6 +47,7 @@ public static class SupabaseAccessTokenValidator
 {
     public const string UnusedRoleClaimType = "smartnutrition-unused-role";
     public const string AuthenticationType = "SupabaseJwt";
+    public const string EmailClaimType = "email";
 
     public static TokenValidationParameters CreateParameters(
         SupabaseJwtSettings settings,
@@ -147,7 +148,8 @@ public static class SupabaseAccessTokenValidator
     }
 
     // JwtBearer has already checked the signature, issuer, audience, and lifetime.
-    // These rules reject service-role tokens and keep only the subject identifier.
+    // These rules reject service-role tokens and keep only the subject identifier
+    // and the verified account email. Role claims from the token are never kept.
     public static SupabaseAccessTokenValidationResult ApplyIdentityRules(ClaimsPrincipal? validated)
     {
         if (validated is null)
@@ -166,11 +168,19 @@ public static class SupabaseAccessTokenValidator
             return SupabaseAccessTokenValidationResult.Fail(SupabaseAccessTokenFailure.SubjectNotUuid);
         }
 
+        var claims = new List<Claim>
+        {
+            new(ClaimTypes.NameIdentifier, userId.ToString("D")),
+            new("sub", userId.ToString("D"))
+        };
+        var email = validated.FindFirst(EmailClaimType)?.Value;
+        if (!string.IsNullOrWhiteSpace(email) && email.Length <= 254)
+        {
+            claims.Add(new Claim(EmailClaimType, email));
+        }
+
         var identity = new ClaimsIdentity(
-            [
-                new Claim(ClaimTypes.NameIdentifier, userId.ToString("D")),
-                new Claim("sub", userId.ToString("D"))
-            ],
+            claims,
             AuthenticationType,
             ClaimTypes.NameIdentifier,
             UnusedRoleClaimType);

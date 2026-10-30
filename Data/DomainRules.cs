@@ -98,7 +98,8 @@ internal static class DomainRules
 
     public static class ReviewStatuses
     {
-        public static readonly string[] All = ["Pending", "Reviewed"];
+        public const string Pending = "Pending";
+        public static readonly string[] All = [Pending, "Reviewed"];
     }
 
     public static class QuestionnaireStatuses

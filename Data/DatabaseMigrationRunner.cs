@@ -8,7 +8,7 @@ namespace SmartNutrition.Data;
 public static class DatabaseMigrationRunner
 {
     public const string Argument = "migrate-database";
-    public const string TargetMigration = "20261016153651_AddSrsStorageGaps";
+    public const string TargetMigration = "20261030073134_SeedProfileLookups";
 
     public static bool IsRequested(string[] args) =>
         args.Contains(Argument, StringComparer.Ordinal);

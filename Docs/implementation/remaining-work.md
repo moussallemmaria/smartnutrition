@@ -6,13 +6,13 @@ This list is the outstanding integration work. It does not add product features.
 
 - The web app is ASP.NET Core MVC on .NET 9. EF Core and Npgsql are 9.0.0.
 - `Data/ApplicationDbContext.cs` maps 62 application tables. The model snapshot also has 62 tables.
-- Seven EF Core migrations exist. They were previously recorded in `public."__EFMigrationsHistory"`. This document does not re-query that table.
+- Seven EF Core migrations exist and were previously recorded in `public."__EFMigrationsHistory"`. This document does not re-query that table. An eighth, `20261030073134_SeedProfileLookups`, only inserts allergy, dietary-preference, and cuisine rows. It has not been applied.
 - The live server was previously reported as PostgreSQL 17. The login was `postgres`, with `rolcreaterole = true`, `rolsuper = false`, and `rolbypassrls = true`.
 - `ConnectionStrings:DefaultConnection` is an empty string in `appsettings.json`. Development loads the real value from .NET User Secrets. The tested login for that value was `postgres`.
 - `Data/ApplicationDbContextFactory.cs` uses an offline design-time connection and throws before a socket opens.
 - `Data/DatabaseMigrationRunner.cs` runs only when the process arguments contain `migrate-database`. `Program.cs` returns before the web host starts in that case.
 - JWT validation rejects a missing signature, the `none` algorithm, and a `service_role` claim. Application roles come from `public."Users".Role`, not from the token.
-- `UnconfiguredApplicationRoleReader` returns `Unavailable` and does not query the database. No controller constructor takes `ApplicationDbContext`.
+- Without `ConnectionStrings:UserConnection`, `UnconfiguredApplicationRoleReader` returns `Unavailable` and does not query the database. No controller constructor takes `ApplicationDbContext`.
 - `Scripts/ProposedSupabaseAuthRlsAndStorage.sql` has not been executed. `smartnutrition_trusted` has not been created.
 - `public."Users"` was previously reported to contain zero rows.
 
@@ -34,22 +34,20 @@ This list is the outstanding integration work. It does not add product features.
 
 ### 2. Establish a user-scoped database session
 
-- Depends on task 1 and on reading the installed `auth.uid()` definition.
-- Depends on a database login that is not `postgres`, is not `BYPASSRLS`, and cannot set the configuration values `auth.uid()` reads.
-- Risk: `SET ROLE authenticated` or a client-supplied session value on the owner connection is not a trustworthy identity.
-- Acceptance: a request validated as one user cannot read or write another user's row, and the test uses that non-owner login. Until then, no user-data endpoint is registered.
+- Code done: `Data/UserScopedDatabase.cs`. See `user-scoped-database-access.md`.
+- Remaining: steps in `Scripts/ProposedUserSessionLogin.sql` (read `auth.uid()`, create `smartnutrition_api`, store `ConnectionStrings:UserConnection`). Not executed.
+- Acceptance: a request validated as one user cannot read or write another user's row, tested with that login against the database.
 
 ### 3. Resolve application role from `Users`
 
-- Depends on task 2. The reader must see only the caller's row through `users_select`.
-- Risk: using `ApplicationDbContext` would read every role because `postgres` bypasses row-level security.
+- Code done: `UserScopedApplicationRoleReader`, registered only when `UserConnection` is configured.
 - Acceptance: `KnownApplicationUser` succeeds only when `Users.Role` is `User`, `Dietitian`, `ClinicAdmin`, or `Admin`, and the source of that value is the database.
 
-### 4. Authenticated profile slice
+### 4. Authenticated profile slice (FR-002)
 
-- Depends on tasks 2 and 3. The table and entity already exist: `UserProfiles.UserID` is the profile key and the user foreign key.
-- Risk: an endpoint on `DefaultConnection` could read or write any profile.
-- Acceptance: the caller can create and read only the profile whose `UserID` equals the validated token `sub`. A missing profile does not reveal whether another user exists. Cross-user access is denied. This endpoint is not implemented.
+- Code done: `GET /api/profile`, `PUT /api/profile`, `GET /api/profile/options`, and the mobile profile screens. The endpoints answer 503 until task 2 is configured.
+- Remaining: apply the `SeedProfileLookups` migration so the option lists are not empty.
+- Acceptance: the caller can create and read only the profile whose `UserID` equals the validated token `sub`. A missing profile does not reveal whether another user exists. Cross-user access is denied.
 
 ### 5. Privileged writes
 
@@ -68,4 +66,4 @@ These are not implementation tasks until the SRS states a value:
 - The clinic platform-fee amount.
 - How long a deleted account is retained.
 
-Age 18 cannot be a stable `CHECK` constraint because `CURRENT_DATE` is volatile. That rule belongs in application validation later, not in a new migration now.
+Age 18 cannot be a stable `CHECK` constraint because `CURRENT_DATE` is volatile. It is enforced in `Profiles/ProfileRules.cs` when the profile is saved.

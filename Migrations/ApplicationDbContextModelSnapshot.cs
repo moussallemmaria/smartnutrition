@@ -151,6 +151,78 @@ namespace SmartNutrition.Migrations
                         .IsUnique();
 
                     b.ToTable("Allergens", "public");
+
+                    b.HasData(
+                        new
+                        {
+                            AllergenID = new Guid("a1000001-0000-4000-8000-000000000000"),
+                            Name = "Milk"
+                        },
+                        new
+                        {
+                            AllergenID = new Guid("a1000002-0000-4000-8000-000000000000"),
+                            Name = "Eggs"
+                        },
+                        new
+                        {
+                            AllergenID = new Guid("a1000003-0000-4000-8000-000000000000"),
+                            Name = "Fish"
+                        },
+                        new
+                        {
+                            AllergenID = new Guid("a1000004-0000-4000-8000-000000000000"),
+                            Name = "Crustacean shellfish"
+                        },
+                        new
+                        {
+                            AllergenID = new Guid("a1000005-0000-4000-8000-000000000000"),
+                            Name = "Molluscs"
+                        },
+                        new
+                        {
+                            AllergenID = new Guid("a1000006-0000-4000-8000-000000000000"),
+                            Name = "Tree nuts"
+                        },
+                        new
+                        {
+                            AllergenID = new Guid("a1000007-0000-4000-8000-000000000000"),
+                            Name = "Peanuts"
+                        },
+                        new
+                        {
+                            AllergenID = new Guid("a1000008-0000-4000-8000-000000000000"),
+                            Name = "Gluten"
+                        },
+                        new
+                        {
+                            AllergenID = new Guid("a1000009-0000-4000-8000-000000000000"),
+                            Name = "Soy"
+                        },
+                        new
+                        {
+                            AllergenID = new Guid("a100000a-0000-4000-8000-000000000000"),
+                            Name = "Sesame"
+                        },
+                        new
+                        {
+                            AllergenID = new Guid("a100000b-0000-4000-8000-000000000000"),
+                            Name = "Mustard"
+                        },
+                        new
+                        {
+                            AllergenID = new Guid("a100000c-0000-4000-8000-000000000000"),
+                            Name = "Celery"
+                        },
+                        new
+                        {
+                            AllergenID = new Guid("a100000d-0000-4000-8000-000000000000"),
+                            Name = "Lupin"
+                        },
+                        new
+                        {
+                            AllergenID = new Guid("a100000e-0000-4000-8000-000000000000"),
+                            Name = "Sulphites"
+                        });
                 });
 
             modelBuilder.Entity("SmartNutrition.Data.Appointment", b =>
@@ -361,6 +433,83 @@ namespace SmartNutrition.Migrations
                         .IsUnique();
 
                     b.ToTable("Cuisines", "public");
+
+                    b.HasData(
+                        new
+                        {
+                            CuisineID = new Guid("c1000001-0000-4000-8000-000000000000"),
+                            Name = "Lebanese"
+                        },
+                        new
+                        {
+                            CuisineID = new Guid("c1000002-0000-4000-8000-000000000000"),
+                            Name = "Middle Eastern"
+                        },
+                        new
+                        {
+                            CuisineID = new Guid("c1000003-0000-4000-8000-000000000000"),
+                            Name = "Mediterranean"
+                        },
+                        new
+                        {
+                            CuisineID = new Guid("c1000004-0000-4000-8000-000000000000"),
+                            Name = "Armenian"
+                        },
+                        new
+                        {
+                            CuisineID = new Guid("c1000005-0000-4000-8000-000000000000"),
+                            Name = "Turkish"
+                        },
+                        new
+                        {
+                            CuisineID = new Guid("c1000006-0000-4000-8000-000000000000"),
+                            Name = "Greek"
+                        },
+                        new
+                        {
+                            CuisineID = new Guid("c1000007-0000-4000-8000-000000000000"),
+                            Name = "Italian"
+                        },
+                        new
+                        {
+                            CuisineID = new Guid("c1000008-0000-4000-8000-000000000000"),
+                            Name = "French"
+                        },
+                        new
+                        {
+                            CuisineID = new Guid("c1000009-0000-4000-8000-000000000000"),
+                            Name = "American"
+                        },
+                        new
+                        {
+                            CuisineID = new Guid("c100000a-0000-4000-8000-000000000000"),
+                            Name = "Mexican"
+                        },
+                        new
+                        {
+                            CuisineID = new Guid("c100000b-0000-4000-8000-000000000000"),
+                            Name = "Indian"
+                        },
+                        new
+                        {
+                            CuisineID = new Guid("c100000c-0000-4000-8000-000000000000"),
+                            Name = "Chinese"
+                        },
+                        new
+                        {
+                            CuisineID = new Guid("c100000d-0000-4000-8000-000000000000"),
+                            Name = "Japanese"
+                        },
+                        new
+                        {
+                            CuisineID = new Guid("c100000e-0000-4000-8000-000000000000"),
+                            Name = "Thai"
+                        },
+                        new
+                        {
+                            CuisineID = new Guid("c100000f-0000-4000-8000-000000000000"),
+                            Name = "Korean"
+                        });
                 });
 
             modelBuilder.Entity("SmartNutrition.Data.DailyMealSwapQuota", b =>
@@ -408,6 +557,68 @@ namespace SmartNutrition.Migrations
                         .IsUnique();
 
                     b.ToTable("DietaryPreferences", "public");
+
+                    b.HasData(
+                        new
+                        {
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000"),
+                            Name = "Vegetarian"
+                        },
+                        new
+                        {
+                            DietaryPreferenceID = new Guid("d1000002-0000-4000-8000-000000000000"),
+                            Name = "Vegan"
+                        },
+                        new
+                        {
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000"),
+                            Name = "Pescatarian"
+                        },
+                        new
+                        {
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000"),
+                            Name = "Halal"
+                        },
+                        new
+                        {
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000"),
+                            Name = "Kosher"
+                        },
+                        new
+                        {
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000"),
+                            Name = "Gluten-free"
+                        },
+                        new
+                        {
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000"),
+                            Name = "Dairy-free"
+                        },
+                        new
+                        {
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000"),
+                            Name = "Lactose-free"
+                        },
+                        new
+                        {
+                            DietaryPreferenceID = new Guid("d1000009-0000-4000-8000-000000000000"),
+                            Name = "Low-carb"
+                        },
+                        new
+                        {
+                            DietaryPreferenceID = new Guid("d100000a-0000-4000-8000-000000000000"),
+                            Name = "Keto"
+                        },
+                        new
+                        {
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000"),
+                            Name = "High-protein"
+                        },
+                        new
+                        {
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000"),
+                            Name = "Low-sodium"
+                        });
                 });
 
             modelBuilder.Entity("SmartNutrition.Data.Dietitian", b =>

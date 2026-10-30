@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { signUp } from '../api/auth';
 import { AuthShell } from '../components/AuthShell';
 import { Field, GhostButton, MessageBox, PrimaryButton } from '../components/ui';
+import { saveSession } from '../session';
 import { colors } from '../theme';
 import { validateSignUp } from '../validation';
 
@@ -35,6 +36,7 @@ export default function SignUp() {
       setPassword('');
       setConfirmPassword('');
       if (result.ok) {
+        if (result.session) await saveSession(result.session);
         setCompleted(result);
         setMessage({ kind: 'success', title: result.title, errors: [] });
       } else {
@@ -54,7 +56,11 @@ export default function SignUp() {
       >
         <MessageBox {...message} />
         <View style={styles.after}>
-          <GhostButton title="Go to sign in" onPress={() => router.replace('/sign-in')} />
+          {completed.session ? (
+            <PrimaryButton title="Set up your profile" onPress={() => router.replace('/profile/edit')} />
+          ) : (
+            <GhostButton title="Go to sign in" onPress={() => router.replace('/sign-in')} />
+          )}
         </View>
       </AuthShell>
     );

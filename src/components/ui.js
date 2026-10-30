@@ -62,7 +62,7 @@ export function GhostButton({ title, onPress, disabled = false }) {
   );
 }
 
-export const Field = forwardRef(function Field({ label, error, hint, ...inputProps }, ref) {
+export const Field = forwardRef(function Field({ label, error, hint, style, ...inputProps }, ref) {
   const [focused, setFocused] = useState(false);
   return (
     <View style={styles.field}>
@@ -71,7 +71,7 @@ export const Field = forwardRef(function Field({ label, error, hint, ...inputPro
         ref={ref}
         accessibilityLabel={label}
         placeholderTextColor="#A29E98"
-        style={[styles.input, focused && styles.inputFocused, error && styles.inputError]}
+        style={[styles.input, style, focused && styles.inputFocused, error && styles.inputError]}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         {...inputProps}

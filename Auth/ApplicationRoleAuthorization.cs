@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.EntityFrameworkCore;
 using SmartNutrition.Data;
 
 namespace SmartNutrition.Auth;
@@ -30,7 +31,7 @@ public readonly record struct ApplicationRoleRead(ApplicationRoleReadStatus Stat
 // ApplicationDbContext uses the postgres connection. That login bypasses
 // row-level security. is_trusted_backend() is true only when session_user is
 // smartnutrition_trusted and auth.uid() is null. A null auth.uid() alone is
-// not trusted. This lookup must not use ApplicationDbContext.
+// not trusted. This lookup must not use the owner ApplicationDbContext.
 public interface IApplicationRoleReader
 {
     Task<ApplicationRoleRead> ReadAsync(Guid userId, CancellationToken cancellationToken);
@@ -203,12 +204,45 @@ public sealed class UnconfiguredApplicationRoleReader : IApplicationRoleReader
         Task.FromResult(ApplicationRoleRead.Unavailable());
 }
 
+// Reads the caller's own Users row through the restricted, RLS-enforced session.
+public sealed class UserScopedApplicationRoleReader : IApplicationRoleReader
+{
+    private readonly IUserDatabase _database;
+
+    public UserScopedApplicationRoleReader(IUserDatabase database)
+    {
+        _database = database;
+    }
+
+    public async Task<ApplicationRoleRead> ReadAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var scope = await _database.BeginAsync(userId, cancellationToken).ConfigureAwait(false);
+            var role = await scope.Db.Users
+                .Where(user => user.UserID == userId)
+                .Select(user => user.Role)
+                .SingleOrDefaultAsync(cancellationToken)
+                .ConfigureAwait(false);
+            await scope.CommitAsync(cancellationToken).ConfigureAwait(false);
+            return role is null ? ApplicationRoleRead.Missing() : ApplicationRoleRead.Found(role);
+        }
+        catch (UserDatabaseUnavailableException)
+        {
+            return ApplicationRoleRead.Unavailable();
+        }
+    }
+}
+
 public static class ApplicationRoleAuthorizationExtensions
 {
     public static void AddApplicationRoleAuthorization(this IServiceCollection services)
     {
         services.AddHttpContextAccessor();
-        services.AddSingleton<IApplicationRoleReader, UnconfiguredApplicationRoleReader>();
+        services.AddSingleton<IApplicationRoleReader>(provider =>
+            provider.GetService<IUserDatabase>() is { IsConfigured: true } database
+                ? new UserScopedApplicationRoleReader(database)
+                : new UnconfiguredApplicationRoleReader());
         services.AddSingleton<IAuthorizationHandler, KnownApplicationUserHandler>();
         services.AddAuthorization(options =>
         {

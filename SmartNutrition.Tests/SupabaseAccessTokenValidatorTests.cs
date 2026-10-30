@@ -127,6 +127,20 @@ public class SupabaseAccessTokenValidatorTests
     }
 
     [Fact]
+    public void Verified_email_is_kept_for_account_creation()
+    {
+        var token = WriteToken(email: "sarah@example.com");
+
+        var result = SupabaseAccessTokenValidator.Validate(token, Settings("HS256"), Key());
+
+        Assert.True(result.Succeeded);
+        Assert.Equal(
+            "sarah@example.com",
+            result.Principal!.FindFirst(SupabaseAccessTokenValidator.EmailClaimType)!.Value);
+        Assert.Equal(3, result.Principal.Claims.Count());
+    }
+
+    [Fact]
     public void Non_uuid_subject_is_rejected()
     {
         var token = WriteToken(subject: "not-a-uuid");
@@ -157,17 +171,24 @@ public class SupabaseAccessTokenValidatorTests
         string? role = "authenticated",
         string algorithm = SecurityAlgorithms.HmacSha256,
         DateTime? notBefore = null,
-        DateTime? expires = null)
+        DateTime? expires = null,
+        string? email = null)
     {
         var handler = new JwtSecurityTokenHandler();
+        var claims = new List<Claim>
+        {
+            new("sub", subject ?? UserId.ToString("D")),
+            new("role", role!)
+        };
+        if (email is not null)
+        {
+            claims.Add(new Claim("email", email));
+        }
+
         var token = new JwtSecurityToken(
             issuer: issuer ?? Issuer,
             audience: audience ?? Audience,
-            claims:
-            [
-                new Claim("sub", subject ?? UserId.ToString("D")),
-                new Claim("role", role!)
-            ],
+            claims: claims,
             notBefore: notBefore ?? DateTime.UtcNow.AddMinutes(-1),
             expires: expires ?? DateTime.UtcNow.AddMinutes(5),
             signingCredentials: new SigningCredentials(Key(), algorithm));

@@ -1,17 +1,21 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { signIn } from '../api/auth';
 import { AuthShell } from '../components/AuthShell';
 import { Field, MessageBox, PrimaryButton } from '../components/ui';
+import { saveSession } from '../session';
 import { colors } from '../theme';
 import { validateSignIn } from '../validation';
 
 export default function SignIn() {
+  const { expired } = useLocalSearchParams();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
-  const [message, setMessage] = useState(null);
+  const [message, setMessage] = useState(
+    expired ? { kind: 'warning', title: 'Your session has ended. Sign in again.', errors: [] } : null,
+  );
   const [submitting, setSubmitting] = useState(false);
   const passwordRef = useRef(null);
 
@@ -29,7 +33,8 @@ export default function SignIn() {
       const result = await signIn(values);
       setPassword('');
       if (result.ok) {
-        setMessage({ kind: 'success', title: result.title, errors: [] });
+        await saveSession(result.session);
+        router.replace('/profile');
       } else {
         setFieldErrors(result.fieldErrors);
         setMessage({ kind: result.kind, title: result.title, errors: result.errors });

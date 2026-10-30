@@ -70,6 +70,7 @@ internal static class AccountModel
             entity.Property(allergen => allergen.AllergenID).ValueGeneratedNever();
             entity.Property(allergen => allergen.Name).HasMaxLength(100).IsRequired();
             entity.HasIndex(allergen => allergen.Name).IsUnique();
+            entity.HasData(ProfileLookupSeed.Allergens);
         });
 
         modelBuilder.Entity<UserAllergy>(entity =>
@@ -87,6 +88,7 @@ internal static class AccountModel
             entity.Property(preference => preference.DietaryPreferenceID).ValueGeneratedNever();
             entity.Property(preference => preference.Name).HasMaxLength(100).IsRequired();
             entity.HasIndex(preference => preference.Name).IsUnique();
+            entity.HasData(ProfileLookupSeed.DietaryPreferences);
         });
 
         modelBuilder.Entity<UserDietaryPreference>(entity =>
@@ -106,6 +108,7 @@ internal static class AccountModel
             entity.Property(cuisine => cuisine.CuisineID).ValueGeneratedNever();
             entity.Property(cuisine => cuisine.Name).HasMaxLength(100).IsRequired();
             entity.HasIndex(cuisine => cuisine.Name).IsUnique();
+            entity.HasData(ProfileLookupSeed.Cuisines);
         });
 
         modelBuilder.Entity<UserCuisine>(entity =>

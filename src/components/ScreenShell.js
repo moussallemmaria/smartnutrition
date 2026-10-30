@@ -1,0 +1,111 @@
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { colors } from '../theme';
+import { Brand, PastelBackdrop } from './ui';
+
+// Signed-in screens: the same backdrop and brand as AuthShell, with room for several cards.
+export function ScreenShell({ title, subtitle, onBack, right, footer, children }) {
+  return (
+    <View style={styles.root}>
+      <PastelBackdrop />
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+        <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+            <View style={styles.inner}>
+              <View style={styles.top}>
+                {onBack ? (
+                  <Pressable
+                    onPress={onBack}
+                    accessibilityRole="button"
+                    accessibilityLabel="Back"
+                    hitSlop={8}
+                    style={({ pressed }) => [styles.iconButton, pressed && { opacity: 0.7 }]}
+                  >
+                    <Text style={styles.iconButtonText}>←</Text>
+                  </Pressable>
+                ) : (
+                  <View style={styles.iconSpacer} />
+                )}
+                <Brand />
+                {right ?? <View style={styles.iconSpacer} />}
+              </View>
+
+              {title ? (
+                <Text style={styles.title} accessibilityRole="header">
+                  {title}
+                </Text>
+              ) : null}
+              {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+
+              {children}
+            </View>
+          </ScrollView>
+          {footer ? <View style={styles.footer}>{footer}</View> : null}
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: colors.background,
+  },
+  safe: {
+    flex: 1,
+  },
+  content: {
+    flexGrow: 1,
+    padding: 16,
+    paddingBottom: 32,
+  },
+  inner: {
+    width: '100%',
+    maxWidth: 520,
+    alignSelf: 'center',
+    gap: 14,
+  },
+  top: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  iconButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconButtonText: {
+    fontSize: 18,
+    color: colors.text,
+  },
+  iconSpacer: {
+    width: 42,
+  },
+  title: {
+    fontSize: 26,
+    fontWeight: '800',
+    color: colors.text,
+    letterSpacing: -0.5,
+  },
+  subtitle: {
+    fontSize: 14,
+    color: colors.muted,
+    marginTop: -8,
+  },
+  footer: {
+    paddingHorizontal: 16,
+    paddingTop: 10,
+    paddingBottom: 6,
+    backgroundColor: 'rgba(255,254,252,0.96)',
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+});
