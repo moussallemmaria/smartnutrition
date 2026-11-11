@@ -182,8 +182,20 @@ internal static class AccountModel
             entity.HasKey(request => request.DeletionRequestID);
             entity.Property(request => request.DeletionRequestID).ValueGeneratedNever();
             entity.Property(request => request.RequestedAt).IsRequired();
+            entity.Property(request => request.Status).HasMaxLength(20).IsRequired();
+            entity.Property(request => request.FailureCode).HasMaxLength(80);
+            entity.Property(request => request.ProgressCheckpoint).HasMaxLength(40);
+            entity.Property(request => request.SubjectFingerprint).HasMaxLength(64);
+            entity.HasIndex(request => request.SubjectFingerprint);
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_AccountDeletionRequests_Status",
+                CheckSql.In("Status", DeletionRequestStatuses.All)));
             entity.HasIndex(request => new { request.UserID, request.RequestedAt });
-            entity.HasOne<User>().WithMany().HasForeignKey(request => request.UserID);
+            entity.HasIndex(request => request.UserID)
+                .IsUnique()
+                .HasFilter("\"Status\" IN ('Pending', 'Processing', 'Failed')");
+            entity.HasOne<User>().WithMany().HasForeignKey(request => request.UserID)
+                .OnDelete(DeleteBehavior.SetNull);
         });
     }
 }

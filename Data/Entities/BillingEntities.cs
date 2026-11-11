@@ -25,7 +25,7 @@ public class PlanEntitlement
 public class FeatureUsageEvent
 {
     public Guid UsageEventID { get; set; }
-    public Guid UserID { get; set; }
+    public Guid? UserID { get; set; }
     public string FeatureCode { get; set; } = string.Empty;
     public DateTime UsedAt { get; set; }
 }
@@ -33,7 +33,7 @@ public class FeatureUsageEvent
 public class Subscription
 {
     public Guid SubscriptionID { get; set; }
-    public Guid UserID { get; set; }
+    public Guid? UserID { get; set; }
     public Guid SubscriptionPlanID { get; set; }
     public DateOnly StartDate { get; set; }
     public DateOnly EndDate { get; set; }
@@ -44,7 +44,7 @@ public class Subscription
 public class Payment
 {
     public Guid PaymentID { get; set; }
-    public Guid UserID { get; set; }
+    public Guid? UserID { get; set; }
     public Guid? AppointmentID { get; set; }
     public Guid? SubscriptionID { get; set; }
     public Guid? ClinicID { get; set; }

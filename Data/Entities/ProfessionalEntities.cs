@@ -51,7 +51,7 @@ public class ClientAssignment
 public class Appointment
 {
     public Guid AppointmentID { get; set; }
-    public Guid UserID { get; set; }
+    public Guid? UserID { get; set; }
     public Guid DietitianID { get; set; }
     public DateTime StartsAt { get; set; }
     public DateTime EndsAt { get; set; }

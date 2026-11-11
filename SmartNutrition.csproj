@@ -12,6 +12,10 @@
     <Content Remove="SmartNutrition.Tests/**" />
     <EmbeddedResource Remove="SmartNutrition.Tests/**" />
     <None Remove="SmartNutrition.Tests/**" />
+    <Compile Remove="artifacts/**" />
+    <Content Remove="artifacts/**" />
+    <EmbeddedResource Remove="artifacts/**" />
+    <None Remove="artifacts/**" />
   </ItemGroup>
 
   <ItemGroup>

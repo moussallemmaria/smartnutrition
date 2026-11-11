@@ -1,0 +1,149 @@
+namespace SmartNutrition.Deletion;
+
+// Parameter name is @userId or @now. Statements run in array order.
+public static class DeletionSql
+{
+    public const string Claim = """
+        UPDATE public."AccountDeletionRequests" AS target
+        SET "Status" = 'Processing',
+            "ProcessingStartedAt" = @now
+        WHERE target."DeletionRequestID" = (
+            SELECT candidate."DeletionRequestID"
+            FROM public."AccountDeletionRequests" AS candidate
+            WHERE candidate."ReviewedForProcessing" = TRUE
+              AND candidate."UserID" IS NOT NULL
+              AND candidate."ScheduledDeletionAt" IS NOT NULL
+              AND candidate."ScheduledDeletionAt" <= @now
+              AND candidate."Status" IN ('Pending', 'Failed')
+            ORDER BY candidate."ScheduledDeletionAt"
+            FOR UPDATE SKIP LOCKED
+            LIMIT 1
+        )
+        RETURNING
+            target."DeletionRequestID",
+            target."UserID",
+            target."Status",
+            target."ReviewedForProcessing",
+            target."ScheduledDeletionAt",
+            target."ReminderSentAt",
+            target."ProgressCheckpoint"
+        """;
+
+    public static readonly string[] DeferredUntilStorage =
+    [
+        "MediaFiles",
+        "BodyPhotoStorageCleanups",
+        "BodyAssessments",
+        "ProgressRecords"
+    ];
+
+    public static IReadOnlyList<string> PersonalStatements { get; } =
+        DeletionOrder.PersonalTables
+            .Where(table => !DeferredUntilStorage.Contains(table, StringComparer.Ordinal))
+            .Select(DeleteStatement)
+            .ToArray();
+
+    public static IReadOnlyList<string> StorageRowStatements { get; } =
+        DeferredUntilStorage.Select(DeleteStatement).ToArray();
+
+    public static IReadOnlyList<string> AnonymizeStatements { get; } =
+    [
+        """UPDATE public."MedicalConditions" SET "UserID" = NULL WHERE "UserID" = @userId""",
+        """UPDATE public."Payments" SET "UserID" = NULL, "ProviderReference" = NULL WHERE "UserID" = @userId""",
+        """UPDATE public."Subscriptions" SET "UserID" = NULL WHERE "UserID" = @userId""",
+        """UPDATE public."FeatureUsageEvents" SET "UserID" = NULL WHERE "UserID" = @userId""",
+        """UPDATE public."Appointments" SET "UserID" = NULL WHERE "UserID" = @userId""",
+        """DELETE FROM public."ClientAssignments" WHERE "UserID" = @userId"""
+    ];
+
+    public static IReadOnlyList<string> DeleteHeldStatements { get; } =
+    [
+        """DELETE FROM public."MedicalConditions" WHERE "UserID" = @userId""",
+        """DELETE FROM public."Payments" WHERE "UserID" = @userId""",
+        """DELETE FROM public."Subscriptions" WHERE "UserID" = @userId""",
+        """DELETE FROM public."FeatureUsageEvents" WHERE "UserID" = @userId""",
+        """DELETE FROM public."Appointments" WHERE "UserID" = @userId""",
+        """DELETE FROM public."ClientAssignments" WHERE "UserID" = @userId"""
+    ];
+
+    public static IReadOnlyList<string> BlockingReferenceCounts { get; } =
+    [
+        """SELECT COUNT(*) FROM public."MedicalConditions" WHERE "UserID" = @userId""",
+        """SELECT COUNT(*) FROM public."Payments" WHERE "UserID" = @userId""",
+        """SELECT COUNT(*) FROM public."Subscriptions" WHERE "UserID" = @userId""",
+        """SELECT COUNT(*) FROM public."FeatureUsageEvents" WHERE "UserID" = @userId""",
+        """SELECT COUNT(*) FROM public."Appointments" WHERE "UserID" = @userId""",
+        """SELECT COUNT(*) FROM public."ClientAssignments" WHERE "UserID" = @userId""",
+        """SELECT COUNT(*) FROM public."Clinics" WHERE "ManagerUserID" = @userId""",
+        """SELECT COUNT(*) FROM public."Dietitians" WHERE "DietitianID" = @userId"""
+    ];
+
+    public const string DeleteUser = """DELETE FROM public."Users" WHERE "UserID" = @userId""";
+
+    private static string DeleteStatement(string table) => table switch
+    {
+        "FoodLogItems" => """
+            DELETE FROM public."FoodLogItems"
+            WHERE "FoodLogID" IN (SELECT "FoodLogID" FROM public."FoodLogs" WHERE "UserID" = @userId)
+            """,
+        "FoodPhotoAnalysisItems" => """
+            DELETE FROM public."FoodPhotoAnalysisItems"
+            WHERE "AnalysisID" IN (SELECT "AnalysisID" FROM public."FoodPhotoAnalyses" WHERE "UserID" = @userId)
+            """,
+        "GroceryListItems" => """
+            DELETE FROM public."GroceryListItems"
+            WHERE "GroceryListID" IN (SELECT "GroceryListID" FROM public."GroceryLists" WHERE "UserID" = @userId)
+            """,
+        "AiMessages" => """
+            DELETE FROM public."AiMessages"
+            WHERE "ConversationID" IN (SELECT "ConversationID" FROM public."AiConversations" WHERE "UserID" = @userId)
+            """,
+        "MealOptions" => """
+            DELETE FROM public."MealOptions"
+            WHERE "SlotID" IN (
+                SELECT slot."SlotID"
+                FROM public."MealSlots" AS slot
+                JOIN public."PlanDays" AS day ON day."PlanDayID" = slot."PlanDayID"
+                JOIN public."MealPlans" AS plan ON plan."PlanID" = day."PlanID"
+                WHERE plan."UserID" = @userId)
+            """,
+        "RestaurantSlotOptions" => """
+            DELETE FROM public."RestaurantSlotOptions"
+            WHERE "SlotID" IN (
+                SELECT slot."SlotID"
+                FROM public."MealSlots" AS slot
+                JOIN public."PlanDays" AS day ON day."PlanDayID" = slot."PlanDayID"
+                JOIN public."MealPlans" AS plan ON plan."PlanID" = day."PlanID"
+                WHERE plan."UserID" = @userId)
+            """,
+        "ScheduledWaterIntakes" => """
+            DELETE FROM public."ScheduledWaterIntakes"
+            WHERE "PlanDayID" IN (
+                SELECT day."PlanDayID"
+                FROM public."PlanDays" AS day
+                JOIN public."MealPlans" AS plan ON plan."PlanID" = day."PlanID"
+                WHERE plan."UserID" = @userId)
+            """,
+        "MealSlots" => """
+            DELETE FROM public."MealSlots"
+            WHERE "PlanDayID" IN (
+                SELECT day."PlanDayID"
+                FROM public."PlanDays" AS day
+                JOIN public."MealPlans" AS plan ON plan."PlanID" = day."PlanID"
+                WHERE plan."UserID" = @userId)
+            """,
+        "PlanDays" => """
+            DELETE FROM public."PlanDays"
+            WHERE "PlanID" IN (SELECT "PlanID" FROM public."MealPlans" WHERE "UserID" = @userId)
+            """,
+        "PlanQuestionnaireAnswers" => """
+            DELETE FROM public."PlanQuestionnaireAnswers"
+            WHERE "QuestionnaireID" IN (SELECT "QuestionnaireID" FROM public."PlanQuestionnaires" WHERE "UserID" = @userId)
+            """,
+        "ProgressMeasurements" => """
+            DELETE FROM public."ProgressMeasurements"
+            WHERE "ProgressID" IN (SELECT "ProgressID" FROM public."ProgressRecords" WHERE "UserID" = @userId)
+            """,
+        _ => $"""DELETE FROM public."{table}" WHERE "UserID" = @userId"""
+    };
+}

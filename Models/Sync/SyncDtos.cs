@@ -13,6 +13,7 @@ public sealed class SyncResponse
     public MealPlanSync? CurrentMealPlan { get; init; }
     public ProgressSync? LatestProgress { get; init; }
     public required TrackingSync Tracking { get; init; }
+    public DeletionRequestSync? DeletionRequest { get; init; }
 }
 
 public sealed class AccountSync
@@ -38,6 +39,14 @@ public sealed class ProgressSync
     public required Guid ProgressId { get; init; }
     public required DateOnly RecordedOn { get; init; }
     public decimal? WeightKg { get; init; }
+}
+
+public sealed class DeletionRequestSync
+{
+    public required Guid DeletionRequestId { get; init; }
+    public required DateTime RequestedAt { get; init; }
+    public required string Status { get; init; }
+    public DateTime? ScheduledDeletionAt { get; init; }
 }
 
 public sealed class TrackingSync

@@ -7,6 +7,12 @@ namespace SmartNutrition.Tests;
 public class DatabaseMigrationRunnerTests
 {
     [Fact]
+    public void Current_model_matches_the_migration_snapshot()
+    {
+        Assert.Empty(ModelDifference.Describe());
+    }
+
+    [Fact]
     public void Migrate_command_is_explicit()
     {
         Assert.True(DatabaseMigrationRunner.IsRequested(["migrate-database"]));

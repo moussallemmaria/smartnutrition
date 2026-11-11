@@ -11,11 +11,23 @@
     "ios": {
       "supportsTablet": false
     },
+    "android": {
+      "permissions": [
+        "READ_MEDIA_IMAGES",
+        "READ_EXTERNAL_STORAGE"
+      ]
+    },
     "plugins": [
       "expo-router",
       "expo-status-bar",
       "expo-font",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow SmartNutrition to select sample body-assessment photos for the simulated demonstration."
+        }
+      ]
     ]
   }
 }

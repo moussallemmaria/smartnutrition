@@ -1,0 +1,719 @@
+import * as ImagePicker from 'expo-image-picker';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
+import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  analyzeBodyAssessment,
+  createBodyAssessment,
+  getLatestBodyAssessment,
+  removeBodyPhoto,
+  retryBodyPhotoCleanup,
+  uploadBodyPhoto,
+} from '../../api/bodyAssessment';
+import { ScreenShell } from '../../components/ScreenShell';
+import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
+import {
+  bumpAssessmentEpoch,
+  shouldAcceptAssessmentRefresh,
+} from '../../lib/assessmentStateGate';
+import {
+  mimeFromName,
+  normalizeNativePickMime,
+} from '../../lib/nativePickMime';
+import { clearSession, loadSession } from '../../session';
+import { colors, radius } from '../../theme';
+
+const VIEWS = ['Front', 'Side', 'Back'];
+const MAX_BYTES = 5 * 1024 * 1024;
+const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+
+function uploadDiag(message, detail) {
+  // Temporary FR-006 diagnostics. Never log tokens or image bytes.
+  if (detail === undefined) {
+    console.log(`[fr006-upload] ${message}`);
+    return;
+  }
+  console.log(`[fr006-upload] ${message}`, detail);
+}
+
+function extensionForMime(mime) {
+  if (mime === 'image/png') return 'png';
+  if (mime === 'image/webp') return 'webp';
+  return 'jpg';
+}
+
+function assessmentIdOf(value) {
+  return value?.bodyAssessmentId ?? value?.BodyAssessmentId ?? null;
+}
+
+function previewUrlFor(assessment, view) {
+  const photos = assessment?.photos ?? assessment?.Photos ?? [];
+  const match = photos.find((photo) => (photo.view ?? photo.View) === view);
+  return match?.previewUrl ?? match?.PreviewUrl ?? null;
+}
+
+async function pickWebImage() {
+  if (typeof document === 'undefined') return { ok: false, cancelled: true };
+  return new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/jpeg,image/png,image/webp';
+    input.onchange = () => {
+      const file = input.files?.[0] ?? null;
+      if (!file) {
+        resolve({ ok: false, cancelled: true });
+        return;
+      }
+      if (!ALLOWED_TYPES.has(file.type) || file.size > MAX_BYTES) {
+        resolve({
+          ok: false,
+          cancelled: false,
+          title: 'Use a JPEG, PNG, or WebP image that is 5 MB or smaller.',
+        });
+        return;
+      }
+      resolve({ ok: true, file });
+    };
+    input.click();
+  });
+}
+
+async function pickNativeImage() {
+  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+  if (!permission.granted) {
+    uploadDiag('picker permission denied');
+    return {
+      ok: false,
+      cancelled: false,
+      title: 'Photo library permission is required to choose a sample body-assessment image.',
+    };
+  }
+
+  uploadDiag('picker opened');
+  let result;
+  try {
+    result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: false,
+      // Slightly compress on device so LAN uploads via the 5228 proxy finish
+      // before the client timeout (full-resolution iPhone photos are often huge).
+      quality: 0.8,
+      // iOS 14+: prefer a compatible representation so HEIC library photos become
+      // JPEG and pass server magic-byte checks instead of dying in client validation.
+      preferredAssetRepresentationMode:
+        ImagePicker.UIImagePickerPreferredAssetRepresentationMode?.Compatible ??
+        'compatible',
+    });
+  } catch (error) {
+    uploadDiag('picker open failed', { name: error?.name ?? 'Error' });
+    return {
+      ok: false,
+      cancelled: false,
+      title: 'The image picker could not be opened. Try again or use the web app.',
+    };
+  }
+
+  if (result.canceled || !result.assets?.length) {
+    uploadDiag('picker cancelled or empty');
+    return { ok: false, cancelled: true };
+  }
+
+  const asset = result.assets[0];
+  uploadDiag('image selected', {
+    platform: Platform.OS,
+    hasUri: Boolean(asset.uri),
+    uriScheme: typeof asset.uri === 'string' ? asset.uri.split(':')[0] : null,
+    mimeType: asset.mimeType ?? null,
+    hasFileName: Boolean(asset.fileName),
+    fileSize: typeof asset.fileSize === 'number' ? asset.fileSize : null,
+  });
+
+  const normalized = normalizeNativePickMime(asset.mimeType, asset.fileName, asset.uri);
+  if (!normalized.ok || !ALLOWED_TYPES.has(normalized.mime)) {
+    uploadDiag('asset validation failed', {
+      reason: normalized.reason,
+      mime: normalized.mime,
+    });
+    return {
+      ok: false,
+      cancelled: false,
+      title: 'Use a JPEG, PNG, or WebP image.',
+    };
+  }
+
+  if (typeof asset.fileSize === 'number' && asset.fileSize > MAX_BYTES) {
+    uploadDiag('asset validation failed', { reason: 'too-large', fileSize: asset.fileSize });
+    return {
+      ok: false,
+      cancelled: false,
+      title: 'The image must be 5 MB or smaller.',
+    };
+  }
+
+  if (!asset.uri) {
+    uploadDiag('asset validation failed', { reason: 'missing-uri' });
+    return {
+      ok: false,
+      cancelled: false,
+      title: 'The selected image could not be read. Try another photo.',
+    };
+  }
+
+  uploadDiag('asset validation passed', {
+    mime: normalized.mime,
+    reason: normalized.reason,
+  });
+
+  const name =
+    asset.fileName && !/\.heic$/i.test(asset.fileName) && !/\.heif$/i.test(asset.fileName)
+      ? asset.fileName
+      : `sample-${Date.now()}.${extensionForMime(normalized.mime)}`;
+
+  return {
+    ok: true,
+    file: {
+      uri: asset.uri,
+      name,
+      type: normalized.mime,
+    },
+  };
+}
+
+async function pickSampleImage() {
+  if (Platform.OS === 'web') return pickWebImage();
+  return pickNativeImage();
+}
+
+export default function AssessmentScreen() {
+  const [assessment, setAssessment] = useState(null);
+  const [notice, setNotice] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [busyView, setBusyView] = useState(null);
+  const [analysis, setAnalysis] = useState(null);
+  // Bumped around photo mutations so a focus refresh started while the iOS
+  // image picker was open cannot overwrite the post-upload preview state.
+  const assessmentEpochRef = useRef(0);
+
+  const signOut = useCallback(async () => {
+    await clearSession();
+    router.replace('/sign-in?expired=1');
+  }, []);
+
+  const applyPhotoState = useCallback((base, photoPayload) => {
+    assessmentEpochRef.current = bumpAssessmentEpoch(assessmentEpochRef.current);
+    const next = {
+      ...(base ?? {}),
+      bodyAssessmentId: assessmentIdOf(photoPayload) ?? assessmentIdOf(base),
+      uploadedViews: photoPayload.uploadedViews ?? photoPayload.UploadedViews ?? [],
+      photos: photoPayload.photos ?? photoPayload.Photos ?? [],
+      pendingCleanups: photoPayload.pendingCleanups ?? photoPayload.PendingCleanups ?? [],
+    };
+    setAssessment(next);
+    return next;
+  }, []);
+
+  const refresh = useCallback(async () => {
+    const startedAtEpoch = assessmentEpochRef.current;
+    const session = await loadSession();
+    if (!session) {
+      await signOut();
+      return null;
+    }
+    const latest = await getLatestBodyAssessment(session.accessToken);
+    if (latest.unauthorized) {
+      await signOut();
+      return null;
+    }
+    if (!latest.ok) {
+      setNotice(latest);
+      return session;
+    }
+    if (!shouldAcceptAssessmentRefresh(startedAtEpoch, assessmentEpochRef.current)) {
+      return session;
+    }
+    setAssessment(latest.assessment);
+    if (latest.assessment?.estimateSummary) {
+      setAnalysis({
+        estimateSummary: latest.assessment.estimateSummary,
+        isSimulated: latest.assessment.isSimulated,
+        uploadedViews: latest.assessment.uploadedViews,
+      });
+    }
+    return session;
+  }, [signOut]);
+
+  useFocusEffect(
+    useCallback(() => {
+      refresh();
+    }, [refresh]),
+  );
+
+  const ensureAssessment = useCallback(async (session) => {
+    if (assessmentIdOf(assessment)) return assessment;
+    const created = await createBodyAssessment(session.accessToken);
+    if (created.unauthorized) {
+      await signOut();
+      return null;
+    }
+    if (!created.ok) {
+      setNotice(created);
+      return null;
+    }
+    setAssessment(created.assessment);
+    return created.assessment;
+  }, [assessment, signOut]);
+
+  const onUpload = useCallback(
+    async (view) => {
+      setNotice(null);
+      setBusy(true);
+      setBusyView(view);
+      const session = await loadSession();
+      if (!session) {
+        setBusy(false);
+        setBusyView(null);
+        await signOut();
+        return;
+      }
+
+      const previous = assessment;
+      uploadDiag('upload handler started', { view, platform: Platform.OS });
+      const picked = await pickSampleImage();
+      if (!picked.ok) {
+        setBusy(false);
+        setBusyView(null);
+        if (!picked.cancelled) {
+          setNotice({ kind: 'warning', title: picked.title });
+        }
+        uploadDiag('upload aborted before fetch', {
+          cancelled: Boolean(picked.cancelled),
+          title: picked.title ?? null,
+        });
+        return;
+      }
+
+      const current = await ensureAssessment(session);
+      if (!current) {
+        setBusy(false);
+        setBusyView(null);
+        uploadDiag('upload aborted before fetch', { reason: 'no-assessment' });
+        return;
+      }
+
+      const id = assessmentIdOf(current);
+      if (!id) {
+        setBusy(false);
+        setBusyView(null);
+        setNotice({
+          kind: 'warning',
+          title: 'The body assessment could not be identified. Try again.',
+          fieldErrors: {},
+          errors: [],
+        });
+        uploadDiag('upload aborted before fetch', { reason: 'missing-assessment-id' });
+        return;
+      }
+
+      uploadDiag('calling uploadBodyPhoto', {
+        view,
+        assessmentIdPresent: true,
+        fileName: picked.file?.name ?? null,
+        fileType: picked.file?.type ?? null,
+        hasUri: Boolean(picked.file?.uri),
+      });
+
+      // Invalidate any focus refresh started when the picker closed.
+      assessmentEpochRef.current = bumpAssessmentEpoch(assessmentEpochRef.current);
+      const uploaded = await uploadBodyPhoto(session.accessToken, id, view, picked.file);
+      setBusy(false);
+      setBusyView(null);
+      if (uploaded.unauthorized) {
+        await signOut();
+        return;
+      }
+      if (!uploaded.ok) {
+        setAssessment(previous ?? current);
+        setNotice(uploaded);
+        return;
+      }
+
+      applyPhotoState(current, uploaded.photo);
+      if (uploaded.pendingCleanup || uploaded.complete === false) {
+        setNotice({
+          kind: 'warning',
+          title: `${view} photo uploaded, but cleanup of the previous private Storage object is still pending. Tap Retry cleanup to finish without changing your other views.`,
+        });
+        return;
+      }
+      setNotice({
+        kind: 'success',
+        title: `${view} photo uploaded. Preview uses a short-lived private Storage URL.`,
+      });
+    },
+    [applyPhotoState, assessment, ensureAssessment, signOut],
+  );
+
+  const onRemove = useCallback(
+    async (view) => {
+      setNotice(null);
+      setBusy(true);
+      setBusyView(view);
+      const session = await loadSession();
+      if (!session) {
+        setBusy(false);
+        setBusyView(null);
+        await signOut();
+        return;
+      }
+
+      const previous = assessment;
+      const current = await ensureAssessment(session);
+      const id = assessmentIdOf(current);
+      if (!id) {
+        setBusy(false);
+        setBusyView(null);
+        return;
+      }
+
+      assessmentEpochRef.current = bumpAssessmentEpoch(assessmentEpochRef.current);
+      const removed = await removeBodyPhoto(session.accessToken, id, view);
+      setBusy(false);
+      setBusyView(null);
+      if (removed.unauthorized) {
+        await signOut();
+        return;
+      }
+      if (!removed.ok) {
+        setAssessment(previous);
+        setNotice(removed);
+        return;
+      }
+
+      applyPhotoState(current, removed.photo);
+      if (removed.pendingCleanup || removed.complete === false) {
+        setNotice({
+          kind: 'warning',
+          title: `${view} was removed from your assessment, but Storage cleanup is still pending. Tap Retry cleanup to finish without changing your other views.`,
+        });
+        return;
+      }
+      setNotice({
+        kind: 'success',
+        title: `${view} photo removed completely from your assessment and private Storage.`,
+      });
+    },
+    [applyPhotoState, assessment, ensureAssessment, signOut],
+  );
+
+  const onRetryCleanup = useCallback(
+    async (cleanupId, view) => {
+      setNotice(null);
+      setBusy(true);
+      setBusyView(view || 'cleanup');
+      const session = await loadSession();
+      if (!session) {
+        setBusy(false);
+        setBusyView(null);
+        await signOut();
+        return;
+      }
+      const previous = assessment;
+      const current = await ensureAssessment(session);
+      const id = assessmentIdOf(current);
+      if (!id) {
+        setBusy(false);
+        setBusyView(null);
+        return;
+      }
+
+      assessmentEpochRef.current = bumpAssessmentEpoch(assessmentEpochRef.current);
+      const retried = await retryBodyPhotoCleanup(session.accessToken, id, cleanupId);
+      setBusy(false);
+      setBusyView(null);
+      if (retried.unauthorized) {
+        await signOut();
+        return;
+      }
+      if (!retried.ok) {
+        setAssessment(previous);
+        setNotice(retried);
+        return;
+      }
+
+      applyPhotoState(current, retried.photo);
+      if (retried.pendingCleanup || retried.complete === false) {
+        setNotice({
+          kind: 'warning',
+          title: 'Storage cleanup is still pending. You can retry again later.',
+        });
+        return;
+      }
+      setNotice({
+        kind: 'success',
+        title: 'Pending Storage cleanup finished.',
+      });
+    },
+    [applyPhotoState, assessment, ensureAssessment, signOut],
+  );
+
+  const onAnalyze = useCallback(async () => {
+    setNotice(null);
+    setBusy(true);
+    setBusyView(null);
+    const session = await loadSession();
+    if (!session) {
+      setBusy(false);
+      await signOut();
+      return;
+    }
+    const current = await ensureAssessment(session);
+    if (!current) {
+      setBusy(false);
+      return;
+    }
+    const result = await analyzeBodyAssessment(session.accessToken, current.bodyAssessmentId);
+    setBusy(false);
+    if (result.unauthorized) {
+      await signOut();
+      return;
+    }
+    if (!result.ok) {
+      setNotice(result);
+      return;
+    }
+    setAnalysis(result.analysis);
+    setAssessment((prev) => ({
+      ...(prev ?? current),
+      estimateSummary: result.analysis.estimateSummary,
+      isSimulated: result.analysis.isSimulated,
+      uploadedViews: result.analysis.uploadedViews,
+    }));
+  }, [ensureAssessment, signOut]);
+
+  const uploaded = new Set(assessment?.uploadedViews ?? []);
+  const pendingCleanups = assessment?.pendingCleanups ?? assessment?.PendingCleanups ?? [];
+
+  return (
+    <ScreenShell
+      title="AI Assessment"
+      subtitle="Upload Front, Side, and Back photos for a simulated demonstration. This is not a real body analysis."
+      onBack={() => router.back()}
+    >
+      <MessageBox
+        kind="warning"
+        title="Results are simulated demonstrations only. Photos are not medically or nutritionally analyzed. Personalized nutrition guidance should come from your profile and questionnaires."
+      />
+
+      <Text style={styles.hint}>
+        Use non-personal sample images for development. Maximum 5 MB. JPEG, PNG, or WebP. Previews load from private Storage with short-lived signed URLs.
+        {Platform.OS !== 'web'
+          ? ' On Android, choose an image from your library. The phone talks to the API through the Metro host on port 5228 unless EXPO_PUBLIC_API_URL is set.'
+          : ''}
+      </Text>
+
+      {pendingCleanups.length > 0 ? (
+        <MessageBox
+          kind="warning"
+          title="One or more private Storage objects still need cleanup after a photo remove. Use Retry cleanup on the affected view. Other views are unchanged."
+        />
+      ) : null}
+
+      <View style={styles.views}>
+        {VIEWS.map((view) => {
+          const previewUrl = previewUrlFor(assessment, view);
+          const hasUpload = uploaded.has(view);
+          const pendingForView = pendingCleanups.find(
+            (item) => (item.view ?? item.View) === view,
+          );
+          return (
+            <View
+              key={view}
+              style={[styles.viewCard, hasUpload && styles.viewCardDone]}
+            >
+              <View style={styles.viewHeader}>
+                <View style={styles.viewCopy}>
+                  <Text style={styles.viewTitle}>{view}</Text>
+                  <Text style={styles.viewStatus}>
+                    {hasUpload
+                      ? previewUrl
+                        ? 'Uploaded'
+                        : 'Uploaded (preview unavailable)'
+                      : Platform.OS === 'web'
+                        ? 'Choose sample image'
+                        : 'Choose from library'}
+                  </Text>
+                </View>
+                {previewUrl ? (
+                  <Image
+                    key={previewUrl}
+                    source={{ uri: previewUrl }}
+                    style={styles.preview}
+                    accessibilityLabel={`${view} photo preview`}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <View style={styles.previewPlaceholder} />
+                )}
+              </View>
+
+              <View style={styles.viewActions}>
+                <Pressable
+                  disabled={busy}
+                  onPress={() => onUpload(view)}
+                  style={({ pressed }) => [styles.actionButton, pressed && { opacity: 0.85 }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={hasUpload ? `Replace ${view} photo` : `Upload ${view} photo`}
+                >
+                  <Text style={styles.actionText}>
+                    {busy && busyView === view ? 'Working…' : hasUpload ? 'Replace' : 'Upload'}
+                  </Text>
+                </Pressable>
+                {hasUpload ? (
+                  <Pressable
+                    disabled={busy}
+                    onPress={() => onRemove(view)}
+                    style={({ pressed }) => [styles.actionButton, styles.removeButton, pressed && { opacity: 0.85 }]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Remove ${view} photo`}
+                  >
+                    <Text style={styles.actionText}>
+                      {busy && busyView === view ? 'Working…' : 'Remove'}
+                    </Text>
+                  </Pressable>
+                ) : null}
+                {pendingForView ? (
+                  <Pressable
+                    disabled={busy}
+                    onPress={() =>
+                      onRetryCleanup(
+                        pendingForView.cleanupId ?? pendingForView.CleanupId,
+                        view,
+                      )
+                    }
+                    style={({ pressed }) => [styles.actionButton, pressed && { opacity: 0.85 }]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Retry ${view} storage cleanup`}
+                  >
+                    <Text style={styles.actionText}>
+                      {busy && busyView === view ? 'Working…' : 'Retry cleanup'}
+                    </Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            </View>
+          );
+        })}
+      </View>
+
+      <PrimaryButton
+        title={busy ? 'Working…' : 'Run simulated demonstration'}
+        onPress={onAnalyze}
+        loading={busy}
+        disabled={busy || uploaded.size === 0}
+        showArrow={false}
+      />
+
+      {analysis ? (
+        <View style={styles.result}>
+          <Text style={styles.resultLabel}>
+            {analysis.isSimulated ? 'Simulated demonstration result' : 'Assessment result'}
+          </Text>
+          <Text style={styles.resultBody}>{analysis.estimateSummary}</Text>
+        </View>
+      ) : null}
+
+      {notice ? <MessageBox {...notice} /> : null}
+
+      <GhostButton title="Back to profile" onPress={() => router.replace('/profile')} />
+    </ScreenShell>
+  );
+}
+
+const styles = StyleSheet.create({
+  hint: {
+    marginTop: 12,
+    color: colors.muted,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  views: {
+    marginTop: 16,
+    gap: 10,
+  },
+  viewCard: {
+    backgroundColor: colors.lavender,
+    borderRadius: radius.tile,
+    padding: 16,
+  },
+  viewCardDone: {
+    backgroundColor: colors.green,
+  },
+  viewHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  viewCopy: {
+    flex: 1,
+    minWidth: 0,
+  },
+  viewTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: colors.buttonText,
+  },
+  viewStatus: {
+    marginTop: 4,
+    fontSize: 13,
+    color: colors.muted,
+  },
+  preview: {
+    width: 72,
+    height: 72,
+    borderRadius: radius.tile,
+    backgroundColor: colors.white,
+  },
+  previewPlaceholder: {
+    width: 72,
+    height: 72,
+    borderRadius: radius.tile,
+    backgroundColor: 'rgba(255,255,255,0.35)',
+  },
+  viewActions: {
+    marginTop: 12,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  actionButton: {
+    paddingVertical: 8,
+    paddingHorizontal: 12,
+    borderRadius: radius.tile,
+    backgroundColor: 'rgba(255,255,255,0.55)',
+  },
+  removeButton: {
+    backgroundColor: 'rgba(255,255,255,0.35)',
+  },
+  actionText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.buttonText,
+  },
+  result: {
+    marginTop: 16,
+    backgroundColor: colors.yellow,
+    borderRadius: radius.tile,
+    padding: 16,
+  },
+  resultLabel: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.warning,
+    marginBottom: 8,
+  },
+  resultBody: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.text,
+  },
+});

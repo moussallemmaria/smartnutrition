@@ -24,26 +24,47 @@ public interface IUserDatabase
 // end with the transaction, so nothing leaks to the next pooled request.
 public sealed class UserDatabaseScope : IAsyncDisposable
 {
-    private readonly NpgsqlConnection _connection;
-    private readonly NpgsqlTransaction _transaction;
+    private readonly NpgsqlConnection? _connection;
+    private readonly NpgsqlTransaction? _transaction;
+    private readonly Func<CancellationToken, Task> _commit;
 
     internal UserDatabaseScope(NpgsqlConnection connection, NpgsqlTransaction transaction, ApplicationDbContext db)
     {
         _connection = connection;
         _transaction = transaction;
         Db = db;
+        _commit = cancellationToken => _transaction.CommitAsync(cancellationToken);
+    }
+
+    // In-memory service tests only. Production scopes always use the Npgsql constructor.
+    public static UserDatabaseScope ForTests(
+        ApplicationDbContext db,
+        Func<CancellationToken, Task>? commit = null) =>
+        new(db, commit);
+
+    private UserDatabaseScope(ApplicationDbContext db, Func<CancellationToken, Task>? commit)
+    {
+        Db = db;
+        _commit = commit ?? (_ => Task.CompletedTask);
     }
 
     public ApplicationDbContext Db { get; }
 
-    public Task CommitAsync(CancellationToken cancellationToken) => _transaction.CommitAsync(cancellationToken);
+    public Task CommitAsync(CancellationToken cancellationToken) => _commit(cancellationToken);
 
     // An uncommitted transaction is rolled back here.
     public async ValueTask DisposeAsync()
     {
         await Db.DisposeAsync().ConfigureAwait(false);
-        await _transaction.DisposeAsync().ConfigureAwait(false);
-        await _connection.DisposeAsync().ConfigureAwait(false);
+        if (_transaction is not null)
+        {
+            await _transaction.DisposeAsync().ConfigureAwait(false);
+        }
+
+        if (_connection is not null)
+        {
+            await _connection.DisposeAsync().ConfigureAwait(false);
+        }
     }
 }
 

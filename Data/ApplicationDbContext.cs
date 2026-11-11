@@ -37,6 +37,7 @@ namespace SmartNutrition.Data
         public DbSet<NutritionAssessment> NutritionAssessments => Set<NutritionAssessment>();
         public DbSet<BodyAssessment> BodyAssessments => Set<BodyAssessment>();
         public DbSet<MediaFile> MediaFiles => Set<MediaFile>();
+        public DbSet<BodyPhotoStorageCleanup> BodyPhotoStorageCleanups => Set<BodyPhotoStorageCleanup>();
         public DbSet<MealPlan> MealPlans => Set<MealPlan>();
         public DbSet<PlanDay> PlanDays => Set<PlanDay>();
         public DbSet<ScheduledWaterIntake> ScheduledWaterIntakes => Set<ScheduledWaterIntake>();
@@ -99,9 +100,15 @@ namespace SmartNutrition.Data
             }
 
             // Keep historical and health records from being removed through a parent delete.
+            // A deletion request is the exception: removing the user row clears that link.
             foreach (var foreignKey in modelBuilder.Model.GetEntityTypes()
                 .SelectMany(entity => entity.GetForeignKeys()))
             {
+                if (foreignKey.DeclaringEntityType.ClrType == typeof(AccountDeletionRequest))
+                {
+                    continue;
+                }
+
                 foreignKey.DeleteBehavior = DeleteBehavior.Restrict;
             }
         }

@@ -75,7 +75,7 @@ public class UserFoodDislike
 public class MedicalCondition
 {
     public Guid ConditionID { get; set; }
-    public Guid UserID { get; set; }
+    public Guid? UserID { get; set; }
     public string ConditionName { get; set; } = string.Empty;
     public string ReviewStatus { get; set; } = "Pending";
 
@@ -103,11 +103,26 @@ public class PlatformSetting
     public DateTime UpdatedAt { get; set; }
 }
 
-// FR-004. The request is stored. What is deleted or anonymized waits on the
-// retention policy, which the SRS does not define.
+// FR-004. A request waits 30 days while the account stays usable. Permanent
+// deletion runs only when Deletion:PermanentProcessingEnabled is true.
+// UserID becomes null when the user row is removed, so the audit row can remain.
 public class AccountDeletionRequest
 {
     public Guid DeletionRequestID { get; set; }
-    public Guid UserID { get; set; }
+    public Guid? UserID { get; set; }
     public DateTime RequestedAt { get; set; }
+    public string Status { get; set; } = DeletionRequestStatuses.Unreviewed;
+    public DateTime? ScheduledDeletionAt { get; set; }
+    public DateTime? CancelledAt { get; set; }
+    public DateTime? ProcessingStartedAt { get; set; }
+    public DateTime? ProcessedAt { get; set; }
+    public int FailureCount { get; set; }
+    public DateTime? LastFailureAt { get; set; }
+    public string? FailureCode { get; set; }
+    public string? ProgressCheckpoint { get; set; }
+    public DateTime? ReminderSentAt { get; set; }
+    public bool ReviewedForProcessing { get; set; }
+
+    // Stays after UserID is cleared so a restored account can be recognized without storing the id.
+    public string? SubjectFingerprint { get; set; }
 }

@@ -107,7 +107,7 @@ public sealed class AuthController : ControllerBase
             title: "Too many attempts. Try again later."),
         SupabaseAuthFailure.NotConfigured or SupabaseAuthFailure.Unavailable or null => Problem(
             statusCode: StatusCodes.Status503ServiceUnavailable,
-            title: "Authentication is temporarily unavailable."),
+            title: "Sign-in could not reach Supabase Auth. Check that the project is running and that Authentication:SupabaseJwt:Issuer is correct."),
         _ => Problem(
             statusCode: StatusCodes.Status400BadRequest,
             title: rejectedTitle)

@@ -64,6 +64,32 @@ internal static class TrackingModel
             entity.HasOne<ProgressRecord>().WithMany().HasForeignKey(file => file.ProgressRecordID);
         });
 
+        modelBuilder.Entity<BodyPhotoStorageCleanup>(entity =>
+        {
+            entity.ToTable("BodyPhotoStorageCleanups", "public");
+            entity.HasKey(cleanup => cleanup.CleanupID);
+            entity.Property(cleanup => cleanup.CleanupID).ValueGeneratedNever();
+            entity.Property(cleanup => cleanup.Bucket).HasMaxLength(100).IsRequired();
+            entity.Property(cleanup => cleanup.StoragePath).HasMaxLength(260).IsRequired();
+            entity.Property(cleanup => cleanup.BodyView).HasMaxLength(20);
+            entity.Property(cleanup => cleanup.Status).HasMaxLength(20).IsRequired();
+            entity.Property(cleanup => cleanup.LastFailureCode).HasMaxLength(80);
+            entity.Property(cleanup => cleanup.CreatedAt).IsRequired();
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_BodyPhotoStorageCleanups_OwnedPath",
+                "\"StoragePath\" ~ ('^' || \"UserID\"::text || '/[A-Za-z0-9._-]{1,200}$')"));
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_BodyPhotoStorageCleanups_Status",
+                CheckSql.In("Status", BodyPhotoCleanupStatuses.All)));
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_BodyPhotoStorageCleanups_Bucket",
+                $"\"Bucket\" = '{MediaPathGuard.BucketName}'"));
+            entity.HasIndex(cleanup => new { cleanup.UserID, cleanup.Status });
+            entity.HasIndex(cleanup => cleanup.BodyAssessmentID);
+            entity.HasOne<User>().WithMany().HasForeignKey(cleanup => cleanup.UserID);
+            entity.HasOne<BodyAssessment>().WithMany().HasForeignKey(cleanup => cleanup.BodyAssessmentID);
+        });
+
         modelBuilder.Entity<FoodLog>(entity =>
         {
             entity.ToTable("FoodLogs", "public");

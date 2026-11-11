@@ -44,6 +44,31 @@ public class MediaFile
     public DateTime CreatedAt { get; set; }
 }
 
+// FR-006. Durable queue when a MediaFiles row was removed but Storage delete is still pending.
+public class BodyPhotoStorageCleanup
+{
+    public Guid CleanupID { get; set; }
+    public Guid UserID { get; set; }
+    public Guid BodyAssessmentID { get; set; }
+    public string Bucket { get; set; } = MediaPathGuard.BucketName;
+    public string StoragePath { get; set; } = string.Empty;
+    public string? BodyView { get; set; }
+    public string Status { get; set; } = BodyPhotoCleanupStatuses.Pending;
+    public string? LastFailureCode { get; set; }
+    public int AttemptCount { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime? LastAttemptAt { get; set; }
+    public DateTime? CompletedAt { get; set; }
+}
+
+public static class BodyPhotoCleanupStatuses
+{
+    public const string Pending = "Pending";
+    public const string Completed = "Completed";
+
+    public static readonly string[] All = [Pending, Completed];
+}
+
 public class FoodLog
 {
     public Guid FoodLogID { get; set; }

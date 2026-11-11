@@ -12,7 +12,8 @@ import { Platform } from 'react-native';
 // Restart `npx expo start` after editing `.env`.
 const BACKEND_DEV_PORT = 5227;
 // Windows Firewall blocks SmartNutrition.exe on the LAN. Node is allowed, so the
-// phone reaches the API through the local proxy on this port (see the running proxy).
+// phone reaches the API through Scripts/dev-api-proxy.js on this port (run:
+// `node Scripts/dev-api-proxy.js` while the API listens on 5227).
 const PHONE_DEV_PORT = 5228;
 
 function devBackendUrl() {
@@ -22,7 +23,8 @@ function devBackendUrl() {
     return `http://${host}:${PHONE_DEV_PORT}`;
   }
 
-  // The browser bundle has no Metro host. The site and the API are on this computer.
+  // The browser bundle has no Metro host. Talk to the API directly; CORS allows
+  // localhost/127.0.0.1 on Expo ports 8081-8090. Phones still use the proxy above.
   if (Platform.OS === 'web') {
     return `http://localhost:${BACKEND_DEV_PORT}`;
   }

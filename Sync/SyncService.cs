@@ -68,6 +68,13 @@ public sealed class SyncService
         };
         var hasProfile = user is not null && await db.UserProfiles.AsNoTracking()
             .AnyAsync(profile => profile.UserID == userId, cancellationToken);
+        var visibleStatuses = DeletionRequestStatuses.Active
+            .Append(DeletionRequestStatuses.Unreviewed)
+            .ToArray();
+        var deletion = await db.AccountDeletionRequests.AsNoTracking()
+            .Where(request => request.UserID == userId && visibleStatuses.Contains(request.Status))
+            .OrderBy(request => request.RequestedAt)
+            .FirstOrDefaultAsync(cancellationToken);
 
         await scope.CommitAsync(cancellationToken);
 
@@ -117,7 +124,16 @@ public sealed class SyncService
                     RecordedOn = latestProgress.RecordedOn,
                     WeightKg = latestProgress.WeightKg
                 },
-            Tracking = tracking
+            Tracking = tracking,
+            DeletionRequest = deletion is null
+                ? null
+                : new DeletionRequestSync
+                {
+                    DeletionRequestId = deletion.DeletionRequestID,
+                    RequestedAt = deletion.RequestedAt,
+                    Status = deletion.Status,
+                    ScheduledDeletionAt = deletion.ScheduledDeletionAt
+                }
         });
     }
 }

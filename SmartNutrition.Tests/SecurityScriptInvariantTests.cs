@@ -29,7 +29,7 @@ public class SecurityScriptInvariantTests
             sql,
             StringComparison.Ordinal);
         Assert.Contains("availability_clinic_manage", sql, StringComparison.Ordinal);
-        Assert.Equal(62, Count(sql, "ENABLE ROW LEVEL SECURITY"));
+        Assert.Equal(63, Count(sql, "ENABLE ROW LEVEL SECURITY"));
         Assert.DoesNotContain("ENABLE FORCE ROW LEVEL SECURITY", sql, StringComparison.Ordinal);
 
         var storage = sql[sql.IndexOf("nutrition_photos_select", StringComparison.Ordinal)..];

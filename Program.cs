@@ -1,7 +1,9 @@
 
 using Microsoft.EntityFrameworkCore;
+using SmartNutrition.Assessments;
 using SmartNutrition.Auth;
 using SmartNutrition.Data;
+using SmartNutrition.Deletion;
 using SmartNutrition.Profiles;
 using SmartNutrition.Sync;
 
@@ -56,6 +58,21 @@ namespace SmartNutrition
             builder.Services.AddSingleton(TimeProvider.System);
             builder.Services.AddScoped<ProfileService>();
             builder.Services.AddScoped<SyncService>();
+            builder.Services.Configure<DeletionProcessingOptions>(
+                builder.Configuration.GetSection(DeletionProcessingOptions.SectionName));
+            builder.Services.AddSingleton<IDeletionProcessingGate, ConfigurationDeletionProcessingGate>();
+            builder.Services.AddSingleton(DeletionRetention.Production);
+            builder.Services.AddScoped<IDeletionWorkQueue, PostgresDeletionWorkQueue>();
+            builder.Services.AddScoped<IDeletionStepExecutor, PostgresDeletionStepExecutor>();
+            builder.Services.AddSingleton<IUserAuthCleanup>(CreateAuthCleanup);
+            builder.Services.AddSingleton<IUserStorageCleanup>(CreateStorageCleanup);
+            builder.Services.AddSingleton<IDeletionCompletionMailer, UnconfiguredDeletionCompletionMailer>();
+            builder.Services.AddScoped<DeletionProcessor>();
+            builder.Services.AddHostedService<DeletionProcessingWorker>();
+            builder.Services.AddScoped<DeletionService>();
+            builder.Services.AddSingleton<IBodyAssessmentAiProvider, SimulatedBodyAssessmentAiProvider>();
+            builder.Services.AddSingleton<IBodyPhotoStorage>(CreateBodyPhotoStorage);
+            builder.Services.AddScoped<BodyAssessmentService>();
 
             // JWT settings come from the host environment or user secrets.
             // HomeController stays public because no fallback authorization policy is set.
@@ -111,9 +128,52 @@ namespace SmartNutrition
             app.Run();
         }
 
+        private static IBodyPhotoStorage CreateBodyPhotoStorage(IServiceProvider services)
+        {
+            var configuration = services.GetRequiredService<IConfiguration>();
+            return SupabaseProjectUrl.TryResolve(configuration, out var url)
+                ? new SupabaseBodyPhotoStorage(new HttpClientHandler(), url)
+                : new UnconfiguredBodyPhotoStorage();
+        }
+
+        private static IUserAuthCleanup CreateAuthCleanup(IServiceProvider services) =>
+            CreatePrivilegedCleanup<IUserAuthCleanup>(
+                services,
+                (handler, url, key) => new SupabaseAuthUserDeleter(handler, url, key),
+                new UnconfiguredSupabaseAuthDeletion());
+
+        private static IUserStorageCleanup CreateStorageCleanup(IServiceProvider services) =>
+            CreatePrivilegedCleanup<IUserStorageCleanup>(
+                services,
+                (handler, url, key) => new SupabaseStorageObjectDeleter(handler, url, key),
+                new UnconfiguredSupabaseStorageDeletion());
+
+        private static TCleanup CreatePrivilegedCleanup<TCleanup>(
+            IServiceProvider services,
+            Func<HttpMessageHandler, Uri, string, TCleanup> create,
+            TCleanup unconfigured)
+        {
+            var configuration = services.GetRequiredService<IConfiguration>();
+            var key = configuration["Deletion:Privileged:AuthAdminKey"];
+            if (!PrivilegedDeletionKey.IsServerAdminKey(key)
+                || !TryResolvePrivilegedProjectUrl(configuration, out var url))
+            {
+                return unconfigured;
+            }
+
+            return create(new HttpClientHandler(), url, key!);
+        }
+
+        // Prefer Deletion:Privileged:ProjectUrl. Otherwise reuse the JWT issuer host.
+        private static bool TryResolvePrivilegedProjectUrl(IConfiguration configuration, out Uri url) =>
+            SupabaseProjectUrl.TryResolve(configuration, out url);
+
         private static bool IsLocalExpoWebOrigin(string origin)
         {
-            if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri) || uri.Port != 8081)
+            // Expo uses 8081, then 8082 and the next free ports when 8081 is taken.
+            if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri)
+                || uri.Port < 8081
+                || uri.Port > 8090)
             {
                 return false;
             }

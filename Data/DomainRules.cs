@@ -2,6 +2,24 @@ namespace SmartNutrition.Data;
 
 // Allowed stored values. These match the SRS and the database design.
 // They are not payment-provider integrations.
+// FR-004. Unreviewed marks rows that existed before this lifecycle. The processor
+// never selects them. Pending and Unreviewed can be cancelled. Processing cannot.
+public static class DeletionRequestStatuses
+{
+    public const string Unreviewed = "Unreviewed";
+    public const string Pending = "Pending";
+    public const string Cancelled = "Cancelled";
+    public const string Processing = "Processing";
+    public const string Completed = "Completed";
+    public const string Failed = "Failed";
+
+    public static readonly string[] All =
+        [Unreviewed, Pending, Cancelled, Processing, Completed, Failed];
+
+    // One of these may exist per user. Cancelled, Completed, and Unreviewed do not block a later request.
+    public static readonly string[] Active = [Pending, Processing, Failed];
+}
+
 internal static class DomainRules
 {
     public static class Roles
@@ -210,7 +228,8 @@ internal static class DomainRules
             "Appointment",
             "PlanningReview",
             "PlanGenerated",
-            "Progress"
+            "Progress",
+            "AccountDeletion"
         ];
     }
 

@@ -48,16 +48,21 @@ export function PrimaryButton({ title, onPress, loading = false, disabled = fals
   );
 }
 
-export function GhostButton({ title, onPress, disabled = false }) {
+export function GhostButton({ title, onPress, disabled = false, tint }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={title}
       disabled={disabled}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, styles.buttonGhost, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.button,
+        tint ? { backgroundColor: tint } : styles.buttonGhost,
+        pressed && styles.pressed,
+        disabled && styles.buttonDisabled,
+      ]}
     >
-      <Text style={styles.buttonGhostText}>{title}</Text>
+      <Text style={[styles.buttonGhostText, tint && styles.buttonTintText]}>{title}</Text>
     </Pressable>
   );
 }
@@ -163,6 +168,10 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 16,
     fontWeight: '600',
+  },
+  buttonTintText: {
+    color: colors.buttonText,
+    fontWeight: '700',
   },
   pressed: {
     transform: [{ scale: 0.98 }],

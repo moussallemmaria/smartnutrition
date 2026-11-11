@@ -2,6 +2,7 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using SmartNutrition.Data;
+using SmartNutrition.Deletion;
 
 namespace SmartNutrition.Auth;
 
@@ -216,21 +217,52 @@ public sealed class UserScopedApplicationRoleReader : IApplicationRoleReader
 
     public async Task<ApplicationRoleRead> ReadAsync(Guid userId, CancellationToken cancellationToken)
     {
+        string? role = null;
         try
         {
             await using var scope = await _database.BeginAsync(userId, cancellationToken).ConfigureAwait(false);
-            var role = await scope.Db.Users
+            role = await scope.Db.Users
                 .Where(user => user.UserID == userId)
                 .Select(user => user.Role)
                 .SingleOrDefaultAsync(cancellationToken)
                 .ConfigureAwait(false);
+            var fingerprint = DeletionSubjectFingerprint.For(userId);
+            var statuses = await scope.Db.AccountDeletionRequests
+                .Where(request => request.SubjectFingerprint == fingerprint)
+                .Select(request => request.Status)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
             await scope.CommitAsync(cancellationToken).ConfigureAwait(false);
-            return role is null ? ApplicationRoleRead.Missing() : ApplicationRoleRead.Found(role);
+            if (role is null)
+            {
+                return ApplicationRoleRead.Missing();
+            }
+
+            var blocked = statuses.Any(status => !DeletedAccountAccess.AllowsProtectedData(true, status));
+            return blocked ? ApplicationRoleRead.Missing() : ApplicationRoleRead.Found(role);
         }
         catch (UserDatabaseUnavailableException)
         {
             return ApplicationRoleRead.Unavailable();
         }
+        catch (Exception exception) when (SqlState(exception) == "42703")
+        {
+            return role is null ? ApplicationRoleRead.Missing() : ApplicationRoleRead.Found(role);
+        }
+    }
+
+    private static string? SqlState(Exception exception)
+    {
+        for (var current = exception; current is not null; current = current.InnerException)
+        {
+            var state = current.GetType().GetProperty("SqlState")?.GetValue(current) as string;
+            if (!string.IsNullOrEmpty(state))
+            {
+                return state;
+            }
+        }
+
+        return null;
     }
 }
 

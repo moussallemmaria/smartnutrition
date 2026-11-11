@@ -638,6 +638,14 @@ CREATE POLICY deletion_requests_insert ON public."AccountDeletionRequests"
     FOR INSERT TO authenticated
     WITH CHECK ("UserID" = auth.uid());
 
+-- The signed-in user can cancel their own request. The policy does not grant
+-- deletion of the row or of any other account data.
+DROP POLICY IF EXISTS deletion_requests_update ON public."AccountDeletionRequests";
+CREATE POLICY deletion_requests_update ON public."AccountDeletionRequests"
+    FOR UPDATE TO authenticated
+    USING ("UserID" = auth.uid())
+    WITH CHECK ("UserID" = auth.uid() AND "Status" = 'Cancelled');
+
 DROP POLICY IF EXISTS favorites_own ON public."UserFavoriteMeals";
 CREATE POLICY favorites_own ON public."UserFavoriteMeals"
     FOR ALL TO authenticated
@@ -679,6 +687,18 @@ DROP POLICY IF EXISTS media_dietitian_read ON public."MediaFiles";
 CREATE POLICY media_dietitian_read ON public."MediaFiles"
     FOR SELECT TO authenticated
     USING (public.is_assigned_dietitian("UserID"));
+
+-- FR-006 pending Storage cleanup rows. Owner (or admin) only; dietitians do not manage cleanup.
+ALTER TABLE IF EXISTS public."BodyPhotoStorageCleanups" ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS body_photo_cleanups_own ON public."BodyPhotoStorageCleanups";
+CREATE POLICY body_photo_cleanups_own ON public."BodyPhotoStorageCleanups"
+    FOR ALL TO authenticated
+    USING ("UserID" = auth.uid() OR public.is_admin())
+    WITH CHECK (
+        ("UserID" = auth.uid() OR public.is_admin())
+        AND "Bucket" = 'nutrition-photos'
+        AND "StoragePath" ~ ('^' || "UserID"::text || '/[A-Za-z0-9._-]{1,200}$')
+    );
 
 -- FR-062: an assigned dietitian can view the client's plan. The SRS does not
 -- authorize that dietitian to change the plan, its days, slots, options,

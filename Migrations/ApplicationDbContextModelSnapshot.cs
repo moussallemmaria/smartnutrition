@@ -27,17 +27,67 @@ namespace SmartNutrition.Migrations
                     b.Property<Guid>("DeletionRequestID")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("FailureCode")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<int>("FailureCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("LastFailureAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ProcessedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ProcessingStartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ProgressCheckpoint")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.Property<DateTime?>("ReminderSentAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateTime>("RequestedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid>("UserID")
+                    b.Property<bool>("ReviewedForProcessing")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("ScheduledDeletionAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("SubjectFingerprint")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<Guid?>("UserID")
                         .HasColumnType("uuid");
 
                     b.HasKey("DeletionRequestID");
 
+                    b.HasIndex("SubjectFingerprint");
+
+                    b.HasIndex("UserID")
+                        .IsUnique()
+                        .HasFilter("\"Status\" IN ('Pending', 'Processing', 'Failed')");
+
                     b.HasIndex("UserID", "RequestedAt");
 
-                    b.ToTable("AccountDeletionRequests", "public");
+                    b.ToTable("AccountDeletionRequests", "public", t =>
+                        {
+                            t.HasCheckConstraint("CK_AccountDeletionRequests_Status", "\"Status\" IN ('Unreviewed', 'Pending', 'Cancelled', 'Processing', 'Completed', 'Failed')");
+                        });
                 });
 
             modelBuilder.Entity("SmartNutrition.Data.ActivityLog", b =>
@@ -268,7 +318,7 @@ namespace SmartNutrition.Migrations
                         .HasMaxLength(25)
                         .HasColumnType("character varying(25)");
 
-                    b.Property<Guid>("UserID")
+                    b.Property<Guid?>("UserID")
                         .HasColumnType("uuid");
 
                     b.HasKey("AppointmentID");
@@ -315,6 +365,68 @@ namespace SmartNutrition.Migrations
                     b.HasIndex("UserID", "CreatedAt");
 
                     b.ToTable("BodyAssessments", "public");
+                });
+
+            modelBuilder.Entity("SmartNutrition.Data.BodyPhotoStorageCleanup", b =>
+                {
+                    b.Property<Guid>("CleanupID")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("BodyAssessmentID")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BodyView")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Bucket")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("LastAttemptAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("LastFailureCode")
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("StoragePath")
+                        .IsRequired()
+                        .HasMaxLength(260)
+                        .HasColumnType("character varying(260)");
+
+                    b.Property<Guid>("UserID")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("CleanupID");
+
+                    b.HasIndex("BodyAssessmentID");
+
+                    b.HasIndex("UserID", "Status");
+
+                    b.ToTable("BodyPhotoStorageCleanups", "public", t =>
+                        {
+                            t.HasCheckConstraint("CK_BodyPhotoStorageCleanups_Bucket", "\"Bucket\" = 'nutrition-photos'");
+
+                            t.HasCheckConstraint("CK_BodyPhotoStorageCleanups_OwnedPath", "\"StoragePath\" ~ ('^' || \"UserID\"::text || '/[A-Za-z0-9._-]{1,200}$')");
+
+                            t.HasCheckConstraint("CK_BodyPhotoStorageCleanups_Status", "\"Status\" IN ('Pending', 'Completed')");
+                        });
                 });
 
             modelBuilder.Entity("SmartNutrition.Data.ClientAssignment", b =>
@@ -751,7 +863,7 @@ namespace SmartNutrition.Migrations
                     b.Property<DateTime>("UsedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<Guid>("UserID")
+                    b.Property<Guid?>("UserID")
                         .HasColumnType("uuid");
 
                     b.HasKey("UsageEventID");
@@ -1527,7 +1639,7 @@ namespace SmartNutrition.Migrations
                         .HasMaxLength(25)
                         .HasColumnType("character varying(25)");
 
-                    b.Property<Guid>("UserID")
+                    b.Property<Guid?>("UserID")
                         .HasColumnType("uuid");
 
                     b.HasKey("ConditionID");
@@ -1569,7 +1681,7 @@ namespace SmartNutrition.Migrations
 
                     b.ToTable("Notifications", "public", t =>
                         {
-                            t.HasCheckConstraint("CK_Notifications_Type", "\"NotificationType\" IN ('Meal', 'Water', 'Drink', 'Appointment', 'PlanningReview', 'PlanGenerated', 'Progress')");
+                            t.HasCheckConstraint("CK_Notifications_Type", "\"NotificationType\" IN ('Meal', 'Water', 'Drink', 'Appointment', 'PlanningReview', 'PlanGenerated', 'Progress', 'AccountDeletion')");
                         });
                 });
 
@@ -1592,7 +1704,7 @@ namespace SmartNutrition.Migrations
 
                     b.ToTable("NotificationPreferences", "public", t =>
                         {
-                            t.HasCheckConstraint("CK_NotificationPreferences_Type", "\"NotificationType\" IN ('Meal', 'Water', 'Drink', 'Appointment', 'PlanningReview', 'PlanGenerated', 'Progress')");
+                            t.HasCheckConstraint("CK_NotificationPreferences_Type", "\"NotificationType\" IN ('Meal', 'Water', 'Drink', 'Appointment', 'PlanningReview', 'PlanGenerated', 'Progress', 'AccountDeletion')");
                         });
                 });
 
@@ -1715,7 +1827,7 @@ namespace SmartNutrition.Migrations
                     b.Property<Guid?>("SubscriptionID")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid>("UserID")
+                    b.Property<Guid?>("UserID")
                         .HasColumnType("uuid");
 
                     b.HasKey("PaymentID");
@@ -2323,7 +2435,7 @@ namespace SmartNutrition.Migrations
                     b.Property<Guid>("SubscriptionPlanID")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid>("UserID")
+                    b.Property<Guid?>("UserID")
                         .HasColumnType("uuid");
 
                     b.HasKey("SubscriptionID");
@@ -2645,8 +2757,7 @@ namespace SmartNutrition.Migrations
                     b.HasOne("SmartNutrition.Data.User", null)
                         .WithMany()
                         .HasForeignKey("UserID")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("SmartNutrition.Data.ActivityLog", b =>
@@ -2692,14 +2803,28 @@ namespace SmartNutrition.Migrations
                     b.HasOne("SmartNutrition.Data.User", null)
                         .WithMany()
                         .HasForeignKey("UserID")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.Navigation("RescheduledFrom");
                 });
 
             modelBuilder.Entity("SmartNutrition.Data.BodyAssessment", b =>
                 {
+                    b.HasOne("SmartNutrition.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SmartNutrition.Data.BodyPhotoStorageCleanup", b =>
+                {
+                    b.HasOne("SmartNutrition.Data.BodyAssessment", null)
+                        .WithMany()
+                        .HasForeignKey("BodyAssessmentID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("SmartNutrition.Data.User", null)
                         .WithMany()
                         .HasForeignKey("UserID")
@@ -2806,8 +2931,7 @@ namespace SmartNutrition.Migrations
                     b.HasOne("SmartNutrition.Data.User", null)
                         .WithMany()
                         .HasForeignKey("UserID")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("SmartNutrition.Data.FoodAllergen", b =>
@@ -3078,8 +3202,7 @@ namespace SmartNutrition.Migrations
                     b.HasOne("SmartNutrition.Data.User", null)
                         .WithMany()
                         .HasForeignKey("UserID")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("SmartNutrition.Data.Notification", b =>
@@ -3129,8 +3252,7 @@ namespace SmartNutrition.Migrations
                     b.HasOne("SmartNutrition.Data.User", null)
                         .WithMany()
                         .HasForeignKey("UserID")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("SmartNutrition.Data.PlanDay", b =>
@@ -3250,8 +3372,7 @@ namespace SmartNutrition.Migrations
                     b.HasOne("SmartNutrition.Data.User", null)
                         .WithMany()
                         .HasForeignKey("UserID")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("SmartNutrition.Data.UserAllergy", b =>

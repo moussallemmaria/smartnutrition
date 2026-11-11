@@ -1,20 +1,33 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { signIn } from '../../api/auth';
+import { cancelDeletion, requestDeletion } from '../../api/deletion';
 import { getProfileOptions } from '../../api/profile';
 import { getSync } from '../../api/sync';
 import { ChipList, InfoRow, Section } from '../../components/form';
 import { ScreenShell } from '../../components/ScreenShell';
-import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
-import { clearSession, loadSession } from '../../session';
+import { Field, GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
+import { clearSession, loadSession, saveSession } from '../../session';
 import { colors, radius } from '../../theme';
 
 const labelOf = (choices, value) => choices?.find((choice) => choice.value === value)?.label ?? null;
 const namesOf = (lookup, ids) =>
   (lookup ?? []).filter((item) => ids.includes(item.id)).map((item) => item.name);
 
+function formatWhen(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+}
+
 export default function Profile() {
   const [state, setState] = useState({ status: 'loading' });
+  const [deleting, setDeleting] = useState(false);
+  const [deletionPassword, setDeletionPassword] = useState('');
+  const [confirmingDeletion, setConfirmingDeletion] = useState(false);
+  const [deletionNotice, setDeletionNotice] = useState(null);
+  const deletionReceived = useRef(false);
 
   const signOut = useCallback(async (expired = false) => {
     await clearSession();
@@ -28,32 +41,104 @@ export default function Profile() {
       return;
     }
 
-    setState((current) => (current.status === 'ready' ? current : { status: 'loading' }));
+    if (deletionReceived.current) return;
+
+    setState((current) =>
+      deletionReceived.current || current.status === 'deletion-received' || current.status === 'ready'
+        ? current
+        : { status: 'loading' },
+    );
     const [syncResult, optionsResult] = await Promise.all([
       getSync(session.accessToken),
       getProfileOptions(session.accessToken),
     ]);
 
     if (syncResult.unauthorized || optionsResult.unauthorized) {
-      await signOut(true);
+      if (!deletionReceived.current) await signOut(true);
       return;
     }
 
-    if (!syncResult.ok) {
-      setState({ status: 'error', message: syncResult });
-    } else if (!syncResult.sync.profile) {
-      setState({ status: 'empty', session, account: syncResult.sync.account });
-    } else if (!optionsResult.ok) {
-      setState({ status: 'error', message: optionsResult });
-    } else {
-      setState({
+    setState((current) => {
+      if (deletionReceived.current || current.status === 'deletion-received') return current;
+      if (!syncResult.ok) return { status: 'error', message: syncResult };
+      if (!syncResult.sync.profile) return { status: 'empty', session, account: syncResult.sync.account };
+      if (!optionsResult.ok) return { status: 'error', message: optionsResult };
+      return {
         status: 'ready',
         profile: syncResult.sync.profile,
         options: optionsResult.options,
         sync: syncResult.sync,
-      });
-    }
+      };
+    });
   }, [signOut]);
+
+  const submitDeletion = useCallback(async (email) => {
+    const session = await loadSession();
+    if (!session) {
+      await signOut(true);
+      return;
+    }
+
+    setDeleting(true);
+    setDeletionNotice(null);
+    const signedIn = await signIn({ email, password: deletionPassword });
+    if (!signedIn.ok || !signedIn.session) {
+      setDeleting(false);
+      setDeletionNotice(signedIn.ok ? { kind: 'warning', title: 'Sign in again to confirm account deletion.' } : signedIn);
+      return;
+    }
+
+    await saveSession(signedIn.session);
+    const result = await requestDeletion(signedIn.session.accessToken);
+    setDeleting(false);
+    setDeletionPassword('');
+
+    if (result.unauthorized) {
+      await signOut(true);
+      return;
+    }
+
+    if (!result.ok) {
+      setDeletionNotice(result);
+      return;
+    }
+
+    deletionReceived.current = true;
+    setConfirmingDeletion(false);
+    setState({ status: 'deletion-received' });
+  }, [deletionPassword, signOut]);
+
+  const cancelDeletionRequest = useCallback(async () => {
+    const session = await loadSession();
+    if (!session) {
+      await signOut(true);
+      return;
+    }
+
+    setDeleting(true);
+    setDeletionNotice(null);
+    const result = await cancelDeletion(session.accessToken);
+    setDeleting(false);
+    if (result.unauthorized) {
+      await signOut(true);
+      return;
+    }
+    if (!result.ok) {
+      setDeletionNotice(result);
+      return;
+    }
+
+    setDeletionNotice({
+      kind: 'success',
+      title: 'The deletion request was cancelled. Your account stays active.',
+    });
+    await load();
+  }, [load, signOut]);
+
+  const confirmDeletion = useCallback(() => {
+    setDeletionNotice(null);
+    setConfirmingDeletion(true);
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -99,6 +184,23 @@ export default function Profile() {
     );
   }
 
+  if (state.status === 'deletion-received') {
+    return (
+      <ScreenShell>
+        <View style={styles.welcome}>
+          <Text style={styles.welcomeEmoji}>🌿</Text>
+          <Text style={styles.welcomeTitle} accessibilityRole="header">
+            Deletion request received
+          </Text>
+          <Text style={styles.welcomeText}>
+            Your deletion request was submitted successfully. Your account and personal data have not been deleted yet.
+          </Text>
+          <PrimaryButton title="Return to Welcome" onPress={() => signOut(false)} showArrow={false} />
+        </View>
+      </ScreenShell>
+    );
+  }
+
   if (state.status === 'empty') {
     const name = state.account?.fullName || state.session.user?.fullName;
     const firstName = name?.split(' ')[0];
@@ -140,6 +242,7 @@ export default function Profile() {
         </View>
       </View>
       <PrimaryButton title="Edit profile" onPress={() => router.push('/profile/edit')} showArrow={false} />
+      <GhostButton title="AI Assessment" onPress={() => router.push('/assessment')} tint={colors.lavender} />
       <Section icon="🔄" tint={colors.blue} title="On your account">
         <Text style={styles.muted}>
           This information is stored with your login. Signing in on another device shows the same account, profile, meal plan, progress, and tracking.
@@ -219,6 +322,63 @@ export default function Profile() {
             </View>
           ))
         )}
+      </Section>
+
+      <Section icon="🗑️" tint={colors.pink} title="Delete account">
+        {sync.deletionRequest ? (
+          <>
+            <MessageBox
+              kind="warning"
+              title={
+                sync.deletionRequest.status === 'Pending' && sync.deletionRequest.scheduledDeletionAt
+                  ? `This deletion request is pending. Your account and personal data have not been deleted yet. Your account stays active until ${formatWhen(sync.deletionRequest.scheduledDeletionAt)}.`
+                  : 'This deletion request has not been processed. Your account and personal data have not been deleted yet.'
+              }
+            />
+            <Text style={styles.notes}>Deletion requested {formatWhen(sync.deletionRequest.requestedAt)}.</Text>
+            {sync.deletionRequest.status === 'Pending'
+            || sync.deletionRequest.status === 'Unreviewed'
+            || !sync.deletionRequest.status ? (
+              <GhostButton
+                title={deleting ? 'Cancelling…' : 'Cancel deletion'}
+                onPress={cancelDeletionRequest}
+                disabled={deleting}
+                tint={colors.pink}
+              />
+            ) : null}
+          </>
+        ) : (
+          <>
+            <Text style={styles.muted}>
+              You can ask for your account and personal data to be deleted. The request is saved with your login, so it appears on your other devices. Your information stays until a retention rule says what to remove.
+            </Text>
+            {confirmingDeletion ? (
+              <View style={styles.confirmDeletion}>
+                <Text style={styles.notes}>
+                  Enter your password to confirm. It is checked with your login and is not stored. Your account stays active for 30 days, and you can cancel until processing starts.
+                </Text>
+                <Field
+                  label="Password"
+                  value={deletionPassword}
+                  onChangeText={setDeletionPassword}
+                  secureTextEntry
+                  autoComplete="current-password"
+                />
+                <GhostButton title="Cancel" onPress={() => setConfirmingDeletion(false)} disabled={deleting} />
+                <PrimaryButton
+                  title={deleting ? 'Sending request…' : 'Confirm deletion'}
+                  onPress={() => submitDeletion(profile.email)}
+                  loading={deleting}
+                  disabled={!deletionPassword}
+                  showArrow={false}
+                />
+              </View>
+            ) : (
+              <GhostButton title="Request deletion" onPress={confirmDeletion} disabled={deleting} />
+            )}
+          </>
+        )}
+        {deletionNotice ? <MessageBox {...deletionNotice} /> : null}
       </Section>
     </ScreenShell>
   );
@@ -306,6 +466,10 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     color: colors.text,
+  },
+  confirmDeletion: {
+    marginTop: 8,
+    gap: 10,
   },
   muted: {
     fontSize: 14,
