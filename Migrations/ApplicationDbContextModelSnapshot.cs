@@ -357,6 +357,9 @@ namespace SmartNutrition.Migrations
                     b.Property<bool>("PhotoRetentionChoice")
                         .HasColumnType("boolean");
 
+                    b.Property<DateTime?>("PhotoRetentionDecidedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid>("UserID")
                         .HasColumnType("uuid");
 

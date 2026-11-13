@@ -1,0 +1,63 @@
+import { describeFailure, networkFailure, request } from './http';
+import { pickAssessmentFields, pickReadiness } from '../lib/nutritionAssessmentUi';
+
+function unauthorized() {
+  return {
+    ok: false,
+    unauthorized: true,
+    kind: 'warning',
+    title: 'Your session has ended. Sign in again.',
+    fieldErrors: {},
+    errors: [],
+    missingFields: [],
+  };
+}
+
+function failure(status, body, fallbackTitle) {
+  if (status === 401) return unauthorized();
+  const base = describeFailure(status, body, fallbackTitle);
+  const missing = body?.missingFields ?? body?.MissingFields ?? [];
+  return {
+    ok: false,
+    ...base,
+    missingFields: Array.isArray(missing) ? missing : [],
+  };
+}
+
+export async function getNutritionAssessmentReadiness(token) {
+  const { status, body, networkError } = await request('/api/account/nutrition-assessments/readiness', { token });
+  if (networkError) return networkFailure(networkError);
+  if (status === 200) return { ok: true, readiness: pickReadiness(body) };
+  return failure(status, body, 'Nutrition assessment readiness could not be loaded.');
+}
+
+export async function getLatestNutritionAssessment(token) {
+  const { status, body, networkError } = await request('/api/account/nutrition-assessments/latest', { token });
+  if (networkError) return networkFailure(networkError);
+  if (status === 401) return unauthorized();
+  if (status === 404) return { ok: true, assessment: null };
+  if (status === 200) return { ok: true, assessment: pickAssessmentFields(body) };
+  return failure(status, body, 'The nutrition assessment could not be loaded.');
+}
+
+export async function listNutritionAssessments(token) {
+  const { status, body, networkError } = await request('/api/account/nutrition-assessments', { token });
+  if (networkError) return networkFailure(networkError);
+  if (status === 200) {
+    const items = body?.items ?? body?.Items ?? [];
+    return { ok: true, items };
+  }
+  return failure(status, body, 'Previous nutrition assessments could not be loaded.');
+}
+
+export async function calculateNutritionAssessment(token) {
+  const { status, body, networkError } = await request('/api/account/nutrition-assessments', {
+    method: 'POST',
+    token,
+  });
+  if (networkError) return networkFailure(networkError);
+  if (status === 201 || status === 200) {
+    return { ok: true, assessment: pickAssessmentFields(body) };
+  }
+  return failure(status, body, 'The nutrition assessment could not be calculated.');
+}

@@ -187,3 +187,26 @@ export async function analyzeBodyAssessment(token, assessmentId) {
   if (status === 200) return { ok: true, analysis: body };
   return { ok: false, ...describeFailure(status, body, 'The demonstration could not be run.') };
 }
+
+// FR-007 / BR-024. Save or delete photographs for one assessment.
+export async function setBodyPhotoRetention(token, assessmentId, retainPhotos) {
+  const { status, body, networkError } = await request(
+    `/api/account/body-assessments/${assessmentId}/photo-retention`,
+    {
+      method: 'PUT',
+      token,
+      body: { retainPhotos: Boolean(retainPhotos) },
+    },
+  );
+  if (networkError) return networkFailure(networkError);
+  if (status === 401) {
+    return { ok: false, unauthorized: true, kind: 'warning', title: 'Your session has ended. Sign in again.', fieldErrors: {}, errors: [] };
+  }
+  if (status === 200) {
+    return { ok: true, pendingCleanup: false, assessment: body };
+  }
+  if (status === 202) {
+    return { ok: true, pendingCleanup: true, assessment: body };
+  }
+  return { ok: false, ...describeFailure(status, body, 'The photo retention choice could not be saved.') };
+}

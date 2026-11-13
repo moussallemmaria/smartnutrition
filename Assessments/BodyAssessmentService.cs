@@ -13,7 +13,14 @@ public enum BodyAssessmentOutcome
     NoPhotosForAnalyze,
     StorageUnavailable,
     DatabaseFailed,
-    StorageCleanupPending
+    StorageCleanupPending,
+
+    // FR-007. Save/Delete is offered only after the assessment demonstration has run.
+    RetentionDecisionNotReady,
+
+    // FR-008. Comparison requires two distinct completed assessments owned by the caller.
+    ComparisonNotReady,
+    ComparisonInvalidPair
 }
 
 public sealed class BodyAssessmentResult<T>
@@ -76,12 +83,269 @@ public sealed class BodyAssessmentService
             BodyAssessmentID = Guid.NewGuid(),
             UserID = userId,
             CreatedAt = now,
-            PhotoRetentionChoice = false
+            PhotoRetentionChoice = false,
+            PhotoRetentionDecidedAt = null
         };
         scope.Db.BodyAssessments.Add(row);
         await scope.Db.SaveChangesAsync(cancellationToken);
         await scope.CommitAsync(cancellationToken);
         return BodyAssessmentResult<BodyAssessmentResponse>.Ok(ToResponse(row, [], [], []));
+    }
+
+    // FR-007 / BR-024. Records Save or Delete for this assessment's photographs only.
+    public async Task<BodyAssessmentResult<BodyAssessmentResponse>> SetPhotoRetentionAsync(
+        Guid userId,
+        string accessToken,
+        Guid assessmentId,
+        bool retainPhotos,
+        CancellationToken cancellationToken)
+    {
+        await using var scope = await _database.BeginAsync(userId, cancellationToken);
+        var assessment = await OwnedAsync(scope.Db, userId, assessmentId, cancellationToken);
+        if (assessment is null)
+        {
+            return BodyAssessmentResult<BodyAssessmentResponse>.Fail(BodyAssessmentOutcome.NotFound);
+        }
+
+        if (string.IsNullOrWhiteSpace(assessment.EstimateSummary))
+        {
+            return BodyAssessmentResult<BodyAssessmentResponse>.Fail(
+                BodyAssessmentOutcome.RetentionDecisionNotReady);
+        }
+
+        var now = _clock.GetUtcNow().UtcDateTime;
+        var media = await scope.Db.MediaFiles
+            .Where(file => file.BodyAssessmentID == assessmentId
+                && file.UserID == userId
+                && file.BodyView != null)
+            .OrderBy(file => file.BodyView)
+            .ToListAsync(cancellationToken);
+
+        if (retainPhotos)
+        {
+            // Do not flip a completed delete back to Retained; photographs are already gone.
+            if (assessment.PhotoRetentionDecidedAt is not null && !assessment.PhotoRetentionChoice)
+            {
+                var pendingAfterDelete = await PendingCleanupsAsync(
+                    scope.Db, userId, assessmentId, cancellationToken);
+                await scope.CommitAsync(cancellationToken);
+                var photosAfterDelete = await SignPhotosAsync(userId, accessToken, [], cancellationToken);
+                return BodyAssessmentResult<BodyAssessmentResponse>.Ok(
+                    ToResponse(assessment, [], photosAfterDelete, ToPendingDtos(pendingAfterDelete)));
+            }
+
+            assessment.PhotoRetentionChoice = true;
+            assessment.PhotoRetentionDecidedAt = now;
+            await scope.Db.SaveChangesAsync(cancellationToken);
+            var retainedMedia = await MediaAsync(scope.Db, assessmentId, cancellationToken);
+            var retainedPending = await PendingCleanupsAsync(scope.Db, userId, assessmentId, cancellationToken);
+            await scope.CommitAsync(cancellationToken);
+            var retainedPhotos = await SignPhotosAsync(userId, accessToken, retainedMedia, cancellationToken);
+            return BodyAssessmentResult<BodyAssessmentResponse>.Ok(
+                ToResponse(assessment, ViewsFrom(retainedMedia), retainedPhotos, ToPendingDtos(retainedPending)));
+        }
+
+        // Delete photographs for this assessment. Keep EstimateSummary / assessment row.
+        assessment.PhotoRetentionChoice = false;
+        assessment.PhotoRetentionDecidedAt = now;
+
+        var queued = new List<(string View, string Path, Guid CleanupId)>();
+        foreach (var existing in media)
+        {
+            string path;
+            try
+            {
+                path = MediaPathGuard.RequireOwnedPath(userId, existing.StoragePath);
+            }
+            catch (Exception)
+            {
+                continue;
+            }
+
+            var cleanup = new BodyPhotoStorageCleanup
+            {
+                CleanupID = Guid.NewGuid(),
+                UserID = userId,
+                BodyAssessmentID = assessmentId,
+                Bucket = MediaPathGuard.BucketName,
+                StoragePath = path,
+                BodyView = existing.BodyView,
+                Status = BodyPhotoCleanupStatuses.Pending,
+                AttemptCount = 0,
+                CreatedAt = now
+            };
+            scope.Db.MediaFiles.Remove(existing);
+            scope.Db.BodyPhotoStorageCleanups.Add(cleanup);
+            queued.Add((existing.BodyView ?? string.Empty, path, cleanup.CleanupID));
+        }
+
+        try
+        {
+            await scope.Db.SaveChangesAsync(cancellationToken);
+            await scope.CommitAsync(cancellationToken);
+        }
+        catch (Exception exception)
+        {
+            _logger.LogWarning(
+                exception,
+                "Body assessment photo retention delete failed for assessment {AssessmentId}; leaving media rows intact. UserId={UserId}",
+                assessmentId,
+                userId);
+            return BodyAssessmentResult<BodyAssessmentResponse>.Fail(BodyAssessmentOutcome.DatabaseFailed);
+        }
+
+        var anyPending = false;
+        foreach (var item in queued)
+        {
+            var cleanupResult = await AttemptCleanupAsync(
+                userId,
+                accessToken,
+                assessmentId,
+                item.View,
+                item.Path,
+                item.CleanupId,
+                cancellationToken);
+            if (cleanupResult.Outcome == BodyAssessmentOutcome.StorageCleanupPending)
+            {
+                anyPending = true;
+            }
+        }
+
+        await using var readScope = await _database.BeginAsync(userId, cancellationToken);
+        var refreshed = await OwnedAsync(readScope.Db, userId, assessmentId, cancellationToken);
+        if (refreshed is null)
+        {
+            return BodyAssessmentResult<BodyAssessmentResponse>.Fail(BodyAssessmentOutcome.NotFound);
+        }
+
+        var remainingMedia = await MediaAsync(readScope.Db, assessmentId, cancellationToken);
+        var pending = await PendingCleanupsAsync(readScope.Db, userId, assessmentId, cancellationToken);
+        await readScope.CommitAsync(cancellationToken);
+        var photos = await SignPhotosAsync(userId, accessToken, remainingMedia, cancellationToken);
+        var response = ToResponse(refreshed, ViewsFrom(remainingMedia), photos, ToPendingDtos(pending));
+        return anyPending || pending.Count > 0
+            ? BodyAssessmentResult<BodyAssessmentResponse>.PendingCleanup(response)
+            : BodyAssessmentResult<BodyAssessmentResponse>.Ok(response);
+    }
+
+    // FR-008. Completed assessments only (non-empty EstimateSummary). No photos or signed URLs.
+    public async Task<BodyAssessmentResult<BodyAssessmentComparisonListResponse>> ListComparableAsync(
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        await using var scope = await _database.BeginAsync(userId, cancellationToken);
+        if (!await UserExistsAsync(scope.Db, userId, cancellationToken))
+        {
+            return BodyAssessmentResult<BodyAssessmentComparisonListResponse>.Fail(
+                BodyAssessmentOutcome.AccountMissing);
+        }
+
+        var rows = await scope.Db.BodyAssessments.AsNoTracking()
+            .Where(item => item.UserID == userId)
+            .OrderBy(item => item.CreatedAt)
+            .ToListAsync(cancellationToken);
+
+        var mediaCounts = await scope.Db.MediaFiles.AsNoTracking()
+            .Where(file => file.UserID == userId
+                && file.BodyAssessmentID != null
+                && file.BodyView != null)
+            .GroupBy(file => file.BodyAssessmentID!.Value)
+            .Select(group => new { AssessmentId = group.Key, Count = group.Count() })
+            .ToListAsync(cancellationToken);
+        var mediaByAssessment = mediaCounts.ToDictionary(item => item.AssessmentId, item => item.Count);
+
+        var items = rows
+            .Where(row => !string.IsNullOrWhiteSpace(row.EstimateSummary))
+            .Select(row => ToComparisonItem(row, mediaByAssessment.GetValueOrDefault(row.BodyAssessmentID)))
+            .ToList();
+
+        await scope.CommitAsync(cancellationToken);
+        return BodyAssessmentResult<BodyAssessmentComparisonListResponse>.Ok(
+            new BodyAssessmentComparisonListResponse
+            {
+                Items = items,
+                TotalAssessmentCount = rows.Count,
+                ComparableCount = items.Count
+            });
+    }
+
+    public async Task<BodyAssessmentResult<BodyAssessmentComparisonResponse>> CompareAsync(
+        Guid userId,
+        Guid earlierId,
+        Guid newerId,
+        CancellationToken cancellationToken)
+    {
+        if (earlierId == newerId)
+        {
+            return BodyAssessmentResult<BodyAssessmentComparisonResponse>.Fail(
+                BodyAssessmentOutcome.ComparisonInvalidPair);
+        }
+
+        await using var scope = await _database.BeginAsync(userId, cancellationToken);
+        if (!await UserExistsAsync(scope.Db, userId, cancellationToken))
+        {
+            return BodyAssessmentResult<BodyAssessmentComparisonResponse>.Fail(
+                BodyAssessmentOutcome.AccountMissing);
+        }
+
+        var earlier = await OwnedAsync(scope.Db, userId, earlierId, cancellationToken);
+        var newer = await OwnedAsync(scope.Db, userId, newerId, cancellationToken);
+        if (earlier is null || newer is null)
+        {
+            return BodyAssessmentResult<BodyAssessmentComparisonResponse>.Fail(
+                BodyAssessmentOutcome.NotFound);
+        }
+
+        if (string.IsNullOrWhiteSpace(earlier.EstimateSummary)
+            || string.IsNullOrWhiteSpace(newer.EstimateSummary))
+        {
+            return BodyAssessmentResult<BodyAssessmentComparisonResponse>.Fail(
+                BodyAssessmentOutcome.ComparisonNotReady);
+        }
+
+        // Normalize chronological order so "earlier" is always the older CreatedAt.
+        if (earlier.CreatedAt > newer.CreatedAt)
+        {
+            (earlier, newer) = (newer, earlier);
+        }
+
+        var earlierPhotoCount = await scope.Db.MediaFiles.AsNoTracking()
+            .CountAsync(
+                file => file.UserID == userId
+                    && file.BodyAssessmentID == earlier.BodyAssessmentID
+                    && file.BodyView != null,
+                cancellationToken);
+        var newerPhotoCount = await scope.Db.MediaFiles.AsNoTracking()
+            .CountAsync(
+                file => file.UserID == userId
+                    && file.BodyAssessmentID == newer.BodyAssessmentID
+                    && file.BodyView != null,
+                cancellationToken);
+
+        await scope.CommitAsync(cancellationToken);
+
+        var earlierItem = ToComparisonItem(earlier, earlierPhotoCount);
+        var newerItem = ToComparisonItem(newer, newerPhotoCount);
+        return BodyAssessmentResult<BodyAssessmentComparisonResponse>.Ok(
+            new BodyAssessmentComparisonResponse
+            {
+                Earlier = earlierItem,
+                Newer = newerItem,
+                Rows =
+                [
+                    new BodyAssessmentComparisonRow
+                    {
+                        Id = "estimate-summary",
+                        Label = "Assessment result",
+                        Earlier = earlierItem.EstimateSummary,
+                        Newer = newerItem.EstimateSummary,
+                        Change =
+                            "Stored assessment summaries are shown side by side. No numerical measurements are stored for automatic percentage or metric change calculations."
+                    }
+                ],
+                LimitationNotice =
+                    "Body assessments currently store a text estimate summary only. Numerical comparisons (for example BMI, circumference, or body-composition deltas) need structured measurement fields that are not present in the database yet. Photographs are never included in Comparison."
+            });
     }
 
     public async Task<BodyAssessmentResult<BodyAssessmentResponse>> GetLatestAsync(
@@ -727,8 +991,10 @@ public sealed class BodyAssessmentService
         BodyAssessment row,
         IReadOnlyList<string> views,
         IReadOnlyList<BodyAssessmentPhotoPreview> photos,
-        IReadOnlyList<BodyAssessmentPendingCleanup> pendingCleanups) =>
-        new()
+        IReadOnlyList<BodyAssessmentPendingCleanup> pendingCleanups)
+    {
+        var status = BodyPhotoRetentionStatuses.Resolve(row, views.Count, pendingCleanups.Count);
+        return new BodyAssessmentResponse
         {
             BodyAssessmentId = row.BodyAssessmentID,
             CreatedAt = row.CreatedAt,
@@ -737,6 +1003,27 @@ public sealed class BodyAssessmentService
                 && row.EstimateSummary.Contains("SIMULATED", StringComparison.OrdinalIgnoreCase),
             UploadedViews = views,
             Photos = photos,
-            PendingCleanups = pendingCleanups
+            PendingCleanups = pendingCleanups,
+            PhotoRetentionChoice = row.PhotoRetentionChoice,
+            PhotoRetentionDecidedAt = row.PhotoRetentionDecidedAt,
+            PhotoRetentionDecisionRequired = status == BodyPhotoRetentionStatuses.DecisionRequired,
+            PhotoRetentionStatus = status
         };
+    }
+
+    private static BodyAssessmentComparisonItem ToComparisonItem(BodyAssessment row, int mediaCount)
+    {
+        var status = BodyPhotoRetentionStatuses.Resolve(row, mediaCount, pendingCleanupCount: 0);
+        var summary = row.EstimateSummary?.Trim() ?? string.Empty;
+        return new BodyAssessmentComparisonItem
+        {
+            BodyAssessmentId = row.BodyAssessmentID,
+            CreatedAt = row.CreatedAt,
+            EstimateSummary = summary,
+            IsSimulated = summary.Contains("SIMULATED", StringComparison.OrdinalIgnoreCase),
+            PhotoRetentionStatus = status,
+            PhotosRetained = status == BodyPhotoRetentionStatuses.Retained,
+            HasBodyPhotos = mediaCount > 0
+        };
+    }
 }

@@ -4,6 +4,7 @@ using SmartNutrition.Assessments;
 using SmartNutrition.Auth;
 using SmartNutrition.Data;
 using SmartNutrition.Deletion;
+using SmartNutrition.Nutrition;
 using SmartNutrition.Profiles;
 using SmartNutrition.Sync;
 
@@ -71,7 +72,8 @@ namespace SmartNutrition
             builder.Services.AddSingleton<IUserStorageCleanup>(CreateStorageCleanup);
             builder.Services.Configure<DeletionCompletionEmailOptions>(
                 builder.Configuration.GetSection(DeletionCompletionEmailOptions.SectionName));
-            builder.Services.AddSingleton<IDeletionRecipientLookup, PostgresDeletionRecipientLookup>();
+            // Scoped: PostgresDeletionRecipientLookup needs ApplicationDbContext.
+            builder.Services.AddScoped<IDeletionRecipientLookup, PostgresDeletionRecipientLookup>();
             builder.Services.AddSingleton<IDeletionCompletionMailer>(CreateCompletionMailer);
             builder.Services.AddScoped<DeletionProcessor>();
             builder.Services.AddHostedService<DeletionProcessingWorker>();
@@ -79,6 +81,8 @@ namespace SmartNutrition
             builder.Services.AddSingleton<IBodyAssessmentAiProvider, SimulatedBodyAssessmentAiProvider>();
             builder.Services.AddSingleton<IBodyPhotoStorage>(CreateBodyPhotoStorage);
             builder.Services.AddScoped<BodyAssessmentService>();
+            builder.Services.AddSingleton<NutritionCalculator>();
+            builder.Services.AddScoped<INutritionAssessmentService, NutritionAssessmentService>();
 
             // JWT settings come from the host environment or user secrets.
             // HomeController stays public because no fallback authorization policy is set.

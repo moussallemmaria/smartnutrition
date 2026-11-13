@@ -8,7 +8,8 @@ namespace SmartNutrition.Data;
 public static class DatabaseMigrationRunner
 {
     public const string Argument = "migrate-database";
-    public const string TargetMigration = "20261111170644_BodyPhotoStorageCleanups";
+    // FR-007 adds PhotoRetentionDecidedAt. Do not apply to shared Supabase until approved.
+    public const string TargetMigration = "20261113193000_BodyAssessmentPhotoRetentionDecision";
 
     public static bool IsRequested(string[] args) =>
         args.Contains(Argument, StringComparer.Ordinal);

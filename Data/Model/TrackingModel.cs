@@ -38,6 +38,8 @@ internal static class TrackingModel
             entity.HasKey(assessment => assessment.BodyAssessmentID);
             entity.Property(assessment => assessment.BodyAssessmentID).ValueGeneratedNever();
             entity.Property(assessment => assessment.CreatedAt).IsRequired();
+            // FR-007. Null until Save/Delete is recorded for this assessment.
+            entity.Property(assessment => assessment.PhotoRetentionDecidedAt);
             entity.HasIndex(assessment => new { assessment.UserID, assessment.CreatedAt });
             entity.HasOne<User>().WithMany().HasForeignKey(assessment => assessment.UserID);
         });

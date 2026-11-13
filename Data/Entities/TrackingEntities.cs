@@ -26,7 +26,45 @@ public class BodyAssessment
     public Guid UserID { get; set; }
     public DateTime CreatedAt { get; set; }
     public string? EstimateSummary { get; set; }
+
+    // FR-007 / BR-024. False at create means undecided until PhotoRetentionDecidedAt is set.
     public bool PhotoRetentionChoice { get; set; }
+
+    // Null until the user records Save or Delete after the assessment.
+    public DateTime? PhotoRetentionDecidedAt { get; set; }
+}
+
+// Computed photo-retention presentation for FR-007. Not a database enum.
+public static class BodyPhotoRetentionStatuses
+{
+    public const string NotApplicable = "NotApplicable";
+    public const string DecisionRequired = "DecisionRequired";
+    public const string Retained = "Retained";
+    public const string DeletionPending = "DeletionPending";
+    public const string Deleted = "Deleted";
+
+    public static string Resolve(
+        BodyAssessment assessment,
+        int mediaCount,
+        int pendingCleanupCount)
+    {
+        if (assessment.PhotoRetentionDecidedAt is null)
+        {
+            if (string.IsNullOrWhiteSpace(assessment.EstimateSummary))
+            {
+                return NotApplicable;
+            }
+
+            return DecisionRequired;
+        }
+
+        if (assessment.PhotoRetentionChoice)
+        {
+            return Retained;
+        }
+
+        return pendingCleanupCount > 0 ? DeletionPending : Deleted;
+    }
 }
 
 // Stores the private storage path, not the photo bytes.

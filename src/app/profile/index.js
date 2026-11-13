@@ -363,7 +363,13 @@ export default function Profile() {
         </View>
       </View>
       <PrimaryButton title="Edit profile" onPress={() => router.push('/profile/edit')} showArrow={false} />
+      <GhostButton
+        title="Nutrition Assessment"
+        onPress={() => router.push('/nutrition-assessment')}
+        tint={colors.green}
+      />
       <GhostButton title="AI Assessment" onPress={() => router.push('/assessment')} tint={colors.lavender} />
+      <GhostButton title="Comparison" onPress={() => router.push('/comparison')} tint={colors.peach} />
       <Section icon="🔄" tint={colors.blue} title="On your account">
         <Text style={styles.muted}>
           This information is stored with your login. Signing in on another device shows the same account, profile, meal plan, progress, and tracking.

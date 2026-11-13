@@ -8,6 +8,7 @@ import {
   getLatestBodyAssessment,
   removeBodyPhoto,
   retryBodyPhotoCleanup,
+  setBodyPhotoRetention,
   uploadBodyPhoto,
 } from '../../api/bodyAssessment';
 import { ScreenShell } from '../../components/ScreenShell';
@@ -16,6 +17,11 @@ import {
   bumpAssessmentEpoch,
   shouldAcceptAssessmentRefresh,
 } from '../../lib/assessmentStateGate';
+import {
+  describePhotoRetentionStatus,
+  pickRetentionFields,
+  shouldPromptPhotoRetention,
+} from '../../lib/bodyPhotoRetentionUi';
 import {
   mimeFromName,
   normalizeNativePickMime,
@@ -190,6 +196,7 @@ export default function AssessmentScreen() {
   const [busy, setBusy] = useState(false);
   const [busyView, setBusyView] = useState(null);
   const [analysis, setAnalysis] = useState(null);
+  const [confirmDeletePhotos, setConfirmDeletePhotos] = useState(false);
   // Bumped around photo mutations so a focus refresh started while the iOS
   // image picker was open cannot overwrite the post-upload preview state.
   const assessmentEpochRef = useRef(0);
@@ -201,12 +208,15 @@ export default function AssessmentScreen() {
 
   const applyPhotoState = useCallback((base, photoPayload) => {
     assessmentEpochRef.current = bumpAssessmentEpoch(assessmentEpochRef.current);
+    const retention = pickRetentionFields(photoPayload) ?? {};
     const next = {
       ...(base ?? {}),
       bodyAssessmentId: assessmentIdOf(photoPayload) ?? assessmentIdOf(base),
       uploadedViews: photoPayload.uploadedViews ?? photoPayload.UploadedViews ?? [],
       photos: photoPayload.photos ?? photoPayload.Photos ?? [],
       pendingCleanups: photoPayload.pendingCleanups ?? photoPayload.PendingCleanups ?? [],
+      estimateSummary: photoPayload.estimateSummary ?? photoPayload.EstimateSummary ?? base?.estimateSummary,
+      ...retention,
     };
     setAssessment(next);
     return next;
@@ -482,16 +492,76 @@ export default function AssessmentScreen() {
       return;
     }
     setAnalysis(result.analysis);
+    setConfirmDeletePhotos(false);
     setAssessment((prev) => ({
       ...(prev ?? current),
       estimateSummary: result.analysis.estimateSummary,
       isSimulated: result.analysis.isSimulated,
       uploadedViews: result.analysis.uploadedViews,
+      photoRetentionDecisionRequired: true,
+      photoRetentionStatus: 'DecisionRequired',
+      photoRetentionChoice: false,
+      photoRetentionDecidedAt: null,
     }));
   }, [ensureAssessment, signOut]);
 
+  const onRetentionChoice = useCallback(
+    async (retainPhotos) => {
+      setNotice(null);
+      setBusy(true);
+      setBusyView(null);
+      const session = await loadSession();
+      if (!session) {
+        setBusy(false);
+        await signOut();
+        return;
+      }
+      const current = await ensureAssessment(session);
+      if (!current?.bodyAssessmentId) {
+        setBusy(false);
+        return;
+      }
+      const result = await setBodyPhotoRetention(
+        session.accessToken,
+        current.bodyAssessmentId,
+        retainPhotos,
+      );
+      setBusy(false);
+      setConfirmDeletePhotos(false);
+      if (result.unauthorized) {
+        await signOut();
+        return;
+      }
+      if (!result.ok) {
+        setNotice(result);
+        return;
+      }
+      applyPhotoState(current, result.assessment);
+      if (result.pendingCleanup) {
+        setNotice({
+          kind: 'warning',
+          title:
+            'Photos were removed from this assessment, but private Storage cleanup is still pending. Use Retry cleanup. Photographs are not fully deleted yet.',
+        });
+        return;
+      }
+      setNotice({
+        kind: 'success',
+        title: retainPhotos
+          ? 'Your body assessment photographs were saved in private storage for this assessment.'
+          : 'Your body assessment photographs were deleted. The assessment result remains available without the photos.',
+      });
+    },
+    [applyPhotoState, ensureAssessment, signOut],
+  );
+
   const uploaded = new Set(assessment?.uploadedViews ?? []);
   const pendingCleanups = assessment?.pendingCleanups ?? assessment?.PendingCleanups ?? [];
+  const retention = pickRetentionFields(assessment);
+  const retentionCopy = describePhotoRetentionStatus(retention?.photoRetentionStatus);
+  const showRetentionPrompt =
+    shouldPromptPhotoRetention(assessment)
+    || Boolean(analysis && retention?.photoRetentionDecisionRequired);
 
   return (
     <ScreenShell
@@ -622,6 +692,104 @@ export default function AssessmentScreen() {
         </View>
       ) : null}
 
+      {retentionCopy ? (
+        <MessageBox
+          kind={retentionCopy.kind}
+          title={retentionCopy.title}
+          errors={[retentionCopy.body]}
+        />
+      ) : null}
+
+      {showRetentionPrompt ? (
+        <View style={styles.retentionPanel}>
+          <Text style={styles.retentionTitle}>Body photo privacy</Text>
+          <Text style={styles.retentionBody}>
+            Choose what happens to the Front, Side, and Back photographs for this assessment.
+            Closing the app does not count as consent to keep them.
+          </Text>
+          {!confirmDeletePhotos ? (
+            <>
+              <PrimaryButton
+                title={busy ? 'Working…' : 'Save my photos'}
+                onPress={() => onRetentionChoice(true)}
+                loading={busy}
+                disabled={busy}
+                showArrow={false}
+              />
+              <Text style={styles.retentionDetail}>
+                Keep these photographs in your private account storage for this assessment only.
+              </Text>
+              <GhostButton
+                title="Delete my photos"
+                onPress={() => setConfirmDeletePhotos(true)}
+                disabled={busy}
+                tint={colors.pink}
+              />
+              <Text style={styles.retentionDetail}>
+                Remove these photographs from private Storage. The assessment result stays available without the photos.
+              </Text>
+            </>
+          ) : (
+            <View style={styles.confirmDelete}>
+              <MessageBox
+                kind="warning"
+                title="Delete photographs for this assessment?"
+                errors={[
+                  'This removes the Front, Side, and Back photographs from private Storage. The assessment summary is kept. Other assessments are not changed.',
+                ]}
+              />
+              <PrimaryButton
+                title={busy ? 'Deleting…' : 'Confirm delete photos'}
+                onPress={() => onRetentionChoice(false)}
+                loading={busy}
+                disabled={busy}
+                showArrow={false}
+              />
+              <GhostButton
+                title="Cancel"
+                onPress={() => setConfirmDeletePhotos(false)}
+                disabled={busy}
+                tint={colors.blue}
+              />
+            </View>
+          )}
+        </View>
+      ) : null}
+
+      {retention?.photoRetentionStatus === 'Retained' ? (
+        <GhostButton
+          title="Delete retained photos"
+          onPress={() => setConfirmDeletePhotos(true)}
+          disabled={busy}
+          tint={colors.pink}
+        />
+      ) : null}
+
+      {confirmDeletePhotos && retention?.photoRetentionStatus === 'Retained' ? (
+        <View style={styles.confirmDelete}>
+          <MessageBox
+            kind="warning"
+            title="Delete previously saved photographs?"
+            errors={[
+              'These photographs will be removed from private Storage. The assessment result remains.',
+            ]}
+          />
+          <PrimaryButton
+            title={busy ? 'Deleting…' : 'Confirm delete photos'}
+            onPress={() => onRetentionChoice(false)}
+            loading={busy}
+            disabled={busy}
+            showArrow={false}
+          />
+          <GhostButton
+            title="Cancel"
+            onPress={() => setConfirmDeletePhotos(false)}
+            disabled={busy}
+            tint={colors.blue}
+          />
+        </View>
+      ) : null}
+
       {notice ? <MessageBox {...notice} /> : null}
 
       <GhostButton title="Back to profile" onPress={() => router.replace('/profile')} />
@@ -715,5 +883,30 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
     color: colors.text,
+  },
+  retentionPanel: {
+    marginTop: 16,
+    backgroundColor: colors.peach,
+    borderRadius: radius.card,
+    padding: 16,
+    gap: 10,
+  },
+  retentionTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  retentionBody: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.muted,
+  },
+  retentionDetail: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: colors.muted,
+  },
+  confirmDelete: {
+    gap: 10,
   },
 });

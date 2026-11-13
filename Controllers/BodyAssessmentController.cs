@@ -34,6 +34,20 @@ public sealed class BodyAssessmentController : ControllerBase
     public Task<IActionResult> Latest(CancellationToken cancellationToken) =>
         RunWithTokenAsync((userId, token) => _assessments.GetLatestAsync(userId, token, cancellationToken));
 
+    // FR-008. Completed assessment summaries for Comparison. No photographs or Storage URLs.
+    [HttpGet]
+    [ProducesResponseType<BodyAssessmentComparisonListResponse>(StatusCodes.Status200OK)]
+    public Task<IActionResult> ListComparable(CancellationToken cancellationToken) =>
+        RunAsync(userId => _assessments.ListComparableAsync(userId, cancellationToken));
+
+    [HttpGet("comparison")]
+    [ProducesResponseType<BodyAssessmentComparisonResponse>(StatusCodes.Status200OK)]
+    public Task<IActionResult> Compare(
+        [FromQuery] Guid earlierId,
+        [FromQuery] Guid newerId,
+        CancellationToken cancellationToken) =>
+        RunAsync(userId => _assessments.CompareAsync(userId, earlierId, newerId, cancellationToken));
+
     [HttpGet("{id:guid}")]
     [ProducesResponseType<BodyAssessmentResponse>(StatusCodes.Status200OK)]
     public Task<IActionResult> Get(Guid id, CancellationToken cancellationToken) =>
@@ -103,6 +117,17 @@ public sealed class BodyAssessmentController : ControllerBase
     public Task<IActionResult> Analyze(Guid id, CancellationToken cancellationToken) =>
         RunAsync(userId => _assessments.AnalyzeAsync(userId, id, cancellationToken));
 
+    // FR-007 / BR-024. Save or delete body assessment photographs after the assessment.
+    [HttpPut("{id:guid}/photo-retention")]
+    [ProducesResponseType<BodyAssessmentResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<BodyAssessmentResponse>(StatusCodes.Status202Accepted)]
+    public Task<IActionResult> SetPhotoRetention(
+        Guid id,
+        [FromBody] BodyAssessmentPhotoRetentionRequest request,
+        CancellationToken cancellationToken) =>
+        RunWithTokenAsync((userId, token) =>
+            _assessments.SetPhotoRetentionAsync(userId, token, id, request.RetainPhotos, cancellationToken));
+
     private async Task<IActionResult> RunAsync<T>(
         Func<Guid, Task<BodyAssessmentResult<T>>> action,
         bool created = false)
@@ -166,6 +191,15 @@ public sealed class BodyAssessmentController : ControllerBase
             BodyAssessmentOutcome.NoPhotosForAnalyze => Problem(
                 statusCode: StatusCodes.Status400BadRequest,
                 title: "Upload at least one Front, Side, or Back photo before running the demonstration."),
+            BodyAssessmentOutcome.RetentionDecisionNotReady => Problem(
+                statusCode: StatusCodes.Status400BadRequest,
+                title: "Run the body assessment demonstration before choosing to save or delete photographs."),
+            BodyAssessmentOutcome.ComparisonNotReady => Problem(
+                statusCode: StatusCodes.Status400BadRequest,
+                title: "Comparison needs two completed body assessments with saved results."),
+            BodyAssessmentOutcome.ComparisonInvalidPair => Problem(
+                statusCode: StatusCodes.Status400BadRequest,
+                title: "Choose two different assessments to compare."),
             BodyAssessmentOutcome.StorageUnavailable => Problem(
                 statusCode: StatusCodes.Status503ServiceUnavailable,
                 title: "Photo storage is unavailable. Try again when Supabase Storage is reachable."),
