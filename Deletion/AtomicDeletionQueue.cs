@@ -102,6 +102,14 @@ public sealed class AtomicDeletionQueue : IDeletionWorkQueue
         }
     }
 
+    public string? CheckpointOf(Guid deletionRequestId)
+    {
+        lock (_gate)
+        {
+            return Find(deletionRequestId).ProgressCheckpoint;
+        }
+    }
+
     private static bool IsClaimable(QueuedDeletion row, DateTimeOffset now)
     {
         if (DeletionPolicy.IsDueForProcessing(
@@ -110,10 +118,20 @@ public sealed class AtomicDeletionQueue : IDeletionWorkQueue
             return true;
         }
 
-        return string.Equals(row.Status, Data.DeletionRequestStatuses.Failed, StringComparison.Ordinal)
+        if (string.Equals(row.Status, Data.DeletionRequestStatuses.Failed, StringComparison.Ordinal))
+        {
+            return row.ReviewedForProcessing
+                && row.ScheduledDeletionAt is not null
+                && row.ScheduledDeletionAt.Value <= now.UtcDateTime;
+        }
+
+        // Only reclaim Processing after a stale processing start (matches DeletionSql.Claim).
+        return string.Equals(row.Status, Data.DeletionRequestStatuses.Processing, StringComparison.Ordinal)
             && row.ReviewedForProcessing
             && row.ScheduledDeletionAt is not null
-            && row.ScheduledDeletionAt.Value <= now.UtcDateTime;
+            && row.ScheduledDeletionAt.Value <= now.UtcDateTime
+            && row.ProcessingStartedAt is not null
+            && row.ProcessingStartedAt.Value <= now.UtcDateTime.AddHours(-1);
     }
 
     private QueuedDeletion Find(Guid deletionRequestId) =>
@@ -122,6 +140,7 @@ public sealed class AtomicDeletionQueue : IDeletionWorkQueue
     private static DeletionWorkItem ToItem(QueuedDeletion row) => new()
     {
         DeletionRequestId = row.DeletionRequestId,
+        UserId = row.UserId,
         Status = row.Status,
         ReviewedForProcessing = row.ReviewedForProcessing,
         ScheduledDeletionAt = row.ScheduledDeletionAt,

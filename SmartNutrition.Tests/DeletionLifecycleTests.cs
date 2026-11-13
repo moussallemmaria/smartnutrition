@@ -28,12 +28,8 @@ public class DeletionLifecycleTests
         Assert.DoesNotContain("Clinics", DeletionOrder.PersonalTables);
         Assert.DoesNotContain("Dietitians", DeletionOrder.PersonalTables);
 
-        var gate = new ConfigurationDeletionProcessingGate(
-            Options.Create(new DeletionProcessingOptions { PermanentProcessingEnabled = true }));
-        Assert.True(gate.PermanentProcessingEnabled);
-        Assert.False(new ConfigurationDeletionProcessingGate(
-            Options.Create(new DeletionProcessingOptions { PermanentProcessingEnabled = false }))
-            .PermanentProcessingEnabled);
+        Assert.True(DeletionInventory.AllowsPermanentProcessing(true));
+        Assert.False(DeletionInventory.AllowsPermanentProcessing(false));
     }
 
     [Fact]
@@ -258,7 +254,7 @@ public class DeletionLifecycleTests
     {
         var mailer = new UnconfiguredDeletionCompletionMailer(NullLogger<UnconfiguredDeletionCompletionMailer>.Instance);
 
-        Assert.False(await mailer.TrySendAsync(Guid.NewGuid(), CancellationToken.None));
+        Assert.False(await mailer.TrySendAsync(Guid.NewGuid(), "dispose@example.test", CancellationToken.None));
         await Assert.ThrowsAsync<DeletionStepException>(() =>
             new UnconfiguredSupabaseAuthDeletion().DeleteAsync(Guid.NewGuid(), CancellationToken.None));
     }

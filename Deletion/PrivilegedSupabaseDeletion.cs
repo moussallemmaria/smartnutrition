@@ -120,44 +120,66 @@ public sealed class SupabaseStorageObjectDeleter : IUserStorageCleanup
 
     public async Task DeleteUserFolderAsync(Guid userId, CancellationToken cancellationToken)
     {
-        var prefix = userId + "/";
+        var rootPrefix = userId + "/";
         using var client = new HttpClient(_handler, disposeHandler: false);
-        for (var offset = 0; offset < 1000; offset += 100)
+        var prefixes = new Queue<string>();
+        prefixes.Enqueue(rootPrefix);
+        var pages = 0;
+        // Safety bound only; listing continues until each prefix returns a short page.
+        const int maxPages = 100_000;
+
+        while (prefixes.Count > 0)
         {
-            using var request = new HttpRequestMessage(
-                HttpMethod.Post,
-                new Uri(_projectUrl, "storage/v1/object/list/" + Bucket));
-            request.Headers.TryAddWithoutValidation("apikey", _adminKey);
-            request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + _adminKey);
-            request.Content = new StringContent(
-                JsonSerializer.Serialize(new { prefix, limit = 100, offset }),
-                Encoding.UTF8,
-                "application/json");
-            using var response = await client.SendAsync(request, cancellationToken);
-            if (response.StatusCode == HttpStatusCode.NotFound)
+            var prefix = prefixes.Dequeue();
+            for (var offset = 0; ; offset += 100)
             {
-                return;
-            }
-
-            if (response.StatusCode != HttpStatusCode.OK)
-            {
-                throw new DeletionStepException("storage_delete_failed");
-            }
-
-            var names = ReadObjectNames(await response.Content.ReadAsStringAsync(cancellationToken));
-            foreach (var name in names)
-            {
-                if (name.Contains("..", StringComparison.Ordinal) || name.Contains('/', StringComparison.Ordinal))
+                if (++pages > maxPages)
                 {
-                    throw new DeletionStepException("storage_path_rejected");
+                    throw new DeletionStepException("storage_delete_failed");
                 }
 
-                await DeletePrefixAsync(userId, [prefix + name], cancellationToken);
-            }
+                using var request = new HttpRequestMessage(
+                    HttpMethod.Post,
+                    new Uri(_projectUrl, "storage/v1/object/list/" + Bucket));
+                request.Headers.TryAddWithoutValidation("apikey", _adminKey);
+                request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + _adminKey);
+                request.Content = new StringContent(
+                    JsonSerializer.Serialize(new { prefix, limit = 100, offset }),
+                    Encoding.UTF8,
+                    "application/json");
+                using var response = await client.SendAsync(request, cancellationToken);
+                if (response.StatusCode == HttpStatusCode.NotFound)
+                {
+                    break;
+                }
 
-            if (names.Count < 100)
-            {
-                return;
+                if (response.StatusCode != HttpStatusCode.OK)
+                {
+                    throw new DeletionStepException("storage_delete_failed");
+                }
+
+                var names = ReadObjectNames(await response.Content.ReadAsStringAsync(cancellationToken));
+                foreach (var name in names)
+                {
+                    if (name.Contains("..", StringComparison.Ordinal))
+                    {
+                        throw new DeletionStepException("storage_path_rejected");
+                    }
+
+                    // Nested relative paths are owned objects. Trailing '/' is a folder to list.
+                    if (name.EndsWith("/", StringComparison.Ordinal))
+                    {
+                        prefixes.Enqueue(prefix + name);
+                        continue;
+                    }
+
+                    await DeletePrefixAsync(userId, [prefix + name], cancellationToken);
+                }
+
+                if (names.Count < 100)
+                {
+                    break;
+                }
             }
         }
     }

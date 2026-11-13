@@ -9,6 +9,10 @@ namespace SmartNutrition.Controllers;
 
 // FR-004. Requests and cancellations belong to the validated token subject.
 // Permanent deletion is a separate server job and stays disabled unless configured.
+// Uses plain [Authorize] like Profile/Sync/BodyAssessment. KnownApplicationUser is
+// registered but not applied here until ConnectionStrings:UserConnection is live;
+// applying it with UnconfiguredApplicationRoleReader would reject every caller.
+// Regular-user-only rules stay in DeletionService (NotRegularUser → 403).
 [ApiController]
 [Route("api/account/deletion")]
 [Produces("application/json")]

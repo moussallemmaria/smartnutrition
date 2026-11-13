@@ -64,6 +64,6 @@ These are not implementation tasks until the SRS states a value:
 - A currency code and any conversion rule.
 - What happens to the remaining half of a consultation fee, and to a deposit after cancellation or rescheduling.
 - The clinic platform-fee amount.
-- How long a deleted account is retained.
+- ~~How long a deleted account is retained.~~ **Decided (team-approved):** **30 days** after a deletion request (`DeletionPolicy.WaitingDays = 30`). The account stays usable during the waiting period; cancellation remains allowed until permanent processing starts. Recorded in the SRS FR-004 acceptance criteria and business rule BR-029.
 
 Age 18 cannot be a stable `CHECK` constraint because `CURRENT_DATE` is volatile. It is enforced in `Profiles/ProfileRules.cs` when the profile is saved.

@@ -105,17 +105,26 @@ public sealed class PostgresDeletionStepExecutor : IDeletionStepExecutor
         }
         else if (medical == RetentionDisposition.Anonymize
             && billing == RetentionDisposition.Anonymize
-            && clinic == RetentionDisposition.Anonymize
-            && _policy.AllowAnonymization)
+            && clinic == RetentionDisposition.Anonymize)
         {
+            if (!_policy.AllowAnonymization)
+            {
+                throw new DeletionStepException("retention_schema_unapproved");
+            }
+
             await ExecuteAllAsync(DeletionSql.AnonymizeStatements, userId, cancellationToken);
-        }
-        else if (!_policy.AllowAnonymization)
-        {
-            throw new DeletionStepException("retention_schema_unapproved");
         }
         else
         {
+            // Mixed Delete / Anonymize / RetainRestricted: apply per category.
+            if ((medical == RetentionDisposition.Anonymize
+                    || billing == RetentionDisposition.Anonymize
+                    || clinic == RetentionDisposition.Anonymize)
+                && !_policy.AllowAnonymization)
+            {
+                throw new DeletionStepException("retention_schema_unapproved");
+            }
+
             await ApplyOneAsync("Medical conditions", userId, medical, cancellationToken);
             await ApplyOneAsync("Billing", userId, billing, cancellationToken);
             await ApplyOneAsync("Care relationships", userId, clinic, cancellationToken);

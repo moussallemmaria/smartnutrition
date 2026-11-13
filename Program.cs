@@ -44,6 +44,9 @@ namespace SmartNutrition
                     "The database connection string 'DefaultConnection' is missing.");
             }
 
+            // Refuse permanent processing unless DeletionIsolated hosts all match.
+            DeletionHostIdentity.EnsureSafeToEnable(builder.Configuration, builder.Environment);
+
             // Owner connection for postgres. It bypasses row-level security.
             // Setting a custom session variable, or SET ROLE authenticated, does
             // not by itself make auth.uid() trustworthy on this login. Controllers
@@ -66,7 +69,10 @@ namespace SmartNutrition
             builder.Services.AddScoped<IDeletionStepExecutor, PostgresDeletionStepExecutor>();
             builder.Services.AddSingleton<IUserAuthCleanup>(CreateAuthCleanup);
             builder.Services.AddSingleton<IUserStorageCleanup>(CreateStorageCleanup);
-            builder.Services.AddSingleton<IDeletionCompletionMailer, UnconfiguredDeletionCompletionMailer>();
+            builder.Services.Configure<DeletionCompletionEmailOptions>(
+                builder.Configuration.GetSection(DeletionCompletionEmailOptions.SectionName));
+            builder.Services.AddSingleton<IDeletionRecipientLookup, PostgresDeletionRecipientLookup>();
+            builder.Services.AddSingleton<IDeletionCompletionMailer>(CreateCompletionMailer);
             builder.Services.AddScoped<DeletionProcessor>();
             builder.Services.AddHostedService<DeletionProcessingWorker>();
             builder.Services.AddScoped<DeletionService>();
@@ -126,6 +132,21 @@ namespace SmartNutrition
                 .WithStaticAssets();
 
             app.Run();
+        }
+
+        private static IDeletionCompletionMailer CreateCompletionMailer(IServiceProvider services)
+        {
+            var options = services.GetRequiredService<Microsoft.Extensions.Options.IOptions<DeletionCompletionEmailOptions>>().Value;
+            var loggerFactory = services.GetRequiredService<ILoggerFactory>();
+            if (string.IsNullOrWhiteSpace(options.SmtpHost))
+            {
+                return new UnconfiguredDeletionCompletionMailer(
+                    loggerFactory.CreateLogger<UnconfiguredDeletionCompletionMailer>());
+            }
+
+            return new SmtpDeletionCompletionMailer(
+                Microsoft.Extensions.Options.Options.Create(options),
+                loggerFactory.CreateLogger<SmtpDeletionCompletionMailer>());
         }
 
         private static IBodyPhotoStorage CreateBodyPhotoStorage(IServiceProvider services)

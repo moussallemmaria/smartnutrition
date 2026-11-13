@@ -18,10 +18,42 @@ The project User Secrets id is `abe348d5-080e-414a-b333-8325bd67755a`. Developme
 | `Authentication:SupabaseJwt:ClockSkewSeconds` | No | Non-negative. Defaults to 60. |
 | `Authentication:SupabaseAuth:PublishableKey` | No | Publishable (`sb_publishable_...`) or legacy anon key used by `POST /api/auth/signup` and `/api/auth/signin`. Without it those endpoints return 503. Secret and `service_role` keys stop startup. |
 | `ConnectionStrings:TrustedConnection` | No | Future password for `smartnutrition_trusted`. Leave it unset. |
-| `Deletion:PermanentProcessingEnabled` | No | Defaults to false in `appsettings.json`. While false, the daily job claims nothing and deletes nothing. When true, due `Pending` requests are processed: eligible personal data is deleted; medical, billing, and care rows are anonymized; Auth and storage cleanup need the privileged key. Keep this false on the shared project until Supabase Auth resolves and an admin key is set. |
-| `Deletion:CompletionEmail:SmtpHost` | No | Not read. No email provider is registered, so the completion call returns not sent. Do not commit SMTP credentials. |
-| `Deletion:Privileged:AuthAdminKey` | No | Server-only Auth/Storage admin key. If it is missing, or it is a publishable key, cleanup stays unconfigured and processing fails at those steps. Put it in User Secrets. Do not put it in Expo or `appsettings.json`. |
+| `Deletion:PermanentProcessingEnabled` | No | Defaults to false in `appsettings.json`. While false, the daily job claims nothing and deletes nothing. When true, due `Pending`/`Failed` requests are processed only if `ASPNETCORE_ENVIRONMENT=DeletionIsolated` and DB/JWT/project hosts match `Deletion:IsolatedProjectHost`. Keep this false on shared/default hosts. |
+| `Deletion:IsolatedProjectHost` | When permanent processing is enabled | Exact isolated Supabase host (e.g. `abcd.supabase.co`). Required by `DeletionHostIdentity` before processing can run. |
+| `Deletion:CompletionEmail:SmtpHost` | No | When set, registers SMTP completion mail. When missing, `UnconfiguredDeletionCompletionMailer` logs and returns not sent; processing still completes. Do not commit SMTP credentials. |
+| `Deletion:CompletionEmail:SmtpPort` | No | Defaults to 587. |
+| `Deletion:CompletionEmail:EnableSsl` | No | Defaults to true. |
+| `Deletion:CompletionEmail:FromAddress` | When SMTP host is set | From address for completion notices. |
+| `Deletion:CompletionEmail:Username` | No | SMTP username when the relay requires auth. |
+| `Deletion:CompletionEmail:Password` | No | SMTP password. User Secrets / host env only. |
+| `Deletion:CompletionEmail:TestRecipientOverride` | No | Optional controlled test mailbox. Prefer this over a personal address for verification. |
+| `Deletion:Privileged:AuthAdminKey` | No | Server-only Auth/Storage admin key (`service_role` or equivalent). If it is missing, or it is a publishable key, cleanup stays unconfigured and processing fails at those steps. Put it in User Secrets. Do not put it in Expo or `appsettings.json`. |
 | `Deletion:Privileged:ProjectUrl` | No | Absolute `https` project root. Optional when `Authentication:SupabaseJwt:Issuer` already points at the same project; the host is reused. Also used as the Supabase Storage project root for FR-006 body-photo uploads. |
+
+## FR-004 outstanding approvals and setup
+
+- **Waiting period (approved):** `DeletionPolicy.WaitingDays = 30` (`ScheduleDeletion`). Team-approved: after a deletion request the account stays usable for **30 days**, and the user may cancel until permanent processing starts. Documented in the SRS (FR-004 + BR-029) and `Docs/implementation/remaining-work.md`.
+- **Permanent processing:** keep `Deletion:PermanentProcessingEnabled=false` in `appsettings.json` and shared hosts. Enable only in an isolated disposable environment after Auth Admin is configured. Setup guide: `Docs/implementation/fr004-isolated-deletion-environment.md` (template: `appsettings.DeletionIsolated.example.json`; local file `appsettings.DeletionIsolated.json` is gitignored).
+- **KnownApplicationUser:** registered but not applied to `AccountDeletionController` (or Profile/Sync/BodyAssessment). Applying it while `ConnectionStrings:UserConnection` is missing would reject every caller via `UnconfiguredApplicationRoleReader`. Regular-user-only deletion remains enforced in `DeletionService`.
+- **Auth Admin secret (do not paste the value into chat):**
+
+```powershell
+# Obtain the service_role (or project secret) key from the Supabase Dashboard → Project Settings → API.
+# Store it only in User Secrets. Never put it in Expo, git, or appsettings.json.
+dotnet user-secrets set "Deletion:Privileged:AuthAdminKey" "<PASTE_SERVICE_ROLE_OR_SECRET_KEY_HERE>"
+# Optional if issuer host is not enough:
+dotnet user-secrets set "Deletion:Privileged:ProjectUrl" "https://<project-ref>.supabase.co"
+```
+
+- **Completion email secrets (controlled mailbox only):**
+
+```powershell
+dotnet user-secrets set "Deletion:CompletionEmail:SmtpHost" "<smtp-host>"
+dotnet user-secrets set "Deletion:CompletionEmail:FromAddress" "<noreply@example.com>"
+dotnet user-secrets set "Deletion:CompletionEmail:Username" "<smtp-user>"
+dotnet user-secrets set "Deletion:CompletionEmail:Password" "<smtp-password>"
+dotnet user-secrets set "Deletion:CompletionEmail:TestRecipientOverride" "<controlled-test-mailbox@example.com>"
+```
 
 ## FR-006 body assessment photos
 

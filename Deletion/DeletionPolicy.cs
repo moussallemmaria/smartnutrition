@@ -4,6 +4,7 @@ namespace SmartNutrition.Deletion;
 
 public static class DeletionPolicy
 {
+    // Team-approved FR-004 waiting period (SRS FR-004 / BR-029).
     public const int WaitingDays = 30;
     public const int ReminderLeadDays = 7;
     public static readonly TimeSpan ReauthenticationWindow = TimeSpan.FromMinutes(5);

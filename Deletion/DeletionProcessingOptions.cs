@@ -4,45 +4,47 @@ public sealed class DeletionProcessingOptions
 {
     public const string SectionName = "Deletion";
 
-    // Stays false until the team approves the policy and explicitly enables processing.
+    // Keep false in shared/default config. Enable only in DeletionIsolated after host checks.
     public bool PermanentProcessingEnabled { get; set; }
+
+    // Exact isolated Supabase host, e.g. abcd1234.supabase.co. Required when processing is enabled.
+    public string? IsolatedProjectHost { get; set; }
 }
 
 public sealed class ConfigurationDeletionProcessingGate : IDeletionProcessingGate
 {
     private readonly DeletionProcessingOptions _options;
+    private readonly IConfiguration _configuration;
+    private readonly IHostEnvironment _environment;
 
-    public ConfigurationDeletionProcessingGate(Microsoft.Extensions.Options.IOptions<DeletionProcessingOptions> options)
+    public ConfigurationDeletionProcessingGate(
+        Microsoft.Extensions.Options.IOptions<DeletionProcessingOptions> options,
+        IConfiguration configuration,
+        IHostEnvironment environment)
     {
         _options = options.Value;
+        _configuration = configuration;
+        _environment = environment;
     }
 
-    public bool PermanentProcessingEnabled =>
-        DeletionInventory.AllowsPermanentProcessing(_options.PermanentProcessingEnabled);
-}
-
-// No email provider is configured. This records that a message was not sent.
-// A later provider needs Deletion:CompletionEmail:SmtpHost and a secret that is never committed.
-public interface IDeletionCompletionMailer
-{
-    Task<bool> TrySendAsync(Guid deletionRequestId, CancellationToken cancellationToken);
-}
-
-public sealed class UnconfiguredDeletionCompletionMailer : IDeletionCompletionMailer
-{
-    private readonly ILogger<UnconfiguredDeletionCompletionMailer> _logger;
-
-    public UnconfiguredDeletionCompletionMailer(ILogger<UnconfiguredDeletionCompletionMailer> logger)
+    public bool PermanentProcessingEnabled
     {
-        _logger = logger;
-    }
+        get
+        {
+            if (!DeletionInventory.AllowsPermanentProcessing(_options.PermanentProcessingEnabled))
+            {
+                return false;
+            }
 
-    public Task<bool> TrySendAsync(Guid deletionRequestId, CancellationToken cancellationToken)
-    {
-        _logger.LogInformation(
-            "Deletion completion email was not sent for request {DeletionRequestId} because no email provider is configured.",
-            deletionRequestId);
-        return Task.FromResult(false);
+            var identity = DeletionHostIdentity.Evaluate(
+                permanentProcessingEnabled: true,
+                _environment.EnvironmentName,
+                _options.IsolatedProjectHost ?? _configuration["Deletion:IsolatedProjectHost"],
+                _configuration.GetConnectionString("DefaultConnection"),
+                _configuration[$"{Auth.SupabaseJwtSettings.SectionName}:Issuer"],
+                _configuration["Deletion:Privileged:ProjectUrl"]);
+            return identity.Succeeded;
+        }
     }
 }
 

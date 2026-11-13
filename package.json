@@ -4,7 +4,7 @@
   "description": "",
   "main": "expo-router/entry",
   "scripts": {
-    "test": "node --test src/lib/assessmentStateGate.test.js src/lib/nativePickMime.test.js src/lib/uploadErrorDiag.test.js src/lib/bodyPhotoUpload.test.js",
+    "test": "node --test src/lib/assessmentStateGate.test.js src/lib/nativePickMime.test.js src/lib/uploadErrorDiag.test.js src/lib/bodyPhotoUpload.test.js src/lib/deletionUi.test.js",
     "start": "expo start"
   },
   "repository": {

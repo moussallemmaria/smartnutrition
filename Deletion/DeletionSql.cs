@@ -14,7 +14,14 @@ public static class DeletionSql
               AND candidate."UserID" IS NOT NULL
               AND candidate."ScheduledDeletionAt" IS NOT NULL
               AND candidate."ScheduledDeletionAt" <= @now
-              AND candidate."Status" IN ('Pending', 'Failed')
+              AND (
+                    candidate."Status" IN ('Pending', 'Failed')
+                    OR (
+                        candidate."Status" = 'Processing'
+                        AND candidate."ProcessingStartedAt" IS NOT NULL
+                        AND candidate."ProcessingStartedAt" <= (@now - INTERVAL '1 hour')
+                    )
+                  )
             ORDER BY candidate."ScheduledDeletionAt"
             FOR UPDATE SKIP LOCKED
             LIMIT 1

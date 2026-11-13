@@ -1,6 +1,6 @@
 namespace SmartNutrition.Deletion;
 
-// Dispositions for FR-004. They do not invent a calendar retention period.
+// Dispositions for FR-004. Calendar wait is DeletionPolicy.WaitingDays (30; team-approved).
 public enum RetentionDisposition
 {
     Delete,

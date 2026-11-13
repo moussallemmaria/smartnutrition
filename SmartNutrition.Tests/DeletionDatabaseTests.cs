@@ -1,6 +1,9 @@
 using System.Net;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.FileProviders;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using SmartNutrition.Data;
@@ -17,6 +20,8 @@ public class DeletionDatabaseTests
         Assert.Contains("FOR UPDATE SKIP LOCKED", DeletionSql.Claim, StringComparison.Ordinal);
         Assert.Contains("'Pending'", DeletionSql.Claim, StringComparison.Ordinal);
         Assert.Contains("'Failed'", DeletionSql.Claim, StringComparison.Ordinal);
+        Assert.Contains("'Processing'", DeletionSql.Claim, StringComparison.Ordinal);
+        Assert.Contains("INTERVAL '1 hour'", DeletionSql.Claim, StringComparison.Ordinal);
         Assert.DoesNotContain("Unreviewed", DeletionSql.Claim, StringComparison.Ordinal);
         Assert.Contains("\"UserID\" IS NOT NULL", DeletionSql.Claim, StringComparison.Ordinal);
     }
@@ -63,12 +68,16 @@ public class DeletionDatabaseTests
             .UseNpgsql("Host=127.0.0.1;Port=1;Database=unused;Username=unused;Password=unused")
             .Options;
         await using var database = new ApplicationDbContext(options);
+        var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["Deletion:PermanentProcessingEnabled"] = "false"
+        }).Build();
         var queue = new PostgresDeletionWorkQueue(
             database,
-            new ConfigurationDeletionProcessingGate(Options.Create(new DeletionProcessingOptions
-            {
-                PermanentProcessingEnabled = false
-            })));
+            new ConfigurationDeletionProcessingGate(
+                Options.Create(new DeletionProcessingOptions { PermanentProcessingEnabled = false }),
+                configuration,
+                new HostEnvironmentStub("Development")));
 
         var claimed = await queue.ClaimDueAsync(DateTimeOffset.Parse("2026-12-01T00:00:00Z"), CancellationToken.None);
 
@@ -142,7 +151,7 @@ public class DeletionDatabaseTests
         public int Calls { get; private set; }
         public bool Sent { get; private set; }
 
-        public Task<bool> TrySendAsync(Guid deletionRequestId, CancellationToken cancellationToken)
+        public Task<bool> TrySendAsync(Guid deletionRequestId, string? recipientEmail, CancellationToken cancellationToken)
         {
             Calls++;
             Sent = false;
@@ -168,5 +177,14 @@ public class DeletionDatabaseTests
                 .Replace("/storage/v1/object/nutrition-photos/", "", StringComparison.Ordinal);
             return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent));
         }
+    }
+
+    private sealed class HostEnvironmentStub : IHostEnvironment
+    {
+        public HostEnvironmentStub(string name) => EnvironmentName = name;
+        public string EnvironmentName { get; set; }
+        public string ApplicationName { get; set; } = "SmartNutrition.Tests";
+        public string ContentRootPath { get; set; } = ".";
+        public IFileProvider ContentRootFileProvider { get; set; } = new NullFileProvider();
     }
 }

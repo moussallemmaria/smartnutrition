@@ -53,17 +53,20 @@ public sealed class DeletionProcessor
     private readonly IDeletionWorkQueue _queue;
     private readonly IDeletionStepExecutor _steps;
     private readonly IDeletionCompletionMailer? _mailer;
+    private readonly IDeletionRecipientLookup? _recipients;
 
     public DeletionProcessor(
         IDeletionProcessingGate gate,
         IDeletionWorkQueue queue,
         IDeletionStepExecutor steps,
-        IDeletionCompletionMailer? mailer = null)
+        IDeletionCompletionMailer? mailer = null,
+        IDeletionRecipientLookup? recipients = null)
     {
         _gate = gate;
         _queue = queue;
         _steps = steps;
         _mailer = mailer;
+        _recipients = recipients;
     }
 
     public async Task<DeletionRunResult> RunOnceAsync(DateTimeOffset now, CancellationToken cancellationToken)
@@ -98,11 +101,19 @@ public sealed class DeletionProcessor
                 || item.ScheduledDeletionAt is null
                 || item.ScheduledDeletionAt.Value > now.UtcDateTime)
             {
+                // Claim should not return these; mark Failed so the row is not stuck in Processing.
+                await _queue.MarkFailedAsync(item.DeletionRequestId, "claim_ineligible", now, cancellationToken);
+                failed++;
                 continue;
             }
 
             try
             {
+                // Capture email before personal-data wipe removes Users.
+                var recipientEmail = _recipients is null
+                    ? null
+                    : await _recipients.FindEmailAsync(item.UserId, cancellationToken);
+
                 var step = DeletionPolicy.NextStep(item.ProgressCheckpoint);
                 while (step is not null)
                 {
@@ -113,7 +124,8 @@ public sealed class DeletionProcessor
 
                 if (_mailer is not null)
                 {
-                    await _mailer.TrySendAsync(item.DeletionRequestId, cancellationToken);
+                    // Email failure is logged by the mailer and must not block completion.
+                    await _mailer.TrySendAsync(item.DeletionRequestId, recipientEmail, cancellationToken);
                 }
 
                 await _queue.MarkCompletedAsync(item.DeletionRequestId, now, cancellationToken);
@@ -122,6 +134,12 @@ public sealed class DeletionProcessor
             catch (DeletionStepException exception)
             {
                 await _queue.MarkFailedAsync(item.DeletionRequestId, exception.FailureCode, now, cancellationToken);
+                failed++;
+            }
+            catch (Exception exception) when (exception is not OperationCanceledException)
+            {
+                // Unexpected errors must not leave the row permanently in Processing.
+                await _queue.MarkFailedAsync(item.DeletionRequestId, "processing_interrupted", now, cancellationToken);
                 failed++;
             }
         }
