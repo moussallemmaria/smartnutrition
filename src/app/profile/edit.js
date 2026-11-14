@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { getProfile, getProfileOptions, saveProfile } from '../../api/profile';
@@ -6,6 +6,7 @@ import { ChoiceChips, FieldError, FieldLabel, OptionList, TagInput } from '../..
 import { ScreenShell } from '../../components/ScreenShell';
 import { StepShell } from '../../components/StepShell';
 import { Field, GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
+import { DEFAULT_ROUTE, resolveReturnRoute } from '../../lib/profileReturn';
 import { emptyForm, formFromProfile, LIMITS, requestFromForm, validateProfile } from '../../profileForm';
 import { clearSession, loadSession } from '../../session';
 import { colors, radius } from '../../theme';
@@ -106,6 +107,8 @@ const pick = (errors, fields) =>
   Object.fromEntries(Object.entries(errors).filter(([field]) => fields.includes(field)));
 
 export default function EditProfile() {
+  const { returnTo } = useLocalSearchParams();
+  const returnRoute = resolveReturnRoute(returnTo);
   const [status, setStatus] = useState('loading');
   const [options, setOptions] = useState(null);
   const [form, setForm] = useState(emptyForm());
@@ -197,7 +200,9 @@ export default function EditProfile() {
         return;
       }
       if (result.ok) {
-        router.replace('/profile');
+        // FR-009: opened from the nutrition review, so go back there to recalculate.
+        if (returnRoute !== DEFAULT_ROUTE && router.canGoBack()) router.back();
+        else router.replace(returnRoute);
         return;
       }
       const serverErrors = result.fieldErrors ?? {};

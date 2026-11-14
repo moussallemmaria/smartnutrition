@@ -90,7 +90,78 @@ function pickAssessmentFields(raw) {
     allergyNames: raw.allergyNames ?? raw.AllergyNames ?? [],
     dietaryPreferenceNames: raw.dietaryPreferenceNames ?? raw.DietaryPreferenceNames ?? [],
     foodDislikes: raw.foodDislikes ?? raw.FoodDislikes ?? [],
+    isOutdated: raw.isOutdated ?? raw.IsOutdated ?? false,
+    changes: (raw.changes ?? raw.Changes ?? []).map(pickChange),
   };
+}
+
+function pickChange(raw) {
+  return {
+    metric: raw?.metric ?? raw?.Metric ?? '',
+    label: raw?.label ?? raw?.Label ?? '',
+    unit: raw?.unit ?? raw?.Unit ?? null,
+    previous: raw?.previous ?? raw?.Previous ?? null,
+    current: raw?.current ?? raw?.Current ?? null,
+  };
+}
+
+// FR-009. Digits match how each metric is shown on the review screen.
+const CHANGE_DIGITS = Object.freeze({
+  estimatedBmi: 1,
+  proteinTargetG: 1,
+  carbTargetG: 1,
+  fatTargetG: 1,
+});
+
+function formatChange(change) {
+  if (!change) return '';
+  if (change.previous == null || change.current == null) {
+    return `${change.label}: updated`;
+  }
+  const digits = CHANGE_DIGITS[change.metric] ?? 0;
+  const unit = change.unit ? ` ${change.unit}` : '';
+  return `${change.label}: ${formatNumber(change.previous, digits)} → ${formatNumber(change.current, digits)}${unit}`;
+}
+
+function describeOutdatedNotice(assessment) {
+  if (!assessment?.isOutdated) return null;
+  const lines = (assessment.changes ?? []).map(formatChange).filter(Boolean);
+  return {
+    kind: 'warning',
+    title: 'Your profile changed since this assessment',
+    body: lines.length
+      ? 'Recalculate to update these values:'
+      : 'Your current profile can no longer produce these values. Review your profile, then recalculate.',
+    lines,
+  };
+}
+
+function pickBlocker(raw) {
+  return {
+    code: raw?.code ?? raw?.Code ?? '',
+    message: raw?.message ?? raw?.Message ?? '',
+  };
+}
+
+// FR-009 checklist shown before plan generation (FR-010). Order is fixed so the
+// screen reads the same way every time; each step is done unless a blocker names it.
+const PLAN_STEPS = Object.freeze([
+  { code: 'ProfileIncomplete', label: 'Required profile information complete' },
+  { code: 'NoAssessment', label: 'Nutrition assessment generated' },
+  { code: 'AssessmentOutdated', label: 'Assessment matches your current profile' },
+  { code: 'DietitianReviewRequired', label: 'No dietitian review pending' },
+]);
+
+function buildPlanChecklist(readiness) {
+  const blockers = readiness?.planBlockers ?? [];
+  const byCode = Object.fromEntries(blockers.map((blocker) => [blocker.code, blocker]));
+  const noAssessment = Boolean(byCode.NoAssessment);
+  return PLAN_STEPS.map((step) => {
+    const blocker = byCode[step.code];
+    // Without an assessment there is nothing to compare, so that step is not done either.
+    const done = !blocker && !(noAssessment && step.code === 'AssessmentOutdated');
+    return { code: step.code, label: step.label, done, message: blocker?.message ?? null };
+  });
 }
 
 function pickReadiness(raw) {
@@ -109,6 +180,8 @@ function pickReadiness(raw) {
       ?? raw.RequiresDietitianConsultationBeforeMealPlanning
       ?? false,
     disclaimer: raw.disclaimer ?? raw.Disclaimer ?? '',
+    canGeneratePlan: raw.canGeneratePlan ?? raw.CanGeneratePlan ?? false,
+    planBlockers: (raw.planBlockers ?? raw.PlanBlockers ?? []).map(pickBlocker),
   };
 }
 
@@ -120,4 +193,7 @@ module.exports = {
   describeMedicalNotice,
   pickAssessmentFields,
   pickReadiness,
+  formatChange,
+  describeOutdatedNotice,
+  buildPlanChecklist,
 };

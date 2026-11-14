@@ -37,3 +37,5 @@ estimates; it does not enable automatic meal planning (FR-010 remains separate).
 ## Frontend
 
 Expo route: `/nutrition-assessment` (entry from Profile).
+
+FR-009 review (outdated detection, plan blockers, return-to-review editing) is described in `nutrition-assessment-review-fr009.md`.

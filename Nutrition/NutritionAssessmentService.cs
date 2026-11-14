@@ -107,7 +107,7 @@ public sealed class NutritionAssessmentService : INutritionAssessmentService
         var profile = await db.UserProfiles.AsNoTracking()
             .SingleOrDefaultAsync(item => item.UserID == userId, cancellationToken);
         var context = await LoadContextAsync(db, userId, profile, cancellationToken);
-        var missing = FindMissingFields(profile, context.Today);
+        var missing = context.MissingFields;
         NutritionAssessmentResponse? latest = null;
 
         var latestEntity = await db.NutritionAssessments.AsNoTracking()
@@ -121,6 +121,12 @@ public sealed class NutritionAssessmentService : INutritionAssessmentService
 
         await scope.CommitAsync(cancellationToken);
 
+        var blockers = NutritionAssessmentReview.FindPlanBlockers(
+            profileComplete: missing.Count == 0,
+            hasAssessment: latest is not null,
+            assessmentOutdated: latest?.IsOutdated == true,
+            requiresDietitianConsultation: context.RequiresDietitianConsultation);
+
         return NutritionAssessmentResult<NutritionAssessmentReadinessResponse>.Ok(
             new NutritionAssessmentReadinessResponse
             {
@@ -128,7 +134,9 @@ public sealed class NutritionAssessmentService : INutritionAssessmentService
                 MissingFields = missing,
                 LatestAssessment = latest,
                 RequiresDietitianConsultationBeforeMealPlanning = context.RequiresDietitianConsultation,
-                Disclaimer = EstimateDisclaimer
+                Disclaimer = EstimateDisclaimer,
+                CanGeneratePlan = blockers.Count == 0,
+                PlanBlockers = blockers
             });
     }
 
@@ -253,21 +261,13 @@ public sealed class NutritionAssessmentService : INutritionAssessmentService
         }
 
         var context = await LoadContextAsync(db, userId, profile, cancellationToken);
-        var missing = FindMissingFields(profile, context.Today);
+        var missing = context.MissingFields;
         if (missing.Count > 0)
         {
             return NutritionAssessmentResult<NutritionAssessmentResponse>.Incomplete(missing);
         }
 
-        var age = ProfileRules.AgeOn(profile.DateOfBirth!.Value, context.Today);
-        var calculation = _calculator.Calculate(new NutritionCalculationInput(
-            AgeYears: age,
-            Gender: profile.Gender!,
-            HeightCm: profile.HeightCm!.Value,
-            WeightKg: profile.WeightKg!.Value,
-            ActivityLevel: profile.ActivityLevel!,
-            Goal: profile.Goal!,
-            WorkoutType: profile.WorkoutType));
+        var calculation = _calculator.Calculate(BuildInput(profile, context.Today));
 
         if (!calculation.Succeeded || calculation.Result is null)
         {
@@ -359,6 +359,16 @@ public sealed class NutritionAssessmentService : INutritionAssessmentService
 
         var requiresDietitian = medical.Count > 0 && medical.Any(item => !item.AutomaticPlanningAllowed);
 
+        // FR-009. What the current profile would produce now. Used only to tell
+        // whether a stored assessment is outdated; nothing is persisted here.
+        var missing = FindMissingFields(profile, today);
+        NutritionCalculationResult? current = null;
+        if (profile is not null && missing.Count == 0)
+        {
+            var outcome = _calculator.Calculate(BuildInput(profile, today));
+            current = outcome.Succeeded ? outcome.Result : null;
+        }
+
         return new AssessmentContext(
             Today: today,
             MedicalConditionNames: medical.Select(item => item.ConditionName).ToList(),
@@ -366,8 +376,21 @@ public sealed class NutritionAssessmentService : INutritionAssessmentService
             DietaryPreferenceNames: preferences,
             FoodDislikes: dislikes,
             RequiresDietitianConsultation: requiresDietitian,
-            Profile: profile);
+            Profile: profile,
+            MissingFields: missing,
+            Current: current);
     }
+
+    // Callers check FindMissingFields first, so the required values are present.
+    private static NutritionCalculationInput BuildInput(UserProfile profile, DateOnly today) =>
+        new(
+            AgeYears: ProfileRules.AgeOn(profile.DateOfBirth!.Value, today),
+            Gender: profile.Gender!,
+            HeightCm: profile.HeightCm!.Value,
+            WeightKg: profile.WeightKg!.Value,
+            ActivityLevel: profile.ActivityLevel!,
+            Goal: profile.Goal!,
+            WorkoutType: profile.WorkoutType);
 
     internal static IReadOnlyList<MissingProfileField> FindMissingFields(UserProfile? profile, DateOnly today)
     {
@@ -443,6 +466,9 @@ public sealed class NutritionAssessmentService : INutritionAssessmentService
         NutritionCalculationResult? live = null)
     {
         var bmi = live?.Bmi ?? entity.EstimatedBMI;
+        // Null means the current profile can no longer be calculated, which also
+        // makes the stored result out of date.
+        var changes = NutritionAssessmentReview.Compare(entity, live ?? context.Current);
         return new NutritionAssessmentResponse
         {
             AssessmentId = entity.AssessmentID,
@@ -470,7 +496,9 @@ public sealed class NutritionAssessmentService : INutritionAssessmentService
             MedicalConditionNames = context.MedicalConditionNames,
             AllergyNames = context.AllergyNames,
             DietaryPreferenceNames = context.DietaryPreferenceNames,
-            FoodDislikes = context.FoodDislikes
+            FoodDislikes = context.FoodDislikes,
+            IsOutdated = changes is null || changes.Count > 0,
+            Changes = changes ?? Array.Empty<NutritionAssessmentChange>()
         };
     }
 
@@ -481,5 +509,7 @@ public sealed class NutritionAssessmentService : INutritionAssessmentService
         IReadOnlyList<string> DietaryPreferenceNames,
         IReadOnlyList<string> FoodDislikes,
         bool RequiresDietitianConsultation,
-        UserProfile? Profile);
+        UserProfile? Profile,
+        IReadOnlyList<MissingProfileField> MissingFields,
+        NutritionCalculationResult? Current);
 }

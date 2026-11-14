@@ -9,7 +9,9 @@ import { ScreenShell } from '../../components/ScreenShell';
 import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
 import {
   NUTRITION_ASSESSMENT_STATES,
+  buildPlanChecklist,
   describeMedicalNotice,
+  describeOutdatedNotice,
   formatAssessmentWhen,
   formatNumber,
   resolveNutritionAssessmentState,
@@ -139,6 +141,11 @@ export default function NutritionAssessmentScreen() {
   });
 
   const medicalNotice = describeMedicalNotice(assessment || readiness);
+  const outdatedNotice = describeOutdatedNotice(assessment);
+  const planChecklist = readiness && !readiness.missingFields?.length ? buildPlanChecklist(readiness) : null;
+  // FR-009: editing from the review returns here after saving.
+  const editProfile = () => router.push('/profile/edit?returnTo=nutrition-assessment');
+  const recalculate = () => runCalculation({ isRecalculation: true });
 
   return (
     <ScreenShell
@@ -182,7 +189,7 @@ export default function NutritionAssessmentScreen() {
               <Text style={styles.missingMessage}>{field.message}</Text>
             </View>
           ))}
-          <PrimaryButton title="Complete profile" onPress={() => router.push('/profile/edit')} />
+          <PrimaryButton title="Complete profile" onPress={editProfile} />
           <GhostButton title="Refresh" onPress={refresh} tint={colors.blue} />
         </View>
       ) : null}
@@ -218,6 +225,17 @@ export default function NutritionAssessmentScreen() {
           <Text style={styles.panelTitle}>Your estimates</Text>
           {formatAssessmentWhen(assessment.assessedAt) ? (
             <Text style={styles.muted}>Calculated {formatAssessmentWhen(assessment.assessedAt)}</Text>
+          ) : null}
+
+          {outdatedNotice ? (
+            <View style={styles.outdated} accessibilityRole="alert">
+              <Text style={styles.outdatedTitle}>{outdatedNotice.title}</Text>
+              <Text style={styles.body}>{outdatedNotice.body}</Text>
+              {outdatedNotice.lines.map((line) => (
+                <Text key={line} style={styles.changeLine}>• {line}</Text>
+              ))}
+              <PrimaryButton title="Recalculate now" loading={recalculating} onPress={recalculate} showArrow={false} />
+            </View>
           ) : null}
 
           <View style={styles.metricGrid}>
@@ -279,7 +297,8 @@ export default function NutritionAssessmentScreen() {
             || assessment.foodDislikes?.length
             || assessment.medicalConditionNames?.length) ? (
             <View style={styles.panel}>
-              <Text style={styles.panelTitle}>Profile constraints considered</Text>
+              <Text style={styles.panelTitle}>From your current profile</Text>
+              <Text style={styles.muted}>Shown as saved now. These are respected when your plan is created.</Text>
               {assessment.allergyNames?.length ? (
                 <Text style={styles.body}>Allergies: {assessment.allergyNames.join(', ')}</Text>
               ) : null}
@@ -304,15 +323,36 @@ export default function NutritionAssessmentScreen() {
             ]}
           />
 
-          <PrimaryButton
-            title="Recalculate"
-            loading={recalculating}
-            onPress={() => runCalculation({ isRecalculation: true })}
-            showArrow={false}
-          />
-          <GhostButton title="Edit profile" onPress={() => router.push('/profile/edit')} tint={colors.lavender} />
+          {outdatedNotice ? null : (
+            <PrimaryButton title="Recalculate" loading={recalculating} onPress={recalculate} showArrow={false} />
+          )}
+          <GhostButton title="Edit profile" onPress={editProfile} tint={colors.lavender} />
           <GhostButton title="AI body assessment" onPress={() => router.push('/assessment')} tint={colors.peach} />
           <GhostButton title="Back to profile" onPress={() => router.push('/profile')} tint={colors.blue} />
+        </View>
+      ) : null}
+
+      {planChecklist
+        && (state === NUTRITION_ASSESSMENT_STATES.SHOWING_RESULT
+          || state === NUTRITION_ASSESSMENT_STATES.READY_TO_CALCULATE) ? (
+        <View style={[styles.panel, styles.checklist]}>
+          <Text style={styles.panelTitle}>Before your personal plan</Text>
+          <Text style={styles.muted}>
+            {readiness.canGeneratePlan
+              ? 'Everything is ready. Your personal plan will use this assessment.'
+              : 'Review your assessment. These steps must be complete before a plan can be created.'}
+          </Text>
+          {planChecklist.map((step) => (
+            <View key={step.code} style={styles.checkRow}>
+              <Text style={[styles.checkMark, step.done ? styles.checkDone : styles.checkOpen]}>
+                {step.done ? '✓' : '○'}
+              </Text>
+              <View style={styles.checkText}>
+                <Text style={styles.checkLabel}>{step.label}</Text>
+                {step.message ? <Text style={styles.missingMessage}>{step.message}</Text> : null}
+              </View>
+            </View>
+          ))}
         </View>
       ) : null}
 
@@ -419,5 +459,57 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 15,
     lineHeight: 22,
+  },
+  outdated: {
+    backgroundColor: colors.yellow,
+    borderRadius: radius.card,
+    gap: 8,
+    marginVertical: 10,
+    padding: 18,
+  },
+  outdatedTitle: {
+    color: colors.warning,
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  changeLine: {
+    color: colors.text,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  checklist: {
+    marginTop: 14,
+  },
+  checkRow: {
+    alignItems: 'flex-start',
+    flexDirection: 'row',
+    gap: 10,
+  },
+  checkMark: {
+    borderRadius: radius.pill,
+    fontSize: 14,
+    fontWeight: '700',
+    height: 24,
+    lineHeight: 24,
+    overflow: 'hidden',
+    textAlign: 'center',
+    width: 24,
+  },
+  checkDone: {
+    backgroundColor: colors.green,
+    color: colors.success,
+  },
+  checkOpen: {
+    backgroundColor: colors.pink,
+    color: colors.danger,
+  },
+  checkText: {
+    flex: 1,
+    gap: 2,
+  },
+  checkLabel: {
+    color: colors.text,
+    fontSize: 15,
+    fontWeight: '600',
   },
 });

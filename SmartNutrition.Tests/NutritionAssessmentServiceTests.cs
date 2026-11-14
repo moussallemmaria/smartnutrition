@@ -170,6 +170,154 @@ public class NutritionAssessmentServiceTests
                 && route.Template == "api/account/nutrition-assessments");
     }
 
+    // FR-009 review.
+
+    [Fact]
+    public async Task Fresh_assessment_is_current_and_allows_plan_generation()
+    {
+        var database = await FakeNutritionDatabase.CreateWithUserAsync(includeProfile: true);
+        var service = CreateService(database);
+
+        var created = await service.CalculateAndPersistAsync(database.UserId, CancellationToken.None);
+        Assert.False(created.Value!.IsOutdated);
+        Assert.Empty(created.Value.Changes);
+
+        var readiness = await service.GetReadinessAsync(database.UserId, CancellationToken.None);
+        Assert.False(readiness.Value!.LatestAssessment!.IsOutdated);
+        Assert.True(readiness.Value.CanGeneratePlan);
+        Assert.Empty(readiness.Value.PlanBlockers);
+    }
+
+    [Fact]
+    public async Task Weight_change_marks_assessment_outdated_with_before_and_after_values()
+    {
+        var database = await FakeNutritionDatabase.CreateWithUserAsync(includeProfile: true);
+        var service = CreateService(database);
+        var created = await service.CalculateAndPersistAsync(database.UserId, CancellationToken.None);
+
+        await database.UpdateProfileAsync(profile => profile.WeightKg = 80m);
+
+        var latest = await service.GetLatestAsync(database.UserId, CancellationToken.None);
+        Assert.True(latest.Value!.IsOutdated);
+        var calories = Assert.Single(latest.Value.Changes, change => change.Metric == "calorieTarget");
+        Assert.Equal(created.Value!.CalorieTarget, calories.Previous);
+        Assert.True(calories.Current > calories.Previous);
+        Assert.Contains(latest.Value.Changes, change => change.Metric == "estimatedBmr");
+        Assert.Contains(latest.Value.Changes, change => change.Metric == "waterTargetMl");
+        // The stored row keeps the values it was calculated with.
+        Assert.Equal(created.Value.CalorieTarget, latest.Value.CalorieTarget);
+
+        var readiness = await service.GetReadinessAsync(database.UserId, CancellationToken.None);
+        Assert.False(readiness.Value!.CanGeneratePlan);
+        Assert.Contains(
+            readiness.Value.PlanBlockers,
+            blocker => blocker.Code == NutritionAssessmentReview.BlockerCodes.AssessmentOutdated);
+    }
+
+    [Fact]
+    public async Task Goal_change_marks_assessment_outdated()
+    {
+        var database = await FakeNutritionDatabase.CreateWithUserAsync(includeProfile: true);
+        var service = CreateService(database);
+        await service.CalculateAndPersistAsync(database.UserId, CancellationToken.None);
+
+        await database.UpdateProfileAsync(profile => profile.Goal = "GainWeight");
+
+        var latest = await service.GetLatestAsync(database.UserId, CancellationToken.None);
+        Assert.True(latest.Value!.IsOutdated);
+        Assert.Contains(latest.Value.Changes, change => change.Metric == "calorieTarget");
+    }
+
+    [Fact]
+    public async Task Workout_type_change_only_changes_nutritional_direction()
+    {
+        var database = await FakeNutritionDatabase.CreateWithUserAsync(includeProfile: true);
+        var service = CreateService(database);
+        await service.CalculateAndPersistAsync(database.UserId, CancellationToken.None);
+
+        // The fixture uses "Mixed"; workout type only changes the direction text.
+        await database.UpdateProfileAsync(profile => profile.WorkoutType = "Strength");
+
+        var latest = await service.GetLatestAsync(database.UserId, CancellationToken.None);
+        Assert.True(latest.Value!.IsOutdated);
+        var change = Assert.Single(latest.Value.Changes);
+        Assert.Equal("nutritionalDirection", change.Metric);
+        Assert.Null(change.Previous);
+        Assert.Null(change.Current);
+    }
+
+    [Fact]
+    public async Task Birthday_after_assessment_changes_bmr()
+    {
+        var database = await FakeNutritionDatabase.CreateWithUserAsync(includeProfile: true);
+        var clock = new FixedTimeProvider(ClockNow);
+        var service = new NutritionAssessmentService(database, clock, new NutritionCalculator());
+        await service.CalculateAndPersistAsync(database.UserId, CancellationToken.None);
+
+        // Profile birthday is 1 May; the clock starts on 13 Nov 2026.
+        clock.Advance(TimeSpan.FromDays(200));
+
+        var latest = await service.GetLatestAsync(database.UserId, CancellationToken.None);
+        Assert.True(latest.Value!.IsOutdated);
+        Assert.Contains(latest.Value.Changes, change => change.Metric == "estimatedBmr");
+    }
+
+    [Fact]
+    public async Task Dietitian_hold_blocks_plan_generation_even_when_assessment_is_current()
+    {
+        var database = await FakeNutritionDatabase.CreateWithUserAsync(includeProfile: true, withMedicalCondition: true);
+        var service = CreateService(database);
+        await service.CalculateAndPersistAsync(database.UserId, CancellationToken.None);
+
+        var readiness = await service.GetReadinessAsync(database.UserId, CancellationToken.None);
+        Assert.False(readiness.Value!.LatestAssessment!.IsOutdated);
+        Assert.False(readiness.Value.CanGeneratePlan);
+        var blocker = Assert.Single(readiness.Value.PlanBlockers);
+        Assert.Equal(NutritionAssessmentReview.BlockerCodes.DietitianReviewRequired, blocker.Code);
+    }
+
+    [Fact]
+    public async Task Readiness_without_assessment_reports_no_assessment_blocker()
+    {
+        var database = await FakeNutritionDatabase.CreateWithUserAsync(includeProfile: true);
+        var service = CreateService(database);
+
+        var readiness = await service.GetReadinessAsync(database.UserId, CancellationToken.None);
+        Assert.False(readiness.Value!.CanGeneratePlan);
+        var blocker = Assert.Single(readiness.Value.PlanBlockers);
+        Assert.Equal(NutritionAssessmentReview.BlockerCodes.NoAssessment, blocker.Code);
+    }
+
+    [Fact]
+    public async Task Incomplete_profile_after_assessment_is_outdated_and_blocked()
+    {
+        var database = await FakeNutritionDatabase.CreateWithUserAsync(includeProfile: true);
+        var service = CreateService(database);
+        await service.CalculateAndPersistAsync(database.UserId, CancellationToken.None);
+
+        await database.UpdateProfileAsync(profile => profile.Goal = null);
+
+        var readiness = await service.GetReadinessAsync(database.UserId, CancellationToken.None);
+        Assert.True(readiness.Value!.LatestAssessment!.IsOutdated);
+        Assert.Contains(
+            readiness.Value.PlanBlockers,
+            blocker => blocker.Code == NutritionAssessmentReview.BlockerCodes.ProfileIncomplete);
+    }
+
+    [Fact]
+    public async Task Review_reads_never_insert_assessment_rows()
+    {
+        var database = await FakeNutritionDatabase.CreateWithUserAsync(includeProfile: true);
+        var service = CreateService(database);
+        await service.CalculateAndPersistAsync(database.UserId, CancellationToken.None);
+        await database.UpdateProfileAsync(profile => profile.WeightKg = 80m);
+
+        await service.GetReadinessAsync(database.UserId, CancellationToken.None);
+        await service.GetLatestAsync(database.UserId, CancellationToken.None);
+
+        Assert.Single(await database.ListAssessmentsAsync(database.UserId));
+    }
+
     private static NutritionAssessmentService CreateService(FakeNutritionDatabase database) =>
         new(database, new FixedTimeProvider(ClockNow), new NutritionCalculator());
 
@@ -271,6 +419,14 @@ public class NutritionAssessmentServiceTests
         {
             var db = CreateContext();
             return Task.FromResult(UserDatabaseScope.ForTests(db));
+        }
+
+        public async Task UpdateProfileAsync(Action<UserProfile> change)
+        {
+            await using var db = CreateContext();
+            var profile = await db.UserProfiles.SingleAsync(item => item.UserID == UserId);
+            change(profile);
+            await db.SaveChangesAsync();
         }
 
         public async Task<List<NutritionAssessment>> ListAssessmentsAsync(Guid userId)

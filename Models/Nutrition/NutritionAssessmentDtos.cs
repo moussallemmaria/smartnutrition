@@ -35,6 +35,32 @@ public sealed class NutritionAssessmentResponse
     public required IReadOnlyList<string> AllergyNames { get; init; }
     public required IReadOnlyList<string> DietaryPreferenceNames { get; init; }
     public required IReadOnlyList<string> FoodDislikes { get; init; }
+
+    /// <summary>
+    /// FR-009. True when the current profile would produce different results
+    /// (or can no longer be calculated). The stored row itself is never changed.
+    /// </summary>
+    public bool IsOutdated { get; init; }
+
+    /// <summary>FR-009. Stored value versus the value the current profile produces.</summary>
+    public IReadOnlyList<NutritionAssessmentChange> Changes { get; init; } = Array.Empty<NutritionAssessmentChange>();
+}
+
+public sealed class NutritionAssessmentChange
+{
+    public required string Metric { get; init; }
+    public required string Label { get; init; }
+    public string? Unit { get; init; }
+
+    // Null for text-only changes such as the nutritional direction.
+    public decimal? Previous { get; init; }
+    public decimal? Current { get; init; }
+}
+
+public sealed class PlanGenerationBlocker
+{
+    public required string Code { get; init; }
+    public required string Message { get; init; }
 }
 
 public sealed class NutritionAssessmentListResponse
@@ -58,4 +84,11 @@ public sealed class NutritionAssessmentReadinessResponse
     public NutritionAssessmentResponse? LatestAssessment { get; init; }
     public required bool RequiresDietitianConsultationBeforeMealPlanning { get; init; }
     public required string Disclaimer { get; init; }
+
+    /// <summary>
+    /// FR-009 gate for FR-010: a current, reviewed assessment exists and nothing
+    /// blocks automatic planning. PlanBlockers explains every reason when false.
+    /// </summary>
+    public bool CanGeneratePlan { get; init; }
+    public IReadOnlyList<PlanGenerationBlocker> PlanBlockers { get; init; } = Array.Empty<PlanGenerationBlocker>();
 }
