@@ -1,10 +1,12 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, AppState, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { signIn } from '../../api/auth';
 import { cancelDeletion, requestDeletion } from '../../api/deletion';
 import { getProfileOptions } from '../../api/profile';
+import { getSubscription } from '../../api/subscription';
 import { getSync } from '../../api/sync';
+import { premiumExtras } from '../../lib/subscriptionUi';
 import { ChipList, InfoRow, Section } from '../../components/form';
 import { ScreenShell } from '../../components/ScreenShell';
 import { Field, GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
@@ -21,6 +23,10 @@ const labelOf = (choices, value) => choices?.find((choice) => choice.value === v
 const namesOf = (lookup, ids) =>
   (lookup ?? []).filter((item) => ids.includes(item.id)).map((item) => item.name);
 
+// FR-004. Sits apart at the very bottom of Profile. The confirmation dialog
+// re-checks the password (the server requires a recent sign-in) and creates the
+// deletion request; the server then permanently removes the Supabase login and
+// associated data after the 30-day waiting period.
 function DeletionAccountSection({
   email,
   deletionRequest,
@@ -38,9 +44,11 @@ function DeletionAccountSection({
   const pendingMessage = describePendingDeletion(pending);
 
   return (
-    <Section icon="🗑️" tint={colors.pink} title="Delete Account">
+    <View style={styles.dangerZone}>
+      <View style={styles.dangerDivider} />
       {pending ? (
-        <>
+        <View style={styles.pendingCard}>
+          <Text style={styles.dangerTitle}>Account deletion requested</Text>
           {pendingMessage ? <MessageBox {...pendingMessage} /> : null}
           <InfoRow label="Status" value={pending.status || 'Pending'} />
           {pending.requestedAt ? (
@@ -51,50 +59,95 @@ function DeletionAccountSection({
           ) : null}
           {canCancelDeletionRequest(pending.status) ? (
             <GhostButton
-              title={deleting ? 'Cancelling…' : 'Cancel Deletion Request'}
+              title={deleting ? 'Cancelling…' : 'Cancel deletion request'}
               onPress={onCancelRequest}
               disabled={deleting}
-              tint={colors.pink}
             />
           ) : (
             <Text style={styles.muted}>
               This deletion request can no longer be cancelled from the app.
             </Text>
           )}
-        </>
+        </View>
       ) : (
-        <>
-          <Text style={styles.muted}>
-            You can ask for your account and personal data to be deleted. The request is saved with your login, so it appears on your other devices. Your information stays until a retention rule says what to remove. Permanent deletion does not run while processing is disabled.
-          </Text>
-          {confirmingDeletion ? (
-            <View style={styles.confirmDeletion}>
-              <Text style={styles.notes}>
-                Enter your password to confirm. It is checked with your login and is not stored. Your account stays active for 30 days, and you can cancel until processing starts.
-              </Text>
-              <Field
-                label="Password"
-                value={deletionPassword}
-                onChangeText={setDeletionPassword}
-                secureTextEntry
-                autoComplete="current-password"
-              />
-              <GhostButton title="Back" onPress={onConfirmCancel} disabled={deleting} />
-              <PrimaryButton
-                title={deleting ? 'Sending request…' : 'Confirm Delete Account'}
-                onPress={() => onSubmit(email)}
-                loading={deleting}
-                disabled={!deletionPassword}
-                showArrow={false}
-              />
-            </View>
-          ) : (
-            <GhostButton title="Delete Account" onPress={onConfirmStart} disabled={deleting} tint={colors.pink} />
-          )}
-        </>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Delete account"
+          accessibilityHint="Opens a confirmation dialog"
+          onPress={onConfirmStart}
+          disabled={deleting}
+          style={({ pressed }) => [styles.deleteButton, pressed && { opacity: 0.75 }]}
+        >
+          <Text style={styles.deleteButtonText}>🗑️  Delete account</Text>
+        </Pressable>
       )}
-      {deletionNotice ? <MessageBox {...deletionNotice} /> : null}
-    </Section>
+      {deletionNotice && !confirmingDeletion ? <MessageBox {...deletionNotice} /> : null}
+
+      <DeleteAccountDialog
+        visible={confirmingDeletion && !pending}
+        email={email}
+        password={deletionPassword}
+        setPassword={setDeletionPassword}
+        deleting={deleting}
+        notice={deletionNotice}
+        onCancel={onConfirmCancel}
+        onConfirm={onSubmit}
+      />
+    </View>
+  );
+}
+
+function DeleteAccountDialog({ visible, email, password, setPassword, deleting, notice, onCancel, onConfirm }) {
+  return (
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={deleting ? undefined : onCancel}>
+      <View style={styles.dialogBackdrop}>
+        <View style={styles.dialog} accessibilityViewIsModal accessibilityRole="alert">
+          <View style={styles.dialogIcon}>
+            <Text style={styles.dialogIconText}>⚠️</Text>
+          </View>
+          <Text style={styles.dialogTitle} accessibilityRole="header">
+            Delete your account?
+          </Text>
+          <Text style={styles.dialogText}>
+            Deleting your account is permanent. Your login, profile, assessments, photos, and all other
+            SmartNutrition data will be removed and cannot be recovered.
+          </Text>
+          <Text style={styles.dialogText}>
+            Deletion is scheduled 30 days after you confirm. Until then your account stays active and you can
+            cancel the request from your profile.
+          </Text>
+          <Field
+            label="Password"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoComplete="current-password"
+            hint="Checked with your login to confirm it's you. It is not stored."
+          />
+          {notice ? <MessageBox {...notice} /> : null}
+          <View style={styles.dialogActions}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Delete my account"
+              onPress={() => onConfirm(email)}
+              disabled={!password || deleting}
+              style={({ pressed }) => [
+                styles.confirmDelete,
+                (!password || deleting) && styles.confirmDeleteDisabled,
+                pressed && { opacity: 0.85 },
+              ]}
+            >
+              {deleting ? (
+                <ActivityIndicator color={colors.white} />
+              ) : (
+                <Text style={styles.confirmDeleteText}>Delete my account</Text>
+              )}
+            </Pressable>
+            <GhostButton title="Keep my account" onPress={onCancel} disabled={deleting} />
+          </View>
+        </View>
+      </View>
+    </Modal>
   );
 }
 
@@ -118,9 +171,10 @@ export default function Profile() {
     }
 
     setState((current) => (current.status === 'ready' || current.status === 'empty' ? current : { status: 'loading' }));
-    const [syncResult, optionsResult] = await Promise.all([
+    const [syncResult, optionsResult, subscriptionResult] = await Promise.all([
       getSync(session.accessToken),
       getProfileOptions(session.accessToken),
+      getSubscription(session.accessToken),
     ]);
 
     if (syncResult.unauthorized || optionsResult.unauthorized) {
@@ -153,6 +207,8 @@ export default function Profile() {
       profile: syncResult.sync.profile,
       options: optionsResult.options,
       sync: syncResult.sync,
+      // Optional: the plan card is left out when it cannot be loaded.
+      subscription: subscriptionResult.ok ? subscriptionResult.subscription : null,
     });
   }, [signOut]);
 
@@ -292,7 +348,11 @@ export default function Profile() {
     deleting,
     deletionNotice,
     onConfirmStart: confirmDeletion,
-    onConfirmCancel: () => setConfirmingDeletion(false),
+    onConfirmCancel: () => {
+      setConfirmingDeletion(false);
+      setDeletionPassword('');
+      setDeletionNotice(null);
+    },
     onSubmit: submitDeletion,
     onCancelRequest: cancelDeletionRequest,
   };
@@ -344,7 +404,8 @@ export default function Profile() {
     );
   }
 
-  const { profile, options, sync } = state;
+  const { profile, options, sync, subscription } = state;
+  const extras = premiumExtras(subscription);
   const initial = profile.fullName?.trim()?.[0]?.toUpperCase() ?? '🙂';
   const budget =
     profile.dailyBudget != null ? `${Number(profile.dailyBudget).toLocaleString()} ${profile.budgetCurrency}` : null;
@@ -363,13 +424,6 @@ export default function Profile() {
         </View>
       </View>
       <PrimaryButton title="Edit profile" onPress={() => router.push('/profile/edit')} showArrow={false} />
-      <GhostButton
-        title="Nutrition Assessment"
-        onPress={() => router.push('/nutrition-assessment')}
-        tint={colors.green}
-      />
-      <GhostButton title="AI Assessment" onPress={() => router.push('/assessment')} tint={colors.lavender} />
-      <GhostButton title="Comparison" onPress={() => router.push('/comparison')} tint={colors.peach} />
       <Section icon="🔄" tint={colors.blue} title="On your account">
         <Text style={styles.muted}>
           This information is stored with your login. Signing in on another device shows the same account, profile, meal plan, progress, and tracking.
@@ -450,6 +504,30 @@ export default function Profile() {
           ))
         )}
       </Section>
+
+      {subscription ? (
+        <Section icon={subscription.isPremium ? '⭐' : '🌱'} tint={colors.yellow} title="Your plan">
+          <InfoRow label="Plan" value={subscription.isPremium ? 'Premium' : 'Free'} />
+          {subscription.isPremium ? (
+            <Text style={styles.muted}>
+              You can change meals on any day of your plan, as often as you like, plus every other Premium feature.
+            </Text>
+          ) : (
+            <>
+              <Text style={styles.muted}>
+                Your nutrition assessment and personal meal plan are included, with one free meal change a day.
+                Premium adds:
+              </Text>
+              {extras.map((label) => (
+                <Text key={label} style={styles.planExtra}>
+                  • {label}
+                </Text>
+              ))}
+              <Text style={styles.muted}>Premium can't be bought in the app yet.</Text>
+            </>
+          )}
+        </Section>
+      ) : null}
 
       <DeletionAccountSection
         email={profile.email}
@@ -543,9 +621,102 @@ const styles = StyleSheet.create({
     lineHeight: 20,
     color: colors.text,
   },
-  confirmDeletion: {
-    marginTop: 8,
+  planExtra: {
+    fontSize: 14,
+    lineHeight: 21,
+    color: colors.text,
+  },
+  dangerZone: {
+    marginTop: 18,
+    gap: 12,
+  },
+  dangerDivider: {
+    height: 1,
+    backgroundColor: colors.border,
+    marginBottom: 6,
+  },
+  dangerTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: colors.danger,
+  },
+  pendingCard: {
+    backgroundColor: 'rgba(255,255,255,0.92)',
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.pink,
+    padding: 18,
     gap: 10,
+  },
+  deleteButton: {
+    alignSelf: 'center',
+    minHeight: 44,
+    paddingHorizontal: 22,
+    borderRadius: radius.pill,
+    backgroundColor: colors.pink,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  deleteButtonText: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.danger,
+  },
+  dialogBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(37,37,37,0.35)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 16,
+  },
+  dialog: {
+    width: '100%',
+    maxWidth: 420,
+    backgroundColor: colors.background,
+    borderRadius: radius.card,
+    padding: 22,
+    gap: 12,
+  },
+  dialogIcon: {
+    width: 52,
+    height: 52,
+    borderRadius: radius.tile,
+    backgroundColor: colors.pink,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dialogIconText: {
+    fontSize: 24,
+  },
+  dialogTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: colors.text,
+    letterSpacing: -0.4,
+  },
+  dialogText: {
+    fontSize: 14,
+    lineHeight: 21,
+    color: colors.muted,
+  },
+  dialogActions: {
+    gap: 10,
+    marginTop: 4,
+  },
+  confirmDelete: {
+    minHeight: 52,
+    borderRadius: radius.input,
+    backgroundColor: colors.danger,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  confirmDeleteDisabled: {
+    opacity: 0.45,
+  },
+  confirmDeleteText: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.white,
   },
   muted: {
     fontSize: 14,

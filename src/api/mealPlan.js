@@ -1,0 +1,84 @@
+import { describeFailure, networkFailure, request } from './http';
+import { describePlanProblem, pickPlan, pickSelection } from '../lib/mealPlanUi';
+
+// FR-010 to FR-014. Matches Controllers/MealPlanController.cs. No user id is ever sent.
+
+function unauthorized() {
+  return { ok: false, unauthorized: true, kind: 'warning', title: 'Your session has ended. Sign in again.', fieldErrors: {}, errors: [] };
+}
+
+export async function getMealPlanSettings(token) {
+  const { status, body, networkError } = await request('/api/account/meal-plans/settings', { token });
+  if (networkError) return networkFailure(networkError);
+  if (status === 401) return unauthorized();
+  if (status === 200) {
+    return {
+      ok: true,
+      settings: {
+        supportedPeriods: body?.supportedPeriods ?? [3, 7, 14],
+        defaultPeriod: body?.defaultPeriod ?? 7,
+        optionsPerMeal: body?.optionsPerMeal ?? 3,
+      },
+    };
+  }
+  return { ok: false, ...describeFailure(status, body, 'Plan settings could not be loaded.') };
+}
+
+export async function getCurrentMealPlan(token) {
+  const { status, body, networkError } = await request('/api/account/meal-plans/current', { token });
+  if (networkError) return networkFailure(networkError);
+  if (status === 401) return unauthorized();
+  if (status === 404) return { ok: true, plan: null };
+  if (status === 200) return { ok: true, plan: pickPlan(body) };
+  return { ok: false, ...describeFailure(status, body, 'Your meal plan could not be loaded.') };
+}
+
+export async function generateMealPlan(token, days) {
+  const { status, body, networkError } = await request('/api/account/meal-plans', {
+    method: 'POST',
+    body: { days },
+    token,
+  });
+  if (networkError) return networkFailure(networkError);
+  if (status === 401) return unauthorized();
+  if (status === 201 || status === 200) return { ok: true, plan: pickPlan(body) };
+  if (status === 422) return { ok: false, ...describePlanProblem(body) };
+  return { ok: false, ...describeFailure(status, body, 'Your meal plan could not be created.', ['days']) };
+}
+
+export async function selectMeal(token, slotId, mealId) {
+  const { status, body, networkError } = await request(
+    `/api/account/meal-plans/slots/${encodeURIComponent(slotId)}/selection`,
+    { method: 'PUT', body: { mealId }, token },
+  );
+  if (networkError) return networkFailure(networkError);
+  if (status === 401) return unauthorized();
+  if (status === 200) return { ok: true, ...pickSelection(body) };
+  return { ok: false, ...describeFailure(status, body, 'Your choice could not be saved.', ['mealId']) };
+}
+
+// FR-015. New options for one meal; counts toward the one free change per day.
+export async function requestNewOptions(token, slotId) {
+  const { status, body, networkError } = await request(
+    `/api/account/meal-plans/slots/${encodeURIComponent(slotId)}/new-options`,
+    { method: 'POST', token },
+  );
+  if (networkError) return networkFailure(networkError);
+  if (status === 401) return unauthorized();
+  if (status === 200) return { ok: true, ...pickSelection(body) };
+  // FR-017. Today's free change is used and no subscription covers another one.
+  if (status === 402) {
+    return {
+      ok: false,
+      subscriptionRequired: true,
+      kind: 'warning',
+      title: body?.title || "You've used today's free meal change. New options for more meals today need a Premium subscription.",
+      fieldErrors: {},
+      errors: [],
+    };
+  }
+  if (status === 422) {
+    return { ok: false, kind: 'warning', title: body?.title || 'No other options fit your restrictions.', fieldErrors: {}, errors: [] };
+  }
+  return { ok: false, ...describeFailure(status, body, 'New options could not be loaded.') };
+}

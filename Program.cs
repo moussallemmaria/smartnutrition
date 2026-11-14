@@ -5,6 +5,7 @@ using SmartNutrition.Auth;
 using SmartNutrition.Data;
 using SmartNutrition.Deletion;
 using SmartNutrition.Nutrition;
+using SmartNutrition.Planning;
 using SmartNutrition.Profiles;
 using SmartNutrition.Sync;
 
@@ -83,6 +84,8 @@ namespace SmartNutrition
             builder.Services.AddScoped<BodyAssessmentService>();
             builder.Services.AddSingleton<NutritionCalculator>();
             builder.Services.AddScoped<INutritionAssessmentService, NutritionAssessmentService>();
+            builder.Services.AddScoped<MealPlanService>();
+            builder.Services.AddScoped<SmartNutrition.Billing.SubscriptionService>();
 
             // JWT settings come from the host environment or user secrets.
             // HomeController stays public because no fallback authorization policy is set.

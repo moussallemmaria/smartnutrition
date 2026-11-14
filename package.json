@@ -4,7 +4,7 @@
   "description": "",
   "main": "expo-router/entry",
   "scripts": {
-    "test": "node --test src/lib/assessmentStateGate.test.js src/lib/nativePickMime.test.js src/lib/uploadErrorDiag.test.js src/lib/bodyPhotoUpload.test.js src/lib/deletionUi.test.js src/lib/comparisonUi.test.js src/lib/nutritionAssessmentUi.test.js src/lib/bodyPhotoRetentionUi.test.js src/lib/profileReturn.test.js",
+    "test": "node --test src/lib/assessmentStateGate.test.js src/lib/nativePickMime.test.js src/lib/uploadErrorDiag.test.js src/lib/bodyPhotoUpload.test.js src/lib/deletionUi.test.js src/lib/comparisonUi.test.js src/lib/nutritionAssessmentUi.test.js src/lib/bodyPhotoRetentionUi.test.js src/lib/profileReturn.test.js src/lib/bottomNav.test.js src/lib/homeToday.test.js src/lib/mealPlanUi.test.js src/lib/subscriptionUi.test.js",
     "start": "expo start"
   },
   "repository": {

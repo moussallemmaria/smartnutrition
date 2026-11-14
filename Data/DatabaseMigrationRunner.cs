@@ -8,8 +8,10 @@ namespace SmartNutrition.Data;
 public static class DatabaseMigrationRunner
 {
     public const string Argument = "migrate-database";
-    // FR-007 adds PhotoRetentionDecidedAt. Do not apply to shared Supabase until approved.
-    public const string TargetMigration = "20261113193000_BodyAssessmentPhotoRetentionDecision";
+    // FR-010 adds MealDietaryPreferences, MealCuisines, and the starter meal catalog.
+    // Apply Scripts/ApplyMealCatalogLinksRls.sql afterwards. Do not apply to shared
+    // Supabase until approved.
+    public const string TargetMigration = "20261114105432_AddMealCatalogSeed";
 
     public static bool IsRequested(string[] args) =>
         args.Contains(Argument, StringComparer.Ordinal);

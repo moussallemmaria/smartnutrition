@@ -29,6 +29,8 @@ namespace SmartNutrition.Data
         public DbSet<FoodAllergen> FoodAllergens => Set<FoodAllergen>();
         public DbSet<Meal> Meals => Set<Meal>();
         public DbSet<MealIngredient> MealIngredients => Set<MealIngredient>();
+        public DbSet<MealDietaryPreference> MealDietaryPreferences => Set<MealDietaryPreference>();
+        public DbSet<MealCuisine> MealCuisines => Set<MealCuisine>();
         public DbSet<UserFavoriteMeal> UserFavoriteMeals => Set<UserFavoriteMeal>();
         public DbSet<Restaurant> Restaurants => Set<Restaurant>();
         public DbSet<RestaurantDish> RestaurantDishes => Set<RestaurantDish>();

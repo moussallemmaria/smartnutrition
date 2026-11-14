@@ -41,6 +41,21 @@ public class Meal
     public string? Instructions { get; set; }
 }
 
+// FR-010 / BR-003. A meal listed here is suitable for that dietary preference.
+// The planner treats a preference as a hard filter, so an unlisted meal is never offered.
+public class MealDietaryPreference
+{
+    public Guid MealID { get; set; }
+    public Guid DietaryPreferenceID { get; set; }
+}
+
+// FR-010. Cuisine preferences rank meals; they never exclude one.
+public class MealCuisine
+{
+    public Guid MealID { get; set; }
+    public Guid CuisineID { get; set; }
+}
+
 public class MealIngredient
 {
     public Guid MealID { get; set; }

@@ -34,7 +34,7 @@ export default function SignIn() {
       setPassword('');
       if (result.ok) {
         await saveSession(result.session);
-        router.replace('/profile');
+        router.replace('/home');
       } else {
         setFieldErrors(result.fieldErrors);
         setMessage({ kind: result.kind, title: result.title, errors: result.errors });

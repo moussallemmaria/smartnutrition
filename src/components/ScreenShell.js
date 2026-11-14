@@ -1,14 +1,17 @@
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors } from '../theme';
+import { useBottomNavVisible } from './BottomNav';
 import { Brand, PastelBackdrop } from './ui';
 
 // Signed-in screens: the same backdrop and brand as AuthShell, with room for several cards.
 export function ScreenShell({ title, subtitle, onBack, right, footer, children }) {
+  // The bottom tab bar pads for the home indicator itself.
+  const bottomNavVisible = useBottomNavVisible();
   return (
     <View style={styles.root}>
       <PastelBackdrop />
-      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+      <SafeAreaView style={styles.safe} edges={bottomNavVisible ? ['top'] : ['top', 'bottom']}>
         <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
             <View style={styles.inner}>

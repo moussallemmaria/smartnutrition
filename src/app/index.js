@@ -9,7 +9,7 @@ import { colors, radius } from '../theme';
 export default function Welcome() {
   useEffect(() => {
     loadSession().then((session) => {
-      if (session) router.replace('/profile');
+      if (session) router.replace('/home');
     });
   }, []);
 

@@ -1,0 +1,137 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const {
+  pickPlan,
+  withSlot,
+  selectedOption,
+  dayTotals,
+  isoDate,
+  todayIndex,
+  formatDayChip,
+  slotLabel,
+  slotIcon,
+  describePlanProblem,
+} = require('./mealPlanUi');
+
+const raw = {
+  planId: 'p1',
+  startDate: '2026-11-14',
+  endDate: '2026-11-16',
+  status: 'Active',
+  targets: { calorieTarget: 1639, proteinTargetG: 122.9, carbTargetG: 163.9, fatTargetG: 54.6, waterTargetMl: 2275 },
+  days: ['2026-11-14', '2026-11-15', '2026-11-16'].map((date, index) => ({
+    planDayId: `d${index}`,
+    date,
+    waterTargetMl: 2275,
+    slots: [
+      {
+        slotId: `s${index}a`,
+        slotType: 'Breakfast',
+        status: 'Planned',
+        selectedMealId: index === 0 ? 'm1' : null,
+        options: [
+          { mealId: 'm1', rank: 1, name: 'Foul', calories: 400, proteinG: 20, carbsG: 50, fatG: 10, cuisines: ['Lebanese'] },
+          { mealId: 'm2', rank: 2, name: 'Oats', calories: '350', proteinG: 15, carbsG: 55, fatG: 8 },
+        ],
+      },
+      { slotId: `s${index}b`, slotType: 'Drink', selectedMealId: null, options: [] },
+    ],
+  })),
+};
+
+test('plan is shaped with numeric values and defaults', () => {
+  const plan = pickPlan(raw);
+  assert.equal(plan.days.length, 3);
+  assert.equal(plan.targets.calorieTarget, 1639);
+  assert.equal(plan.days[0].slots[0].options[1].calories, 350);
+  assert.deepEqual(plan.days[0].slots[0].options[1].cuisines, []);
+  assert.equal(pickPlan(null), null);
+});
+
+test('totals count only chosen meals', () => {
+  const plan = pickPlan(raw);
+  assert.deepEqual(dayTotals(plan.days[0]), { calories: 400, proteinG: 20, carbsG: 50, fatG: 10, chosen: 1, slots: 2 });
+  assert.equal(dayTotals(plan.days[1]).chosen, 0);
+  assert.equal(selectedOption(plan.days[1].slots[0]), null);
+});
+
+test('a selection replaces only its own slot', () => {
+  const plan = pickPlan(raw);
+  const updated = withSlot(plan, { ...plan.days[1].slots[0], selectedMealId: 'm2' });
+  assert.equal(updated.days[1].slots[0].selectedMealId, 'm2');
+  assert.equal(updated.days[2].slots[0].selectedMealId, null);
+  assert.equal(plan.days[1].slots[0].selectedMealId, null);
+});
+
+test('today selects its own day, otherwise the first day', () => {
+  const plan = pickPlan(raw);
+  assert.equal(todayIndex(plan, '2026-11-15'), 1);
+  assert.equal(todayIndex(plan, '2026-12-01'), 0);
+  assert.equal(todayIndex(null), -1);
+  assert.equal(isoDate(new Date(2026, 0, 5)), '2026-01-05');
+});
+
+test('labels, icons, and day chips', () => {
+  assert.equal(slotLabel('Snack'), 'Snack');
+  assert.equal(slotIcon('Drink'), '🥤');
+  assert.equal(slotIcon('Unknown'), '🍴');
+  assert.equal(formatDayChip('2026-11-14').day, '14');
+  assert.deepEqual(formatDayChip('bad'), { weekday: '', day: '' });
+});
+
+test('swap status and prompts follow the daily allowance', () => {
+  const { pickSwapStatus, pickSelection, canSwap, describeSwapStatus, describeNewOptionsPrompt } = require('./mealPlanUi');
+  const free = pickSwapStatus({ freeSwapAvailable: true, swapsToday: 0, hasUnlimitedSwaps: false });
+  const used = pickSwapStatus({ freeSwapAvailable: false, swapsToday: 1, hasUnlimitedSwaps: false });
+  const premium = pickSwapStatus({ freeSwapAvailable: false, swapsToday: 3, hasUnlimitedSwaps: true });
+
+  assert.equal(canSwap(free), true);
+  assert.equal(canSwap(used), false);
+  assert.equal(canSwap(premium), true);
+  assert.match(describeSwapStatus(free), /1 free/);
+  assert.match(describeSwapStatus(used), /used/);
+  assert.match(describeSwapStatus(premium), /Premium/);
+
+  const prompt = describeNewOptionsPrompt(free, 'Breakfast');
+  assert.equal(prompt.allowed, true);
+  assert.match(prompt.title, /new breakfast options/);
+  assert.match(prompt.body, /free meal change/);
+  assert.match(describeNewOptionsPrompt(premium, 'Lunch').body, /unlimited/);
+  const blocked = describeNewOptionsPrompt(used, 'Lunch');
+  assert.equal(blocked.allowed, false);
+  assert.match(blocked.body, /Premium/);
+
+  const selection = pickSelection({ slot: { slotId: 's1', options: [] }, swapStatus: { freeSwapAvailable: false } });
+  assert.equal(selection.slot.slotId, 's1');
+  assert.equal(selection.swapStatus.freeSwapAvailable, false);
+  assert.equal(pickPlan(raw).swapStatus.freeSwapAvailable, true);
+});
+
+test('other plan days need Premium and past days are recognised', () => {
+  const { pickSwapStatus, dayRelation, describeNewOptionsPrompt } = require('./mealPlanUi');
+  assert.equal(dayRelation('2026-11-13', '2026-11-14'), 'past');
+  assert.equal(dayRelation('2026-11-14', '2026-11-14'), 'today');
+  assert.equal(dayRelation('2026-11-15', '2026-11-14'), 'future');
+  assert.equal(dayRelation('2026-11-15', null), 'today');
+
+  const free = pickSwapStatus({ freeSwapAvailable: true, canEditOtherDays: false, today: '2026-11-14', planCode: 'Free' });
+  const premium = pickSwapStatus({ freeSwapAvailable: false, hasUnlimitedSwaps: true, canEditOtherDays: true });
+  assert.equal(free.today, '2026-11-14');
+  assert.equal(pickSwapStatus(undefined).planCode, 'Free');
+
+  const blocked = describeNewOptionsPrompt(free, 'Dinner', 'future');
+  assert.equal(blocked.allowed, false);
+  assert.match(blocked.body, /other days/);
+  assert.equal(describeNewOptionsPrompt(free, 'Dinner', 'today').allowed, true);
+  assert.equal(describeNewOptionsPrompt(premium, 'Dinner', 'future').allowed, true);
+});
+
+test('422 problems separate blockers from unfilled meal types', () => {
+  const blocked = describePlanProblem({ title: 'Not yet', planBlockers: [{ code: 'NoAssessment', message: 'Generate it.' }] });
+  assert.equal(blocked.blocked, true);
+  assert.deepEqual(blocked.errors, ['Generate it.']);
+
+  const unfilled = describePlanProblem({ title: 'No meals', unfilledSlotTypes: ['Breakfast'] });
+  assert.equal(unfilled.blocked, false);
+  assert.deepEqual(unfilled.unfilledSlotTypes, ['Breakfast']);
+});

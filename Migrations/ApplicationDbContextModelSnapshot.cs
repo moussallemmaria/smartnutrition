@@ -919,6 +919,593 @@ namespace SmartNutrition.Migrations
 
                             t.HasCheckConstraint("CK_Foods_Protein", "\"ProteinPer100g\" IS NULL OR \"ProteinPer100g\" >= 0");
                         });
+
+                    b.HasData(
+                        new
+                        {
+                            FoodID = new Guid("f2000001-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 262m,
+                            CarbsPer100g = 55.0m,
+                            FatPer100g = 2.6m,
+                            Name = "Whole wheat pita bread",
+                            ProteinPer100g = 9.8m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000002-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 389m,
+                            CarbsPer100g = 66.3m,
+                            FatPer100g = 6.9m,
+                            Name = "Rolled oats",
+                            ProteinPer100g = 16.9m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000003-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 83m,
+                            CarbsPer100g = 18.6m,
+                            FatPer100g = 0.2m,
+                            Name = "Bulgur, cooked",
+                            ProteinPer100g = 3.1m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000004-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 123m,
+                            CarbsPer100g = 25.6m,
+                            FatPer100g = 1.0m,
+                            Name = "Brown rice, cooked",
+                            ProteinPer100g = 2.7m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000005-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 130m,
+                            CarbsPer100g = 28.2m,
+                            FatPer100g = 0.3m,
+                            Name = "White rice, cooked",
+                            ProteinPer100g = 2.7m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000006-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 149m,
+                            CarbsPer100g = 30.0m,
+                            FatPer100g = 1.7m,
+                            Name = "Whole wheat pasta, cooked",
+                            ProteinPer100g = 5.8m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000007-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 120m,
+                            CarbsPer100g = 21.3m,
+                            FatPer100g = 1.9m,
+                            Name = "Quinoa, cooked",
+                            ProteinPer100g = 4.4m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000008-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 90m,
+                            CarbsPer100g = 20.7m,
+                            FatPer100g = 0.2m,
+                            Name = "Sweet potato, baked",
+                            ProteinPer100g = 2.0m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000009-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 87m,
+                            CarbsPer100g = 20.1m,
+                            FatPer100g = 0.1m,
+                            Name = "Potato, boiled",
+                            ProteinPer100g = 1.9m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f200000a-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 164m,
+                            CarbsPer100g = 27.4m,
+                            FatPer100g = 2.6m,
+                            Name = "Chickpeas, cooked",
+                            ProteinPer100g = 8.9m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f200000b-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 116m,
+                            CarbsPer100g = 20.1m,
+                            FatPer100g = 0.4m,
+                            Name = "Lentils, cooked",
+                            ProteinPer100g = 9.0m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f200000c-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 110m,
+                            CarbsPer100g = 19.7m,
+                            FatPer100g = 0.4m,
+                            Name = "Fava beans, cooked",
+                            ProteinPer100g = 7.6m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f200000d-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 166m,
+                            CarbsPer100g = 14.3m,
+                            FatPer100g = 9.6m,
+                            Name = "Hummus",
+                            ProteinPer100g = 7.9m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f200000e-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 595m,
+                            CarbsPer100g = 21.0m,
+                            FatPer100g = 53.8m,
+                            Name = "Tahini",
+                            ProteinPer100g = 17.0m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f200000f-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 165m,
+                            CarbsPer100g = 0m,
+                            FatPer100g = 3.6m,
+                            Name = "Chicken breast, grilled",
+                            ProteinPer100g = 31.0m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000010-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 217m,
+                            CarbsPer100g = 0m,
+                            FatPer100g = 12.0m,
+                            Name = "Lean beef, grilled",
+                            ProteinPer100g = 26.0m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000011-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 250m,
+                            CarbsPer100g = 0m,
+                            FatPer100g = 15.0m,
+                            Name = "Lean ground beef, cooked",
+                            ProteinPer100g = 26.0m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000012-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 206m,
+                            CarbsPer100g = 0m,
+                            FatPer100g = 12.4m,
+                            Name = "Salmon, baked",
+                            ProteinPer100g = 22.0m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000013-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 124m,
+                            CarbsPer100g = 0m,
+                            FatPer100g = 2.6m,
+                            Name = "Sea bass, baked",
+                            ProteinPer100g = 23.6m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000014-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 116m,
+                            CarbsPer100g = 0m,
+                            FatPer100g = 0.8m,
+                            Name = "Tuna, canned in water",
+                            ProteinPer100g = 25.5m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000015-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 99m,
+                            CarbsPer100g = 0.2m,
+                            FatPer100g = 0.3m,
+                            Name = "Shrimp, cooked",
+                            ProteinPer100g = 24.0m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000016-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 155m,
+                            CarbsPer100g = 1.1m,
+                            FatPer100g = 10.6m,
+                            Name = "Eggs, boiled",
+                            ProteinPer100g = 12.6m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000017-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 73m,
+                            CarbsPer100g = 3.9m,
+                            FatPer100g = 1.9m,
+                            Name = "Greek yogurt, plain low-fat",
+                            ProteinPer100g = 10.0m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000018-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 154m,
+                            CarbsPer100g = 4.5m,
+                            FatPer100g = 12.0m,
+                            Name = "Labneh",
+                            ProteinPer100g = 6.0m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000019-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 264m,
+                            CarbsPer100g = 4.1m,
+                            FatPer100g = 21.3m,
+                            Name = "Feta cheese",
+                            ProteinPer100g = 14.2m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f200001a-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 321m,
+                            CarbsPer100g = 2.2m,
+                            FatPer100g = 25.0m,
+                            Name = "Halloumi cheese",
+                            ProteinPer100g = 22.0m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f200001b-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 42m,
+                            CarbsPer100g = 5.0m,
+                            FatPer100g = 1.0m,
+                            Name = "Low-fat milk",
+                            ProteinPer100g = 3.4m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f200001c-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 144m,
+                            CarbsPer100g = 2.8m,
+                            FatPer100g = 8.7m,
+                            Name = "Firm tofu",
+                            ProteinPer100g = 15.7m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 884m,
+                            CarbsPer100g = 0m,
+                            FatPer100g = 100m,
+                            Name = "Olive oil",
+                            ProteinPer100g = 0m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f200001e-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 18m,
+                            CarbsPer100g = 3.9m,
+                            FatPer100g = 0.2m,
+                            Name = "Tomato",
+                            ProteinPer100g = 0.9m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f200001f-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 15m,
+                            CarbsPer100g = 3.6m,
+                            FatPer100g = 0.1m,
+                            Name = "Cucumber",
+                            ProteinPer100g = 0.7m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000020-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 15m,
+                            CarbsPer100g = 2.9m,
+                            FatPer100g = 0.2m,
+                            Name = "Lettuce, mixed greens",
+                            ProteinPer100g = 1.4m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000021-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 36m,
+                            CarbsPer100g = 6.3m,
+                            FatPer100g = 0.8m,
+                            Name = "Parsley",
+                            ProteinPer100g = 3.0m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000022-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 40m,
+                            CarbsPer100g = 9.3m,
+                            FatPer100g = 0.1m,
+                            Name = "Onion",
+                            ProteinPer100g = 1.1m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000023-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 31m,
+                            CarbsPer100g = 6.0m,
+                            FatPer100g = 0.3m,
+                            Name = "Bell pepper",
+                            ProteinPer100g = 1.0m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000024-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 35m,
+                            CarbsPer100g = 8.7m,
+                            FatPer100g = 0.2m,
+                            Name = "Eggplant, roasted",
+                            ProteinPer100g = 0.8m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000025-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 17m,
+                            CarbsPer100g = 3.1m,
+                            FatPer100g = 0.3m,
+                            Name = "Zucchini",
+                            ProteinPer100g = 1.2m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000026-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 23m,
+                            CarbsPer100g = 3.6m,
+                            FatPer100g = 0.4m,
+                            Name = "Spinach",
+                            ProteinPer100g = 2.9m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000027-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 35m,
+                            CarbsPer100g = 7.2m,
+                            FatPer100g = 0.4m,
+                            Name = "Broccoli",
+                            ProteinPer100g = 2.4m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000028-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 22m,
+                            CarbsPer100g = 3.3m,
+                            FatPer100g = 0.3m,
+                            Name = "Mushrooms",
+                            ProteinPer100g = 3.1m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000029-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 22m,
+                            CarbsPer100g = 6.9m,
+                            FatPer100g = 0.2m,
+                            Name = "Lemon juice",
+                            ProteinPer100g = 0.4m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f200002a-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 89m,
+                            CarbsPer100g = 22.8m,
+                            FatPer100g = 0.3m,
+                            Name = "Banana",
+                            ProteinPer100g = 1.1m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f200002b-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 52m,
+                            CarbsPer100g = 13.8m,
+                            FatPer100g = 0.2m,
+                            Name = "Apple",
+                            ProteinPer100g = 0.3m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f200002c-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 57m,
+                            CarbsPer100g = 14.5m,
+                            FatPer100g = 0.3m,
+                            Name = "Mixed berries",
+                            ProteinPer100g = 0.7m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f200002d-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 282m,
+                            CarbsPer100g = 75.0m,
+                            FatPer100g = 0.4m,
+                            Name = "Dates",
+                            ProteinPer100g = 2.5m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f200002e-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 579m,
+                            CarbsPer100g = 21.6m,
+                            FatPer100g = 49.9m,
+                            Name = "Almonds",
+                            ProteinPer100g = 21.2m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f200002f-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 654m,
+                            CarbsPer100g = 13.7m,
+                            FatPer100g = 65.2m,
+                            Name = "Walnuts",
+                            ProteinPer100g = 15.2m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000030-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 588m,
+                            CarbsPer100g = 20.0m,
+                            FatPer100g = 50.0m,
+                            Name = "Peanut butter",
+                            ProteinPer100g = 25.0m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000031-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 304m,
+                            CarbsPer100g = 82.4m,
+                            FatPer100g = 0m,
+                            Name = "Honey",
+                            ProteinPer100g = 0.3m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000032-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 276m,
+                            CarbsPer100g = 40.0m,
+                            FatPer100g = 8.0m,
+                            Name = "Za'atar spice mix",
+                            ProteinPer100g = 9.0m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000033-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 115m,
+                            CarbsPer100g = 6.3m,
+                            FatPer100g = 10.7m,
+                            Name = "Black olives",
+                            ProteinPer100g = 0.8m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000034-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 160m,
+                            CarbsPer100g = 8.5m,
+                            FatPer100g = 14.7m,
+                            Name = "Avocado",
+                            ProteinPer100g = 2.0m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000035-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 41m,
+                            CarbsPer100g = 9.6m,
+                            FatPer100g = 0.2m,
+                            Name = "Carrot",
+                            ProteinPer100g = 0.9m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000036-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 70m,
+                            CarbsPer100g = 14.9m,
+                            FatPer100g = 0.9m,
+                            Name = "Fresh mint",
+                            ProteinPer100g = 3.8m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000037-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 47m,
+                            CarbsPer100g = 11.8m,
+                            FatPer100g = 0.1m,
+                            Name = "Orange",
+                            ProteinPer100g = 0.9m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000038-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 486m,
+                            CarbsPer100g = 42.1m,
+                            FatPer100g = 30.7m,
+                            Name = "Chia seeds",
+                            ProteinPer100g = 16.5m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000039-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 218m,
+                            CarbsPer100g = 44.6m,
+                            FatPer100g = 2.9m,
+                            Name = "Corn tortilla",
+                            ProteinPer100g = 5.7m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f200003a-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 132m,
+                            CarbsPer100g = 23.7m,
+                            FatPer100g = 0.5m,
+                            Name = "Black beans, cooked",
+                            ProteinPer100g = 8.9m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f200003b-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 98m,
+                            CarbsPer100g = 3.4m,
+                            FatPer100g = 4.3m,
+                            Name = "Cottage cheese, low-fat",
+                            ProteinPer100g = 11.1m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f200003c-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 33m,
+                            CarbsPer100g = 1.7m,
+                            FatPer100g = 1.6m,
+                            Name = "Soy milk, unsweetened",
+                            ProteinPer100g = 2.9m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f200003d-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 1m,
+                            CarbsPer100g = 0m,
+                            FatPer100g = 0m,
+                            Name = "Green tea, brewed",
+                            ProteinPer100g = 0.2m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f200003e-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 1m,
+                            CarbsPer100g = 0m,
+                            FatPer100g = 0m,
+                            Name = "Coffee, brewed",
+                            ProteinPer100g = 0.1m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f200003f-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 19m,
+                            CarbsPer100g = 3.7m,
+                            FatPer100g = 0.2m,
+                            Name = "Coconut water",
+                            ProteinPer100g = 0.7m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000040-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 104m,
+                            CarbsPer100g = 4.0m,
+                            FatPer100g = 2.0m,
+                            Name = "Turkey breast slices",
+                            ProteinPer100g = 17.0m
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000041-0000-4000-8000-000000000000"),
+                            CaloriesPer100g = 247m,
+                            CarbsPer100g = 41.0m,
+                            FatPer100g = 3.4m,
+                            Name = "Whole grain bread",
+                            ProteinPer100g = 13.0m
+                        });
                 });
 
             modelBuilder.Entity("SmartNutrition.Data.FoodAllergen", b =>
@@ -934,6 +1521,128 @@ namespace SmartNutrition.Migrations
                     b.HasIndex("AllergenID");
 
                     b.ToTable("FoodAllergens", "public");
+
+                    b.HasData(
+                        new
+                        {
+                            FoodID = new Guid("f2000001-0000-4000-8000-000000000000"),
+                            AllergenID = new Guid("a1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000002-0000-4000-8000-000000000000"),
+                            AllergenID = new Guid("a1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000003-0000-4000-8000-000000000000"),
+                            AllergenID = new Guid("a1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000006-0000-4000-8000-000000000000"),
+                            AllergenID = new Guid("a1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f200000d-0000-4000-8000-000000000000"),
+                            AllergenID = new Guid("a100000a-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f200000e-0000-4000-8000-000000000000"),
+                            AllergenID = new Guid("a100000a-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000012-0000-4000-8000-000000000000"),
+                            AllergenID = new Guid("a1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000013-0000-4000-8000-000000000000"),
+                            AllergenID = new Guid("a1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000014-0000-4000-8000-000000000000"),
+                            AllergenID = new Guid("a1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000015-0000-4000-8000-000000000000"),
+                            AllergenID = new Guid("a1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000016-0000-4000-8000-000000000000"),
+                            AllergenID = new Guid("a1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000017-0000-4000-8000-000000000000"),
+                            AllergenID = new Guid("a1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000018-0000-4000-8000-000000000000"),
+                            AllergenID = new Guid("a1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000019-0000-4000-8000-000000000000"),
+                            AllergenID = new Guid("a1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f200001a-0000-4000-8000-000000000000"),
+                            AllergenID = new Guid("a1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f200001b-0000-4000-8000-000000000000"),
+                            AllergenID = new Guid("a1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f200001c-0000-4000-8000-000000000000"),
+                            AllergenID = new Guid("a1000009-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f200002e-0000-4000-8000-000000000000"),
+                            AllergenID = new Guid("a1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f200002f-0000-4000-8000-000000000000"),
+                            AllergenID = new Guid("a1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000030-0000-4000-8000-000000000000"),
+                            AllergenID = new Guid("a1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000032-0000-4000-8000-000000000000"),
+                            AllergenID = new Guid("a100000a-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f200003b-0000-4000-8000-000000000000"),
+                            AllergenID = new Guid("a1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f200003c-0000-4000-8000-000000000000"),
+                            AllergenID = new Guid("a1000009-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            FoodID = new Guid("f2000041-0000-4000-8000-000000000000"),
+                            AllergenID = new Guid("a1000008-0000-4000-8000-000000000000")
+                        });
                 });
 
             modelBuilder.Entity("SmartNutrition.Data.FoodLog", b =>
@@ -1375,6 +2084,767 @@ namespace SmartNutrition.Migrations
 
                             t.HasCheckConstraint("CK_Meals_Protein", "\"ProteinG\" IS NULL OR \"ProteinG\" >= 0");
                         });
+
+                    b.HasData(
+                        new
+                        {
+                            MealID = new Guid("e3000001-0000-4000-8000-000000000000"),
+                            Calories = 300m,
+                            CarbsG = 40.2m,
+                            FatG = 12.8m,
+                            MealType = "Breakfast",
+                            Name = "Labneh and cucumber pita",
+                            ProteinG = 10.0m,
+                            ServingSize = "1 serving (about 238 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000002-0000-4000-8000-000000000000"),
+                            Calories = 428m,
+                            CarbsG = 64.7m,
+                            FatG = 12.0m,
+                            MealType = "Breakfast",
+                            Name = "Foul medames",
+                            ProteinG = 19.9m,
+                            ServingSize = "1 serving (about 320 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000003-0000-4000-8000-000000000000"),
+                            Calories = 330m,
+                            CarbsG = 48.2m,
+                            FatG = 13.2m,
+                            MealType = "Breakfast",
+                            Name = "Za'atar pita with fresh vegetables",
+                            ProteinG = 9.0m,
+                            ServingSize = "1 serving (about 195 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000004-0000-4000-8000-000000000000"),
+                            Calories = 411m,
+                            CarbsG = 58.0m,
+                            FatG = 13.2m,
+                            MealType = "Breakfast",
+                            Name = "Oatmeal with berries and almonds",
+                            ProteinG = 19.0m,
+                            ServingSize = "1 serving (about 345 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000005-0000-4000-8000-000000000000"),
+                            Calories = 320m,
+                            CarbsG = 29.7m,
+                            FatG = 13.8m,
+                            MealType = "Breakfast",
+                            Name = "Greek yogurt parfait",
+                            ProteinG = 22.9m,
+                            ServingSize = "1 serving (about 305 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000006-0000-4000-8000-000000000000"),
+                            Calories = 408m,
+                            CarbsG = 30.9m,
+                            FatG = 21.6m,
+                            MealType = "Breakfast",
+                            Name = "Shakshuka with whole grain bread",
+                            ProteinG = 22.7m,
+                            ServingSize = "1 serving (about 417 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000007-0000-4000-8000-000000000000"),
+                            Calories = 408m,
+                            CarbsG = 23.9m,
+                            FatG = 22.6m,
+                            MealType = "Breakfast",
+                            Name = "Vegetable omelette with toast",
+                            ProteinG = 27.1m,
+                            ServingSize = "1 serving (about 315 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000008-0000-4000-8000-000000000000"),
+                            Calories = 416m,
+                            CarbsG = 28.2m,
+                            FatG = 21.8m,
+                            MealType = "Breakfast",
+                            Name = "Tofu scramble with toast",
+                            ProteinG = 31.0m,
+                            ServingSize = "1 serving (about 327 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000009-0000-4000-8000-000000000000"),
+                            Calories = 355m,
+                            CarbsG = 51.4m,
+                            FatG = 12.3m,
+                            MealType = "Breakfast",
+                            Name = "Peanut butter banana toast",
+                            ProteinG = 13.9m,
+                            ServingSize = "1 serving (about 180 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000a-0000-4000-8000-000000000000"),
+                            Calories = 394m,
+                            CarbsG = 61.7m,
+                            FatG = 11.0m,
+                            MealType = "Breakfast",
+                            Name = "Overnight chia oats",
+                            ProteinG = 16.3m,
+                            ServingSize = "1 serving (about 385 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000b-0000-4000-8000-000000000000"),
+                            Calories = 352m,
+                            CarbsG = 31.8m,
+                            FatG = 18.5m,
+                            MealType = "Breakfast",
+                            Name = "Halloumi and tomato plate",
+                            ProteinG = 18.9m,
+                            ServingSize = "1 serving (about 303 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000c-0000-4000-8000-000000000000"),
+                            Calories = 344m,
+                            CarbsG = 31.9m,
+                            FatG = 17.3m,
+                            MealType = "Breakfast",
+                            Name = "Avocado and egg toast",
+                            ProteinG = 16.9m,
+                            ServingSize = "1 serving (about 220 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000d-0000-4000-8000-000000000000"),
+                            Calories = 329m,
+                            CarbsG = 26.1m,
+                            FatG = 15.3m,
+                            MealType = "Breakfast",
+                            Name = "Cottage cheese and apple bowl",
+                            ProteinG = 24.0m,
+                            ServingSize = "1 serving (about 315 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000e-0000-4000-8000-000000000000"),
+                            Calories = 302m,
+                            CarbsG = 36.7m,
+                            FatG = 12.8m,
+                            MealType = "Breakfast",
+                            Name = "Hummus and avocado toast",
+                            ProteinG = 12.9m,
+                            ServingSize = "1 serving (about 190 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000f-0000-4000-8000-000000000000"),
+                            Calories = 415m,
+                            CarbsG = 9.1m,
+                            FatG = 33.1m,
+                            MealType = "Breakfast",
+                            Name = "Eggs with avocado, feta, and spinach",
+                            ProteinG = 21.7m,
+                            ServingSize = "1 serving (about 255 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000010-0000-4000-8000-000000000000"),
+                            Calories = 459m,
+                            CarbsG = 26.1m,
+                            FatG = 16.7m,
+                            MealType = "Lunch",
+                            Name = "Grilled chicken fattoush",
+                            ProteinG = 52.2m,
+                            ServingSize = "1 serving (about 450 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000011-0000-4000-8000-000000000000"),
+                            Calories = 516m,
+                            CarbsG = 45.9m,
+                            FatG = 12.5m,
+                            MealType = "Lunch",
+                            Name = "Chicken shawarma bowl",
+                            ProteinG = 53.6m,
+                            ServingSize = "1 serving (about 430 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000012-0000-4000-8000-000000000000"),
+                            Calories = 469m,
+                            CarbsG = 76.0m,
+                            FatG = 8.9m,
+                            MealType = "Lunch",
+                            Name = "Lentil soup with pita",
+                            ProteinG = 26.4m,
+                            ServingSize = "1 serving (about 387 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000013-0000-4000-8000-000000000000"),
+                            Calories = 487m,
+                            CarbsG = 71.0m,
+                            FatG = 13.1m,
+                            MealType = "Lunch",
+                            Name = "Mujaddara with yogurt and cucumber",
+                            ProteinG = 23.8m,
+                            ServingSize = "1 serving (about 460 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000014-0000-4000-8000-000000000000"),
+                            Calories = 375m,
+                            CarbsG = 21.7m,
+                            FatG = 14.8m,
+                            MealType = "Lunch",
+                            Name = "Tabbouleh with grilled sea bass",
+                            ProteinG = 40.2m,
+                            ServingSize = "1 serving (about 415 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000015-0000-4000-8000-000000000000"),
+                            Calories = 533m,
+                            CarbsG = 39.6m,
+                            FatG = 25.1m,
+                            MealType = "Lunch",
+                            Name = "Salmon quinoa bowl",
+                            ProteinG = 37.8m,
+                            ServingSize = "1 serving (about 430 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000016-0000-4000-8000-000000000000"),
+                            Calories = 531m,
+                            CarbsG = 33.4m,
+                            FatG = 26.3m,
+                            MealType = "Lunch",
+                            Name = "Beef kafta with salad",
+                            ProteinG = 41.4m,
+                            ServingSize = "1 serving (about 390 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000017-0000-4000-8000-000000000000"),
+                            Calories = 364m,
+                            CarbsG = 24.7m,
+                            FatG = 12.9m,
+                            MealType = "Lunch",
+                            Name = "Tuna and chickpea salad",
+                            ProteinG = 38.2m,
+                            ServingSize = "1 serving (about 420 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000018-0000-4000-8000-000000000000"),
+                            Calories = 479m,
+                            CarbsG = 70.7m,
+                            FatG = 14.1m,
+                            MealType = "Lunch",
+                            Name = "Baked falafel-style chickpea bowl",
+                            ProteinG = 21.6m,
+                            ServingSize = "1 serving (about 395 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000019-0000-4000-8000-000000000000"),
+                            Calories = 517m,
+                            CarbsG = 56.6m,
+                            FatG = 14.8m,
+                            MealType = "Lunch",
+                            Name = "Chicken pasta primavera",
+                            ProteinG = 42.3m,
+                            ServingSize = "1 serving (about 468 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001a-0000-4000-8000-000000000000"),
+                            Calories = 461m,
+                            CarbsG = 52.0m,
+                            FatG = 9.4m,
+                            MealType = "Lunch",
+                            Name = "Shrimp vegetable stir-fry with rice",
+                            ProteinG = 42.6m,
+                            ServingSize = "1 serving (about 448 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001b-0000-4000-8000-000000000000"),
+                            Calories = 508m,
+                            CarbsG = 87.4m,
+                            FatG = 10.4m,
+                            MealType = "Lunch",
+                            Name = "Black bean burrito bowl",
+                            ProteinG = 20.4m,
+                            ServingSize = "1 serving (about 450 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001c-0000-4000-8000-000000000000"),
+                            Calories = 530m,
+                            CarbsG = 56.0m,
+                            FatG = 22.0m,
+                            MealType = "Lunch",
+                            Name = "Tofu vegetable curry with rice",
+                            ProteinG = 30.4m,
+                            ServingSize = "1 serving (about 468 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001d-0000-4000-8000-000000000000"),
+                            Calories = 426m,
+                            CarbsG = 40.4m,
+                            FatG = 23.6m,
+                            MealType = "Lunch",
+                            Name = "Greek salad with chickpeas",
+                            ProteinG = 16.7m,
+                            ServingSize = "1 serving (about 410 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001e-0000-4000-8000-000000000000"),
+                            Calories = 340m,
+                            CarbsG = 41.0m,
+                            FatG = 8.9m,
+                            MealType = "Lunch",
+                            Name = "Turkey and avocado sandwich",
+                            ProteinG = 25.4m,
+                            ServingSize = "1 serving (about 260 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001f-0000-4000-8000-000000000000"),
+                            Calories = 442m,
+                            CarbsG = 10.0m,
+                            FatG = 23.0m,
+                            MealType = "Lunch",
+                            Name = "Grilled chicken and avocado salad",
+                            ProteinG = 49.4m,
+                            ServingSize = "1 serving (about 380 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000020-0000-4000-8000-000000000000"),
+                            Calories = 570m,
+                            CarbsG = 49.3m,
+                            FatG = 24.4m,
+                            MealType = "Dinner",
+                            Name = "Baked salmon with sweet potato",
+                            ProteinG = 39.4m,
+                            ServingSize = "1 serving (about 465 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000021-0000-4000-8000-000000000000"),
+                            Calories = 447m,
+                            CarbsG = 30.4m,
+                            FatG = 12.9m,
+                            MealType = "Dinner",
+                            Name = "Grilled chicken with bulgur pilaf",
+                            ProteinG = 52.1m,
+                            ServingSize = "1 serving (about 387 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000022-0000-4000-8000-000000000000"),
+                            Calories = 524m,
+                            CarbsG = 42.7m,
+                            FatG = 17.6m,
+                            MealType = "Dinner",
+                            Name = "Spiced sea bass with potatoes",
+                            ProteinG = 48.8m,
+                            ServingSize = "1 serving (about 527 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000023-0000-4000-8000-000000000000"),
+                            Calories = 432m,
+                            CarbsG = 38.3m,
+                            FatG = 16.1m,
+                            MealType = "Dinner",
+                            Name = "Zucchini with beef and rice",
+                            ProteinG = 32.0m,
+                            ServingSize = "1 serving (about 500 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000024-0000-4000-8000-000000000000"),
+                            Calories = 444m,
+                            CarbsG = 71.9m,
+                            FatG = 9.3m,
+                            MealType = "Dinner",
+                            Name = "Lentil and vegetable stew",
+                            ProteinG = 22.6m,
+                            ServingSize = "1 serving (about 468 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000025-0000-4000-8000-000000000000"),
+                            Calories = 516m,
+                            CarbsG = 43.7m,
+                            FatG = 12.6m,
+                            MealType = "Dinner",
+                            Name = "Shish tawook with brown rice",
+                            ProteinG = 54.3m,
+                            ServingSize = "1 serving (about 445 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000026-0000-4000-8000-000000000000"),
+                            Calories = 523m,
+                            CarbsG = 86.9m,
+                            FatG = 14.1m,
+                            MealType = "Dinner",
+                            Name = "Eggplant and chickpea maghmour with rice",
+                            ProteinG = 16.5m,
+                            ServingSize = "1 serving (about 590 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000027-0000-4000-8000-000000000000"),
+                            Calories = 600m,
+                            CarbsG = 54.5m,
+                            FatG = 23.7m,
+                            MealType = "Dinner",
+                            Name = "Beef and broccoli stir-fry",
+                            ProteinG = 41.3m,
+                            ServingSize = "1 serving (about 467 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000028-0000-4000-8000-000000000000"),
+                            Calories = 444m,
+                            CarbsG = 51.5m,
+                            FatG = 11.4m,
+                            MealType = "Dinner",
+                            Name = "Shrimp and zucchini pasta",
+                            ProteinG = 39.4m,
+                            ServingSize = "1 serving (about 458 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000029-0000-4000-8000-000000000000"),
+                            Calories = 491m,
+                            CarbsG = 41.2m,
+                            FatG = 23.4m,
+                            MealType = "Dinner",
+                            Name = "Tofu and mushroom quinoa",
+                            ProteinG = 34.7m,
+                            ServingSize = "1 serving (about 457 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002a-0000-4000-8000-000000000000"),
+                            Calories = 469m,
+                            CarbsG = 34.8m,
+                            FatG = 14.5m,
+                            MealType = "Dinner",
+                            Name = "Baked white fish with quinoa",
+                            ProteinG = 48.5m,
+                            ServingSize = "1 serving (about 397 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002b-0000-4000-8000-000000000000"),
+                            Calories = 521m,
+                            CarbsG = 40.8m,
+                            FatG = 18.0m,
+                            MealType = "Dinner",
+                            Name = "Chicken fajita plate",
+                            ProteinG = 49.2m,
+                            ServingSize = "1 serving (about 395 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002c-0000-4000-8000-000000000000"),
+                            Calories = 508m,
+                            CarbsG = 47.7m,
+                            FatG = 18.5m,
+                            MealType = "Dinner",
+                            Name = "Kafta and potato bake",
+                            ProteinG = 36.4m,
+                            ServingSize = "1 serving (about 470 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002d-0000-4000-8000-000000000000"),
+                            Calories = 521m,
+                            CarbsG = 83.0m,
+                            FatG = 13.7m,
+                            MealType = "Dinner",
+                            Name = "Chickpea and spinach curry with rice",
+                            ProteinG = 20.8m,
+                            ServingSize = "1 serving (about 518 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002e-0000-4000-8000-000000000000"),
+                            Calories = 479m,
+                            CarbsG = 11.5m,
+                            FatG = 29.8m,
+                            MealType = "Dinner",
+                            Name = "Salmon with greens",
+                            ProteinG = 42.1m,
+                            ServingSize = "1 serving (about 368 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002f-0000-4000-8000-000000000000"),
+                            Calories = 432m,
+                            CarbsG = 5.5m,
+                            FatG = 26.5m,
+                            MealType = "Dinner",
+                            Name = "Beef and mushroom skillet",
+                            ProteinG = 43.8m,
+                            ServingSize = "1 serving (about 318 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000030-0000-4000-8000-000000000000"),
+                            Calories = 194m,
+                            CarbsG = 25.0m,
+                            FatG = 10.3m,
+                            MealType = "Snack",
+                            Name = "Apple with almonds",
+                            ProteinG = 4.7m,
+                            ServingSize = "1 serving (about 170 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000031-0000-4000-8000-000000000000"),
+                            Calories = 154m,
+                            CarbsG = 14.9m,
+                            FatG = 3.2m,
+                            MealType = "Snack",
+                            Name = "Greek yogurt with honey",
+                            ProteinG = 17.0m,
+                            ServingSize = "1 serving (about 180 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000032-0000-4000-8000-000000000000"),
+                            Calories = 144m,
+                            CarbsG = 19.1m,
+                            FatG = 6.0m,
+                            MealType = "Snack",
+                            Name = "Hummus with vegetable sticks",
+                            ProteinG = 6.0m,
+                            ServingSize = "1 serving (about 220 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000033-0000-4000-8000-000000000000"),
+                            Calories = 183m,
+                            CarbsG = 24.6m,
+                            FatG = 9.9m,
+                            MealType = "Snack",
+                            Name = "Dates and walnuts",
+                            ProteinG = 3.0m,
+                            ServingSize = "1 serving (about 45 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000034-0000-4000-8000-000000000000"),
+                            Calories = 177m,
+                            CarbsG = 25.8m,
+                            FatG = 7.8m,
+                            MealType = "Snack",
+                            Name = "Banana with peanut butter",
+                            ProteinG = 4.8m,
+                            ServingSize = "1 serving (about 115 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000035-0000-4000-8000-000000000000"),
+                            Calories = 167m,
+                            CarbsG = 4.0m,
+                            FatG = 10.7m,
+                            MealType = "Snack",
+                            Name = "Boiled eggs and cucumber",
+                            ProteinG = 13.2m,
+                            ServingSize = "1 serving (about 180 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000036-0000-4000-8000-000000000000"),
+                            Calories = 101m,
+                            CarbsG = 7.8m,
+                            FatG = 6.2m,
+                            MealType = "Snack",
+                            Name = "Labneh with fresh vegetables",
+                            ProteinG = 4.2m,
+                            ServingSize = "1 serving (about 192 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000037-0000-4000-8000-000000000000"),
+                            Calories = 193m,
+                            CarbsG = 16.7m,
+                            FatG = 6.7m,
+                            MealType = "Snack",
+                            Name = "Cottage cheese with berries",
+                            ProteinG = 17.2m,
+                            ServingSize = "1 serving (about 230 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000038-0000-4000-8000-000000000000"),
+                            Calories = 175m,
+                            CarbsG = 21.9m,
+                            FatG = 7.1m,
+                            MealType = "Snack",
+                            Name = "Roasted chickpeas",
+                            ProteinG = 7.1m,
+                            ServingSize = "1 serving (about 85 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000039-0000-4000-8000-000000000000"),
+                            Calories = 157m,
+                            CarbsG = 20.9m,
+                            FatG = 7.6m,
+                            MealType = "Snack",
+                            Name = "Orange with almonds",
+                            ProteinG = 4.5m,
+                            ServingSize = "1 serving (about 165 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003a-0000-4000-8000-000000000000"),
+                            Calories = 140m,
+                            CarbsG = 15.0m,
+                            FatG = 8.3m,
+                            MealType = "Snack",
+                            Name = "Carrots with tahini dip",
+                            ProteinG = 3.6m,
+                            ServingSize = "1 serving (about 140 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003b-0000-4000-8000-000000000000"),
+                            Calories = 134m,
+                            CarbsG = 34.5m,
+                            FatG = 0.4m,
+                            MealType = "Snack",
+                            Name = "Fresh fruit salad",
+                            ProteinG = 1.7m,
+                            ServingSize = "1 serving (about 222 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003c-0000-4000-8000-000000000000"),
+                            Calories = 10m,
+                            CarbsG = 2.8m,
+                            FatG = 0.1m,
+                            MealType = "Drink",
+                            Name = "Fresh mint lemonade, unsweetened",
+                            ProteinG = 0.3m,
+                            ServingSize = "1 glass (250 ml)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003d-0000-4000-8000-000000000000"),
+                            Calories = 2m,
+                            CarbsG = 0.0m,
+                            FatG = 0.0m,
+                            MealType = "Drink",
+                            Name = "Green tea",
+                            ProteinG = 0.5m,
+                            ServingSize = "1 cup (250 ml)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003e-0000-4000-8000-000000000000"),
+                            Calories = 2m,
+                            CarbsG = 0.0m,
+                            FatG = 0.0m,
+                            MealType = "Drink",
+                            Name = "Black coffee",
+                            ProteinG = 0.2m,
+                            ServingSize = "1 cup (240 ml)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003f-0000-4000-8000-000000000000"),
+                            Calories = 48m,
+                            CarbsG = 9.2m,
+                            FatG = 0.5m,
+                            MealType = "Drink",
+                            Name = "Coconut water",
+                            ProteinG = 1.8m,
+                            ServingSize = "1 glass (250 ml)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000040-0000-4000-8000-000000000000"),
+                            Calories = 173m,
+                            CarbsG = 32.8m,
+                            FatG = 2.3m,
+                            MealType = "Drink",
+                            Name = "Banana milk smoothie",
+                            ProteinG = 7.9m,
+                            ServingSize = "1 glass (300 ml)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000041-0000-4000-8000-000000000000"),
+                            Calories = 140m,
+                            CarbsG = 18.8m,
+                            FatG = 4.3m,
+                            MealType = "Drink",
+                            Name = "Berry soy smoothie",
+                            ProteinG = 8.0m,
+                            ServingSize = "1 glass (350 ml)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000042-0000-4000-8000-000000000000"),
+                            Calories = 88m,
+                            CarbsG = 4.7m,
+                            FatG = 2.3m,
+                            MealType = "Drink",
+                            Name = "Ayran yogurt drink",
+                            ProteinG = 12.0m,
+                            ServingSize = "1 glass (250 ml, yogurt with water)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000043-0000-4000-8000-000000000000"),
+                            Calories = 94m,
+                            CarbsG = 23.6m,
+                            FatG = 0.2m,
+                            MealType = "Drink",
+                            Name = "Fresh orange juice",
+                            ProteinG = 1.8m,
+                            ServingSize = "1 glass (200 ml)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000044-0000-4000-8000-000000000000"),
+                            Calories = 269m,
+                            CarbsG = 30.5m,
+                            FatG = 12.7m,
+                            MealType = "Breakfast",
+                            Name = "Chia pudding with berries",
+                            ProteinG = 11.4m,
+                            ServingSize = "1 serving (about 330 g)"
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000045-0000-4000-8000-000000000000"),
+                            Calories = 314m,
+                            CarbsG = 51.7m,
+                            FatG = 7.7m,
+                            MealType = "Breakfast",
+                            Name = "Quinoa breakfast bowl with apple",
+                            ProteinG = 11.4m,
+                            ServingSize = "1 serving (about 360 g)"
+                        });
                 });
 
             modelBuilder.Entity("SmartNutrition.Data.MealChange", b =>
@@ -1423,6 +2893,3195 @@ namespace SmartNutrition.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartNutrition.Data.MealCuisine", b =>
+                {
+                    b.Property<Guid>("MealID")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CuisineID")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("MealID", "CuisineID");
+
+                    b.HasIndex("CuisineID");
+
+                    b.ToTable("MealCuisines", "public");
+
+                    b.HasData(
+                        new
+                        {
+                            MealID = new Guid("e3000001-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000002-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000002-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000003-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000004-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000009-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000005-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000006-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000006-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000007-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000008-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000009-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000009-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000009-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000a-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000009-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000b-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000b-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000c-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000009-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000d-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000009-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000e-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000f-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000010-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000011-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000011-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000012-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000013-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000014-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000014-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000015-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000016-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000017-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000018-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000019-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001a-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001a-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c100000e-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001b-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c100000a-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001c-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001c-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c100000e-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001d-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001e-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000009-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001f-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000020-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000021-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000022-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000023-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000023-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000024-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000025-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000025-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000026-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000027-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000028-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000029-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c100000d-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002a-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002b-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c100000a-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002c-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002d-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002e-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002f-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000030-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000009-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000031-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000032-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000032-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000033-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000034-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000009-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000035-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000036-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000037-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000009-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000038-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000039-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003a-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003b-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003c-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003d-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c100000d-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003e-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003e-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000009-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003f-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c100000e-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000040-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000009-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000041-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000009-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000042-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000042-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000043-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000044-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000009-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000045-0000-4000-8000-000000000000"),
+                            CuisineID = new Guid("c1000009-0000-4000-8000-000000000000")
+                        });
+                });
+
+            modelBuilder.Entity("SmartNutrition.Data.MealDietaryPreference", b =>
+                {
+                    b.Property<Guid>("MealID")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DietaryPreferenceID")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("MealID", "DietaryPreferenceID");
+
+                    b.HasIndex("DietaryPreferenceID");
+
+                    b.ToTable("MealDietaryPreferences", "public");
+
+                    b.HasData(
+                        new
+                        {
+                            MealID = new Guid("e3000001-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000001-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000001-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000001-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000001-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000002-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000002-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000002-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000002-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000002-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000002-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000002-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000002-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000003-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000003-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000003-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000003-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000003-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000003-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000003-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000003-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000004-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000004-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000004-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000004-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000004-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000005-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000005-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000005-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000005-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000005-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000005-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000005-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000006-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000006-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000006-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000006-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000006-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000006-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000006-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000007-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000007-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000007-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000007-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000007-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000007-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000007-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000009-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000007-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000007-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000008-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000008-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000008-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000008-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000008-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000008-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000008-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000008-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000008-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000009-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000009-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000009-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000009-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000009-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000009-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000009-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000009-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000a-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000a-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000a-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000a-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000a-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000a-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000a-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000a-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000b-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000b-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000b-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000b-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000d-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000d-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000d-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000d-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000d-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000d-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000d-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000009-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000a-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000010-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000010-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000010-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000010-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000010-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000009-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000010-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000010-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000011-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000011-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000011-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000011-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000011-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000011-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000011-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000012-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000012-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000012-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000012-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000012-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000012-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000012-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000012-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000013-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000013-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000013-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000013-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000013-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000013-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000014-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000014-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000014-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000014-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000014-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000014-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000009-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000014-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000014-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000015-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000015-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000015-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000015-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000015-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000015-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000015-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000015-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000016-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000016-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000016-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000016-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000016-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000009-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000016-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000016-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000017-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000017-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000017-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000017-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000017-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000017-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000017-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000017-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000018-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000018-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000018-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000018-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000018-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000018-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000018-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000018-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000018-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000019-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000019-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000019-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000019-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000019-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000019-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001a-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001a-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001a-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001a-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001a-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001a-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001a-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001b-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001b-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001b-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001b-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001b-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001b-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001b-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001b-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001b-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001d-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001d-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001d-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001d-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001d-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000009-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000a-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000020-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000020-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000020-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000020-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000020-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000020-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000020-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000020-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000021-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000021-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000021-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000021-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000021-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000021-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000022-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000022-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000022-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000022-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000022-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000022-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000022-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000022-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000023-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000023-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000023-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000023-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000023-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000023-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000023-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000024-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000024-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000024-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000024-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000024-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000024-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000024-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000024-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000024-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000025-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000025-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000025-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000025-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000026-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000026-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000026-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000026-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000026-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000026-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000026-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000026-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000026-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000027-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000027-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000027-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000027-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000027-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000027-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000027-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000028-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000028-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000028-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000028-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000028-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000028-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000029-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000029-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000029-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000029-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000029-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000029-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000029-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000029-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000029-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000029-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002a-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002a-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002a-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002a-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002a-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002a-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002a-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002a-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002b-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002b-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002b-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002b-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002b-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002b-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002b-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002d-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002d-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002d-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002d-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002d-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002d-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002d-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002d-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002d-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000009-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000a-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000009-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000a-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000030-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000030-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000030-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000030-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000030-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000030-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000030-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000030-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000030-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000031-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000031-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000031-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000031-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000031-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000031-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000031-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000032-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000032-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000032-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000032-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000032-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000032-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000032-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000032-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000032-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000033-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000033-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000033-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000033-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000033-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000033-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000033-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000033-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000033-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000034-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000034-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000034-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000034-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000034-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000034-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000034-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000034-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000034-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000035-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000035-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000035-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000035-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000035-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000035-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000035-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000035-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000009-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000035-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000a-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000035-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000035-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000036-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000036-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000036-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000036-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000036-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000036-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000037-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000037-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000037-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000037-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000037-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000037-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000037-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000038-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000038-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000038-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000038-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000038-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000038-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000038-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000038-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000038-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000039-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000039-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000039-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000039-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000039-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000039-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000039-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000039-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000039-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003a-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003a-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003a-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003a-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003a-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003a-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003a-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003a-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003a-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003b-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003b-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003b-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003b-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003b-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003b-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003b-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003b-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003b-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000009-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000a-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003c-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003d-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003d-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003d-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003d-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003d-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003d-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003d-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003d-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003d-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000009-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003d-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000a-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003d-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003d-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000009-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000a-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003e-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000009-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000a-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003f-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000040-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000040-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000040-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000040-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000040-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000040-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000041-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000041-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000041-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000041-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000041-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000041-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000041-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000041-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000041-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000042-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000042-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000042-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000042-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000042-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000042-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000009-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000042-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000b-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000042-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000043-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000043-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000043-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000043-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000043-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000043-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000043-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000043-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000043-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000044-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000044-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000044-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000044-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000044-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000044-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000044-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000044-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000044-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000045-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000001-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000045-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000002-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000045-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000003-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000045-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000004-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000045-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000005-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000045-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000006-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000045-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000007-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000045-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d1000008-0000-4000-8000-000000000000")
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000045-0000-4000-8000-000000000000"),
+                            DietaryPreferenceID = new Guid("d100000c-0000-4000-8000-000000000000")
+                        });
+                });
+
             modelBuilder.Entity("SmartNutrition.Data.MealIngredient", b =>
                 {
                     b.Property<Guid>("MealID")
@@ -1442,6 +6101,1844 @@ namespace SmartNutrition.Migrations
                     b.ToTable("MealIngredients", "public", t =>
                         {
                             t.HasCheckConstraint("CK_MealIngredients_Quantity", "\"QuantityGrams\" > 0");
+                        });
+
+                    b.HasData(
+                        new
+                        {
+                            MealID = new Guid("e3000001-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000001-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000001-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000018-0000-4000-8000-000000000000"),
+                            QuantityGrams = 50m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000001-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001f-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000001-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001e-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000001-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 5m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000001-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000036-0000-4000-8000-000000000000"),
+                            QuantityGrams = 3m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000002-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200000c-0000-4000-8000-000000000000"),
+                            QuantityGrams = 200m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000002-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 10m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000002-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000029-0000-4000-8000-000000000000"),
+                            QuantityGrams = 10m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000002-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001e-0000-4000-8000-000000000000"),
+                            QuantityGrams = 50m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000002-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000021-0000-4000-8000-000000000000"),
+                            QuantityGrams = 10m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000002-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000001-0000-4000-8000-000000000000"),
+                            QuantityGrams = 40m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000003-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000001-0000-4000-8000-000000000000"),
+                            QuantityGrams = 70m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000003-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000032-0000-4000-8000-000000000000"),
+                            QuantityGrams = 15m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000003-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 10m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000003-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001e-0000-4000-8000-000000000000"),
+                            QuantityGrams = 50m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000003-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001f-0000-4000-8000-000000000000"),
+                            QuantityGrams = 50m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000004-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000002-0000-4000-8000-000000000000"),
+                            QuantityGrams = 50m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000004-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001b-0000-4000-8000-000000000000"),
+                            QuantityGrams = 200m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000004-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200002c-0000-4000-8000-000000000000"),
+                            QuantityGrams = 80m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000004-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200002e-0000-4000-8000-000000000000"),
+                            QuantityGrams = 15m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000005-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000017-0000-4000-8000-000000000000"),
+                            QuantityGrams = 200m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000005-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200002c-0000-4000-8000-000000000000"),
+                            QuantityGrams = 80m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000005-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000031-0000-4000-8000-000000000000"),
+                            QuantityGrams = 10m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000005-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200002f-0000-4000-8000-000000000000"),
+                            QuantityGrams = 15m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000006-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000016-0000-4000-8000-000000000000"),
+                            QuantityGrams = 120m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000006-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001e-0000-4000-8000-000000000000"),
+                            QuantityGrams = 150m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000006-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000023-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000006-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000022-0000-4000-8000-000000000000"),
+                            QuantityGrams = 40m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000006-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 7m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000006-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000041-0000-4000-8000-000000000000"),
+                            QuantityGrams = 40m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000007-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000016-0000-4000-8000-000000000000"),
+                            QuantityGrams = 150m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000007-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000026-0000-4000-8000-000000000000"),
+                            QuantityGrams = 40m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000007-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000028-0000-4000-8000-000000000000"),
+                            QuantityGrams = 50m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000007-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000022-0000-4000-8000-000000000000"),
+                            QuantityGrams = 30m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000007-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 5m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000007-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000041-0000-4000-8000-000000000000"),
+                            QuantityGrams = 40m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000008-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001c-0000-4000-8000-000000000000"),
+                            QuantityGrams = 150m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000008-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000026-0000-4000-8000-000000000000"),
+                            QuantityGrams = 50m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000008-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000023-0000-4000-8000-000000000000"),
+                            QuantityGrams = 50m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000008-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000022-0000-4000-8000-000000000000"),
+                            QuantityGrams = 30m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000008-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 7m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000008-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000041-0000-4000-8000-000000000000"),
+                            QuantityGrams = 40m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000009-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000041-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000009-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000030-0000-4000-8000-000000000000"),
+                            QuantityGrams = 20m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000009-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200002a-0000-4000-8000-000000000000"),
+                            QuantityGrams = 100m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000a-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000002-0000-4000-8000-000000000000"),
+                            QuantityGrams = 40m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000a-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200003c-0000-4000-8000-000000000000"),
+                            QuantityGrams = 200m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000a-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000038-0000-4000-8000-000000000000"),
+                            QuantityGrams = 15m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000a-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200002a-0000-4000-8000-000000000000"),
+                            QuantityGrams = 80m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000a-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200002c-0000-4000-8000-000000000000"),
+                            QuantityGrams = 50m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000b-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001a-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000b-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001e-0000-4000-8000-000000000000"),
+                            QuantityGrams = 100m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000b-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001f-0000-4000-8000-000000000000"),
+                            QuantityGrams = 80m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000b-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000033-0000-4000-8000-000000000000"),
+                            QuantityGrams = 20m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000b-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000001-0000-4000-8000-000000000000"),
+                            QuantityGrams = 40m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000b-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000036-0000-4000-8000-000000000000"),
+                            QuantityGrams = 3m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000c-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000041-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000c-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000034-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000c-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000016-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000c-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001e-0000-4000-8000-000000000000"),
+                            QuantityGrams = 40m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000d-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200003b-0000-4000-8000-000000000000"),
+                            QuantityGrams = 200m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000d-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200002b-0000-4000-8000-000000000000"),
+                            QuantityGrams = 100m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000d-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200002f-0000-4000-8000-000000000000"),
+                            QuantityGrams = 10m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000d-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000031-0000-4000-8000-000000000000"),
+                            QuantityGrams = 5m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000e-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000041-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000e-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200000d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 50m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000e-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000034-0000-4000-8000-000000000000"),
+                            QuantityGrams = 40m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000e-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001e-0000-4000-8000-000000000000"),
+                            QuantityGrams = 40m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000f-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000016-0000-4000-8000-000000000000"),
+                            QuantityGrams = 120m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000f-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000034-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000f-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000019-0000-4000-8000-000000000000"),
+                            QuantityGrams = 30m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000f-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000026-0000-4000-8000-000000000000"),
+                            QuantityGrams = 40m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300000f-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 5m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000010-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200000f-0000-4000-8000-000000000000"),
+                            QuantityGrams = 150m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000010-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000020-0000-4000-8000-000000000000"),
+                            QuantityGrams = 80m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000010-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001e-0000-4000-8000-000000000000"),
+                            QuantityGrams = 80m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000010-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001f-0000-4000-8000-000000000000"),
+                            QuantityGrams = 80m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000010-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000001-0000-4000-8000-000000000000"),
+                            QuantityGrams = 30m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000010-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 10m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000010-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000029-0000-4000-8000-000000000000"),
+                            QuantityGrams = 10m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000010-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000021-0000-4000-8000-000000000000"),
+                            QuantityGrams = 10m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000011-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200000f-0000-4000-8000-000000000000"),
+                            QuantityGrams = 150m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000011-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000004-0000-4000-8000-000000000000"),
+                            QuantityGrams = 150m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000011-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000020-0000-4000-8000-000000000000"),
+                            QuantityGrams = 40m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000011-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001e-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000011-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200000e-0000-4000-8000-000000000000"),
+                            QuantityGrams = 10m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000011-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000022-0000-4000-8000-000000000000"),
+                            QuantityGrams = 20m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000012-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200000b-0000-4000-8000-000000000000"),
+                            QuantityGrams = 250m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000012-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000022-0000-4000-8000-000000000000"),
+                            QuantityGrams = 40m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000012-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000035-0000-4000-8000-000000000000"),
+                            QuantityGrams = 50m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000012-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 7m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000012-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000029-0000-4000-8000-000000000000"),
+                            QuantityGrams = 10m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000012-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000001-0000-4000-8000-000000000000"),
+                            QuantityGrams = 30m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000013-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200000b-0000-4000-8000-000000000000"),
+                            QuantityGrams = 150m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000013-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000004-0000-4000-8000-000000000000"),
+                            QuantityGrams = 120m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000013-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000022-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000013-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 10m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000013-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001f-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000013-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000017-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000014-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000021-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000014-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000003-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000014-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001e-0000-4000-8000-000000000000"),
+                            QuantityGrams = 100m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000014-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000022-0000-4000-8000-000000000000"),
+                            QuantityGrams = 20m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000014-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 10m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000014-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000029-0000-4000-8000-000000000000"),
+                            QuantityGrams = 15m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000014-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000013-0000-4000-8000-000000000000"),
+                            QuantityGrams = 150m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000015-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000012-0000-4000-8000-000000000000"),
+                            QuantityGrams = 130m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000015-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000007-0000-4000-8000-000000000000"),
+                            QuantityGrams = 150m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000015-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000026-0000-4000-8000-000000000000"),
+                            QuantityGrams = 50m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000015-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000034-0000-4000-8000-000000000000"),
+                            QuantityGrams = 40m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000015-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001f-0000-4000-8000-000000000000"),
+                            QuantityGrams = 50m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000015-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000029-0000-4000-8000-000000000000"),
+                            QuantityGrams = 10m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000016-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000011-0000-4000-8000-000000000000"),
+                            QuantityGrams = 130m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000016-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000022-0000-4000-8000-000000000000"),
+                            QuantityGrams = 20m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000016-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000021-0000-4000-8000-000000000000"),
+                            QuantityGrams = 10m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000016-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001e-0000-4000-8000-000000000000"),
+                            QuantityGrams = 100m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000016-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001f-0000-4000-8000-000000000000"),
+                            QuantityGrams = 80m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000016-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000001-0000-4000-8000-000000000000"),
+                            QuantityGrams = 40m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000016-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200000e-0000-4000-8000-000000000000"),
+                            QuantityGrams = 10m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000017-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000014-0000-4000-8000-000000000000"),
+                            QuantityGrams = 120m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000017-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000020-0000-4000-8000-000000000000"),
+                            QuantityGrams = 80m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000017-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001e-0000-4000-8000-000000000000"),
+                            QuantityGrams = 80m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000017-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001f-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000017-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 10m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000017-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200000a-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000017-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000029-0000-4000-8000-000000000000"),
+                            QuantityGrams = 10m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000018-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200000a-0000-4000-8000-000000000000"),
+                            QuantityGrams = 150m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000018-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000007-0000-4000-8000-000000000000"),
+                            QuantityGrams = 100m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000018-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001e-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000018-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001f-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000018-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200000e-0000-4000-8000-000000000000"),
+                            QuantityGrams = 15m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000018-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000021-0000-4000-8000-000000000000"),
+                            QuantityGrams = 10m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000019-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000006-0000-4000-8000-000000000000"),
+                            QuantityGrams = 160m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000019-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200000f-0000-4000-8000-000000000000"),
+                            QuantityGrams = 100m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000019-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000025-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000019-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000023-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000019-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 8m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000019-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001e-0000-4000-8000-000000000000"),
+                            QuantityGrams = 80m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001a-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000015-0000-4000-8000-000000000000"),
+                            QuantityGrams = 150m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001a-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000005-0000-4000-8000-000000000000"),
+                            QuantityGrams = 150m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001a-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000027-0000-4000-8000-000000000000"),
+                            QuantityGrams = 80m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001a-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000023-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001a-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 8m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001b-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200003a-0000-4000-8000-000000000000"),
+                            QuantityGrams = 150m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001b-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000004-0000-4000-8000-000000000000"),
+                            QuantityGrams = 120m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001b-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001e-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001b-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000034-0000-4000-8000-000000000000"),
+                            QuantityGrams = 50m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001b-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000020-0000-4000-8000-000000000000"),
+                            QuantityGrams = 40m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001b-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000039-0000-4000-8000-000000000000"),
+                            QuantityGrams = 30m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001c-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001c-0000-4000-8000-000000000000"),
+                            QuantityGrams = 150m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001c-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000005-0000-4000-8000-000000000000"),
+                            QuantityGrams = 150m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001c-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000026-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001c-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000023-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001c-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000022-0000-4000-8000-000000000000"),
+                            QuantityGrams = 40m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001c-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 8m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001d-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001e-0000-4000-8000-000000000000"),
+                            QuantityGrams = 120m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001d-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001f-0000-4000-8000-000000000000"),
+                            QuantityGrams = 100m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001d-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000019-0000-4000-8000-000000000000"),
+                            QuantityGrams = 40m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001d-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000033-0000-4000-8000-000000000000"),
+                            QuantityGrams = 20m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001d-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200000a-0000-4000-8000-000000000000"),
+                            QuantityGrams = 100m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001d-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 10m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001d-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000022-0000-4000-8000-000000000000"),
+                            QuantityGrams = 20m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001e-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000041-0000-4000-8000-000000000000"),
+                            QuantityGrams = 80m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001e-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000040-0000-4000-8000-000000000000"),
+                            QuantityGrams = 80m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001e-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000020-0000-4000-8000-000000000000"),
+                            QuantityGrams = 30m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001e-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001e-0000-4000-8000-000000000000"),
+                            QuantityGrams = 40m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001e-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000034-0000-4000-8000-000000000000"),
+                            QuantityGrams = 30m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001f-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200000f-0000-4000-8000-000000000000"),
+                            QuantityGrams = 150m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001f-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000020-0000-4000-8000-000000000000"),
+                            QuantityGrams = 100m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001f-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000034-0000-4000-8000-000000000000"),
+                            QuantityGrams = 50m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001f-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001f-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001f-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 10m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300001f-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000029-0000-4000-8000-000000000000"),
+                            QuantityGrams = 10m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000020-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000012-0000-4000-8000-000000000000"),
+                            QuantityGrams = 150m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000020-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000008-0000-4000-8000-000000000000"),
+                            QuantityGrams = 200m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000020-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000027-0000-4000-8000-000000000000"),
+                            QuantityGrams = 100m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000020-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 5m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000020-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000029-0000-4000-8000-000000000000"),
+                            QuantityGrams = 10m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000021-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200000f-0000-4000-8000-000000000000"),
+                            QuantityGrams = 150m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000021-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000003-0000-4000-8000-000000000000"),
+                            QuantityGrams = 150m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000021-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000025-0000-4000-8000-000000000000"),
+                            QuantityGrams = 80m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000021-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 7m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000022-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000013-0000-4000-8000-000000000000"),
+                            QuantityGrams = 180m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000022-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001e-0000-4000-8000-000000000000"),
+                            QuantityGrams = 80m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000022-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000023-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000022-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000022-0000-4000-8000-000000000000"),
+                            QuantityGrams = 40m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000022-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200000e-0000-4000-8000-000000000000"),
+                            QuantityGrams = 10m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000022-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000009-0000-4000-8000-000000000000"),
+                            QuantityGrams = 150m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000022-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 7m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000023-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000011-0000-4000-8000-000000000000"),
+                            QuantityGrams = 100m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000023-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000005-0000-4000-8000-000000000000"),
+                            QuantityGrams = 100m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000023-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000025-0000-4000-8000-000000000000"),
+                            QuantityGrams = 200m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000023-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001e-0000-4000-8000-000000000000"),
+                            QuantityGrams = 100m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000024-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200000b-0000-4000-8000-000000000000"),
+                            QuantityGrams = 200m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000024-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000035-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000024-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000009-0000-4000-8000-000000000000"),
+                            QuantityGrams = 100m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000024-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000026-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000024-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000022-0000-4000-8000-000000000000"),
+                            QuantityGrams = 40m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000024-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 8m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000025-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200000f-0000-4000-8000-000000000000"),
+                            QuantityGrams = 150m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000025-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000023-0000-4000-8000-000000000000"),
+                            QuantityGrams = 80m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000025-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000022-0000-4000-8000-000000000000"),
+                            QuantityGrams = 40m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000025-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000017-0000-4000-8000-000000000000"),
+                            QuantityGrams = 30m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000025-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000029-0000-4000-8000-000000000000"),
+                            QuantityGrams = 10m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000025-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000004-0000-4000-8000-000000000000"),
+                            QuantityGrams = 130m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000025-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 5m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000026-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000024-0000-4000-8000-000000000000"),
+                            QuantityGrams = 200m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000026-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200000a-0000-4000-8000-000000000000"),
+                            QuantityGrams = 120m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000026-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001e-0000-4000-8000-000000000000"),
+                            QuantityGrams = 120m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000026-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000022-0000-4000-8000-000000000000"),
+                            QuantityGrams = 40m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000026-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 10m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000026-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000005-0000-4000-8000-000000000000"),
+                            QuantityGrams = 100m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000027-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000010-0000-4000-8000-000000000000"),
+                            QuantityGrams = 130m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000027-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000027-0000-4000-8000-000000000000"),
+                            QuantityGrams = 120m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000027-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000023-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000027-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000005-0000-4000-8000-000000000000"),
+                            QuantityGrams = 150m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000027-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 7m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000028-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000015-0000-4000-8000-000000000000"),
+                            QuantityGrams = 120m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000028-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000006-0000-4000-8000-000000000000"),
+                            QuantityGrams = 150m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000028-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000025-0000-4000-8000-000000000000"),
+                            QuantityGrams = 100m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000028-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001e-0000-4000-8000-000000000000"),
+                            QuantityGrams = 80m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000028-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 8m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000029-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001c-0000-4000-8000-000000000000"),
+                            QuantityGrams = 150m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000029-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000028-0000-4000-8000-000000000000"),
+                            QuantityGrams = 100m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000029-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000007-0000-4000-8000-000000000000"),
+                            QuantityGrams = 150m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000029-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000026-0000-4000-8000-000000000000"),
+                            QuantityGrams = 50m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000029-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 7m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002a-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000013-0000-4000-8000-000000000000"),
+                            QuantityGrams = 170m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002a-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000007-0000-4000-8000-000000000000"),
+                            QuantityGrams = 150m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002a-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000026-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002a-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000029-0000-4000-8000-000000000000"),
+                            QuantityGrams = 10m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002a-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 7m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002b-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200000f-0000-4000-8000-000000000000"),
+                            QuantityGrams = 140m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002b-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000023-0000-4000-8000-000000000000"),
+                            QuantityGrams = 100m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002b-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000022-0000-4000-8000-000000000000"),
+                            QuantityGrams = 50m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002b-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000039-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002b-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000034-0000-4000-8000-000000000000"),
+                            QuantityGrams = 40m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002b-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 5m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002c-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000011-0000-4000-8000-000000000000"),
+                            QuantityGrams = 120m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002c-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000009-0000-4000-8000-000000000000"),
+                            QuantityGrams = 200m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002c-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001e-0000-4000-8000-000000000000"),
+                            QuantityGrams = 120m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002c-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000022-0000-4000-8000-000000000000"),
+                            QuantityGrams = 30m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002d-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200000a-0000-4000-8000-000000000000"),
+                            QuantityGrams = 150m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002d-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000026-0000-4000-8000-000000000000"),
+                            QuantityGrams = 100m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002d-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001e-0000-4000-8000-000000000000"),
+                            QuantityGrams = 100m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002d-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000022-0000-4000-8000-000000000000"),
+                            QuantityGrams = 40m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002d-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 8m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002d-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000004-0000-4000-8000-000000000000"),
+                            QuantityGrams = 120m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002e-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000012-0000-4000-8000-000000000000"),
+                            QuantityGrams = 170m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002e-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000027-0000-4000-8000-000000000000"),
+                            QuantityGrams = 120m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002e-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000026-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002e-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 8m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002e-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000029-0000-4000-8000-000000000000"),
+                            QuantityGrams = 10m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002f-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000010-0000-4000-8000-000000000000"),
+                            QuantityGrams = 150m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002f-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000028-0000-4000-8000-000000000000"),
+                            QuantityGrams = 100m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002f-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000026-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300002f-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 8m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000030-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200002b-0000-4000-8000-000000000000"),
+                            QuantityGrams = 150m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000030-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200002e-0000-4000-8000-000000000000"),
+                            QuantityGrams = 20m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000031-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000017-0000-4000-8000-000000000000"),
+                            QuantityGrams = 170m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000031-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000031-0000-4000-8000-000000000000"),
+                            QuantityGrams = 10m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000032-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200000d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000032-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000035-0000-4000-8000-000000000000"),
+                            QuantityGrams = 80m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000032-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001f-0000-4000-8000-000000000000"),
+                            QuantityGrams = 80m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000033-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200002d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 30m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000033-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200002f-0000-4000-8000-000000000000"),
+                            QuantityGrams = 15m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000034-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200002a-0000-4000-8000-000000000000"),
+                            QuantityGrams = 100m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000034-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000030-0000-4000-8000-000000000000"),
+                            QuantityGrams = 15m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000035-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000016-0000-4000-8000-000000000000"),
+                            QuantityGrams = 100m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000035-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001f-0000-4000-8000-000000000000"),
+                            QuantityGrams = 80m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000036-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000018-0000-4000-8000-000000000000"),
+                            QuantityGrams = 50m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000036-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001f-0000-4000-8000-000000000000"),
+                            QuantityGrams = 80m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000036-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001e-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000036-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000036-0000-4000-8000-000000000000"),
+                            QuantityGrams = 2m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000037-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200003b-0000-4000-8000-000000000000"),
+                            QuantityGrams = 150m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000037-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200002c-0000-4000-8000-000000000000"),
+                            QuantityGrams = 80m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000038-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200000a-0000-4000-8000-000000000000"),
+                            QuantityGrams = 80m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000038-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 5m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000039-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000037-0000-4000-8000-000000000000"),
+                            QuantityGrams = 150m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000039-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200002e-0000-4000-8000-000000000000"),
+                            QuantityGrams = 15m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003a-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000035-0000-4000-8000-000000000000"),
+                            QuantityGrams = 120m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003a-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200000e-0000-4000-8000-000000000000"),
+                            QuantityGrams = 15m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003a-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000029-0000-4000-8000-000000000000"),
+                            QuantityGrams = 5m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003b-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200002b-0000-4000-8000-000000000000"),
+                            QuantityGrams = 80m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003b-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200002a-0000-4000-8000-000000000000"),
+                            QuantityGrams = 60m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003b-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000037-0000-4000-8000-000000000000"),
+                            QuantityGrams = 80m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003b-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000036-0000-4000-8000-000000000000"),
+                            QuantityGrams = 2m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003c-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000029-0000-4000-8000-000000000000"),
+                            QuantityGrams = 30m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003c-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000036-0000-4000-8000-000000000000"),
+                            QuantityGrams = 5m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003d-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200003d-0000-4000-8000-000000000000"),
+                            QuantityGrams = 250m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003e-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200003e-0000-4000-8000-000000000000"),
+                            QuantityGrams = 240m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e300003f-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200003f-0000-4000-8000-000000000000"),
+                            QuantityGrams = 250m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000040-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200001b-0000-4000-8000-000000000000"),
+                            QuantityGrams = 200m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000040-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200002a-0000-4000-8000-000000000000"),
+                            QuantityGrams = 100m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000041-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200003c-0000-4000-8000-000000000000"),
+                            QuantityGrams = 250m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000041-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200002c-0000-4000-8000-000000000000"),
+                            QuantityGrams = 100m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000042-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000017-0000-4000-8000-000000000000"),
+                            QuantityGrams = 120m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000043-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000037-0000-4000-8000-000000000000"),
+                            QuantityGrams = 200m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000044-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000038-0000-4000-8000-000000000000"),
+                            QuantityGrams = 30m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000044-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200003c-0000-4000-8000-000000000000"),
+                            QuantityGrams = 200m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000044-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200002c-0000-4000-8000-000000000000"),
+                            QuantityGrams = 100m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000045-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000007-0000-4000-8000-000000000000"),
+                            QuantityGrams = 150m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000045-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200003c-0000-4000-8000-000000000000"),
+                            QuantityGrams = 100m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000045-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f200002b-0000-4000-8000-000000000000"),
+                            QuantityGrams = 100m
+                        },
+                        new
+                        {
+                            MealID = new Guid("e3000045-0000-4000-8000-000000000000"),
+                            FoodID = new Guid("f2000038-0000-4000-8000-000000000000"),
+                            QuantityGrams = 10m
                         });
                 });
 
@@ -3115,6 +9612,36 @@ namespace SmartNutrition.Migrations
                     b.Navigation("NewMeal");
 
                     b.Navigation("PreviousMeal");
+                });
+
+            modelBuilder.Entity("SmartNutrition.Data.MealCuisine", b =>
+                {
+                    b.HasOne("SmartNutrition.Data.Cuisine", null)
+                        .WithMany()
+                        .HasForeignKey("CuisineID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SmartNutrition.Data.Meal", null)
+                        .WithMany()
+                        .HasForeignKey("MealID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SmartNutrition.Data.MealDietaryPreference", b =>
+                {
+                    b.HasOne("SmartNutrition.Data.DietaryPreference", null)
+                        .WithMany()
+                        .HasForeignKey("DietaryPreferenceID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SmartNutrition.Data.Meal", null)
+                        .WithMany()
+                        .HasForeignKey("MealID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("SmartNutrition.Data.MealIngredient", b =>

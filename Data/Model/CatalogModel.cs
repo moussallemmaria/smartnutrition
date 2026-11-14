@@ -21,6 +21,7 @@ internal static class CatalogModel
             entity.ToTable(table => table.HasCheckConstraint("CK_Foods_Carbs", CheckSql.NullOrNonNegative("CarbsPer100g")));
             entity.ToTable(table => table.HasCheckConstraint("CK_Foods_Fat", CheckSql.NullOrNonNegative("FatPer100g")));
             entity.HasIndex(food => food.Name);
+            entity.HasData(MealCatalogSeed.Foods);
         });
 
         modelBuilder.Entity<FoodPrice>(entity =>
@@ -50,6 +51,7 @@ internal static class CatalogModel
             entity.HasKey(link => new { link.FoodID, link.AllergenID });
             entity.HasOne<Food>().WithMany().HasForeignKey(link => link.FoodID);
             entity.HasOne<Allergen>().WithMany().HasForeignKey(link => link.AllergenID);
+            entity.HasData(MealCatalogSeed.FoodAllergens);
         });
 
         modelBuilder.Entity<Meal>(entity =>
@@ -70,6 +72,7 @@ internal static class CatalogModel
             entity.ToTable(table => table.HasCheckConstraint("CK_Meals_Carbs", CheckSql.NullOrNonNegative("CarbsG")));
             entity.ToTable(table => table.HasCheckConstraint("CK_Meals_Fat", CheckSql.NullOrNonNegative("FatG")));
             entity.HasIndex(meal => meal.Name);
+            entity.HasData(MealCatalogSeed.Meals);
         });
 
         modelBuilder.Entity<MealIngredient>(entity =>
@@ -82,6 +85,27 @@ internal static class CatalogModel
                 CheckSql.Positive("QuantityGrams")));
             entity.HasOne<Meal>().WithMany().HasForeignKey(ingredient => ingredient.MealID);
             entity.HasOne<Food>().WithMany().HasForeignKey(ingredient => ingredient.FoodID);
+            entity.HasData(MealCatalogSeed.MealIngredients);
+        });
+
+        modelBuilder.Entity<MealDietaryPreference>(entity =>
+        {
+            entity.ToTable("MealDietaryPreferences", "public");
+            entity.HasKey(link => new { link.MealID, link.DietaryPreferenceID });
+            entity.HasIndex(link => link.DietaryPreferenceID);
+            entity.HasOne<Meal>().WithMany().HasForeignKey(link => link.MealID);
+            entity.HasOne<DietaryPreference>().WithMany().HasForeignKey(link => link.DietaryPreferenceID);
+            entity.HasData(MealCatalogSeed.MealDietaryPreferences);
+        });
+
+        modelBuilder.Entity<MealCuisine>(entity =>
+        {
+            entity.ToTable("MealCuisines", "public");
+            entity.HasKey(link => new { link.MealID, link.CuisineID });
+            entity.HasIndex(link => link.CuisineID);
+            entity.HasOne<Meal>().WithMany().HasForeignKey(link => link.MealID);
+            entity.HasOne<Cuisine>().WithMany().HasForeignKey(link => link.CuisineID);
+            entity.HasData(MealCatalogSeed.MealCuisines);
         });
 
         modelBuilder.Entity<UserFavoriteMeal>(entity =>

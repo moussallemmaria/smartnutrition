@@ -1,0 +1,742 @@
+using Microsoft.EntityFrameworkCore;
+using SmartNutrition.Billing;
+using SmartNutrition.Data;
+using SmartNutrition.Models.Nutrition;
+using SmartNutrition.Models.Planning;
+using SmartNutrition.Nutrition;
+
+namespace SmartNutrition.Planning;
+
+public enum MealPlanOutcome
+{
+    Success,
+    NotFound,
+    NotRegularUser,
+    InvalidRequest,
+    Blocked,
+    Conflict,
+    NoSuitableMeals,
+    SubscriptionRequired
+}
+
+public sealed class MealPlanResult<T>
+    where T : class
+{
+    private MealPlanResult(
+        MealPlanOutcome outcome,
+        T? value,
+        string? message,
+        IReadOnlyList<PlanGenerationBlocker>? blockers,
+        IReadOnlyList<string>? unfilled)
+    {
+        Outcome = outcome;
+        Value = value;
+        Message = message;
+        Blockers = blockers ?? Array.Empty<PlanGenerationBlocker>();
+        UnfilledSlotTypes = unfilled ?? Array.Empty<string>();
+    }
+
+    public MealPlanOutcome Outcome { get; }
+    public T? Value { get; }
+    public string? Message { get; }
+    public IReadOnlyList<PlanGenerationBlocker> Blockers { get; }
+    public IReadOnlyList<string> UnfilledSlotTypes { get; }
+
+    public static MealPlanResult<T> Ok(T value) => new(MealPlanOutcome.Success, value, null, null, null);
+
+    public static MealPlanResult<T> Fail(MealPlanOutcome outcome, string? message = null) =>
+        new(outcome, null, message, null, null);
+
+    public static MealPlanResult<T> Blocked(IReadOnlyList<PlanGenerationBlocker> blockers) =>
+        new(MealPlanOutcome.Blocked, null, null, blockers, null);
+
+    public static MealPlanResult<T> NoSuitableMeals(IReadOnlyList<string> unfilled) =>
+        new(MealPlanOutcome.NoSuitableMeals, null, null, null, unfilled);
+}
+
+/// <summary>
+/// FR-010 to FR-014. Identity comes from the validated token only, and every read
+/// and write goes through the user-scoped database session (row-level security).
+/// </summary>
+public sealed class MealPlanService
+{
+    private readonly IUserDatabase _database;
+    private readonly INutritionAssessmentService _assessments;
+    private readonly TimeProvider _clock;
+
+    public MealPlanService(IUserDatabase database, INutritionAssessmentService assessments, TimeProvider clock)
+    {
+        _database = database;
+        _assessments = assessments;
+        _clock = clock;
+    }
+
+    public static MealPlanSettingsResponse Settings() => new()
+    {
+        SupportedPeriods = MealPlanRules.SupportedPeriods,
+        DefaultPeriod = MealPlanRules.DefaultPeriod,
+        OptionsPerMeal = MealPlanRules.OptionsPerSlot
+    };
+
+    public async Task<MealPlanResult<MealPlanResponse>> GenerateAsync(
+        Guid userId,
+        int days,
+        CancellationToken cancellationToken)
+    {
+        if (!MealPlanRules.IsSupportedPeriod(days))
+        {
+            return MealPlanResult<MealPlanResponse>.Fail(
+                MealPlanOutcome.InvalidRequest,
+                $"Choose a plan length of {string.Join(", ", MealPlanRules.SupportedPeriods)} days.");
+        }
+
+        // FR-009 gate, including BR-004 (dietitian review before automatic planning).
+        var readiness = await _assessments.GetReadinessAsync(userId, cancellationToken);
+        switch (readiness.Outcome)
+        {
+            case NutritionAssessmentOutcome.NotRegularUser:
+                return MealPlanResult<MealPlanResponse>.Fail(MealPlanOutcome.NotRegularUser);
+            case NutritionAssessmentOutcome.NotFound:
+                return MealPlanResult<MealPlanResponse>.Blocked(NutritionAssessmentReview.FindPlanBlockers(
+                    profileComplete: false,
+                    hasAssessment: false,
+                    assessmentOutdated: false,
+                    requiresDietitianConsultation: false));
+        }
+
+        var gate = readiness.Value!;
+        if (!gate.CanGeneratePlan || gate.LatestAssessment is null)
+        {
+            return MealPlanResult<MealPlanResponse>.Blocked(gate.PlanBlockers);
+        }
+
+        var assessment = gate.LatestAssessment;
+
+        await using var scope = await _database.BeginAsync(userId, cancellationToken);
+        var db = scope.Db;
+
+        var profile = await db.UserProfiles.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.UserID == userId, cancellationToken);
+        if (profile is null)
+        {
+            return MealPlanResult<MealPlanResponse>.Blocked(gate.PlanBlockers);
+        }
+
+        var start = Today(profile.TimeZone);
+        var end = start.AddDays(days - 1);
+
+        // One plan at a time. The next plan follows period completion (FR-053 to FR-055).
+        var overlapping = await db.MealPlans.AsNoTracking()
+            .AnyAsync(
+                plan => plan.UserID == userId
+                    && plan.Status != "Completed"
+                    && plan.StartDate <= end
+                    && plan.EndDate >= start,
+                cancellationToken);
+        if (overlapping)
+        {
+            return MealPlanResult<MealPlanResponse>.Fail(
+                MealPlanOutcome.Conflict,
+                "You already have a meal plan for these dates.");
+        }
+
+        var plannerProfile = await BuildPlannerProfileAsync(
+            db,
+            userId,
+            assessment.CalorieTarget,
+            assessment.ProteinTargetG,
+            assessment.WaterTargetMl,
+            profile.PreferredMealsPerDay,
+            cancellationToken);
+
+        var catalog = await LoadCatalogAsync(db, cancellationToken);
+        var generation = MealPlanGenerator.Generate(plannerProfile, catalog, start, days, userId.GetHashCode());
+        if (!generation.Succeeded)
+        {
+            return MealPlanResult<MealPlanResponse>.NoSuitableMeals(generation.UnfilledSlotTypes);
+        }
+
+        var plan = new MealPlan
+        {
+            PlanID = Guid.NewGuid(),
+            UserID = userId,
+            AssessmentID = assessment.AssessmentId,
+            StartDate = start,
+            EndDate = end,
+            Status = "Active",
+            AdaptationLevel = "Basic"
+        };
+        db.MealPlans.Add(plan);
+
+        foreach (var day in generation.Days!)
+        {
+            var planDay = new PlanDay
+            {
+                PlanDayID = Guid.NewGuid(),
+                PlanID = plan.PlanID,
+                PlanDate = day.Date,
+                IsFlexibleDay = false,
+                WaterTargetMl = day.WaterTargetMl > 0 ? day.WaterTargetMl : null
+            };
+            db.PlanDays.Add(planDay);
+
+            foreach (var slot in day.Slots)
+            {
+                var mealSlot = new MealSlot
+                {
+                    SlotID = Guid.NewGuid(),
+                    PlanDayID = planDay.PlanDayID,
+                    SlotType = slot.SlotType,
+                    PreparationMode = "Home",
+                    Status = "Planned"
+                };
+                db.MealSlots.Add(mealSlot);
+
+                for (var rank = 0; rank < slot.OptionMealIds.Count; rank++)
+                {
+                    db.MealOptions.Add(new MealOption
+                    {
+                        SlotID = mealSlot.SlotID,
+                        MealID = slot.OptionMealIds[rank],
+                        OptionRank = (short)(rank + 1)
+                    });
+                }
+            }
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        var response = await BuildResponseAsync(db, plan, profile.TimeZone, cancellationToken);
+        await scope.CommitAsync(cancellationToken);
+        return MealPlanResult<MealPlanResponse>.Ok(response);
+    }
+
+    public async Task<MealPlanResult<MealPlanResponse>> GetCurrentAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        await using var scope = await _database.BeginAsync(userId, cancellationToken);
+        var db = scope.Db;
+
+        var access = await EnsureUserAsync(db, userId, cancellationToken);
+        if (access is not null)
+        {
+            return MealPlanResult<MealPlanResponse>.Fail(access.Value);
+        }
+
+        var timeZone = await db.UserProfiles.AsNoTracking()
+            .Where(item => item.UserID == userId)
+            .Select(item => item.TimeZone)
+            .SingleOrDefaultAsync(cancellationToken);
+        var today = Today(timeZone);
+
+        var plan = await db.MealPlans.AsNoTracking()
+            .Where(item => item.UserID == userId
+                && item.Status == "Active"
+                && item.StartDate <= today
+                && item.EndDate >= today)
+            .OrderByDescending(item => item.StartDate)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (plan is null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<MealPlanResponse>.Fail(MealPlanOutcome.NotFound, "You don't have a meal plan yet.");
+        }
+
+        var response = await BuildResponseAsync(db, plan, timeZone, cancellationToken);
+        await scope.CommitAsync(cancellationToken);
+        return MealPlanResult<MealPlanResponse>.Ok(response);
+    }
+
+    /// <summary>
+    /// FR-014. Choosing one of the meal's current options. Choosing again, or
+    /// picking a different one of the same options, is free and is not a swap.
+    /// </summary>
+    public async Task<MealPlanResult<SelectMealResponse>> SelectAsync(
+        Guid userId,
+        Guid slotId,
+        Guid mealId,
+        CancellationToken cancellationToken)
+    {
+        await using var scope = await _database.BeginAsync(userId, cancellationToken);
+        var db = scope.Db;
+
+        var (access, slot, _) = await FindOwnedSlotAsync(db, userId, slotId, cancellationToken);
+        if (access is not null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<SelectMealResponse>.Fail(access.Value, NotFoundMessage(access.Value));
+        }
+
+        var isOption = await db.MealOptions.AsNoTracking()
+            .AnyAsync(option => option.SlotID == slotId && option.MealID == mealId, cancellationToken);
+        if (!isOption)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<SelectMealResponse>.Fail(
+                MealPlanOutcome.InvalidRequest,
+                "Choose one of the suggested options for this meal.");
+        }
+
+        if (slot!.SelectedMealID != mealId)
+        {
+            slot.SelectedMealID = mealId;
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        var response = await SlotResultAsync(db, userId, slot, cancellationToken);
+        await scope.CommitAsync(cancellationToken);
+        return MealPlanResult<SelectMealResponse>.Ok(response);
+    }
+
+    /// <summary>
+    /// FR-015 / FR-016 / FR-017. Replaces a meal's suggested options with new ones
+    /// chosen under the user's current restrictions. This is the meal change that
+    /// counts: one per day is free (BR-009); more need a subscription whose plan
+    /// includes MultipleMealSwaps (BR-010). The options and one MealChanges row are
+    /// written in one transaction, so the database trigger meal_changes_enforce_swap
+    /// enforces the same limit; its 'free_swap_limit' error maps to the same outcome.
+    /// Any earlier choice is cleared, because it is no longer among the options.
+    /// </summary>
+    public async Task<MealPlanResult<SelectMealResponse>> ReplaceOptionsAsync(
+        Guid userId,
+        Guid slotId,
+        CancellationToken cancellationToken)
+    {
+        await using var scope = await _database.BeginAsync(userId, cancellationToken);
+        var db = scope.Db;
+
+        var (access, slot, plan) = await FindOwnedSlotAsync(db, userId, slotId, cancellationToken);
+        if (access is not null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<SelectMealResponse>.Fail(access.Value, NotFoundMessage(access.Value));
+        }
+
+        var profile = await db.UserProfiles.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.UserID == userId, cancellationToken);
+        var status = await GetSwapStatusAsync(db, userId, profile?.TimeZone, cancellationToken);
+        var planDate = await db.PlanDays.AsNoTracking()
+            .Where(day => day.PlanDayID == slot!.PlanDayID)
+            .Select(day => day.PlanDate)
+            .SingleAsync(cancellationToken);
+
+        if (planDate < status.Today)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<SelectMealResponse>.Fail(
+                MealPlanOutcome.InvalidRequest,
+                "Meals on past days can't be changed.");
+        }
+
+        // FR-022 / BR-011. Changing meals on a day other than today is multi-day editing.
+        if (planDate > status.Today && !status.CanEditOtherDays)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<SelectMealResponse>.Fail(
+                MealPlanOutcome.SubscriptionRequired,
+                "Changing meals on other days of your plan is a Premium feature. You can change today's meals.");
+        }
+
+        if (!status.FreeSwapAvailable && !status.HasUnlimitedSwaps)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<SelectMealResponse>.Fail(MealPlanOutcome.SubscriptionRequired);
+        }
+
+        var assessment = await db.NutritionAssessments.AsNoTracking()
+            .SingleAsync(item => item.AssessmentID == plan!.AssessmentID, cancellationToken);
+        var plannerProfile = await BuildPlannerProfileAsync(
+            db,
+            userId,
+            assessment.CalorieTarget,
+            assessment.ProteinTargetG,
+            assessment.WaterTargetMl,
+            profile?.PreferredMealsPerDay,
+            cancellationToken);
+
+        var currentOptions = await db.MealOptions
+            .Where(option => option.SlotID == slotId)
+            .OrderBy(option => option.OptionRank)
+            .ToListAsync(cancellationToken);
+
+        // Meals already suggested elsewhere on the same day are avoided too.
+        var sameDayMeals = await (
+            from option in db.MealOptions.AsNoTracking()
+            join other in db.MealSlots.AsNoTracking() on option.SlotID equals other.SlotID
+            where other.PlanDayID == slot!.PlanDayID
+            select option.MealID).ToListAsync(cancellationToken);
+
+        var catalog = await LoadCatalogAsync(db, cancellationToken);
+        var replacements = MealPlanGenerator.SuggestReplacements(
+            plannerProfile,
+            catalog,
+            slot!.SlotType,
+            exclude: sameDayMeals.ToHashSet(),
+            seed: HashCode.Combine(userId, slotId, status.SwapsToday));
+        if (replacements.Count == 0)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<SelectMealResponse>.Fail(
+                MealPlanOutcome.NoSuitableMeals,
+                "There are no other meals that fit your restrictions for this slot right now.");
+        }
+
+        var previous = slot.SelectedMealID ?? currentOptions.FirstOrDefault()?.MealID;
+        db.MealOptions.RemoveRange(currentOptions);
+        for (var rank = 0; rank < replacements.Count; rank++)
+        {
+            db.MealOptions.Add(new MealOption
+            {
+                SlotID = slotId,
+                MealID = replacements[rank],
+                OptionRank = (short)(rank + 1)
+            });
+        }
+
+        if (previous is not null)
+        {
+            db.MealChanges.Add(new MealChange
+            {
+                ChangeID = Guid.NewGuid(),
+                SlotID = slotId,
+                UserID = userId,
+                ChangedAt = _clock.GetUtcNow().UtcDateTime,
+                PreviousMealID = previous,
+                NewMealID = replacements[0]
+            });
+        }
+
+        slot.SelectedMealID = null;
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (IsFreeSwapLimit(exception))
+        {
+            // The transaction is rolled back when the scope is disposed.
+            return MealPlanResult<SelectMealResponse>.Fail(MealPlanOutcome.SubscriptionRequired);
+        }
+
+        var response = await SlotResultAsync(db, userId, slot, cancellationToken);
+        await scope.CommitAsync(cancellationToken);
+        return MealPlanResult<SelectMealResponse>.Ok(response);
+    }
+
+    private static string? NotFoundMessage(MealPlanOutcome outcome) =>
+        outcome == MealPlanOutcome.NotFound ? "That meal was not found in your plan." : null;
+
+    // Ownership: the slot's plan must belong to the caller (plus row-level security).
+    private static async Task<(MealPlanOutcome? Access, MealSlot? Slot, MealPlan? Plan)> FindOwnedSlotAsync(
+        ApplicationDbContext db,
+        Guid userId,
+        Guid slotId,
+        CancellationToken cancellationToken)
+    {
+        var access = await EnsureUserAsync(db, userId, cancellationToken);
+        if (access is not null)
+        {
+            return (access, null, null);
+        }
+
+        var match = await (
+            from item in db.MealSlots
+            join day in db.PlanDays on item.PlanDayID equals day.PlanDayID
+            join plan in db.MealPlans on day.PlanID equals plan.PlanID
+            where item.SlotID == slotId && plan.UserID == userId
+            select new { Slot = item, Plan = plan }).SingleOrDefaultAsync(cancellationToken);
+        return match is null
+            ? (MealPlanOutcome.NotFound, null, null)
+            : (null, match.Slot, match.Plan);
+    }
+
+    private async Task<SelectMealResponse> SlotResultAsync(
+        ApplicationDbContext db,
+        Guid userId,
+        MealSlot slot,
+        CancellationToken cancellationToken)
+    {
+        var timeZone = await db.UserProfiles.AsNoTracking()
+            .Where(item => item.UserID == userId)
+            .Select(item => item.TimeZone)
+            .SingleOrDefaultAsync(cancellationToken);
+        var options = await LoadOptionsAsync(db, [slot.SlotID], cancellationToken);
+        return new SelectMealResponse
+        {
+            Slot = ToSlotResponse(slot, options),
+            SwapStatus = await GetSwapStatusAsync(db, userId, timeZone, cancellationToken)
+        };
+    }
+
+    private static async Task<PlannerProfile> BuildPlannerProfileAsync(
+        ApplicationDbContext db,
+        Guid userId,
+        decimal calorieTarget,
+        decimal proteinTargetG,
+        int waterTargetMl,
+        short? mealsPerDay,
+        CancellationToken cancellationToken) =>
+        new(
+            CalorieTarget: calorieTarget,
+            ProteinTargetG: proteinTargetG,
+            WaterTargetMl: waterTargetMl,
+            MealsPerDay: mealsPerDay,
+            AllergenIds: await db.UserAllergies.AsNoTracking()
+                .Where(item => item.UserID == userId)
+                .Select(item => item.AllergenID)
+                .ToHashSetAsync(cancellationToken),
+            DietaryPreferenceIds: await db.UserDietaryPreferences.AsNoTracking()
+                .Where(item => item.UserID == userId)
+                .Select(item => item.DietaryPreferenceID)
+                .ToHashSetAsync(cancellationToken),
+            CuisineIds: await db.UserCuisines.AsNoTracking()
+                .Where(item => item.UserID == userId)
+                .Select(item => item.CuisineID)
+                .ToHashSetAsync(cancellationToken),
+            Dislikes: await LoadDislikesAsync(db, userId, cancellationToken));
+
+    private static bool IsFreeSwapLimit(DbUpdateException exception) =>
+        exception.InnerException is Npgsql.PostgresException postgres
+        && postgres.MessageText.Contains("free_swap_limit", StringComparison.Ordinal);
+
+    /// <summary>
+    /// Today's swaps in the user's time zone. Mirrors the database trigger: each
+    /// MealChanges row is one swap, the first of the day is free, and a current
+    /// subscription with MultipleMealSwaps allows more.
+    /// </summary>
+    private async Task<MealSwapStatus> GetSwapStatusAsync(
+        ApplicationDbContext db,
+        Guid userId,
+        string? timeZoneId,
+        CancellationToken cancellationToken)
+    {
+        var (today, startUtc, endUtc) = LocalDay(timeZoneId);
+        var swapsToday = await db.MealChanges.AsNoTracking()
+            .CountAsync(
+                change => change.UserID == userId && change.ChangedAt >= startUtc && change.ChangedAt < endUtc,
+                cancellationToken);
+        var access = await PlanAccess.LoadAsync(db, userId, today, cancellationToken);
+
+        // FR-020: DailyMealSwap gives the daily allowance (Free: Limited, 1).
+        // FR-021: MultipleMealSwaps lifts it. FR-022: MultiDayPlanEditing allows other days.
+        var daily = access.For(DomainRules.Features.DailyMealSwap);
+        var dailyLimit = daily.IsAvailable ? daily.UsageLimit ?? int.MaxValue : 0;
+        return new MealSwapStatus
+        {
+            FreeSwapAvailable = swapsToday < dailyLimit,
+            SwapsToday = swapsToday,
+            HasUnlimitedSwaps = access.Allows(DomainRules.Features.MultipleMealSwaps),
+            CanEditOtherDays = access.Allows(DomainRules.Features.MultiDayPlanEditing),
+            Today = today,
+            PlanCode = access.PlanCode
+        };
+    }
+
+    private (DateOnly Today, DateTime StartUtc, DateTime EndUtc) LocalDay(string? timeZoneId)
+    {
+        var zone = FindZone(timeZoneId);
+        var localNow = TimeZoneInfo.ConvertTime(_clock.GetUtcNow(), zone);
+        var today = DateOnly.FromDateTime(localNow.DateTime);
+        var start = TimeZoneInfo.ConvertTimeToUtc(today.ToDateTime(TimeOnly.MinValue), zone);
+        var end = TimeZoneInfo.ConvertTimeToUtc(today.AddDays(1).ToDateTime(TimeOnly.MinValue), zone);
+        return (today, start, end);
+    }
+
+    private static TimeZoneInfo FindZone(string? timeZoneId)
+    {
+        if (!string.IsNullOrWhiteSpace(timeZoneId))
+        {
+            try
+            {
+                return TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+            }
+            catch (Exception exception) when (exception is TimeZoneNotFoundException or InvalidTimeZoneException)
+            {
+                // Fall back to UTC below.
+            }
+        }
+
+        return TimeZoneInfo.Utc;
+    }
+
+
+    private static async Task<MealPlanOutcome?> EnsureUserAsync(
+        ApplicationDbContext db,
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        var role = await db.Users.AsNoTracking()
+            .Where(item => item.UserID == userId)
+            .Select(item => item.Role)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (role is null)
+        {
+            return MealPlanOutcome.NotFound;
+        }
+
+        return string.Equals(role, DomainRules.Roles.User, StringComparison.Ordinal)
+            ? null
+            : MealPlanOutcome.NotRegularUser;
+    }
+
+    private DateOnly Today(string? timeZoneId) => LocalDay(timeZoneId).Today;
+
+    private static async Task<IReadOnlyList<string>> LoadDislikesAsync(
+        ApplicationDbContext db,
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        var custom = await db.UserFoodDislikes.AsNoTracking()
+            .Where(item => item.UserID == userId && item.CustomName != null)
+            .Select(item => item.CustomName!)
+            .ToListAsync(cancellationToken);
+        var foods = await (
+            from dislike in db.UserFoodDislikes.AsNoTracking()
+            join food in db.Foods.AsNoTracking() on dislike.FoodID equals food.FoodID
+            where dislike.UserID == userId
+            select food.Name).ToListAsync(cancellationToken);
+        return [.. custom, .. foods];
+    }
+
+    public static async Task<IReadOnlyList<PlannerMeal>> LoadCatalogAsync(
+        ApplicationDbContext db,
+        CancellationToken cancellationToken)
+    {
+        var meals = await db.Meals.AsNoTracking().ToListAsync(cancellationToken);
+        var ingredients = await (
+            from ingredient in db.MealIngredients.AsNoTracking()
+            join food in db.Foods.AsNoTracking() on ingredient.FoodID equals food.FoodID
+            select new { ingredient.MealID, food.FoodID, food.Name }).ToListAsync(cancellationToken);
+        var foodAllergens = await db.FoodAllergens.AsNoTracking().ToListAsync(cancellationToken);
+        var preferences = await db.MealDietaryPreferences.AsNoTracking().ToListAsync(cancellationToken);
+        var cuisines = await db.MealCuisines.AsNoTracking().ToListAsync(cancellationToken);
+
+        var allergensByFood = foodAllergens
+            .GroupBy(link => link.FoodID)
+            .ToDictionary(group => group.Key, group => group.Select(link => link.AllergenID).ToList());
+        var ingredientsByMeal = ingredients.ToLookup(item => item.MealID);
+        var preferencesByMeal = preferences.ToLookup(link => link.MealID, link => link.DietaryPreferenceID);
+        var cuisinesByMeal = cuisines.ToLookup(link => link.MealID, link => link.CuisineID);
+
+        return meals
+            .Where(meal => meal.Calories is not null)
+            .Select(meal => new PlannerMeal(
+                MealId: meal.MealID,
+                Name: meal.Name,
+                MealType: meal.MealType,
+                Calories: meal.Calories!.Value,
+                ProteinG: meal.ProteinG ?? 0m,
+                AllergenIds: ingredientsByMeal[meal.MealID]
+                    .SelectMany(item => allergensByFood.GetValueOrDefault(item.FoodID) ?? [])
+                    .ToHashSet(),
+                DietaryPreferenceIds: preferencesByMeal[meal.MealID].ToHashSet(),
+                CuisineIds: cuisinesByMeal[meal.MealID].ToHashSet(),
+                IngredientNames: ingredientsByMeal[meal.MealID].Select(item => item.Name).ToList()))
+            .ToList();
+    }
+
+    private async Task<MealPlanResponse> BuildResponseAsync(
+        ApplicationDbContext db,
+        MealPlan plan,
+        string? timeZoneId,
+        CancellationToken cancellationToken)
+    {
+        var swapStatus = await GetSwapStatusAsync(db, plan.UserID, timeZoneId, cancellationToken);
+        var assessment = await db.NutritionAssessments.AsNoTracking()
+            .SingleAsync(item => item.AssessmentID == plan.AssessmentID, cancellationToken);
+        var days = await db.PlanDays.AsNoTracking()
+            .Where(day => day.PlanID == plan.PlanID)
+            .OrderBy(day => day.PlanDate)
+            .ToListAsync(cancellationToken);
+        var dayIds = days.Select(day => day.PlanDayID).ToList();
+        var slots = await db.MealSlots.AsNoTracking()
+            .Where(slot => dayIds.Contains(slot.PlanDayID))
+            .ToListAsync(cancellationToken);
+        var options = await LoadOptionsAsync(db, slots.Select(slot => slot.SlotID).ToList(), cancellationToken);
+        var slotsByDay = slots.ToLookup(slot => slot.PlanDayID);
+
+        return new MealPlanResponse
+        {
+            PlanId = plan.PlanID,
+            StartDate = plan.StartDate,
+            EndDate = plan.EndDate,
+            Status = plan.Status,
+            Targets = new MealPlanTargets
+            {
+                CalorieTarget = assessment.CalorieTarget,
+                ProteinTargetG = assessment.ProteinTargetG,
+                CarbTargetG = assessment.CarbTargetG,
+                FatTargetG = assessment.FatTargetG,
+                WaterTargetMl = assessment.WaterTargetMl
+            },
+            Days = days.Select(day => new PlanDayResponse
+            {
+                PlanDayId = day.PlanDayID,
+                Date = day.PlanDate,
+                WaterTargetMl = day.WaterTargetMl,
+                Slots = slotsByDay[day.PlanDayID]
+                    .OrderBy(slot => SlotOrder(slot.SlotType))
+                    .ThenBy(slot => options.GetValueOrDefault(slot.SlotID)?.FirstOrDefault()?.Name)
+                    .Select(slot => ToSlotResponse(slot, options))
+                    .ToList()
+            }).ToList(),
+            SwapStatus = swapStatus
+        };
+    }
+
+    private static async Task<Dictionary<Guid, List<MealOptionResponse>>> LoadOptionsAsync(
+        ApplicationDbContext db,
+        IReadOnlyCollection<Guid> slotIds,
+        CancellationToken cancellationToken)
+    {
+        var rows = await (
+            from option in db.MealOptions.AsNoTracking()
+            join meal in db.Meals.AsNoTracking() on option.MealID equals meal.MealID
+            where slotIds.Contains(option.SlotID)
+            select new { option.SlotID, option.OptionRank, Meal = meal }).ToListAsync(cancellationToken);
+        var mealIds = rows.Select(row => row.Meal.MealID).Distinct().ToList();
+        var cuisineNames = await (
+            from link in db.MealCuisines.AsNoTracking()
+            join cuisine in db.Cuisines.AsNoTracking() on link.CuisineID equals cuisine.CuisineID
+            where mealIds.Contains(link.MealID)
+            select new { link.MealID, cuisine.Name }).ToListAsync(cancellationToken);
+        var cuisinesByMeal = cuisineNames.ToLookup(item => item.MealID, item => item.Name);
+
+        return rows
+            .GroupBy(row => row.SlotID)
+            .ToDictionary(
+                group => group.Key,
+                group => group
+                    .OrderBy(row => row.OptionRank)
+                    .Select(row => new MealOptionResponse
+                    {
+                        MealId = row.Meal.MealID,
+                        Rank = row.OptionRank,
+                        Name = row.Meal.Name,
+                        Calories = row.Meal.Calories,
+                        ProteinG = row.Meal.ProteinG,
+                        CarbsG = row.Meal.CarbsG,
+                        FatG = row.Meal.FatG,
+                        ServingSize = row.Meal.ServingSize,
+                        Cuisines = cuisinesByMeal[row.Meal.MealID].OrderBy(name => name).ToList()
+                    })
+                    .ToList());
+    }
+
+    private static MealSlotResponse ToSlotResponse(MealSlot slot, Dictionary<Guid, List<MealOptionResponse>> options) => new()
+    {
+        SlotId = slot.SlotID,
+        SlotType = slot.SlotType,
+        Status = slot.Status,
+        SelectedMealId = slot.SelectedMealID,
+        Options = options.GetValueOrDefault(slot.SlotID) ?? []
+    };
+
+    private static int SlotOrder(string slotType) => slotType switch
+    {
+        "Breakfast" => 0,
+        "Lunch" => 2,
+        "Snack" => 3,
+        "Dinner" => 4,
+        "Drink" => 5,
+        _ => 6
+    };
+}
