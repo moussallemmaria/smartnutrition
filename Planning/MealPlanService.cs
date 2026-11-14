@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using Microsoft.EntityFrameworkCore;
 using SmartNutrition.Billing;
 using SmartNutrition.Data;
@@ -60,6 +61,11 @@ public sealed class MealPlanResult<T>
 /// </summary>
 public sealed class MealPlanService
 {
+    // FR-016 / BR-009. Serializes "new options" per user in this process so two
+    // concurrent free swaps cannot both pass the daily-allowance check. On Postgres
+    // the meal_changes_enforce_swap trigger is the durable backstop when applied.
+    private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> SwapGates = new();
+
     private readonly IUserDatabase _database;
     private readonly INutritionAssessmentService _assessments;
     private readonly TimeProvider _clock;
@@ -290,12 +296,30 @@ public sealed class MealPlanService
     /// FR-015 / FR-016 / FR-017. Replaces a meal's suggested options with new ones
     /// chosen under the user's current restrictions. This is the meal change that
     /// counts: one per day is free (BR-009); more need a subscription whose plan
-    /// includes MultipleMealSwaps (BR-010). The options and one MealChanges row are
-    /// written in one transaction, so the database trigger meal_changes_enforce_swap
-    /// enforces the same limit; its 'free_swap_limit' error maps to the same outcome.
+    /// includes MultipleMealSwaps (BR-010). Other days need MultiDayPlanEditing (FR-022 / BR-011).
+    /// The options and one MealChanges row are written in one transaction, so a refused
+    /// request never partially saves. The database trigger meal_changes_enforce_swap
+    /// (when applied) is a second backstop; its 'free_swap_limit' error maps here.
     /// Any earlier choice is cleared, because it is no longer among the options.
     /// </summary>
     public async Task<MealPlanResult<SelectMealResponse>> ReplaceOptionsAsync(
+        Guid userId,
+        Guid slotId,
+        CancellationToken cancellationToken)
+    {
+        var gate = SwapGates.GetOrAdd(userId, static _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(cancellationToken);
+        try
+        {
+            return await ReplaceOptionsCoreAsync(userId, slotId, cancellationToken);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private async Task<MealPlanResult<SelectMealResponse>> ReplaceOptionsCoreAsync(
         Guid userId,
         Guid slotId,
         CancellationToken cancellationToken)
@@ -312,11 +336,13 @@ public sealed class MealPlanService
 
         var profile = await db.UserProfiles.AsNoTracking()
             .SingleOrDefaultAsync(item => item.UserID == userId, cancellationToken);
+        // Re-read allowance under the per-user gate so a concurrent free swap is refused.
         var status = await GetSwapStatusAsync(db, userId, profile?.TimeZone, cancellationToken);
         var planDate = await db.PlanDays.AsNoTracking()
             .Where(day => day.PlanDayID == slot!.PlanDayID)
             .Select(day => day.PlanDate)
             .SingleAsync(cancellationToken);
+        var mealLabel = SlotLabel(slot!.SlotType);
 
         if (planDate < status.Today)
         {
@@ -332,13 +358,15 @@ public sealed class MealPlanService
             await scope.CommitAsync(cancellationToken);
             return MealPlanResult<SelectMealResponse>.Fail(
                 MealPlanOutcome.SubscriptionRequired,
-                "Changing meals on other days of your plan is a Premium feature. You can change today's meals.");
+                $"Changing your {mealLabel} on another day of your plan is a Premium feature. You can change today's meals with your free daily meal change.");
         }
 
         if (!status.FreeSwapAvailable && !status.HasUnlimitedSwaps)
         {
             await scope.CommitAsync(cancellationToken);
-            return MealPlanResult<SelectMealResponse>.Fail(MealPlanOutcome.SubscriptionRequired);
+            return MealPlanResult<SelectMealResponse>.Fail(
+                MealPlanOutcome.SubscriptionRequired,
+                $"You've used today's free meal change. New options for your {mealLabel} today need a Premium subscription. Premium can't be bought in the app yet.");
         }
 
         var assessment = await db.NutritionAssessments.AsNoTracking()
@@ -361,14 +389,14 @@ public sealed class MealPlanService
         var sameDayMeals = await (
             from option in db.MealOptions.AsNoTracking()
             join other in db.MealSlots.AsNoTracking() on option.SlotID equals other.SlotID
-            where other.PlanDayID == slot!.PlanDayID
+            where other.PlanDayID == slot.PlanDayID
             select option.MealID).ToListAsync(cancellationToken);
 
         var catalog = await LoadCatalogAsync(db, cancellationToken);
         var replacements = MealPlanGenerator.SuggestReplacements(
             plannerProfile,
             catalog,
-            slot!.SlotType,
+            slot.SlotType,
             exclude: sameDayMeals.ToHashSet(),
             seed: HashCode.Combine(userId, slotId, status.SwapsToday));
         if (replacements.Count == 0)
@@ -412,14 +440,26 @@ public sealed class MealPlanService
         }
         catch (DbUpdateException exception) when (IsFreeSwapLimit(exception))
         {
-            // The transaction is rolled back when the scope is disposed.
-            return MealPlanResult<SelectMealResponse>.Fail(MealPlanOutcome.SubscriptionRequired);
+            // The transaction is rolled back when the scope is disposed — no partial save.
+            return MealPlanResult<SelectMealResponse>.Fail(
+                MealPlanOutcome.SubscriptionRequired,
+                $"You've used today's free meal change. New options for your {mealLabel} today need a Premium subscription. Premium can't be bought in the app yet.");
         }
 
         var response = await SlotResultAsync(db, userId, slot, cancellationToken);
         await scope.CommitAsync(cancellationToken);
         return MealPlanResult<SelectMealResponse>.Ok(response);
     }
+
+    private static string SlotLabel(string slotType) => slotType switch
+    {
+        "Breakfast" => "breakfast",
+        "Lunch" => "lunch",
+        "Dinner" => "dinner",
+        "Snack" => "snack",
+        "Drink" => "drink",
+        _ => "meal"
+    };
 
     private static string? NotFoundMessage(MealPlanOutcome outcome) =>
         outcome == MealPlanOutcome.NotFound ? "That meal was not found in your plan." : null;

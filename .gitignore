@@ -367,6 +367,7 @@ FodyWeavers.xsd
 !.env.example
 appsettings.Development.json
 appsettings.DeletionIsolated.json
+appsettings.Fr017Isolated.json
 secrets.json
 
 # Expo mobile app

@@ -17,6 +17,13 @@ namespace SmartNutrition
         {
             var builder = WebApplication.CreateBuilder(args);
 
+            if (Fr017IsolatedProject.IsSetupRequested(args))
+            {
+                // Isolated project oyfkgluxjnflnppkjyb only. Shared production is refused.
+                Environment.ExitCode = await Fr017IsolatedSetup.RunAsync(builder.Configuration);
+                return;
+            }
+
             if (DatabaseMigrationRunner.IsRequested(args))
             {
                 try

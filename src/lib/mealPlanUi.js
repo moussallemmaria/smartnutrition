@@ -92,14 +92,14 @@ function describeNewOptionsPrompt(status, slotType, relation = 'today') {
     return {
       allowed: false,
       title: 'Premium feature',
-      body: `Changing meals on other days of your plan is a Premium feature. You can get new options for today's meals, and for this ${meal} once its day comes.`,
+      body: `Changing your ${meal} on another day of your plan needs Premium. You can still use today's free meal change for today's meals. Premium can't be bought in the app yet.`,
     };
   }
   if (!canSwap(status)) {
     return {
       allowed: false,
       title: 'Free change already used',
-      body: `You've used today's free meal change. New options for your ${meal} today need a Premium subscription. You can get new options for free tomorrow.`,
+      body: `You've used today's free meal change. New options for your ${meal} today need a Premium subscription. You can get new options for free tomorrow. Premium can't be bought in the app yet.`,
     };
   }
   const replaced = `Your current ${meal} options will be replaced with new ones that still fit your restrictions, and you'll choose again.`;

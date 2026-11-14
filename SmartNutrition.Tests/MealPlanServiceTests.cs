@@ -305,7 +305,8 @@ public class MealPlanServiceTests
 
         var tomorrowFree = await freeService.ReplaceOptionsAsync(free.UserId, freePlan.Days[1].Slots[0].SlotId, CancellationToken.None);
         Assert.Equal(MealPlanOutcome.SubscriptionRequired, tomorrowFree.Outcome);
-        Assert.Contains("other days", tomorrowFree.Message, StringComparison.Ordinal);
+        Assert.Contains("another day", tomorrowFree.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Premium", tomorrowFree.Message, StringComparison.Ordinal);
 
         // The refusal did not use the free change: today's meal can still be changed.
         Assert.Equal(
@@ -369,6 +370,8 @@ public class MealPlanServiceTests
         await database.AddSubscriptionAsync("Premium");
         var service = database.CreateService();
         var plan = (await service.GenerateAsync(database.UserId, 3, CancellationToken.None)).Value!;
+        var breakfastIds = plan.Days[0].Slots[0].Options.Select(option => option.MealId).OrderBy(id => id).ToList();
+        var lunchIds = plan.Days[0].Slots[1].Options.Select(option => option.MealId).OrderBy(id => id).ToList();
 
         var first = await service.ReplaceOptionsAsync(database.UserId, plan.Days[0].Slots[0].SlotId, CancellationToken.None);
         var second = await service.ReplaceOptionsAsync(database.UserId, plan.Days[0].Slots[1].SlotId, CancellationToken.None);
@@ -377,6 +380,84 @@ public class MealPlanServiceTests
         Assert.Equal(MealPlanOutcome.Success, second.Outcome);
         Assert.True(second.Value!.SwapStatus.HasUnlimitedSwaps);
         Assert.Equal(2, second.Value.SwapStatus.SwapsToday);
+        Assert.False(first.Value!.Slot.Options.Select(option => option.MealId).OrderBy(id => id).SequenceEqual(breakfastIds));
+        Assert.False(second.Value.Slot.Options.Select(option => option.MealId).OrderBy(id => id).SequenceEqual(lunchIds));
+
+        await using var db = database.CreateContext();
+        Assert.Equal(2, await db.MealChanges.CountAsync(change => change.UserID == database.UserId));
+        var current = await service.GetCurrentAsync(database.UserId, CancellationToken.None);
+        Assert.Equal(2, current.Value!.SwapStatus.SwapsToday);
+        Assert.Equal(
+            first.Value.Slot.Options.Select(option => option.MealId).OrderBy(id => id),
+            current.Value.Days[0].Slots[0].Options.Select(option => option.MealId).OrderBy(id => id));
+    }
+
+    // FR-021 / FR-022. Premium multi-day edits persist and remain visible on reload.
+    [Fact]
+    public async Task Premium_multi_day_swaps_are_persisted_on_the_plan()
+    {
+        var database = await TestDatabase.CreateAsync(withAssessment: true);
+        await database.AddSubscriptionAsync("Premium");
+        var service = database.CreateService();
+        var plan = (await service.GenerateAsync(database.UserId, 3, CancellationToken.None)).Value!;
+        var day1Slot = plan.Days[1].Slots[0];
+        var day2Slot = plan.Days[2].Slots[1];
+        var day1Before = day1Slot.Options.Select(option => option.MealId).OrderBy(id => id).ToList();
+        var day2Before = day2Slot.Options.Select(option => option.MealId).OrderBy(id => id).ToList();
+
+        var first = await service.ReplaceOptionsAsync(database.UserId, day1Slot.SlotId, CancellationToken.None);
+        var second = await service.ReplaceOptionsAsync(database.UserId, day2Slot.SlotId, CancellationToken.None);
+
+        Assert.Equal(MealPlanOutcome.Success, first.Outcome);
+        Assert.Equal(MealPlanOutcome.Success, second.Outcome);
+        Assert.False(first.Value!.Slot.Options.Select(option => option.MealId).OrderBy(id => id).SequenceEqual(day1Before));
+        Assert.False(second.Value!.Slot.Options.Select(option => option.MealId).OrderBy(id => id).SequenceEqual(day2Before));
+
+        var reloaded = await service.GetCurrentAsync(database.UserId, CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.Success, reloaded.Outcome);
+        Assert.Equal(
+            first.Value.Slot.Options.Select(option => option.MealId).OrderBy(id => id),
+            reloaded.Value!.Days[1].Slots[0].Options.Select(option => option.MealId).OrderBy(id => id));
+        Assert.Equal(
+            second.Value.Slot.Options.Select(option => option.MealId).OrderBy(id => id),
+            reloaded.Value.Days[2].Slots[1].Options.Select(option => option.MealId).OrderBy(id => id));
+        Assert.Equal(2, reloaded.Value.SwapStatus.SwapsToday);
+    }
+
+    // Expired or cancelled Premium must not keep MultipleMealSwaps / MultiDayPlanEditing.
+    [Fact]
+    public async Task Expired_or_cancelled_premium_falls_back_to_free_limits()
+    {
+        var expired = await TestDatabase.CreateAsync(withAssessment: true);
+        await expired.AddSubscriptionAsync("Premium");
+        await expired.SetSubscriptionStatusAsync("Expired", endDate: BeirutToday.AddDays(-1));
+        var expiredService = expired.CreateService();
+        var expiredPlan = (await expiredService.GenerateAsync(expired.UserId, 3, CancellationToken.None)).Value!;
+        Assert.Equal("Free", expiredPlan.SwapStatus.PlanCode);
+        Assert.False(expiredPlan.SwapStatus.HasUnlimitedSwaps);
+        Assert.False(expiredPlan.SwapStatus.CanEditOtherDays);
+        Assert.Equal(
+            MealPlanOutcome.Success,
+            (await expiredService.ReplaceOptionsAsync(expired.UserId, expiredPlan.Days[0].Slots[0].SlotId, CancellationToken.None)).Outcome);
+        Assert.Equal(
+            MealPlanOutcome.SubscriptionRequired,
+            (await expiredService.ReplaceOptionsAsync(expired.UserId, expiredPlan.Days[0].Slots[1].SlotId, CancellationToken.None)).Outcome);
+        Assert.Equal(
+            MealPlanOutcome.SubscriptionRequired,
+            (await expiredService.ReplaceOptionsAsync(expired.UserId, expiredPlan.Days[1].Slots[0].SlotId, CancellationToken.None)).Outcome);
+
+        var cancelled = await TestDatabase.CreateAsync(withAssessment: true);
+        await cancelled.AddSubscriptionAsync("Premium");
+        await cancelled.SetSubscriptionStatusAsync("Cancelled");
+        var cancelledService = cancelled.CreateService();
+        var cancelledPlan = (await cancelledService.GenerateAsync(cancelled.UserId, 3, CancellationToken.None)).Value!;
+        Assert.Equal("Free", cancelledPlan.SwapStatus.PlanCode);
+        Assert.Equal(
+            MealPlanOutcome.Success,
+            (await cancelledService.ReplaceOptionsAsync(cancelled.UserId, cancelledPlan.Days[0].Slots[0].SlotId, CancellationToken.None)).Outcome);
+        Assert.Equal(
+            MealPlanOutcome.SubscriptionRequired,
+            (await cancelledService.ReplaceOptionsAsync(cancelled.UserId, cancelledPlan.Days[0].Slots[1].SlotId, CancellationToken.None)).Outcome);
     }
 
     [Fact]
@@ -405,7 +486,79 @@ public class MealPlanServiceTests
             await Controller(database).ReplaceOptions(plan.Days[0].Slots[1].SlotId, CancellationToken.None));
 
         Assert.Equal(StatusCodes.Status402PaymentRequired, result.StatusCode);
-        Assert.Contains("Premium", Assert.IsType<MealPlanProblem>(result.Value).Title, StringComparison.Ordinal);
+        var problem = Assert.IsType<MealPlanProblem>(result.Value);
+        Assert.Contains("Premium", problem.Title, StringComparison.Ordinal);
+        Assert.Contains("lunch", problem.Title, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // FR-016 / BR-009. Two concurrent free swaps must not both consume the daily allowance.
+    [Fact]
+    public async Task Concurrent_free_swaps_cannot_exceed_the_daily_allowance()
+    {
+        var database = await TestDatabase.CreateAsync(withAssessment: true);
+        var service = database.CreateService();
+        var day = (await service.GenerateAsync(database.UserId, 3, CancellationToken.None)).Value!.Days[0];
+        var breakfast = day.Slots[0];
+        var lunch = day.Slots[1];
+        var lunchOptions = lunch.Options.Select(option => option.MealId).OrderBy(id => id).ToList();
+
+        var results = await Task.WhenAll(
+            service.ReplaceOptionsAsync(database.UserId, breakfast.SlotId, CancellationToken.None),
+            service.ReplaceOptionsAsync(database.UserId, lunch.SlotId, CancellationToken.None));
+
+        Assert.Equal(1, results.Count(item => item.Outcome == MealPlanOutcome.Success));
+        Assert.Equal(1, results.Count(item => item.Outcome == MealPlanOutcome.SubscriptionRequired));
+
+        await using var db = database.CreateContext();
+        Assert.Equal(1, await db.MealChanges.CountAsync());
+        var lunchStill = await db.MealOptions
+            .Where(option => option.SlotID == lunch.SlotId)
+            .Select(option => option.MealID)
+            .OrderBy(id => id)
+            .ToListAsync();
+        var breakfastStill = await db.MealOptions
+            .Where(option => option.SlotID == breakfast.SlotId)
+            .Select(option => option.MealID)
+            .OrderBy(id => id)
+            .ToListAsync();
+        // Exactly one of the two slots kept its original options (the refused swap).
+        Assert.True(
+            lunchStill.SequenceEqual(lunchOptions)
+            || breakfastStill.SequenceEqual(breakfast.Options.Select(option => option.MealId).OrderBy(id => id)));
+    }
+
+    // Frontend cannot grant Premium: another account's Premium subscription does not unlock this user.
+    [Fact]
+    public async Task Another_users_premium_subscription_does_not_unlock_extra_swaps()
+    {
+        var database = await TestDatabase.CreateAsync(withAssessment: true);
+        var otherUser = await database.AddUserAsync();
+        await using (var db = database.CreateContext())
+        {
+            var premiumPlan = await db.SubscriptionPlans.SingleAsync(item => item.Code == "Premium");
+            db.Subscriptions.Add(new Subscription
+            {
+                SubscriptionID = Guid.NewGuid(),
+                UserID = otherUser,
+                SubscriptionPlanID = premiumPlan.SubscriptionPlanID,
+                Status = "Active",
+                StartDate = BeirutToday.AddDays(-10),
+                EndDate = BeirutToday.AddDays(20)
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var freeService = database.CreateService();
+        var plan = (await freeService.GenerateAsync(database.UserId, 3, CancellationToken.None)).Value!;
+        Assert.Equal(
+            MealPlanOutcome.Success,
+            (await freeService.ReplaceOptionsAsync(database.UserId, plan.Days[0].Slots[0].SlotId, CancellationToken.None)).Outcome);
+        Assert.Equal(
+            MealPlanOutcome.SubscriptionRequired,
+            (await freeService.ReplaceOptionsAsync(database.UserId, plan.Days[0].Slots[1].SlotId, CancellationToken.None)).Outcome);
+        Assert.Equal(
+            MealPlanOutcome.SubscriptionRequired,
+            (await freeService.ReplaceOptionsAsync(database.UserId, plan.Days[1].Slots[0].SlotId, CancellationToken.None)).Outcome);
     }
 
     [Fact]
@@ -537,6 +690,19 @@ public class MealPlanServiceTests
                 EndDate = BeirutToday.AddDays(20),
                 Status = "Active"
             });
+            await db.SaveChangesAsync();
+        }
+
+        public async Task SetSubscriptionStatusAsync(string status, DateOnly? endDate = null)
+        {
+            await using var db = CreateContext();
+            var subscription = await db.Subscriptions.SingleAsync(item => item.UserID == UserId);
+            subscription.Status = status;
+            if (endDate is not null)
+            {
+                subscription.EndDate = endDate.Value;
+            }
+
             await db.SaveChangesAsync();
         }
 

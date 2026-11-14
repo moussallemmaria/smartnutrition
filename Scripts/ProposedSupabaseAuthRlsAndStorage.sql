@@ -1823,9 +1823,10 @@ CREATE TRIGGER client_assignments_protect
 -- A database trigger on the slot would have to invent that distinction and
 -- would also count a dietitian edit, which FR-016 does not define.
 -- The user's profile timezone still chooses a new calendar day. The fallback
--- is Asia/Beirut. A quota row stores the zone that opened its day. While the
--- current instant still falls on that date in that saved zone, a profile
--- timezone change reuses the row and cannot grant another free swap.
+-- is UTC (same as MealPlanService.FindZone). A quota row stores the zone that
+-- opened its day. While the current instant still falls on that date in that
+-- saved zone, a profile timezone change reuses the row and cannot grant
+-- another free swap.
 -- The quota row is locked with SELECT FOR UPDATE. The matching Premium
 -- subscription row is locked too, so a cancellation waits for the swap.
 -- Deleting a MealChanges row does not return the quota.
@@ -1872,7 +1873,7 @@ BEGIN
 
     IF zone IS NULL
        OR NOT EXISTS (SELECT 1 FROM pg_timezone_names WHERE name = zone) THEN
-        zone := 'Asia/Beirut';
+        zone := 'UTC';
     END IF;
 
     free_used := NULL;
@@ -2251,7 +2252,7 @@ REVOKE ALL ON FUNCTION public.protect_dietitian_verification() FROM PUBLIC, anon
 REVOKE ALL ON FUNCTION public.protect_payment_write() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.protect_appointment_status() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.protect_client_assignment() FROM PUBLIC, anon, authenticated;
-REVOKE ALL ON FUNCTION public.enforce_meal_swap() FROM PUBLIC, anon, authenticated;
+-- enforce_meal_swap EXECUTE is set below (smartnutrition_api only; order-safe).
 REVOKE ALL ON FUNCTION public.enforce_plan_day_range() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.enforce_plan_covers_days() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.protect_feature_usage() FROM PUBLIC, anon, authenticated;
@@ -2262,13 +2263,14 @@ REVOKE ALL ON FUNCTION public.enforce_photo_analysis_confirmation() FROM PUBLIC,
 REVOKE ALL ON FUNCTION public.enforce_photo_item_confirmation() FROM PUBLIC, anon, authenticated;
 
 -- The privileged login fires these triggers. Authenticated callers stay revoked.
+-- enforce_meal_swap is excluded: MealPlanService uses UserConnection
+-- (smartnutrition_api → SET LOCAL ROLE authenticated), not TrustedConnection.
 GRANT EXECUTE ON FUNCTION public.is_trusted_backend() TO smartnutrition_trusted;
 GRANT EXECUTE ON FUNCTION public.protect_user_role() TO smartnutrition_trusted;
 GRANT EXECUTE ON FUNCTION public.protect_dietitian_verification() TO smartnutrition_trusted;
 GRANT EXECUTE ON FUNCTION public.protect_payment_write() TO smartnutrition_trusted;
 GRANT EXECUTE ON FUNCTION public.protect_appointment_status() TO smartnutrition_trusted;
 GRANT EXECUTE ON FUNCTION public.protect_client_assignment() TO smartnutrition_trusted;
-GRANT EXECUTE ON FUNCTION public.enforce_meal_swap() TO smartnutrition_trusted;
 GRANT EXECUTE ON FUNCTION public.enforce_plan_day_range() TO smartnutrition_trusted;
 GRANT EXECUTE ON FUNCTION public.enforce_plan_covers_days() TO smartnutrition_trusted;
 GRANT EXECUTE ON FUNCTION public.protect_feature_usage() TO smartnutrition_trusted;
@@ -2277,5 +2279,26 @@ GRANT EXECUTE ON FUNCTION public.enforce_linked_water_log_owner() TO smartnutrit
 GRANT EXECUTE ON FUNCTION public.enforce_food_log_schedule() TO smartnutrition_trusted;
 GRANT EXECUTE ON FUNCTION public.enforce_photo_analysis_confirmation() TO smartnutrition_trusted;
 GRANT EXECUTE ON FUNCTION public.enforce_photo_item_confirmation() TO smartnutrition_trusted;
+
+-- Same ACL as Scripts/ApplyMealSwapQuotaTrigger.sql so either apply order ends
+-- with EXECUTE only for smartnutrition_api (never smartnutrition_trusted).
+DO $meal_swap_acl$
+BEGIN
+    REVOKE ALL ON FUNCTION public.enforce_meal_swap() FROM PUBLIC;
+    REVOKE ALL ON FUNCTION public.enforce_meal_swap() FROM anon;
+    REVOKE ALL ON FUNCTION public.enforce_meal_swap() FROM authenticated;
+
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'smartnutrition_trusted') THEN
+        REVOKE ALL ON FUNCTION public.enforce_meal_swap() FROM smartnutrition_trusted;
+    END IF;
+
+    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'smartnutrition_api') THEN
+        RAISE EXCEPTION
+            'smartnutrition_api must exist before granting execute on enforce_meal_swap (see Scripts/ProposedUserSessionLogin.sql)';
+    END IF;
+
+    GRANT EXECUTE ON FUNCTION public.enforce_meal_swap() TO smartnutrition_api;
+END
+$meal_swap_acl$;
 
 COMMIT;

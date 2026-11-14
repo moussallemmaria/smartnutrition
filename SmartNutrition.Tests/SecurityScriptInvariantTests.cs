@@ -4,10 +4,18 @@ namespace SmartNutrition.Tests;
 
 public class SecurityScriptInvariantTests
 {
+    private const string MealSwapAclBlockMarker = "DO $meal_swap_acl$";
+    private const string GrantApiExecute =
+        "GRANT EXECUTE ON FUNCTION public.enforce_meal_swap() TO smartnutrition_api;";
+    private const string GrantTrustedExecute =
+        "GRANT EXECUTE ON FUNCTION public.enforce_meal_swap() TO smartnutrition_trusted;";
+    private const string RequireApiRole =
+        "smartnutrition_api must exist before granting execute on enforce_meal_swap";
+
     [Fact]
     public void Proposed_security_script_keeps_the_trusted_role_and_photo_boundaries()
     {
-        var sql = File.ReadAllText(FindScript());
+        var sql = File.ReadAllText(FindScript("ProposedSupabaseAuthRlsAndStorage.sql"));
 
         Assert.DoesNotContain("DROP TABLE", sql, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("TRUNCATE", sql, StringComparison.OrdinalIgnoreCase);
@@ -35,6 +43,82 @@ public class SecurityScriptInvariantTests
         var storage = sql[sql.IndexOf("nutrition_photos_select", StringComparison.Ordinal)..];
         var storagePolicies = storage[..storage.IndexOf("Triggers and extra constraints", StringComparison.Ordinal)];
         Assert.DoesNotContain("is_admin()", storagePolicies, StringComparison.Ordinal);
+
+        // FR-016 / FR-017 / FR-020 / FR-021 durable free-swap backstop.
+        Assert.Contains("CREATE OR REPLACE FUNCTION public.enforce_meal_swap()", sql, StringComparison.Ordinal);
+        Assert.Contains("meal_changes_enforce_swap", sql, StringComparison.Ordinal);
+        Assert.Contains("RAISE EXCEPTION 'free_swap_limit'", sql, StringComparison.Ordinal);
+        Assert.Contains("MultipleMealSwaps", sql, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Meal_swap_quota_trigger_script_matches_the_proposed_enforcement()
+    {
+        var companion = File.ReadAllText(FindScript("ApplyMealSwapQuotaTrigger.sql"));
+        var proposed = File.ReadAllText(FindScript("ProposedSupabaseAuthRlsAndStorage.sql"));
+
+        Assert.Contains("Do not run against the shared", companion, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("CREATE OR REPLACE FUNCTION public.enforce_meal_swap()", companion, StringComparison.Ordinal);
+        Assert.Contains("meal_changes_enforce_swap", companion, StringComparison.Ordinal);
+        Assert.Contains("RAISE EXCEPTION 'free_swap_limit'", companion, StringComparison.Ordinal);
+        Assert.Contains("MultipleMealSwaps", companion, StringComparison.Ordinal);
+        Assert.Contains("FOR UPDATE", companion, StringComparison.Ordinal);
+        Assert.DoesNotContain("DROP TABLE", companion, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("TRUNCATE", companion, StringComparison.OrdinalIgnoreCase);
+
+        // Timezone fallback must match MealPlanService.FindZone (UTC), not Asia/Beirut.
+        Assert.Contains("zone := 'UTC';", companion, StringComparison.Ordinal);
+        Assert.DoesNotContain("zone := 'Asia/Beirut';", companion, StringComparison.Ordinal);
+        Assert.Contains("zone := 'UTC';", proposed, StringComparison.Ordinal);
+        Assert.DoesNotContain("zone := 'Asia/Beirut';", proposed, StringComparison.Ordinal);
+
+        AssertMealSwapExecuteAcl(companion);
+        AssertMealSwapExecuteAcl(proposed);
+        Assert.Contains("UserConnection login: smartnutrition_api", companion, StringComparison.Ordinal);
+
+        // Companion must stay aligned with the proposed script's function body markers.
+        Assert.Contains("CREATE OR REPLACE FUNCTION public.enforce_meal_swap()", proposed, StringComparison.Ordinal);
+        Assert.Contains("meal_changes_enforce_swap", proposed, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Enforce_meal_swap_execute_is_api_only_in_both_scripts()
+    {
+        var companion = File.ReadAllText(FindScript("ApplyMealSwapQuotaTrigger.sql"));
+        var proposed = File.ReadAllText(FindScript("ProposedSupabaseAuthRlsAndStorage.sql"));
+
+        AssertMealSwapExecuteAcl(companion);
+        AssertMealSwapExecuteAcl(proposed);
+
+        // Applying either script last must not re-grant the obsolete trusted role.
+        Assert.Equal(1, Count(companion, GrantApiExecute));
+        Assert.Equal(1, Count(proposed, GrantApiExecute));
+        Assert.Equal(0, Count(companion, GrantTrustedExecute));
+        Assert.Equal(0, Count(proposed, GrantTrustedExecute));
+    }
+
+    private static void AssertMealSwapExecuteAcl(string sql)
+    {
+        Assert.Contains(MealSwapAclBlockMarker, sql, StringComparison.Ordinal);
+        Assert.Contains(
+            "REVOKE ALL ON FUNCTION public.enforce_meal_swap() FROM PUBLIC;",
+            sql,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "REVOKE ALL ON FUNCTION public.enforce_meal_swap() FROM anon;",
+            sql,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "REVOKE ALL ON FUNCTION public.enforce_meal_swap() FROM authenticated;",
+            sql,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "REVOKE ALL ON FUNCTION public.enforce_meal_swap() FROM smartnutrition_trusted;",
+            sql,
+            StringComparison.Ordinal);
+        Assert.Contains(RequireApiRole, sql, StringComparison.Ordinal);
+        Assert.Contains(GrantApiExecute, sql, StringComparison.Ordinal);
+        Assert.DoesNotContain(GrantTrustedExecute, sql, StringComparison.Ordinal);
     }
 
     private static int Count(string text, string value)
@@ -50,15 +134,12 @@ public class SecurityScriptInvariantTests
         return count;
     }
 
-    private static string FindScript()
+    private static string FindScript(string fileName)
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null)
         {
-            var candidate = Path.Combine(
-                directory.FullName,
-                "Scripts",
-                "ProposedSupabaseAuthRlsAndStorage.sql");
+            var candidate = Path.Combine(directory.FullName, "Scripts", fileName);
             if (File.Exists(candidate))
             {
                 return candidate;
@@ -67,6 +148,6 @@ public class SecurityScriptInvariantTests
             directory = directory.Parent;
         }
 
-        throw new FileNotFoundException("ProposedSupabaseAuthRlsAndStorage.sql was not found.");
+        throw new FileNotFoundException($"{fileName} was not found.");
     }
 }

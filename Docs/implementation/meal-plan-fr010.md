@@ -13,7 +13,7 @@ Generates a personal meal plan from the user's nutrition assessment and profile.
 | FR-014 Meal Selection | `PUT /api/account/meal-plans/slots/{slotId}/selection` records which of the meal's current options the user picked. Picking, or switching between the options shown, is free and unlimited and is not a meal change. Writing the choice into food tracking waits for the tracking feature |
 | FR-015 Meal Swapping | `POST /api/account/meal-plans/slots/{slotId}/new-options` replaces all of that meal's options with new ones chosen under the user's current allergies, preferences, and dislikes, excluding the meals already suggested that day. Any earlier pick is cleared because it is no longer among the options. Fewer than three come back when the catalog has fewer suitable meals; none means 422 and nothing changes |
 | FR-016 / BR-009 Free Modification | One "new options" request per calendar day (in the user's time zone) is free, for today's meals. Other days are Premium (FR-022, see `plan-access-fr018-fr022.md`) |
-| FR-017 / BR-010 Paid Modification | A further request that day answers 402 with the subscription requirement, unless the user has an active subscription whose plan includes `MultipleMealSwaps` (Premium). No payment flow is built here. Multi-day changes (BR-011) do not exist yet because every request is one meal |
+| FR-017 / BR-010 / BR-011 Paid Modification | A further request that day, or a change on another plan day, answers 402 with the subscription requirement unless the plan includes `MultipleMealSwaps` / `MultiDayPlanEditing` (Premium). No in-app purchase flow yet; Premium subscriptions are created by an admin. Each request still changes one meal; multi-day coverage is "any upcoming day," not a bulk multi-day API |
 
 ## Endpoints
 
@@ -33,8 +33,8 @@ The plan response also carries `swapStatus`: `freeSwapAvailable`, `swapsToday`, 
 
 A "new options" request deletes the meal's `MealOptions`, inserts the new ones, clears `MealSlots.SelectedMealID`, and inserts one `MealChanges` row, all in one transaction. The row's `PreviousMealID` is the user's pick (or the old first option when nothing was picked) and `NewMealID` is the new first option, which satisfies `CK_MealChanges_Targets`.
 
-- The service counts today's `MealChanges` rows and checks for a current subscription with `MultipleMealSwaps` before writing, so the user gets a clear answer.
-- The database trigger `meal_changes_enforce_swap` (in `Scripts/ProposedSupabaseAuthRlsAndStorage.sql`) enforces the same rule on insert through `DailyMealSwapQuotas`. Its `free_swap_limit` error is mapped to the same 402 answer. **If that script has not been applied, only the service check applies.**
+- The service counts today's `MealChanges` rows and checks for a current subscription with `MultipleMealSwaps` before writing, so the user gets a clear answer. A per-user lock serializes concurrent free swaps in one process.
+- The database trigger `meal_changes_enforce_swap` (in `Scripts/ProposedSupabaseAuthRlsAndStorage.sql`, also extractable as `Scripts/ApplyMealSwapQuotaTrigger.sql`) enforces the same daily free limit on insert through `DailyMealSwapQuotas` with row locks. Its `free_swap_limit` error is mapped to the same 402 answer and the write transaction is rolled back. **Do not apply these scripts to shared Supabase without approval.** Until applied, only the service check + in-process lock apply.
 
 ## Rules
 

@@ -100,6 +100,8 @@ test('swap status and prompts follow the daily allowance', () => {
   const blocked = describeNewOptionsPrompt(used, 'Lunch');
   assert.equal(blocked.allowed, false);
   assert.match(blocked.body, /Premium/);
+  assert.match(blocked.body, /can't be bought/i);
+  assert.match(blocked.body, /lunch/);
 
   const selection = pickSelection({ slot: { slotId: 's1', options: [] }, swapStatus: { freeSwapAvailable: false } });
   assert.equal(selection.slot.slotId, 's1');
@@ -121,7 +123,9 @@ test('other plan days need Premium and past days are recognised', () => {
 
   const blocked = describeNewOptionsPrompt(free, 'Dinner', 'future');
   assert.equal(blocked.allowed, false);
-  assert.match(blocked.body, /other days/);
+  assert.match(blocked.body, /Premium/);
+  assert.match(blocked.body, /dinner/);
+  assert.match(blocked.body, /can't be bought/i);
   assert.equal(describeNewOptionsPrompt(free, 'Dinner', 'today').allowed, true);
   assert.equal(describeNewOptionsPrompt(premium, 'Dinner', 'future').allowed, true);
 });
