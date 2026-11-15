@@ -9,6 +9,8 @@ const free = pickSubscription({
     { featureCode: 'NutritionAssessment', accessMode: 'Included' },
     { featureCode: 'DailyMealSwap', accessMode: 'Limited', usageLimit: 1 },
     { featureCode: 'MultiDayPlanEditing', accessMode: 'Unavailable' },
+    { featureCode: 'AiAssistant', accessMode: 'Limited', usageLimit: null },
+    { featureCode: 'FoodPhotoAnalysis', accessMode: 'Limited', usageLimit: null },
     { featureCode: 'GroceryList', accessMode: 'Basic' },
   ],
 });
@@ -33,6 +35,8 @@ test('premium extras list only built features a Free user is missing, and nothin
   assert.deepEqual(premiumExtras(free), [
     'New meal options without the daily limit',
     'Change meals on any upcoming day of your plan',
+    'AI nutrition assistant without the Free allowance',
+    'Food photo analysis without the Free allowance',
   ]);
   assert.deepEqual(premiumExtras({ ...free, isPremium: true }), []);
 });

@@ -1,0 +1,487 @@
+using Microsoft.EntityFrameworkCore;
+using SmartNutrition.Assessments;
+using SmartNutrition.Billing;
+using SmartNutrition.Data;
+using SmartNutrition.Models.FoodAnalysis;
+
+namespace SmartNutrition.FoodAnalysis;
+
+public enum FoodPhotoOutcome
+{
+    Success,
+    NotFound,
+    NotRegularUser,
+    InvalidRequest,
+    SubscriptionRequired,
+    ProviderUnavailable,
+    StorageUnavailable
+}
+
+public sealed class FoodPhotoResult<T> where T : class
+{
+    public FoodPhotoOutcome Outcome { get; private init; }
+    public T? Value { get; private init; }
+    public string? Message { get; private init; }
+    public FoodPhotoInvalidReason? InvalidReason { get; private init; }
+
+    public static FoodPhotoResult<T> Ok(T value) =>
+        new() { Outcome = FoodPhotoOutcome.Success, Value = value };
+
+    public static FoodPhotoResult<T> Fail(
+        FoodPhotoOutcome outcome,
+        string? message = null,
+        FoodPhotoInvalidReason? invalidReason = null) =>
+        new() { Outcome = outcome, Message = message, InvalidReason = invalidReason };
+}
+
+/// <summary>
+/// FR-024 / FR-041. Food photo analysis owned by the JWT subject. Free Limited uses
+/// PlanEntitlements.UsageLimit when set; Premium Included is uncapped. Usage counts
+/// successful analyses (PendingConfirmation or Confirmed) for the caller only.
+/// Failed uploads/provider calls do not create analysis rows and do not consume allowance.
+/// </summary>
+public sealed class FoodPhotoAnalysisService
+{
+    private readonly IUserDatabase _database;
+    private readonly IBodyPhotoStorage _storage;
+    private readonly IFoodPhotoAnalysisProvider _provider;
+    private readonly TimeProvider _clock;
+
+    public FoodPhotoAnalysisService(
+        IUserDatabase database,
+        IBodyPhotoStorage storage,
+        IFoodPhotoAnalysisProvider provider,
+        TimeProvider clock)
+    {
+        _database = database;
+        _storage = storage;
+        _provider = provider;
+        _clock = clock;
+    }
+
+    public async Task<FoodPhotoResult<FoodPhotoAccessResponse>> GetAccessAsync(
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        await using var scope = await _database.BeginAsync(userId, cancellationToken);
+        var gate = await EnsureUserAsync(scope.Db, userId, cancellationToken);
+        if (gate is not null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return FoodPhotoResult<FoodPhotoAccessResponse>.Fail(gate.Value);
+        }
+
+        var access = await BuildAccessAsync(scope.Db, userId, cancellationToken);
+        await scope.CommitAsync(cancellationToken);
+        return FoodPhotoResult<FoodPhotoAccessResponse>.Ok(access);
+    }
+
+    public async Task<FoodPhotoResult<IReadOnlyList<FoodPhotoAnalysisSummary>>> ListAsync(
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        await using var scope = await _database.BeginAsync(userId, cancellationToken);
+        var gate = await EnsureUserAsync(scope.Db, userId, cancellationToken);
+        if (gate is not null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return FoodPhotoResult<IReadOnlyList<FoodPhotoAnalysisSummary>>.Fail(gate.Value);
+        }
+
+        var rows = await scope.Db.FoodPhotoAnalyses.AsNoTracking()
+            .Where(item => item.UserID == userId)
+            .OrderByDescending(item => item.CreatedAt)
+            .Take(50)
+            .Select(item => new
+            {
+                item.AnalysisID,
+                item.CreatedAt,
+                item.Status,
+                Count = scope.Db.FoodPhotoAnalysisItems.Count(row => row.AnalysisID == item.AnalysisID),
+                Preview = scope.Db.FoodPhotoAnalysisItems
+                    .Where(row => row.AnalysisID == item.AnalysisID)
+                    .OrderBy(row => row.SortOrder)
+                    .Select(row => row.Description)
+                    .FirstOrDefault()
+            })
+            .ToListAsync(cancellationToken);
+
+        await scope.CommitAsync(cancellationToken);
+        return FoodPhotoResult<IReadOnlyList<FoodPhotoAnalysisSummary>>.Ok(
+            rows.Select(item => new FoodPhotoAnalysisSummary
+            {
+                AnalysisId = item.AnalysisID,
+                CreatedAt = DateTime.SpecifyKind(item.CreatedAt, DateTimeKind.Utc),
+                Status = item.Status,
+                ItemCount = item.Count,
+                Preview = Truncate(item.Preview, 120)
+            }).ToList());
+    }
+
+    public async Task<FoodPhotoResult<FoodPhotoAnalysisResponse>> GetAsync(
+        Guid userId,
+        Guid analysisId,
+        string accessToken,
+        CancellationToken cancellationToken)
+    {
+        await using var scope = await _database.BeginAsync(userId, cancellationToken);
+        var gate = await EnsureUserAsync(scope.Db, userId, cancellationToken);
+        if (gate is not null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(gate.Value);
+        }
+
+        var analysis = await scope.Db.FoodPhotoAnalyses.AsNoTracking()
+            .SingleOrDefaultAsync(
+                item => item.AnalysisID == analysisId && item.UserID == userId,
+                cancellationToken);
+        if (analysis is null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(
+                FoodPhotoOutcome.NotFound,
+                "That food photo analysis was not found.");
+        }
+
+        var response = await BuildResponseAsync(scope.Db, userId, analysis, accessToken, providerIsLive: false, cancellationToken);
+        await scope.CommitAsync(cancellationToken);
+        return FoodPhotoResult<FoodPhotoAnalysisResponse>.Ok(response);
+    }
+
+    public async Task<FoodPhotoResult<FoodPhotoAnalysisResponse>> AnalyzeAsync(
+        Guid userId,
+        string accessToken,
+        string? contentType,
+        string? fileName,
+        byte[] content,
+        CancellationToken cancellationToken)
+    {
+        if (!FoodPhotoValidation.TryValidate(
+                contentType,
+                fileName,
+                content,
+                out var normalizedType,
+                out var safeFileName,
+                out var invalidReason))
+        {
+            return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(
+                FoodPhotoOutcome.InvalidRequest,
+                DescribeInvalid(invalidReason),
+                invalidReason);
+        }
+
+        await using var scope = await _database.BeginAsync(userId, cancellationToken);
+        var gate = await EnsureUserAsync(scope.Db, userId, cancellationToken);
+        if (gate is not null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(gate.Value);
+        }
+
+        var accessBefore = await BuildAccessAsync(scope.Db, userId, cancellationToken);
+        if (!accessBefore.CanAnalyze)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(
+                FoodPhotoOutcome.SubscriptionRequired,
+                accessBefore.Message
+                ?? "You've used the Free plan's food photo analysis allowance. More analyses need Premium. Premium can't be bought in the app yet.");
+        }
+
+        if (!_provider.IsConfigured)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(
+                FoodPhotoOutcome.ProviderUnavailable,
+                "Food photo analysis is not connected yet. It will work once a vision provider is configured on the server.");
+        }
+
+        FoodPhotoAnalysisProviderResult completion;
+        try
+        {
+            // Analyze before persisting so failures do not consume allowance or leave rows.
+            completion = await _provider.AnalyzeAsync(
+                new FoodPhotoAnalysisProviderRequest(userId, normalizedType, content),
+                cancellationToken);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(
+                FoodPhotoOutcome.ProviderUnavailable,
+                "Food photo analysis timed out. Try again in a moment.");
+        }
+        catch (FoodPhotoAnalysisUnavailableException exception)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(
+                FoodPhotoOutcome.ProviderUnavailable,
+                exception.Message);
+        }
+        catch (HttpRequestException)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(
+                FoodPhotoOutcome.ProviderUnavailable,
+                "Food photo analysis is temporarily unavailable. Try again in a moment.");
+        }
+
+        await using var uploadStream = new MemoryStream(content, writable: false);
+        var uploaded = await _storage.UploadAsync(
+            userId,
+            accessToken,
+            safeFileName,
+            normalizedType,
+            uploadStream,
+            cancellationToken);
+        if (uploaded.Status != BodyPhotoStorageStatus.Success || string.IsNullOrWhiteSpace(uploaded.StoragePath))
+        {
+            await scope.CommitAsync(cancellationToken);
+            return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(
+                FoodPhotoOutcome.StorageUnavailable,
+                "The food photo could not be stored. Try again in a moment.");
+        }
+
+        var now = _clock.GetUtcNow().UtcDateTime;
+        var mediaId = Guid.NewGuid();
+        var analysisId = Guid.NewGuid();
+        try
+        {
+            scope.Db.MediaFiles.Add(new MediaFile
+            {
+                MediaID = mediaId,
+                UserID = userId,
+                StoragePath = uploaded.StoragePath,
+                MediaType = "FoodPhoto",
+                BodyView = null,
+                CreatedAt = now
+            });
+            scope.Db.FoodPhotoAnalyses.Add(new FoodPhotoAnalysis
+            {
+                AnalysisID = analysisId,
+                UserID = userId,
+                MediaID = mediaId,
+                CreatedAt = now,
+                Status = "PendingConfirmation"
+            });
+
+            var order = 0;
+            foreach (var item in completion.Items)
+            {
+                scope.Db.FoodPhotoAnalysisItems.Add(new FoodPhotoAnalysisItem
+                {
+                    ItemID = Guid.NewGuid(),
+                    AnalysisID = analysisId,
+                    Description = item.Description,
+                    QuantityGrams = item.QuantityGrams,
+                    EstimatedCalories = item.EstimatedCalories,
+                    ProteinG = item.ProteinG,
+                    CarbsG = item.CarbsG,
+                    FatG = item.FatG,
+                    IsUserCorrected = false,
+                    SortOrder = order++
+                });
+            }
+
+            await scope.Db.SaveChangesAsync(cancellationToken);
+            await scope.CommitAsync(cancellationToken);
+        }
+        catch
+        {
+            await _storage.DeleteAsync(userId, accessToken, uploaded.StoragePath, CancellationToken.None);
+            throw;
+        }
+
+        await using var readScope = await _database.BeginAsync(userId, cancellationToken);
+        var saved = await readScope.Db.FoodPhotoAnalyses.AsNoTracking()
+            .SingleAsync(item => item.AnalysisID == analysisId && item.UserID == userId, cancellationToken);
+        var response = await BuildResponseAsync(
+            readScope.Db,
+            userId,
+            saved,
+            accessToken,
+            completion.IsLiveProvider,
+            cancellationToken);
+        await readScope.CommitAsync(cancellationToken);
+        return FoodPhotoResult<FoodPhotoAnalysisResponse>.Ok(response);
+    }
+
+    private async Task<FoodPhotoAnalysisResponse> BuildResponseAsync(
+        ApplicationDbContext db,
+        Guid userId,
+        FoodPhotoAnalysis analysis,
+        string accessToken,
+        bool providerIsLive,
+        CancellationToken cancellationToken)
+    {
+        var items = await db.FoodPhotoAnalysisItems.AsNoTracking()
+            .Where(item => item.AnalysisID == analysis.AnalysisID)
+            .OrderBy(item => item.SortOrder)
+            .ToListAsync(cancellationToken);
+        var media = await db.MediaFiles.AsNoTracking()
+            .SingleOrDefaultAsync(
+                item => item.MediaID == analysis.MediaID && item.UserID == userId,
+                cancellationToken);
+
+        string? previewUrl = null;
+        DateTimeOffset? expiresAt = null;
+        if (media is not null)
+        {
+            var signed = await _storage.CreateSignedUrlAsync(
+                userId,
+                accessToken,
+                media.StoragePath,
+                expiresInSeconds: 900,
+                cancellationToken);
+            if (signed.Status == BodyPhotoStorageStatus.Success)
+            {
+                previewUrl = signed.SignedUrl;
+                expiresAt = signed.ExpiresAt;
+            }
+        }
+
+        var access = await BuildAccessAsync(db, userId, cancellationToken);
+        return new FoodPhotoAnalysisResponse
+        {
+            AnalysisId = analysis.AnalysisID,
+            MediaId = analysis.MediaID,
+            CreatedAt = DateTime.SpecifyKind(analysis.CreatedAt, DateTimeKind.Utc),
+            Status = analysis.Status,
+            PreviewUrl = previewUrl,
+            PreviewExpiresAt = expiresAt,
+            Items = items.Select(item => new FoodPhotoAnalysisItemResponse
+            {
+                ItemId = item.ItemID,
+                Description = item.Description,
+                QuantityGrams = item.QuantityGrams,
+                EstimatedCalories = item.EstimatedCalories,
+                ProteinG = item.ProteinG,
+                CarbsG = item.CarbsG,
+                FatG = item.FatG,
+                IsUserCorrected = item.IsUserCorrected,
+                SortOrder = item.SortOrder
+            }).ToList(),
+            Access = access,
+            ProviderIsLive = providerIsLive
+        };
+    }
+
+    private async Task<FoodPhotoAccessResponse> BuildAccessAsync(
+        ApplicationDbContext db,
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        var timeZone = await db.UserProfiles.AsNoTracking()
+            .Where(item => item.UserID == userId)
+            .Select(item => item.TimeZone)
+            .SingleOrDefaultAsync(cancellationToken);
+        var plan = await PlanAccess.LoadAsync(db, userId, Today(timeZone), cancellationToken);
+        var feature = plan.For(DomainRules.Features.FoodPhotoAnalysis);
+        var used = await CountSuccessfulAnalysesAsync(db, userId, cancellationToken);
+        var unlimited = string.Equals(feature.AccessMode, DomainRules.AccessModes.Included, StringComparison.Ordinal);
+        var available = feature.IsAvailable;
+        int? remaining = null;
+        var canAnalyze = false;
+        string? message = null;
+
+        if (!available)
+        {
+            canAnalyze = false;
+            message = "Food photo analysis is not included on your current plan.";
+        }
+        else if (unlimited)
+        {
+            canAnalyze = true;
+        }
+        else if (feature.UsageLimit is int limit)
+        {
+            remaining = Math.Max(0, limit - used);
+            canAnalyze = used < limit;
+            if (!canAnalyze)
+            {
+                message =
+                    "You've used the Free plan's food photo analysis allowance. More analyses need Premium. Premium can't be bought in the app yet.";
+            }
+        }
+        else
+        {
+            // SRS FR-024 requires limited Free access but does not give a number.
+            canAnalyze = true;
+            message =
+                "Free food photo analysis is limited by your plan. A numeric Free allowance is not defined in the SRS yet, so no analysis cap is applied until PlanEntitlements.UsageLimit is set.";
+        }
+
+        return new FoodPhotoAccessResponse
+        {
+            PlanCode = plan.PlanCode,
+            IsPremium = plan.IsPremium,
+            CanAnalyze = canAnalyze,
+            IsUnlimited = unlimited,
+            UsageLimit = feature.UsageLimit,
+            UsedCount = used,
+            Remaining = remaining,
+            ProviderConfigured = _provider.IsConfigured,
+            Message = message
+        };
+    }
+
+    private static Task<int> CountSuccessfulAnalysesAsync(
+        ApplicationDbContext db,
+        Guid userId,
+        CancellationToken cancellationToken) =>
+        db.FoodPhotoAnalyses.AsNoTracking()
+            .CountAsync(
+                item => item.UserID == userId
+                    && (item.Status == "PendingConfirmation" || item.Status == "Confirmed"),
+                cancellationToken);
+
+    private DateOnly Today(string? timeZoneId)
+    {
+        var now = _clock.GetUtcNow();
+        if (!string.IsNullOrWhiteSpace(timeZoneId))
+        {
+            try
+            {
+                var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+                return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
+            }
+            catch (Exception exception) when (exception is TimeZoneNotFoundException or InvalidTimeZoneException)
+            {
+            }
+        }
+
+        return DateOnly.FromDateTime(now.UtcDateTime);
+    }
+
+    private static async Task<FoodPhotoOutcome?> EnsureUserAsync(
+        ApplicationDbContext db,
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        var role = await db.Users.AsNoTracking()
+            .Where(item => item.UserID == userId)
+            .Select(item => item.Role)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (role is null)
+        {
+            return FoodPhotoOutcome.NotFound;
+        }
+
+        return string.Equals(role, DomainRules.Roles.User, StringComparison.Ordinal)
+            ? null
+            : FoodPhotoOutcome.NotRegularUser;
+    }
+
+    private static string? Truncate(string? value, int length) =>
+        string.IsNullOrEmpty(value) || value.Length <= length ? value : value[..length] + "…";
+
+    private static string DescribeInvalid(FoodPhotoInvalidReason reason) => reason switch
+    {
+        FoodPhotoInvalidReason.EmptyFile => "Choose a food photo first.",
+        FoodPhotoInvalidReason.TooLarge => "Keep food photos under 5 MB.",
+        FoodPhotoInvalidReason.UnsupportedType => "Use a JPEG, PNG, or WebP food photo.",
+        FoodPhotoInvalidReason.ContentMismatch => "That file does not look like a supported image.",
+        _ => "That food photo is not valid."
+    };
+}

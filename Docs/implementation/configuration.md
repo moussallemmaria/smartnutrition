@@ -29,6 +29,28 @@ The project User Secrets id is `abe348d5-080e-414a-b333-8325bd67755a`. Developme
 | `Deletion:CompletionEmail:TestRecipientOverride` | No | Optional controlled test mailbox. Prefer this over a personal address for verification. |
 | `Deletion:Privileged:AuthAdminKey` | No | Server-only Auth/Storage admin key (`service_role` or equivalent). If it is missing, or it is a publishable key, cleanup stays unconfigured and processing fails at those steps. Put it in User Secrets. Do not put it in Expo or `appsettings.json`. |
 | `Deletion:Privileged:ProjectUrl` | No | Absolute `https` project root. Optional when `Authentication:SupabaseJwt:Issuer` already points at the same project; the host is reused. Also used as the Supabase Storage project root for FR-006 body-photo uploads. |
+| `NutritionAssistant:Endpoint` | No | OpenAI-compatible chat completions URL for FR-023 / FR-059. When missing (with ApiKey), `UnconfiguredNutritionAssistantProvider` is used; in-scope asks return 503. Never put this key in Expo. |
+| `NutritionAssistant:ApiKey` | No | Server-only provider API key. User Secrets / host env only. Never send to the frontend. |
+| `NutritionAssistant:Model` | No | Defaults to `gpt-4o-mini`. |
+| `NutritionAssistant:TimeoutSeconds` | No | Defaults to 45. |
+
+## FR-023 nutrition assistant provider
+
+Without `NutritionAssistant:Endpoint` and `NutritionAssistant:ApiKey`, the API starts normally. Scope refusals (FR-060) still persist. Live nutrition answers need both values:
+
+```powershell
+dotnet user-secrets set "NutritionAssistant:Endpoint" "https://api.openai.com/v1/chat/completions"
+dotnet user-secrets set "NutritionAssistant:ApiKey" "<PASTE_PROVIDER_KEY_HERE>"
+# Optional:
+dotnet user-secrets set "NutritionAssistant:Model" "gpt-4o-mini"
+dotnet user-secrets set "NutritionAssistant:TimeoutSeconds" "45"
+```
+
+Do not commit provider keys. Do not add them to Expo or `appsettings.json`.
+
+## FR-024 food photo vision provider
+
+Food photo analysis uses OpenAI-compatible **vision** chat completions. It prefers `FoodPhotoAnalysis:Endpoint` / `ApiKey` / `Model` / `TimeoutSeconds`, and falls back to the same `NutritionAssistant:*` values when those are unset. Image requests send a `data:` URL content part; a text-only model without vision support will fail at the provider.
 
 ## FR-004 outstanding approvals and setup
 

@@ -1,0 +1,504 @@
+using Microsoft.EntityFrameworkCore;
+using SmartNutrition.Billing;
+using SmartNutrition.Data;
+using SmartNutrition.Models.Assistant;
+
+namespace SmartNutrition.Assistant;
+
+public enum AssistantOutcome
+{
+    Success,
+    NotFound,
+    NotRegularUser,
+    InvalidRequest,
+    SubscriptionRequired,
+    ProviderUnavailable
+}
+
+public sealed class AssistantResult<T> where T : class
+{
+    public AssistantOutcome Outcome { get; private init; }
+    public T? Value { get; private init; }
+    public string? Message { get; private init; }
+
+    public static AssistantResult<T> Ok(T value) => new() { Outcome = AssistantOutcome.Success, Value = value };
+
+    public static AssistantResult<T> Fail(AssistantOutcome outcome, string? message = null) =>
+        new() { Outcome = outcome, Message = message };
+}
+
+/// <summary>
+/// FR-023 / FR-059 / FR-060. Nutrition assistant conversations owned by the JWT
+/// subject. Free Limited uses PlanEntitlements.UsageLimit when the SRS/seed
+/// provides a number; Premium Included has no Free-tier cap. Usage is counted
+/// from the caller's own User AiMessages (FeatureUsageEvents remain trusted-only).
+/// </summary>
+public sealed class AiAssistantService
+{
+    public const int MaxMessageLength = 2000;
+
+    private readonly IUserDatabase _database;
+    private readonly INutritionAssistantProvider _provider;
+    private readonly TimeProvider _clock;
+
+    public AiAssistantService(
+        IUserDatabase database,
+        INutritionAssistantProvider provider,
+        TimeProvider clock)
+    {
+        _database = database;
+        _provider = provider;
+        _clock = clock;
+    }
+
+    public async Task<AssistantResult<AssistantAccessResponse>> GetAccessAsync(
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        await using var scope = await _database.BeginAsync(userId, cancellationToken);
+        var access = await EnsureUserAsync(scope.Db, userId, cancellationToken);
+        if (access is not null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return AssistantResult<AssistantAccessResponse>.Fail(access.Value);
+        }
+
+        var status = await BuildAccessAsync(scope.Db, userId, cancellationToken);
+        await scope.CommitAsync(cancellationToken);
+        return AssistantResult<AssistantAccessResponse>.Ok(status);
+    }
+
+    public async Task<AssistantResult<IReadOnlyList<AssistantConversationSummary>>> ListConversationsAsync(
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        await using var scope = await _database.BeginAsync(userId, cancellationToken);
+        var access = await EnsureUserAsync(scope.Db, userId, cancellationToken);
+        if (access is not null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return AssistantResult<IReadOnlyList<AssistantConversationSummary>>.Fail(access.Value);
+        }
+
+        var rows = await scope.Db.AiConversations.AsNoTracking()
+            .Where(item => item.UserID == userId)
+            .OrderByDescending(item => item.CreatedAt)
+            .Take(50)
+            .Select(item => new
+            {
+                item.ConversationID,
+                item.CreatedAt,
+                Count = scope.Db.AiMessages.Count(message => message.ConversationID == item.ConversationID),
+                Preview = scope.Db.AiMessages
+                    .Where(message => message.ConversationID == item.ConversationID && message.Sender == "User")
+                    .OrderBy(message => message.CreatedAt)
+                    .Select(message => message.Body)
+                    .FirstOrDefault()
+            })
+            .ToListAsync(cancellationToken);
+
+        await scope.CommitAsync(cancellationToken);
+        return AssistantResult<IReadOnlyList<AssistantConversationSummary>>.Ok(
+            rows.Select(item => new AssistantConversationSummary
+            {
+                ConversationId = item.ConversationID,
+                CreatedAt = DateTime.SpecifyKind(item.CreatedAt, DateTimeKind.Utc),
+                MessageCount = item.Count,
+                Preview = Truncate(item.Preview, 120)
+            }).ToList());
+    }
+
+    public async Task<AssistantResult<AssistantConversationResponse>> CreateConversationAsync(
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        await using var scope = await _database.BeginAsync(userId, cancellationToken);
+        var gate = await EnsureUserAsync(scope.Db, userId, cancellationToken);
+        if (gate is not null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return AssistantResult<AssistantConversationResponse>.Fail(gate.Value);
+        }
+
+        // Opening a thread is allowed whenever AiAssistant is on the plan.
+        // Asking more questions is gated in AskAsync by CanAsk / UsageLimit.
+        var timeZone = await scope.Db.UserProfiles.AsNoTracking()
+            .Where(item => item.UserID == userId)
+            .Select(item => item.TimeZone)
+            .SingleOrDefaultAsync(cancellationToken);
+        var plan = await PlanAccess.LoadAsync(scope.Db, userId, Today(timeZone), cancellationToken);
+        if (!plan.Allows(DomainRules.Features.AiAssistant))
+        {
+            await scope.CommitAsync(cancellationToken);
+            return AssistantResult<AssistantConversationResponse>.Fail(
+                AssistantOutcome.SubscriptionRequired,
+                "The AI nutrition assistant is not included on your current plan.");
+        }
+
+        var conversation = new AiConversation
+        {
+            ConversationID = Guid.NewGuid(),
+            UserID = userId,
+            CreatedAt = _clock.GetUtcNow().UtcDateTime
+        };
+        scope.Db.AiConversations.Add(conversation);
+        await scope.Db.SaveChangesAsync(cancellationToken);
+        var access = await BuildAccessAsync(scope.Db, userId, cancellationToken);
+        await scope.CommitAsync(cancellationToken);
+        return AssistantResult<AssistantConversationResponse>.Ok(new AssistantConversationResponse
+        {
+            ConversationId = conversation.ConversationID,
+            CreatedAt = DateTime.SpecifyKind(conversation.CreatedAt, DateTimeKind.Utc),
+            Messages = [],
+            Access = access
+        });
+    }
+
+    public async Task<AssistantResult<AssistantConversationResponse>> GetConversationAsync(
+        Guid userId,
+        Guid conversationId,
+        CancellationToken cancellationToken)
+    {
+        await using var scope = await _database.BeginAsync(userId, cancellationToken);
+        var gate = await EnsureUserAsync(scope.Db, userId, cancellationToken);
+        if (gate is not null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return AssistantResult<AssistantConversationResponse>.Fail(gate.Value);
+        }
+
+        var conversation = await scope.Db.AiConversations.AsNoTracking()
+            .SingleOrDefaultAsync(
+                item => item.ConversationID == conversationId && item.UserID == userId,
+                cancellationToken);
+        if (conversation is null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return AssistantResult<AssistantConversationResponse>.Fail(
+                AssistantOutcome.NotFound,
+                "That conversation was not found.");
+        }
+
+        var messages = await scope.Db.AiMessages.AsNoTracking()
+            .Where(item => item.ConversationID == conversationId)
+            .OrderBy(item => item.CreatedAt)
+            .ToListAsync(cancellationToken);
+        var access = await BuildAccessAsync(scope.Db, userId, cancellationToken);
+        await scope.CommitAsync(cancellationToken);
+        return AssistantResult<AssistantConversationResponse>.Ok(new AssistantConversationResponse
+        {
+            ConversationId = conversation.ConversationID,
+            CreatedAt = DateTime.SpecifyKind(conversation.CreatedAt, DateTimeKind.Utc),
+            Messages = messages.Select(ToMessage).ToList(),
+            Access = access
+        });
+    }
+
+    public async Task<AssistantResult<AssistantAskResponse>> AskAsync(
+        Guid userId,
+        Guid? conversationId,
+        string? body,
+        CancellationToken cancellationToken)
+    {
+        var text = (body ?? string.Empty).Trim();
+        if (text.Length == 0)
+        {
+            return AssistantResult<AssistantAskResponse>.Fail(
+                AssistantOutcome.InvalidRequest,
+                "Write a nutrition question first.");
+        }
+
+        if (text.Length > MaxMessageLength)
+        {
+            return AssistantResult<AssistantAskResponse>.Fail(
+                AssistantOutcome.InvalidRequest,
+                $"Keep your question under {MaxMessageLength} characters.");
+        }
+
+        await using var scope = await _database.BeginAsync(userId, cancellationToken);
+        var gate = await EnsureUserAsync(scope.Db, userId, cancellationToken);
+        if (gate is not null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return AssistantResult<AssistantAskResponse>.Fail(gate.Value);
+        }
+
+        var accessBefore = await BuildAccessAsync(scope.Db, userId, cancellationToken);
+        if (!accessBefore.CanAsk)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return AssistantResult<AssistantAskResponse>.Fail(
+                AssistantOutcome.SubscriptionRequired,
+                accessBefore.Message
+                ?? "You've used the Free plan's AI nutrition assistant allowance. More questions need Premium. Premium can't be bought in the app yet.");
+        }
+
+        AiConversation conversation;
+        if (conversationId is Guid existingId)
+        {
+            var found = await scope.Db.AiConversations
+                .SingleOrDefaultAsync(
+                    item => item.ConversationID == existingId && item.UserID == userId,
+                    cancellationToken);
+            if (found is null)
+            {
+                await scope.CommitAsync(cancellationToken);
+                return AssistantResult<AssistantAskResponse>.Fail(
+                    AssistantOutcome.NotFound,
+                    "That conversation was not found.");
+            }
+
+            conversation = found;
+        }
+        else
+        {
+            conversation = new AiConversation
+            {
+                ConversationID = Guid.NewGuid(),
+                UserID = userId,
+                CreatedAt = _clock.GetUtcNow().UtcDateTime
+            };
+            scope.Db.AiConversations.Add(conversation);
+        }
+
+        // Load prior turns before staging the new user message so InMemory and
+        // relational providers agree, and the completion request is not duplicated.
+        var history = await scope.Db.AiMessages.AsNoTracking()
+            .Where(item => item.ConversationID == conversation.ConversationID)
+            .OrderBy(item => item.CreatedAt)
+            .Select(item => new NutritionAssistantHistoryItem(item.Sender, item.Body))
+            .ToListAsync(cancellationToken);
+
+        var now = _clock.GetUtcNow().UtcDateTime;
+        var userMessage = new AiMessage
+        {
+            MessageID = Guid.NewGuid(),
+            ConversationID = conversation.ConversationID,
+            Sender = "User",
+            Outcome = "Answered",
+            Body = text,
+            CreatedAt = now
+        };
+        scope.Db.AiMessages.Add(userMessage);
+
+        string assistantBody;
+        string assistantOutcome;
+        var providerIsLive = false;
+
+        var inScope = NutritionAssistantScope.IsNutritionRelated(text)
+            || history.Any(item =>
+                string.Equals(item.Sender, "User", StringComparison.Ordinal)
+                && NutritionAssistantScope.IsNutritionRelated(item.Body));
+
+        if (!inScope)
+        {
+            assistantBody = NutritionAssistantScope.RefusalMessage;
+            assistantOutcome = "Refused";
+        }
+        else if (!_provider.IsConfigured)
+        {
+            // Do not persist a partial user turn when the provider is offline.
+            scope.Db.ChangeTracker.Clear();
+            await scope.CommitAsync(cancellationToken);
+            return AssistantResult<AssistantAskResponse>.Fail(
+                AssistantOutcome.ProviderUnavailable,
+                "The AI nutrition assistant is not connected yet. Nutrition questions will work once a provider is configured on the server.");
+        }
+        else
+        {
+            try
+            {
+                var completion = await _provider.CompleteAsync(
+                    new NutritionAssistantRequest(
+                        userId,
+                        conversation.ConversationID,
+                        text,
+                        history),
+                    cancellationToken);
+                assistantBody = completion.Body.Trim();
+                if (assistantBody.Length == 0)
+                {
+                    scope.Db.ChangeTracker.Clear();
+                    await scope.CommitAsync(cancellationToken);
+                    return AssistantResult<AssistantAskResponse>.Fail(
+                        AssistantOutcome.ProviderUnavailable,
+                        "The AI nutrition assistant returned an empty answer. Try again in a moment.");
+                }
+
+                assistantOutcome = "Answered";
+                providerIsLive = completion.IsLiveProvider;
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+            {
+                scope.Db.ChangeTracker.Clear();
+                await scope.CommitAsync(cancellationToken);
+                return AssistantResult<AssistantAskResponse>.Fail(
+                    AssistantOutcome.ProviderUnavailable,
+                    "The AI nutrition assistant timed out. Try again in a moment.");
+            }
+            catch (NutritionAssistantUnavailableException exception)
+            {
+                scope.Db.ChangeTracker.Clear();
+                await scope.CommitAsync(cancellationToken);
+                return AssistantResult<AssistantAskResponse>.Fail(
+                    AssistantOutcome.ProviderUnavailable,
+                    exception.Message);
+            }
+            catch (HttpRequestException)
+            {
+                scope.Db.ChangeTracker.Clear();
+                await scope.CommitAsync(cancellationToken);
+                return AssistantResult<AssistantAskResponse>.Fail(
+                    AssistantOutcome.ProviderUnavailable,
+                    "The AI nutrition assistant is temporarily unavailable. Try again in a moment.");
+            }
+        }
+
+        var assistantMessage = new AiMessage
+        {
+            MessageID = Guid.NewGuid(),
+            ConversationID = conversation.ConversationID,
+            Sender = "Assistant",
+            Outcome = assistantOutcome,
+            Body = assistantBody,
+            CreatedAt = _clock.GetUtcNow().UtcDateTime
+        };
+        scope.Db.AiMessages.Add(assistantMessage);
+        await scope.Db.SaveChangesAsync(cancellationToken);
+
+        var access = await BuildAccessAsync(scope.Db, userId, cancellationToken);
+        await scope.CommitAsync(cancellationToken);
+        return AssistantResult<AssistantAskResponse>.Ok(new AssistantAskResponse
+        {
+            ConversationId = conversation.ConversationID,
+            UserMessage = ToMessage(userMessage),
+            AssistantMessage = ToMessage(assistantMessage),
+            Access = access,
+            ProviderIsLive = providerIsLive
+        });
+    }
+
+    private async Task<AssistantAccessResponse> BuildAccessAsync(
+        ApplicationDbContext db,
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        var timeZone = await db.UserProfiles.AsNoTracking()
+            .Where(item => item.UserID == userId)
+            .Select(item => item.TimeZone)
+            .SingleOrDefaultAsync(cancellationToken);
+        var today = Today(timeZone);
+        var plan = await PlanAccess.LoadAsync(db, userId, today, cancellationToken);
+        var feature = plan.For(DomainRules.Features.AiAssistant);
+        var used = await CountUserMessagesAsync(db, userId, cancellationToken);
+        var unlimited = string.Equals(feature.AccessMode, DomainRules.AccessModes.Included, StringComparison.Ordinal);
+        var available = feature.IsAvailable;
+        int? remaining = null;
+        var canAsk = false;
+        string? message = null;
+
+        if (!available)
+        {
+            canAsk = false;
+            message = "The AI nutrition assistant is not included on your current plan.";
+        }
+        else if (unlimited)
+        {
+            canAsk = true;
+        }
+        else if (feature.UsageLimit is int limit)
+        {
+            remaining = Math.Max(0, limit - used);
+            canAsk = used < limit;
+            if (!canAsk)
+            {
+                message =
+                    "You've used the Free plan's AI nutrition assistant allowance. More questions need Premium. Premium can't be bought in the app yet.";
+            }
+        }
+        else
+        {
+            // SRS FR-023 requires limited Free access but does not give a number.
+            // PlanEntitlements.UsageLimit stays null until that number is defined.
+            // Free users still receive Limited access (can ask) without inventing a cap.
+            canAsk = true;
+            message =
+                "Free AI nutrition assistant access is limited by your plan. A numeric Free allowance is not defined in the SRS yet, so no question cap is applied until PlanEntitlements.UsageLimit is set.";
+        }
+
+        return new AssistantAccessResponse
+        {
+            PlanCode = plan.PlanCode,
+            IsPremium = plan.IsPremium,
+            CanAsk = canAsk,
+            IsUnlimited = unlimited,
+            UsageLimit = feature.UsageLimit,
+            UsedCount = used,
+            Remaining = remaining,
+            ProviderConfigured = _provider.IsConfigured,
+            Message = message
+        };
+    }
+
+    private static Task<int> CountUserMessagesAsync(
+        ApplicationDbContext db,
+        Guid userId,
+        CancellationToken cancellationToken) =>
+        (
+            from message in db.AiMessages.AsNoTracking()
+            join conversation in db.AiConversations.AsNoTracking()
+                on message.ConversationID equals conversation.ConversationID
+            where conversation.UserID == userId && message.Sender == "User"
+            select message.MessageID).CountAsync(cancellationToken);
+
+    private static AssistantMessageResponse ToMessage(AiMessage message) =>
+        new()
+        {
+            MessageId = message.MessageID,
+            Sender = message.Sender,
+            Outcome = message.Outcome,
+            Body = message.Body,
+            CreatedAt = DateTime.SpecifyKind(message.CreatedAt, DateTimeKind.Utc)
+        };
+
+    private static string? Truncate(string? value, int length) =>
+        string.IsNullOrEmpty(value) || value.Length <= length ? value : value[..length] + "…";
+
+    private DateOnly Today(string? timeZoneId)
+    {
+        var now = _clock.GetUtcNow();
+        if (!string.IsNullOrWhiteSpace(timeZoneId))
+        {
+            try
+            {
+                var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
+                return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
+            }
+            catch (Exception exception) when (exception is TimeZoneNotFoundException or InvalidTimeZoneException)
+            {
+                // Fall through to UTC.
+            }
+        }
+
+        return DateOnly.FromDateTime(now.UtcDateTime);
+    }
+
+    private static async Task<AssistantOutcome?> EnsureUserAsync(
+        ApplicationDbContext db,
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        var role = await db.Users.AsNoTracking()
+            .Where(item => item.UserID == userId)
+            .Select(item => item.Role)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (role is null)
+        {
+            return AssistantOutcome.NotFound;
+        }
+
+        return string.Equals(role, DomainRules.Roles.User, StringComparison.Ordinal)
+            ? null
+            : AssistantOutcome.NotRegularUser;
+    }
+}

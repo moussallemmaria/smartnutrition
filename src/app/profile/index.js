@@ -526,6 +526,16 @@ export default function Profile() {
               <Text style={styles.muted}>Premium can't be bought in the app yet.</Text>
             </>
           )}
+          <PrimaryButton
+            title="AI nutrition assistant"
+            onPress={() => router.push('/assistant')}
+            showArrow={false}
+          />
+          <PrimaryButton
+            title="Food photo analysis"
+            onPress={() => router.push('/food-photo')}
+            showArrow={false}
+          />
         </Section>
       ) : null}
 

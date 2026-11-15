@@ -52,9 +52,23 @@ Both create `meal_changes_enforce_swap` on `MealChanges` with `SELECT FOR UPDATE
 
 FR-022 multi-day editing remains enforced in `MealPlanService` (the trigger does not know "today vs other plan day").
 
+## FR-023 AI assistant access
+
+Implemented. See `Docs/implementation/assistant-fr023.md`.
+
+- Entitlement: `AiAssistant` — Free `Limited` (`UsageLimit` null until the SRS defines a number) / Premium `Included`
+- Enforcement: `AiAssistantService` + `PlanAccess` for the JWT subject; HTTP 402 only when a Free `UsageLimit` is set and exhausted
+- App: `/assistant`, Home and Profile entry points
+
+## FR-024 food photo analysis access
+
+Implemented. See `Docs/implementation/food-photo-fr024.md`.
+
+- Entitlement: `FoodPhotoAnalysis` — Free `Limited` (`UsageLimit` null until the SRS defines a number) / Premium `Included`
+- Feature analysis: FR-041 upload + detect + estimate (confirm-to-log is FR-042)
+
 ## Not covered yet
 
-- FR-023 AI assistant access and FR-024 food photo analysis access: the features (FR-059, FR-041) are not built, and the SRS does not give the Free limits (`UsageLimit` is null for both).
 - FR-025 adaptive plans: needs the next-plan cycle (FR-053 to FR-056) and tracking data.
 - FR-026 grocery lists: needs FR-033.
 - FR-021 "applicable budget": **not applied**. `FoodPrices` is empty and no meal/food prices are seeded; replacements do not invent prices. Budget filtering waits on real price data.

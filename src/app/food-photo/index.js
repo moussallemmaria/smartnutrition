@@ -1,0 +1,323 @@
+import * as ImagePicker from 'expo-image-picker';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
+import {
+  ActivityIndicator,
+  Image,
+  Platform,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import {
+  analyzeFoodPhoto,
+  getFoodPhotoAccess,
+  getFoodPhotoAnalysis,
+  listFoodPhotoAnalyses,
+} from '../../api/foodPhoto';
+import { ScreenShell } from '../../components/ScreenShell';
+import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
+import {
+  canAnalyze,
+  describeAccess,
+  formatMacro,
+  subscriptionPrompt,
+} from '../../lib/foodPhotoUi';
+import { normalizeNativePickMime } from '../../lib/nativePickMime';
+import { describeUri } from '../../lib/uploadErrorDiag';
+import { clearSession, loadSession } from '../../session';
+import { colors, radius } from '../../theme';
+
+function diagAnalyze(message, detail) {
+  if (detail === undefined) console.log(`[fr024-analyze] ${message}`);
+  else console.log(`[fr024-analyze] ${message}`, detail);
+}
+
+export default function FoodPhotoScreen() {
+  const [state, setState] = useState({ status: 'loading' });
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState(null);
+  const [picked, setPicked] = useState(null);
+
+  const expired = useCallback(async () => {
+    await clearSession();
+    router.replace('/sign-in?expired=1');
+  }, []);
+
+  const load = useCallback(async () => {
+    const session = await loadSession();
+    if (!session) {
+      router.replace('/sign-in?expired=1');
+      return;
+    }
+    setState({ status: 'loading' });
+    setNotice(null);
+    const accessResult = await getFoodPhotoAccess(session.accessToken);
+    if (accessResult.unauthorized) {
+      await expired();
+      return;
+    }
+    if (!accessResult.ok) {
+      setState({ status: 'error', message: accessResult });
+      return;
+    }
+
+    const listed = await listFoodPhotoAnalyses(session.accessToken);
+    if (listed.unauthorized) {
+      await expired();
+      return;
+    }
+
+    let analysis = null;
+    if (listed.ok && listed.analyses[0]?.analysisId) {
+      const latest = await getFoodPhotoAnalysis(session.accessToken, listed.analyses[0].analysisId);
+      if (latest.unauthorized) {
+        await expired();
+        return;
+      }
+      if (latest.ok) analysis = latest.analysis;
+    }
+
+    setState({
+      status: 'ready',
+      session,
+      access: analysis?.access ?? accessResult.access,
+      analysis,
+      history: listed.ok ? listed.analyses : [],
+    });
+  }, [expired]);
+
+  useFocusEffect(
+    useCallback(() => {
+      load();
+    }, [load]),
+  );
+
+  const pickPhoto = async () => {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      setNotice({ kind: 'warning', title: 'Allow photo library access to analyze a food photo.' });
+      return;
+    }
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.85,
+      preferredAssetRepresentationMode:
+        ImagePicker.UIImagePickerPreferredAssetRepresentationMode?.Compatible ?? undefined,
+    });
+    if (result.canceled || !result.assets?.[0]) return;
+    const asset = result.assets[0];
+    const mime = normalizeNativePickMime(asset.mimeType, asset.fileName, asset.uri);
+    if (!mime.ok) {
+      setNotice({ kind: 'warning', title: 'Use a JPEG, PNG, or WebP food photo.' });
+      return;
+    }
+    setPicked({
+      uri: asset.uri,
+      name: asset.fileName || `food.${mime.mime === 'image/png' ? 'png' : mime.mime === 'image/webp' ? 'webp' : 'jpg'}`,
+      mimeType: mime.mime,
+      webFile: Platform.OS === 'web' ? asset.file : null,
+    });
+    setNotice(null);
+  };
+
+  const analyze = async () => {
+    diagAnalyze('button pressed', {
+      status: state.status,
+      busy,
+      hasPicked: Boolean(picked),
+      canAnalyze: canAnalyze(state.access),
+      platform: Platform.OS,
+      picked: picked
+        ? {
+            ...describeUri(picked.uri),
+            mimeType: picked.mimeType || null,
+            namePresent: Boolean(picked.name),
+            hasWebFile: Boolean(picked.webFile),
+          }
+        : null,
+    });
+    if (state.status !== 'ready' || busy || !picked) {
+      diagAnalyze('early return before upload', {
+        reason:
+          state.status !== 'ready' ? 'not-ready' : busy ? 'busy' : !picked ? 'no-photo' : 'unknown',
+      });
+      return;
+    }
+    if (!canAnalyze(state.access)) {
+      diagAnalyze('blocked by entitlement', {
+        planCode: state.access?.planCode ?? null,
+        remaining: state.access?.remaining ?? null,
+      });
+      setNotice({ kind: 'warning', ...subscriptionPrompt(state.access) });
+      return;
+    }
+    setBusy(true);
+    setNotice(null);
+    diagAnalyze('calling analyzeFoodPhoto');
+    const result = await analyzeFoodPhoto(state.session.accessToken, picked);
+    setBusy(false);
+    diagAnalyze('analyzeFoodPhoto finished', {
+      ok: Boolean(result.ok),
+      unauthorized: Boolean(result.unauthorized),
+      subscriptionRequired: Boolean(result.subscriptionRequired),
+      providerUnavailable: Boolean(result.providerUnavailable),
+      kind: result.kind || null,
+      title: result.title || null,
+    });
+    if (result.unauthorized) {
+      await expired();
+      return;
+    }
+    if (!result.ok) {
+      setNotice(result);
+      if (result.subscriptionRequired) {
+        setState((current) => ({
+          ...current,
+          access: { ...current.access, canAnalyze: false, remaining: 0 },
+        }));
+      }
+      return;
+    }
+    setPicked(null);
+    setState((current) => ({
+      ...current,
+      access: result.analysis.access,
+      analysis: result.analysis,
+      history: [
+        {
+          analysisId: result.analysis.analysisId,
+          createdAt: result.analysis.createdAt,
+          status: result.analysis.status,
+          itemCount: result.analysis.items.length,
+          preview: result.analysis.items[0]?.description ?? null,
+        },
+        ...current.history.filter((item) => item.analysisId !== result.analysis.analysisId),
+      ],
+    }));
+  };
+
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/home'));
+
+  if (state.status === 'loading') {
+    return (
+      <ScreenShell title="Food photo analysis" onBack={back}>
+        <View style={styles.center}>
+          <ActivityIndicator color={colors.buttonText} />
+        </View>
+      </ScreenShell>
+    );
+  }
+
+  if (state.status === 'error') {
+    return (
+      <ScreenShell title="Food photo analysis" onBack={back}>
+        <MessageBox {...state.message} />
+        <GhostButton title="Try again" onPress={load} />
+      </ScreenShell>
+    );
+  }
+
+  const prompt = subscriptionPrompt(state.access);
+
+  return (
+    <ScreenShell title="Food photo analysis" onBack={back}>
+      <Text style={styles.lede}>
+        Photograph a meal to get estimated foods and nutrition. Confirming into your daily log is a later step.
+      </Text>
+      <Text style={styles.access}>{describeAccess(state.access)}</Text>
+      {!state.access.providerConfigured ? (
+        <MessageBox
+          kind="warning"
+          title="Live food photo analysis needs a vision provider on the server. Configure NutritionAssistant or FoodPhotoAnalysis credentials."
+        />
+      ) : null}
+      {prompt ? (
+        <MessageBox kind="warning" title={prompt.title} errors={prompt.body ? [prompt.body] : []} />
+      ) : null}
+      {notice ? (
+        <MessageBox
+          kind={notice.kind}
+          title={notice.title}
+          errors={notice.errors || (notice.body ? [notice.body] : [])}
+        />
+      ) : null}
+
+      {picked ? <Image source={{ uri: picked.uri }} style={styles.preview} accessibilityLabel="Selected food photo" /> : null}
+
+      <PrimaryButton title="Choose food photo" onPress={pickPhoto} showArrow={false} disabled={busy} />
+      <PrimaryButton
+        title={busy ? 'Analyzing…' : 'Analyze photo'}
+        onPress={analyze}
+        disabled={busy || !picked || !canAnalyze(state.access)}
+        showArrow={false}
+      />
+
+      {state.analysis ? (
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Latest analysis</Text>
+          <Text style={styles.meta}>Status: {state.analysis.status}</Text>
+          {state.analysis.previewUrl ? (
+            <Image
+              source={{ uri: state.analysis.previewUrl }}
+              style={styles.preview}
+              accessibilityLabel="Analyzed food photo"
+            />
+          ) : null}
+          {state.analysis.items.length === 0 ? (
+            <Text style={styles.empty}>No food items were detected in that photo.</Text>
+          ) : (
+            state.analysis.items.map((item) => (
+              <View key={item.itemId} style={styles.item}>
+                <Text style={styles.itemTitle}>{item.description}</Text>
+                <Text style={styles.itemMeta}>
+                  {formatMacro(item.quantityGrams, 'g')} · {formatMacro(item.estimatedCalories, 'kcal')} · P{' '}
+                  {formatMacro(item.proteinG, 'g')} · C {formatMacro(item.carbsG, 'g')} · F{' '}
+                  {formatMacro(item.fatG, 'g')}
+                </Text>
+              </View>
+            ))
+          )}
+        </View>
+      ) : null}
+
+      {state.history?.length ? (
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Recent analyses</Text>
+          {state.history.slice(0, 8).map((item) => (
+            <Text key={item.analysisId} style={styles.historyRow}>
+              {(item.preview || 'Food photo')} · {item.itemCount} item{item.itemCount === 1 ? '' : 's'} · {item.status}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+    </ScreenShell>
+  );
+}
+
+const styles = StyleSheet.create({
+  center: { paddingVertical: 80, alignItems: 'center' },
+  lede: { color: colors.muted, fontSize: 15, lineHeight: 22 },
+  access: { color: colors.buttonText, fontSize: 14, fontWeight: '600' },
+  preview: {
+    width: '100%',
+    height: 220,
+    borderRadius: radius.card,
+    backgroundColor: colors.blue,
+  },
+  card: {
+    backgroundColor: 'rgba(255,255,255,0.92)',
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 16,
+    gap: 10,
+  },
+  cardTitle: { fontSize: 17, fontWeight: '800', color: colors.text },
+  meta: { color: colors.muted, fontSize: 13 },
+  empty: { color: colors.muted },
+  item: { gap: 2 },
+  itemTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
+  itemMeta: { fontSize: 13, color: colors.muted },
+  historyRow: { fontSize: 13, color: colors.text },
+});

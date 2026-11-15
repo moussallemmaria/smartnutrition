@@ -1,0 +1,375 @@
+using Microsoft.EntityFrameworkCore;
+using SmartNutrition.Assessments;
+using SmartNutrition.Data;
+using SmartNutrition.FoodAnalysis;
+using Xunit;
+
+namespace SmartNutrition.Tests;
+
+public class FoodPhotoAnalysisServiceTests
+{
+    private static readonly DateTimeOffset ClockNow = new(2026, 11, 15, 12, 0, 0, TimeSpan.Zero);
+
+    // Minimal valid JPEG (FF D8 FF … FF D9).
+    private static readonly byte[] TinyJpeg =
+    [
+        0xFF, 0xD8, 0xFF, 0xD9
+    ];
+
+    [Fact]
+    public void Validation_accepts_jpeg_and_rejects_unsupported_types()
+    {
+        Assert.True(FoodPhotoValidation.TryValidate(
+            "image/jpeg",
+            "meal.jpg",
+            TinyJpeg,
+            out _,
+            out _,
+            out var okReason));
+        Assert.Equal(FoodPhotoInvalidReason.None, okReason);
+
+        Assert.False(FoodPhotoValidation.TryValidate(
+            "image/gif",
+            "meal.gif",
+            TinyJpeg,
+            out _,
+            out _,
+            out var badReason));
+        Assert.Equal(FoodPhotoInvalidReason.UnsupportedType, badReason);
+    }
+
+    [Fact]
+    public async Task Free_user_can_analyze_while_usage_limit_allows()
+    {
+        var database = await TestDatabase.CreateAsync();
+        await database.SetFoodUsageLimitAsync(2);
+        var provider = new FakeProvider();
+        var service = database.CreateService(provider);
+
+        Assert.Equal(
+            FoodPhotoOutcome.Success,
+            (await service.AnalyzeAsync(database.UserId, "token", "image/jpeg", "a.jpg", TinyJpeg, CancellationToken.None)).Outcome);
+        Assert.Equal(
+            FoodPhotoOutcome.Success,
+            (await service.AnalyzeAsync(database.UserId, "token", "image/jpeg", "b.jpg", TinyJpeg, CancellationToken.None)).Outcome);
+        Assert.Equal(
+            FoodPhotoOutcome.SubscriptionRequired,
+            (await service.AnalyzeAsync(database.UserId, "token", "image/jpeg", "c.jpg", TinyJpeg, CancellationToken.None)).Outcome);
+        Assert.Equal(2, provider.Calls);
+    }
+
+    [Fact]
+    public async Task Premium_user_is_not_capped_by_free_usage_limit()
+    {
+        var database = await TestDatabase.CreateAsync();
+        await database.AddSubscriptionAsync("Premium");
+        await database.SetFoodUsageLimitAsync(1);
+        var provider = new FakeProvider();
+        var service = database.CreateService(provider);
+
+        Assert.Equal(
+            FoodPhotoOutcome.Success,
+            (await service.AnalyzeAsync(database.UserId, "token", "image/jpeg", "a.jpg", TinyJpeg, CancellationToken.None)).Outcome);
+        Assert.Equal(
+            FoodPhotoOutcome.Success,
+            (await service.AnalyzeAsync(database.UserId, "token", "image/jpeg", "b.jpg", TinyJpeg, CancellationToken.None)).Outcome);
+        Assert.Equal(2, provider.Calls);
+    }
+
+    [Fact]
+    public async Task Expired_and_cancelled_premium_fall_back_to_free_limit()
+    {
+        var database = await TestDatabase.CreateAsync();
+        await database.AddSubscriptionAsync("Premium");
+        await database.SetSubscriptionStatusAsync("Expired", endDate: DateOnly.FromDateTime(ClockNow.UtcDateTime).AddDays(-1));
+        await database.SetFoodUsageLimitAsync(1);
+        var service = database.CreateService(new FakeProvider());
+
+        Assert.Equal(
+            FoodPhotoOutcome.Success,
+            (await service.AnalyzeAsync(database.UserId, "token", "image/jpeg", "a.jpg", TinyJpeg, CancellationToken.None)).Outcome);
+        Assert.Equal(
+            FoodPhotoOutcome.SubscriptionRequired,
+            (await service.AnalyzeAsync(database.UserId, "token", "image/jpeg", "b.jpg", TinyJpeg, CancellationToken.None)).Outcome);
+
+        var cancelled = await TestDatabase.CreateAsync();
+        await cancelled.AddSubscriptionAsync("Premium");
+        await cancelled.SetSubscriptionStatusAsync("Cancelled");
+        await cancelled.SetFoodUsageLimitAsync(1);
+        var cancelledService = cancelled.CreateService(new FakeProvider());
+        Assert.Equal(
+            FoodPhotoOutcome.Success,
+            (await cancelledService.AnalyzeAsync(cancelled.UserId, "token", "image/jpeg", "a.jpg", TinyJpeg, CancellationToken.None)).Outcome);
+        Assert.Equal(
+            FoodPhotoOutcome.SubscriptionRequired,
+            (await cancelledService.AnalyzeAsync(cancelled.UserId, "token", "image/jpeg", "b.jpg", TinyJpeg, CancellationToken.None)).Outcome);
+    }
+
+    [Fact]
+    public async Task Provider_failure_does_not_persist_or_consume_allowance()
+    {
+        var database = await TestDatabase.CreateAsync();
+        await database.SetFoodUsageLimitAsync(1);
+        var service = database.CreateService(new FakeProvider { Fail = true });
+
+        var result = await service.AnalyzeAsync(
+            database.UserId,
+            "token",
+            "image/jpeg",
+            "meal.jpg",
+            TinyJpeg,
+            CancellationToken.None);
+
+        Assert.Equal(FoodPhotoOutcome.ProviderUnavailable, result.Outcome);
+        await using var db = database.CreateContext();
+        Assert.Equal(0, await db.FoodPhotoAnalyses.CountAsync());
+        Assert.Equal(0, await db.MediaFiles.CountAsync(item => item.MediaType == "FoodPhoto"));
+        var access = await database.CreateService(new FakeProvider()).GetAccessAsync(database.UserId, CancellationToken.None);
+        Assert.True(access.Value!.CanAnalyze);
+        Assert.Equal(0, access.Value.UsedCount);
+    }
+
+    [Fact]
+    public async Task Invalid_image_is_rejected_without_provider_call()
+    {
+        var database = await TestDatabase.CreateAsync();
+        var provider = new FakeProvider();
+        var service = database.CreateService(provider);
+
+        var result = await service.AnalyzeAsync(
+            database.UserId,
+            "token",
+            "image/gif",
+            "x.gif",
+            [1, 2, 3],
+            CancellationToken.None);
+
+        Assert.Equal(FoodPhotoOutcome.InvalidRequest, result.Outcome);
+        Assert.Equal(0, provider.Calls);
+    }
+
+    [Fact]
+    public async Task Another_users_analysis_is_not_visible()
+    {
+        var owner = await TestDatabase.CreateAsync();
+        var other = await owner.AddUserAsync();
+        var service = owner.CreateService(new FakeProvider());
+        var created = await service.AnalyzeAsync(
+            owner.UserId,
+            "token",
+            "image/jpeg",
+            "meal.jpg",
+            TinyJpeg,
+            CancellationToken.None);
+
+        var peek = await service.GetAsync(other, created.Value!.AnalysisId, "token", CancellationToken.None);
+        Assert.Equal(FoodPhotoOutcome.NotFound, peek.Outcome);
+
+        var listed = await service.ListAsync(other, CancellationToken.None);
+        Assert.Equal(FoodPhotoOutcome.Success, listed.Outcome);
+        Assert.Empty(listed.Value!);
+    }
+
+    [Fact]
+    public async Task Successful_analysis_persists_items_and_history()
+    {
+        var database = await TestDatabase.CreateAsync();
+        var service = database.CreateService(new FakeProvider());
+        var created = await service.AnalyzeAsync(
+            database.UserId,
+            "token",
+            "image/jpeg",
+            "meal.jpg",
+            TinyJpeg,
+            CancellationToken.None);
+
+        Assert.Equal(FoodPhotoOutcome.Success, created.Outcome);
+        Assert.Equal("PendingConfirmation", created.Value!.Status);
+        Assert.NotEmpty(created.Value.Items);
+
+        var listed = await service.ListAsync(database.UserId, CancellationToken.None);
+        Assert.Equal(created.Value.AnalysisId, Assert.Single(listed.Value!).AnalysisId);
+
+        var loaded = await service.GetAsync(database.UserId, created.Value.AnalysisId, "token", CancellationToken.None);
+        Assert.Equal(created.Value.Items.Count, loaded.Value!.Items.Count);
+        Assert.Equal("Test chicken breast", loaded.Value.Items[0].Description);
+    }
+
+    [Fact]
+    public async Task Unconfigured_provider_returns_unavailable()
+    {
+        var database = await TestDatabase.CreateAsync();
+        var service = database.CreateService(new UnconfiguredFoodPhotoAnalysisProvider());
+        var result = await service.AnalyzeAsync(
+            database.UserId,
+            "token",
+            "image/jpeg",
+            "meal.jpg",
+            TinyJpeg,
+            CancellationToken.None);
+        Assert.Equal(FoodPhotoOutcome.ProviderUnavailable, result.Outcome);
+    }
+
+    private sealed class FakeProvider : IFoodPhotoAnalysisProvider
+    {
+        public int Calls { get; private set; }
+        public bool Fail { get; set; }
+        public bool IsConfigured => true;
+
+        public Task<FoodPhotoAnalysisProviderResult> AnalyzeAsync(
+            FoodPhotoAnalysisProviderRequest request,
+            CancellationToken cancellationToken)
+        {
+            Calls++;
+            if (Fail)
+            {
+                throw new FoodPhotoAnalysisUnavailableException("Provider failed for tests.");
+            }
+
+            return Task.FromResult(new FoodPhotoAnalysisProviderResult(
+                [
+                    new FoodPhotoDetectedItem("Test chicken breast", 120m, 200m, 35m, 0m, 5m)
+                ],
+                IsLiveProvider: true,
+                ProviderName: "Fake"));
+        }
+    }
+
+    private sealed class RecordingStorage : IBodyPhotoStorage
+    {
+        public Task<BodyPhotoStorageResult> UploadAsync(
+            Guid userId,
+            string accessToken,
+            string safeFileName,
+            string contentType,
+            Stream content,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(new BodyPhotoStorageResult(
+                BodyPhotoStorageStatus.Success,
+                StoragePath: $"{userId:D}/{safeFileName}"));
+
+        public Task<BodyPhotoStorageResult> DeleteAsync(
+            Guid userId,
+            string accessToken,
+            string storagePath,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(new BodyPhotoStorageResult(BodyPhotoStorageStatus.Success));
+
+        public Task<BodyPhotoSignedUrlResult> CreateSignedUrlAsync(
+            Guid userId,
+            string accessToken,
+            string storagePath,
+            int expiresInSeconds,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(new BodyPhotoSignedUrlResult(
+                BodyPhotoStorageStatus.Success,
+                SignedUrl: $"https://example.test/{storagePath}",
+                ExpiresAt: ClockNow.AddMinutes(15)));
+    }
+
+    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
+    private sealed class TestDatabase : IUserDatabase
+    {
+        private readonly string _name = Guid.NewGuid().ToString("N");
+        public Guid UserId { get; } = Guid.NewGuid();
+        public bool IsConfigured => true;
+
+        public static async Task<TestDatabase> CreateAsync()
+        {
+            var database = new TestDatabase();
+            await using var db = database.CreateContext();
+            await db.Database.EnsureCreatedAsync();
+            await AddUserRowsAsync(db, database.UserId);
+            await db.SaveChangesAsync();
+            return database;
+        }
+
+        public async Task<Guid> AddUserAsync()
+        {
+            var userId = Guid.NewGuid();
+            await using var db = CreateContext();
+            await AddUserRowsAsync(db, userId);
+            await db.SaveChangesAsync();
+            return userId;
+        }
+
+        public FoodPhotoAnalysisService CreateService(IFoodPhotoAnalysisProvider provider) =>
+            new(this, new RecordingStorage(), provider, new FixedTimeProvider(ClockNow));
+
+        public async Task AddSubscriptionAsync(string planCode)
+        {
+            await using var db = CreateContext();
+            var plan = await db.SubscriptionPlans.SingleAsync(item => item.Code == planCode);
+            db.Subscriptions.Add(new Subscription
+            {
+                SubscriptionID = Guid.NewGuid(),
+                UserID = UserId,
+                SubscriptionPlanID = plan.SubscriptionPlanID,
+                StartDate = DateOnly.FromDateTime(ClockNow.UtcDateTime).AddDays(-5),
+                EndDate = DateOnly.FromDateTime(ClockNow.UtcDateTime).AddDays(20),
+                Status = "Active"
+            });
+            await db.SaveChangesAsync();
+        }
+
+        public async Task SetSubscriptionStatusAsync(string status, DateOnly? endDate = null)
+        {
+            await using var db = CreateContext();
+            var subscription = await db.Subscriptions.SingleAsync(item => item.UserID == UserId);
+            subscription.Status = status;
+            if (endDate is not null)
+            {
+                subscription.EndDate = endDate.Value;
+            }
+
+            await db.SaveChangesAsync();
+        }
+
+        public async Task SetFoodUsageLimitAsync(int limit)
+        {
+            await using var db = CreateContext();
+            var free = await db.SubscriptionPlans.SingleAsync(item => item.Code == "Free");
+            var entitlement = await db.PlanEntitlements.SingleAsync(item =>
+                item.SubscriptionPlanID == free.SubscriptionPlanID
+                && item.FeatureCode == "FoodPhotoAnalysis");
+            entitlement.UsageLimit = limit;
+            await db.SaveChangesAsync();
+        }
+
+        public Task<UserDatabaseScope> BeginAsync(Guid userId, CancellationToken cancellationToken) =>
+            Task.FromResult(UserDatabaseScope.ForTests(CreateContext()));
+
+        public ApplicationDbContext CreateContext() =>
+            new(new DbContextOptionsBuilder<ApplicationDbContext>().UseInMemoryDatabase(_name).Options);
+
+        private static Task AddUserRowsAsync(ApplicationDbContext db, Guid userId)
+        {
+            db.Users.Add(new User
+            {
+                UserID = userId,
+                FullName = "Food Photo Tester",
+                Email = $"{userId:N}@example.test",
+                Role = "User",
+                CreatedAt = ClockNow.UtcDateTime
+            });
+            db.UserProfiles.Add(new UserProfile
+            {
+                UserID = userId,
+                DateOfBirth = new DateOnly(1996, 5, 1),
+                Gender = "Female",
+                HeightCm = 165m,
+                WeightKg = 65m,
+                ActivityLevel = "ModeratelyActive",
+                WorkoutType = "Mixed",
+                Goal = "LoseWeight",
+                PreferredMealsPerDay = 3,
+                TimeZone = "Asia/Beirut"
+            });
+            return Task.CompletedTask;
+        }
+    }
+}

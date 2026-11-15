@@ -93,6 +93,30 @@ export default function Home() {
         </Text>
       </View>
 
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>AI nutrition assistant</Text>
+        <Text style={styles.footnote}>
+          Ask nutrition questions about food, calories, meals, water, and your plan.
+        </Text>
+        <PrimaryButton
+          title="Open assistant"
+          onPress={() => router.push('/assistant')}
+          showArrow
+        />
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Food photo analysis</Text>
+        <Text style={styles.footnote}>
+          Photograph a meal for estimated foods and nutrition. Separate from body photo assessment.
+        </Text>
+        <PrimaryButton
+          title="Analyze a food photo"
+          onPress={() => router.push('/food-photo')}
+          showArrow
+        />
+      </View>
+
       {targets?.length ? (
         <View style={styles.card}>
           <View style={styles.cardHeader}>

@@ -60,6 +60,8 @@ const PREMIUM_EXTRA_LABELS = Object.freeze({
   DailyMealSwap: 'New meal options without the daily limit',
   MultipleMealSwaps: 'New options for several meals on the same day',
   MultiDayPlanEditing: 'Change meals on any upcoming day of your plan',
+  AiAssistant: 'AI nutrition assistant without the Free allowance',
+  FoodPhotoAnalysis: 'Food photo analysis without the Free allowance',
 });
 
 // What a Free user would gain from Premium: built features that are unavailable,

@@ -1,48 +1,67 @@
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useOuterScrollView } from '../lib/screenShellLayout';
 import { colors } from '../theme';
 import { useBottomNavVisible } from './BottomNav';
 import { Brand, PastelBackdrop } from './ui';
 
 // Signed-in screens: the same backdrop and brand as AuthShell, with room for several cards.
-export function ScreenShell({ title, subtitle, onBack, right, footer, children }) {
+// Set disableContentScroll when children host a VirtualizedList (e.g. chat FlatList).
+export function ScreenShell({
+  title,
+  subtitle,
+  onBack,
+  right,
+  footer,
+  disableContentScroll = false,
+  children,
+}) {
   // The bottom tab bar pads for the home indicator itself.
   const bottomNavVisible = useBottomNavVisible();
+  const scrollOuter = useOuterScrollView(disableContentScroll);
+  const body = (
+    <View style={[styles.inner, !scrollOuter && styles.innerFill]}>
+      <View style={styles.top}>
+        {onBack ? (
+          <Pressable
+            onPress={onBack}
+            accessibilityRole="button"
+            accessibilityLabel="Back"
+            hitSlop={8}
+            style={({ pressed }) => [styles.iconButton, pressed && { opacity: 0.7 }]}
+          >
+            <Text style={styles.iconButtonText}>←</Text>
+          </Pressable>
+        ) : (
+          <View style={styles.iconSpacer} />
+        )}
+        <Brand />
+        {right ?? <View style={styles.iconSpacer} />}
+      </View>
+
+      {title ? (
+        <Text style={styles.title} accessibilityRole="header">
+          {title}
+        </Text>
+      ) : null}
+      {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+
+      {children}
+    </View>
+  );
+
   return (
     <View style={styles.root}>
       <PastelBackdrop />
       <SafeAreaView style={styles.safe} edges={bottomNavVisible ? ['top'] : ['top', 'bottom']}>
         <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-            <View style={styles.inner}>
-              <View style={styles.top}>
-                {onBack ? (
-                  <Pressable
-                    onPress={onBack}
-                    accessibilityRole="button"
-                    accessibilityLabel="Back"
-                    hitSlop={8}
-                    style={({ pressed }) => [styles.iconButton, pressed && { opacity: 0.7 }]}
-                  >
-                    <Text style={styles.iconButtonText}>←</Text>
-                  </Pressable>
-                ) : (
-                  <View style={styles.iconSpacer} />
-                )}
-                <Brand />
-                {right ?? <View style={styles.iconSpacer} />}
-              </View>
-
-              {title ? (
-                <Text style={styles.title} accessibilityRole="header">
-                  {title}
-                </Text>
-              ) : null}
-              {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
-
-              {children}
-            </View>
-          </ScrollView>
+          {scrollOuter ? (
+            <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+              {body}
+            </ScrollView>
+          ) : (
+            <View style={[styles.content, styles.contentFill]}>{body}</View>
+          )}
           {footer ? <View style={styles.footer}>{footer}</View> : null}
         </KeyboardAvoidingView>
       </SafeAreaView>
@@ -63,11 +82,18 @@ const styles = StyleSheet.create({
     padding: 16,
     paddingBottom: 32,
   },
+  contentFill: {
+    flex: 1,
+    paddingBottom: 16,
+  },
   inner: {
     width: '100%',
     maxWidth: 520,
     alignSelf: 'center',
     gap: 14,
+  },
+  innerFill: {
+    flex: 1,
   },
   top: {
     flexDirection: 'row',

@@ -1,9 +1,11 @@
 
 using Microsoft.EntityFrameworkCore;
 using SmartNutrition.Assessments;
+using SmartNutrition.Assistant;
 using SmartNutrition.Auth;
 using SmartNutrition.Data;
 using SmartNutrition.Deletion;
+using SmartNutrition.FoodAnalysis;
 using SmartNutrition.Nutrition;
 using SmartNutrition.Planning;
 using SmartNutrition.Profiles;
@@ -21,6 +23,13 @@ namespace SmartNutrition
             {
                 // Isolated project oyfkgluxjnflnppkjyb only. Shared production is refused.
                 Environment.ExitCode = await Fr017IsolatedSetup.RunAsync(builder.Configuration);
+                return;
+            }
+
+            if (Fr023ProviderProbe.IsRequested(args))
+            {
+                // One controlled OpenAI-compatible call; prints Status/Type/Code only.
+                Environment.ExitCode = await Fr023ProviderProbe.RunAsync(builder.Configuration, CancellationToken.None);
                 return;
             }
 
@@ -93,6 +102,16 @@ namespace SmartNutrition
             builder.Services.AddScoped<INutritionAssessmentService, NutritionAssessmentService>();
             builder.Services.AddScoped<MealPlanService>();
             builder.Services.AddScoped<SmartNutrition.Billing.SubscriptionService>();
+            builder.Services.Configure<NutritionAssistantOptions>(
+                builder.Configuration.GetSection(NutritionAssistantOptions.SectionName));
+            builder.Services.Configure<FoodPhotoAnalysisOptions>(
+                builder.Configuration.GetSection(FoodPhotoAnalysisOptions.SectionName));
+            builder.Services.AddHttpClient(nameof(OpenAiCompatibleNutritionAssistantProvider));
+            builder.Services.AddHttpClient(nameof(OpenAiCompatibleFoodPhotoAnalysisProvider));
+            builder.Services.AddSingleton<INutritionAssistantProvider>(CreateNutritionAssistantProvider);
+            builder.Services.AddSingleton<IFoodPhotoAnalysisProvider>(CreateFoodPhotoAnalysisProvider);
+            builder.Services.AddScoped<AiAssistantService>();
+            builder.Services.AddScoped<FoodPhotoAnalysisService>();
 
             // JWT settings come from the host environment or user secrets.
             // HomeController stays public because no fallback authorization policy is set.
@@ -162,6 +181,48 @@ namespace SmartNutrition
                 Microsoft.Extensions.Options.Options.Create(options),
                 loggerFactory.CreateLogger<SmtpDeletionCompletionMailer>());
         }
+
+        private static INutritionAssistantProvider CreateNutritionAssistantProvider(IServiceProvider services)
+        {
+            var options = services.GetRequiredService<Microsoft.Extensions.Options.IOptions<NutritionAssistantOptions>>();
+            if (string.IsNullOrWhiteSpace(options.Value.Endpoint)
+                || string.IsNullOrWhiteSpace(options.Value.ApiKey))
+            {
+                return new UnconfiguredNutritionAssistantProvider();
+            }
+
+            return new OpenAiCompatibleNutritionAssistantProvider(
+                services.GetRequiredService<System.Net.Http.IHttpClientFactory>(),
+                options,
+                services.GetRequiredService<ILogger<OpenAiCompatibleNutritionAssistantProvider>>());
+        }
+
+        private static IFoodPhotoAnalysisProvider CreateFoodPhotoAnalysisProvider(IServiceProvider services)
+        {
+            var food = services.GetRequiredService<Microsoft.Extensions.Options.IOptions<FoodPhotoAnalysisOptions>>().Value;
+            var assistant = services.GetRequiredService<Microsoft.Extensions.Options.IOptions<NutritionAssistantOptions>>().Value;
+            // Prefer FoodPhotoAnalysis:*; fall back to the same OpenAI-compatible credentials as FR-023.
+            var endpoint = FirstNonEmpty(food.Endpoint, assistant.Endpoint);
+            var apiKey = FirstNonEmpty(food.ApiKey, assistant.ApiKey);
+            var model = FirstNonEmpty(food.Model, assistant.Model) ?? "gpt-4o-mini";
+            var timeout = food.TimeoutSeconds > 0 ? food.TimeoutSeconds : (assistant.TimeoutSeconds > 0 ? assistant.TimeoutSeconds : 60);
+
+            if (string.IsNullOrWhiteSpace(endpoint) || string.IsNullOrWhiteSpace(apiKey))
+            {
+                return new UnconfiguredFoodPhotoAnalysisProvider();
+            }
+
+            return new OpenAiCompatibleFoodPhotoAnalysisProvider(
+                services.GetRequiredService<System.Net.Http.IHttpClientFactory>(),
+                endpoint,
+                apiKey,
+                model,
+                timeout,
+                services.GetRequiredService<ILogger<OpenAiCompatibleFoodPhotoAnalysisProvider>>());
+        }
+
+        private static string? FirstNonEmpty(params string?[] values) =>
+            values.FirstOrDefault(value => !string.IsNullOrWhiteSpace(value));
 
         private static IBodyPhotoStorage CreateBodyPhotoStorage(IServiceProvider services)
         {
