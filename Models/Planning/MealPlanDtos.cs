@@ -27,6 +27,7 @@ public sealed class MealPlanResponse
     public required DateOnly StartDate { get; init; }
     public required DateOnly EndDate { get; init; }
     public required string Status { get; init; }
+    public string AdaptationLevel { get; init; } = "Basic";
     public required MealPlanTargets Targets { get; init; }
     public required IReadOnlyList<PlanDayResponse> Days { get; init; }
     public required MealSwapStatus SwapStatus { get; init; }

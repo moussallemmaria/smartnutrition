@@ -536,6 +536,16 @@ export default function Profile() {
             onPress={() => router.push('/food-photo')}
             showArrow={false}
           />
+          <PrimaryButton
+            title="Grocery list"
+            onPress={() => router.push('/grocery')}
+            showArrow={false}
+          />
+          <PrimaryButton
+            title="Restaurant recommendations"
+            onPress={() => router.push('/restaurants')}
+            showArrow={false}
+          />
         </Section>
       ) : null}
 

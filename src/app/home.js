@@ -1,11 +1,13 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { getPlanningReviewStatus } from '../api/adaptivePlan';
 import { getCurrentMealPlan } from '../api/mealPlan';
 import { getNutritionAssessmentReadiness } from '../api/nutritionAssessment';
 import { getSync } from '../api/sync';
 import { ScreenShell } from '../components/ScreenShell';
 import { GhostButton, MessageBox, PrimaryButton } from '../components/ui';
+import { shouldLockMainApp } from '../lib/adaptivePlanUi';
 import { buildProgressSnapshot, buildTargets, formatToday, pickNextStep } from '../lib/homeToday';
 import { selectedOption, slotIcon, slotLabel, todayIndex } from '../lib/mealPlanUi';
 import { formatNumber } from '../lib/nutritionAssessmentUi';
@@ -24,14 +26,24 @@ export default function Home() {
       return;
     }
 
-    const [syncResult, readinessResult, planResult] = await Promise.all([
+    const [syncResult, readinessResult, planResult, reviewResult] = await Promise.all([
       getSync(session.accessToken),
       getNutritionAssessmentReadiness(session.accessToken),
       getCurrentMealPlan(session.accessToken),
+      getPlanningReviewStatus(session.accessToken),
     ]);
-    if (syncResult.unauthorized || readinessResult.unauthorized || planResult.unauthorized) {
+    if (
+      syncResult.unauthorized
+      || readinessResult.unauthorized
+      || planResult.unauthorized
+      || reviewResult.unauthorized
+    ) {
       await clearSession();
       router.replace('/sign-in?expired=1');
+      return;
+    }
+    if (reviewResult.ok && shouldLockMainApp(reviewResult.review)) {
+      router.replace('/planning-review');
       return;
     }
     if (!syncResult.ok) {
@@ -115,6 +127,23 @@ export default function Home() {
           onPress={() => router.push('/food-photo')}
           showArrow
         />
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Grocery list</Text>
+        <Text style={styles.footnote}>
+          Build a shopping list from the meals you confirmed on your plan. Premium adds optimized ordering.
+        </Text>
+        <PrimaryButton title="Open grocery list" onPress={() => router.push('/grocery')} showArrow />
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Restaurant recommendations</Text>
+        <Text style={styles.footnote}>
+          Find catalog restaurants and dishes that fit your allergens, dislikes, and nutrition targets. Premium adds
+          Advanced dish ranking and budget checks when prices are recorded.
+        </Text>
+        <PrimaryButton title="Open restaurants" onPress={() => router.push('/restaurants')} showArrow />
       </View>
 
       {targets?.length ? (

@@ -70,6 +70,99 @@ public class MealPlanServiceTests
     }
 
     [Fact]
+    public async Task Planning_notes_and_structured_dislikes_exclude_tomato_cucumber_and_olive_meals()
+    {
+        var database = await TestDatabase.CreateAsync(withAssessment: true);
+        await using (var db = database.CreateContext())
+        {
+            var profile = await db.UserProfiles.SingleAsync(item => item.UserID == database.UserId);
+            profile.PlanningPreferences = "I dislike tomatoes, cucumbers, olives and pickles.";
+            db.UserFoodDislikes.Add(new UserFoodDislike
+            {
+                DislikeID = Guid.NewGuid(),
+                UserID = database.UserId,
+                CustomName = "Tomatoes"
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var result = await database.CreateService().GenerateAsync(database.UserId, 7, CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.Success, result.Outcome);
+
+        await using var verify = database.CreateContext();
+        var offeredMealIds = await verify.MealOptions.Select(option => option.MealID).Distinct().ToListAsync();
+        var offeredFoods = await (
+            from ingredient in verify.MealIngredients
+            join food in verify.Foods on ingredient.FoodID equals food.FoodID
+            where offeredMealIds.Contains(ingredient.MealID)
+            select food.Name).Distinct().ToListAsync();
+        Assert.DoesNotContain(offeredFoods, name => name.Contains("Tomato", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(offeredFoods, name => name.Contains("Cucumber", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(offeredFoods, name => name.Contains("Black olives", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(offeredFoods, name => name.Contains("pickle", StringComparison.OrdinalIgnoreCase));
+        // Olive oil is not treated as a table-olive dislike.
+        Assert.Contains(offeredFoods, name => name.Equals("Olive oil", StringComparison.OrdinalIgnoreCase)
+            || !offeredFoods.Any(item => item.Contains("olive", StringComparison.OrdinalIgnoreCase)));
+
+        // Unrelated vegetables remain in the catalog and can still be offered.
+        Assert.Contains(
+            await verify.MealIngredients
+                .Where(item => offeredMealIds.Contains(item.MealID))
+                .Join(verify.Foods, item => item.FoodID, food => food.FoodID, (_, food) => food.Name)
+                .ToListAsync(),
+            name => name.Contains("Carrot", StringComparison.OrdinalIgnoreCase)
+                || name.Contains("Spinach", StringComparison.OrdinalIgnoreCase)
+                || name.Contains("Zucchini", StringComparison.OrdinalIgnoreCase)
+                || name.Contains("Broccoli", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task New_options_also_respect_planning_note_dislikes()
+    {
+        var database = await TestDatabase.CreateAsync(withAssessment: true);
+        await using (var db = database.CreateContext())
+        {
+            var profile = await db.UserProfiles.SingleAsync(item => item.UserID == database.UserId);
+            profile.PlanningPreferences = "Dislikes: tomatoes, cucumbers, olives, pickles";
+            await db.SaveChangesAsync();
+        }
+
+        await database.AddSubscriptionAsync("Premium");
+        var service = database.CreateService();
+        var generated = await service.GenerateAsync(database.UserId, 7, CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.Success, generated.Outcome);
+
+        MealPlanResult<SelectMealResponse>? replaced = null;
+        foreach (var slot in generated.Value!.Days.SelectMany(day => day.Slots))
+        {
+            var attempt = await service.ReplaceOptionsAsync(database.UserId, slot.SlotId, CancellationToken.None);
+            if (attempt.Outcome == MealPlanOutcome.Success)
+            {
+                replaced = attempt;
+                break;
+            }
+
+            Assert.Equal(MealPlanOutcome.NoSuitableMeals, attempt.Outcome);
+        }
+
+        Assert.NotNull(replaced);
+        await using var verify = database.CreateContext();
+        var mealIds = replaced!.Value!.Slot.Options.Select(option => option.MealId).ToList();
+        var withTomato = await (
+            from ingredient in verify.MealIngredients
+            join food in verify.Foods on ingredient.FoodID equals food.FoodID
+            where mealIds.Contains(ingredient.MealID) && food.Name.Contains("Tomato")
+            select ingredient.MealID).AnyAsync();
+        Assert.False(withTomato);
+        var withCucumber = await (
+            from ingredient in verify.MealIngredients
+            join food in verify.Foods on ingredient.FoodID equals food.FoodID
+            where mealIds.Contains(ingredient.MealID) && food.Name.Contains("Cucumber")
+            select ingredient.MealID).AnyAsync();
+        Assert.False(withCucumber);
+    }
+
+    [Fact]
     public async Task Generate_without_an_assessment_is_blocked_and_saves_nothing()
     {
         var database = await TestDatabase.CreateAsync(withAssessment: false);

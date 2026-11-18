@@ -58,6 +58,17 @@ public sealed record PlannerProfile(
     IReadOnlySet<Guid> CuisineIds,
     IReadOnlyList<string> Dislikes);
 
+/// <summary>
+/// FR-025 / FR-052 soft adaptation hints. Hard allergen/preference rules stay on
+/// <see cref="PlannerProfile"/>. Null hints mean first-plan generation (FR-010).
+/// </summary>
+public sealed record AdaptationHints(
+    string AdaptationLevel,
+    IReadOnlySet<Guid> PreviousSelectedMealIds,
+    bool StrongerVariety,
+    bool EmphasizeCuisineMatch,
+    IReadOnlyList<string> Reasons);
+
 public sealed record GeneratedSlot(string SlotType, decimal TargetCalories, IReadOnlyList<Guid> OptionMealIds);
 
 public sealed record GeneratedDay(DateOnly Date, int WaterTargetMl, IReadOnlyList<GeneratedSlot> Slots);
@@ -95,9 +106,12 @@ public sealed class MealPlanGeneration
 public static class MealPlanGenerator
 {
     private const decimal CuisineBonus = 0.15m;
+    private const decimal AdvancedCuisineBonus = 0.22m;
     private const decimal YesterdayPenalty = 0.6m;
     private const decimal TwoDaysAgoPenalty = 0.3m;
     private const decimal RepeatPenalty = 0.08m;
+    private const decimal PriorPlanPenalty = 0.35m;
+    private const decimal StrongPriorPlanPenalty = 0.7m;
     private const decimal ProteinWeight = 0.3m;
     private const decimal JitterWeight = 0.05m;
 
@@ -106,7 +120,8 @@ public static class MealPlanGenerator
         IReadOnlyList<PlannerMeal> catalog,
         DateOnly startDate,
         int days,
-        int seed)
+        int seed,
+        AdaptationHints? adaptation = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(days, 1);
 
@@ -144,7 +159,17 @@ public static class MealPlanGenerator
                     {
                         meal.MealId,
                         UsedToday = usedToday.Contains(meal.MealId),
-                        Score = Score(meal, slotType, target, proteinTarget, profile, history, dayIndex, timesOffered, seed)
+                        Score = Score(
+                            meal,
+                            slotType,
+                            target,
+                            proteinTarget,
+                            profile,
+                            history,
+                            dayIndex,
+                            timesOffered,
+                            seed,
+                            adaptation)
                     })
                     // A second snack slot prefers meals not already offered today.
                     .OrderBy(item => item.UsedToday)
@@ -237,23 +262,33 @@ public static class MealPlanGenerator
 
     /// <summary>
     /// Whole-word match on the meal name and ingredient names, tolerant of simple
-    /// plurals: "egg" matches "Eggs, boiled" but not "Eggplant".
+    /// plurals and known aliases: "egg" matches "Eggs, boiled" but not "Eggplant";
+    /// "tomatoes" matches "Tomato"; "olives" matches "Black olives" / "Olive oil".
     /// </summary>
     public static bool MatchesDislike(PlannerMeal meal, string dislike)
     {
-        var term = Normalize(dislike).Trim();
-        if (term.Length < 2)
+        var variants = FoodDislikeResolver.MatchingTokens(dislike);
+        if (variants.Count == 0)
         {
             return false;
         }
 
-        var variants = new HashSet<string>(StringComparer.Ordinal) { term, term + "s", term + "es" };
-        if (term.EndsWith("es", StringComparison.Ordinal) && term.Length > 3) variants.Add(term[..^2]);
-        if (term.EndsWith('s') && term.Length > 2) variants.Add(term[..^1]);
+        var normalizedDislike = Normalize(dislike).Trim();
+        var plainOlive = FoodDislikeResolver.IsPlainOliveDislike(normalizedDislike);
 
         return new[] { meal.Name }.Concat(meal.IngredientNames)
-            .Select(text => " " + Normalize(text) + " ")
-            .Any(text => variants.Any(variant => text.Contains(" " + variant + " ", StringComparison.Ordinal)));
+            .Select(text =>
+            {
+                var normalized = Normalize(text);
+                if (plainOlive && FoodDislikeResolver.IsOliveOilName(normalized))
+                {
+                    return null;
+                }
+
+                return " " + normalized + " ";
+            })
+            .Where(text => text is not null)
+            .Any(text => variants.Any(variant => text!.Contains(" " + variant + " ", StringComparison.Ordinal)));
     }
 
     private static decimal Score(
@@ -265,7 +300,8 @@ public static class MealPlanGenerator
         List<Dictionary<string, HashSet<Guid>>> history,
         int dayIndex,
         Dictionary<Guid, int> timesOffered,
-        int seed)
+        int seed,
+        AdaptationHints? adaptation = null)
     {
         decimal score;
         if (targetCalories > 0)
@@ -284,7 +320,7 @@ public static class MealPlanGenerator
 
         if (meal.CuisineIds.Overlaps(profile.CuisineIds))
         {
-            score -= CuisineBonus;
+            score -= adaptation?.EmphasizeCuisineMatch == true ? AdvancedCuisineBonus : CuisineBonus;
         }
 
         if (dayIndex >= 1 && Offered(history[dayIndex - 1], slotType, meal.MealId))
@@ -298,6 +334,13 @@ public static class MealPlanGenerator
         }
 
         score += RepeatPenalty * timesOffered.GetValueOrDefault(meal.MealId);
+
+        // FR-052: subsequent plans consider previous meal selections for variety.
+        if (adaptation?.PreviousSelectedMealIds.Contains(meal.MealId) == true)
+        {
+            score += adaptation.StrongerVariety ? StrongPriorPlanPenalty : PriorPlanPenalty;
+        }
+
         score += JitterWeight * Jitter(meal.MealId, dayIndex, seed);
         return score;
     }

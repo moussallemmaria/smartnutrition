@@ -11,7 +11,9 @@ const free = pickSubscription({
     { featureCode: 'MultiDayPlanEditing', accessMode: 'Unavailable' },
     { featureCode: 'AiAssistant', accessMode: 'Limited', usageLimit: null },
     { featureCode: 'FoodPhotoAnalysis', accessMode: 'Limited', usageLimit: null },
+    { featureCode: 'AdaptiveMealPlan', accessMode: 'Basic' },
     { featureCode: 'GroceryList', accessMode: 'Basic' },
+    { featureCode: 'RestaurantRecommendations', accessMode: 'Limited' },
   ],
 });
 
@@ -31,12 +33,14 @@ test('access reads naturally', () => {
 });
 
 test('premium extras list only built features a Free user is missing, and nothing for Premium', () => {
-  // GroceryList is Basic on Free but not built yet, so it is not advertised.
   assert.deepEqual(premiumExtras(free), [
     'New meal options without the daily limit',
     'Change meals on any upcoming day of your plan',
     'AI nutrition assistant without the Free allowance',
     'Food photo analysis without the Free allowance',
+    'Advanced adaptive meal plans after each planning period',
+    'Optimized grocery lists ordered by how often ingredients are used',
+    'Advanced restaurant dish rankings with nutrition and budget scoring when menu data exists',
   ]);
   assert.deepEqual(premiumExtras({ ...free, isPremium: true }), []);
 });

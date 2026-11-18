@@ -506,7 +506,7 @@ public sealed class MealPlanService
         };
     }
 
-    private static async Task<PlannerProfile> BuildPlannerProfileAsync(
+    internal static async Task<PlannerProfile> BuildPlannerProfileAsync(
         ApplicationDbContext db,
         Guid userId,
         decimal calorieTarget,
@@ -628,12 +628,24 @@ public sealed class MealPlanService
             .Where(item => item.UserID == userId && item.CustomName != null)
             .Select(item => item.CustomName!)
             .ToListAsync(cancellationToken);
-        var foods = await (
+        var linkedFoods = await (
             from dislike in db.UserFoodDislikes.AsNoTracking()
             join food in db.Foods.AsNoTracking() on dislike.FoodID equals food.FoodID
             where dislike.UserID == userId
             select food.Name).ToListAsync(cancellationToken);
-        return [.. custom, .. foods];
+        var planningNotes = await db.UserProfiles.AsNoTracking()
+            .Where(profile => profile.UserID == userId)
+            .Select(profile => profile.PlanningPreferences)
+            .FirstOrDefaultAsync(cancellationToken);
+        var catalogFoodNames = await db.Foods.AsNoTracking()
+            .Select(food => food.Name)
+            .ToListAsync(cancellationToken);
+
+        // Structured dislikes + explicit note lists, expanded onto catalog food names (BR-003).
+        return FoodDislikeResolver.Resolve(
+            [.. custom, .. linkedFoods],
+            planningNotes,
+            catalogFoodNames);
     }
 
     public static async Task<IReadOnlyList<PlannerMeal>> LoadCatalogAsync(
@@ -699,6 +711,7 @@ public sealed class MealPlanService
             StartDate = plan.StartDate,
             EndDate = plan.EndDate,
             Status = plan.Status,
+            AdaptationLevel = plan.AdaptationLevel,
             Targets = new MealPlanTargets
             {
                 CalorieTarget = assessment.CalorieTarget,

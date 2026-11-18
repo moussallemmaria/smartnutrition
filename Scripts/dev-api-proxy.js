@@ -37,10 +37,19 @@ function stripCors(headers) {
   return cleaned;
 }
 
-function logRequest(request) {
+function logRequest(request, extra = '') {
   // Method + path only. Never log headers, tokens, or bodies.
   const path = (request.url || '/').split('?')[0];
-  console.log(`[proxy] ${request.method} ${path}`);
+  const line = `[proxy] ${request.method} ${path}${extra}`;
+  console.log(line);
+  try {
+    require('fs').appendFileSync(
+      require('path').join(require('os').tmpdir(), 'smartnutrition-proxy.log'),
+      `${new Date().toISOString()} ${line}\n`,
+    );
+  } catch {
+    // Diagnostics only; never fail the request because of logging.
+  }
 }
 
 const server = http.createServer((request, response) => {
@@ -72,6 +81,7 @@ const server = http.createServer((request, response) => {
       headers: { ...request.headers, host: `127.0.0.1:${TARGET}` },
     },
     (upstream) => {
+      logRequest(request, ` -> ${upstream.statusCode || 502}`);
       const headers = stripCors(upstream.headers);
       if (origin) Object.assign(headers, corsHeaders(origin, request));
       response.writeHead(upstream.statusCode || 502, headers);
@@ -79,6 +89,7 @@ const server = http.createServer((request, response) => {
     },
   );
   forwarded.on('error', () => {
+    logRequest(request, ' -> 502 (api down)');
     response.writeHead(502, { 'Content-Type': 'text/plain' });
     response.end('API proxy could not reach port 5227.');
   });

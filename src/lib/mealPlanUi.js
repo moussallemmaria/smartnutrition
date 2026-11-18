@@ -121,6 +121,7 @@ function pickPlan(raw) {
     startDate: raw.startDate ?? null,
     endDate: raw.endDate ?? null,
     status: raw.status ?? '',
+    adaptationLevel: raw.adaptationLevel ?? 'Basic',
     targets: {
       calorieTarget: toNumber(targets.calorieTarget),
       proteinTargetG: toNumber(targets.proteinTargetG),

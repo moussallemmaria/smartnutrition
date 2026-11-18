@@ -227,7 +227,8 @@ public sealed class ProfileService
             id => new UserCuisine { UserID = userId, CuisineID = id },
             cancellationToken);
 
-        // Catalog dislikes (FoodID) are not edited here; the food catalog is not populated yet.
+        // Keep the chip list the user edited. Explicit food names in planning notes are
+        // also applied at meal-plan time via FoodDislikeResolver (BR-003).
         var dislikes = ProfileRules.NormalizeTexts(request.FoodDislikes);
         var existingDislikes = await db.UserFoodDislikes
             .Where(item => item.UserID == userId && item.CustomName != null)

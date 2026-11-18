@@ -108,6 +108,70 @@ public class MealPlanGeneratorTests
         Assert.False(MealPlanGenerator.MatchesDislike(maghmour, "a"));
     }
 
+    [Fact]
+    public void Tomato_cucumber_olive_aliases_match_ingredients()
+    {
+        var salad = Meal("Greek salad", "Tomato", "Cucumber", "Black olives", "Olive oil", "Feta");
+        var carrotSnack = Meal("Hummus and carrot", "Hummus", "Carrot");
+
+        Assert.True(MealPlanGenerator.MatchesDislike(salad, "tomatoes"));
+        Assert.True(MealPlanGenerator.MatchesDislike(salad, "cucumbers"));
+        Assert.True(MealPlanGenerator.MatchesDislike(salad, "olives"));
+        Assert.False(MealPlanGenerator.MatchesDislike(Meal("Dressing", "Olive oil"), "olives"));
+        Assert.True(MealPlanGenerator.MatchesDislike(Meal("Dressing", "Olive oil"), "olive oil"));
+        Assert.False(MealPlanGenerator.MatchesDislike(carrotSnack, "tomatoes"));
+        Assert.False(MealPlanGenerator.MatchesDislike(carrotSnack, "cucumbers"));
+        Assert.False(MealPlanGenerator.MatchesDislike(carrotSnack, "olives"));
+    }
+
+    [Fact]
+    public async Task Explicit_dislikes_exclude_matching_ingredients_but_keep_other_vegetables()
+    {
+        var (catalog, _) = await LoadAsync();
+        var dislikes = FoodDislikeResolver.Resolve(
+            ["Tomatoes", "Cucumbers", "Olives", "Pickles"],
+            planningPreferences: null,
+            catalog.SelectMany(meal => meal.IngredientNames).Distinct());
+
+        var plan = MealPlanGenerator.Generate(Profile(dislikes: dislikes), catalog, Start, 7, seed: 13);
+        Assert.True(plan.Succeeded);
+
+        var offered = OfferedMeals(plan, catalog);
+        Assert.All(offered, meal =>
+        {
+            Assert.False(MealPlanGenerator.MatchesDislike(meal, "tomato"));
+            Assert.False(MealPlanGenerator.MatchesDislike(meal, "cucumber"));
+            Assert.False(MealPlanGenerator.MatchesDislike(meal, "olive"));
+            Assert.False(MealPlanGenerator.MatchesDislike(meal, "pickle"));
+        });
+
+        // Unrelated vegetables remain available somewhere in the catalog filter.
+        Assert.Contains(
+            catalog.Where(meal => MealPlanGenerator.IsAllowed(meal, Profile(dislikes: dislikes))),
+            meal => meal.IngredientNames.Any(name =>
+                name.Contains("Carrot", StringComparison.OrdinalIgnoreCase)
+                || name.Contains("Spinach", StringComparison.OrdinalIgnoreCase)
+                || name.Contains("Zucchini", StringComparison.OrdinalIgnoreCase)
+                || name.Contains("Broccoli", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    [Fact]
+    public async Task Planning_note_dislikes_exclude_tomato_meals_from_generated_options()
+    {
+        var (catalog, _) = await LoadAsync();
+        var dislikes = FoodDislikeResolver.Resolve(
+            structuredDislikes: [],
+            planningPreferences: "I dislike tomatoes, cucumbers, olives and pickles.",
+            catalogFoodNames: catalog.SelectMany(meal => meal.IngredientNames).Distinct());
+
+        Assert.Contains(dislikes, item => item.Contains("Tomato", StringComparison.OrdinalIgnoreCase));
+        var plan = MealPlanGenerator.Generate(Profile(dislikes: dislikes), catalog, Start, 5, seed: 4);
+        Assert.True(plan.Succeeded);
+        Assert.DoesNotContain(
+            OfferedMeals(plan, catalog),
+            meal => meal.IngredientNames.Any(name => name.Contains("Tomato", StringComparison.OrdinalIgnoreCase)));
+    }
+
     [Theory]
     [InlineData(null, new[] { "Breakfast", "Lunch", "Dinner", "Drink" })]
     [InlineData(1, new[] { "Lunch", "Drink" })]

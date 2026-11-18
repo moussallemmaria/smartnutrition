@@ -1,21 +1,19 @@
 import { API_BASE_URL } from '../config';
 
-const REQUEST_TIMEOUT_MS = 15000;
+// Localtunnel + Supabase round-trips can exceed 15s on a physical phone,
+// especially when Home/Grocery fire several authenticated calls at once.
+const REQUEST_TIMEOUT_MS = 45000;
 
-export async function request(path, { method = 'GET', body, token } = {}) {
-  if (!API_BASE_URL) {
-    return {
-      status: 0,
-      body: null,
-      networkError: 'The server address is not configured. Set EXPO_PUBLIC_API_URL in your .env file.',
-    };
-  }
-
+async function requestOnce(path, { method = 'GET', body, token } = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   const headers = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
+  // localtunnel.com interstitial bypass when using a *.loca.lt / *.localtunnel.me URL.
+  if (/loca\.lt|localtunnel\.me/i.test(API_BASE_URL)) {
+    headers['bypass-tunnel-reminder'] = 'true';
+  }
 
   try {
     const response = await fetch(`${API_BASE_URL}${path}`, {
@@ -41,6 +39,26 @@ export async function request(path, { method = 'GET', body, token } = {}) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+function shouldRetry(result) {
+  return result.networkError != null || result.status === 502 || result.status === 408 || result.status === 503;
+}
+
+export async function request(path, options = {}) {
+  if (!API_BASE_URL) {
+    return {
+      status: 0,
+      body: null,
+      networkError: 'The server address is not configured. Set EXPO_PUBLIC_API_URL in your .env file.',
+    };
+  }
+
+  const first = await requestOnce(path, options);
+  if (!shouldRetry(first)) return first;
+  // One quiet retry covers flaky localtunnel drops without spamming the API.
+  await new Promise((resolve) => setTimeout(resolve, 750));
+  return requestOnce(path, options);
 }
 
 // Splits an RFC 7807 problem response into per-field messages and general messages.

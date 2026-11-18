@@ -62,6 +62,9 @@ const PREMIUM_EXTRA_LABELS = Object.freeze({
   MultiDayPlanEditing: 'Change meals on any upcoming day of your plan',
   AiAssistant: 'AI nutrition assistant without the Free allowance',
   FoodPhotoAnalysis: 'Food photo analysis without the Free allowance',
+  AdaptiveMealPlan: 'Advanced adaptive meal plans after each planning period',
+  GroceryList: 'Optimized grocery lists ordered by how often ingredients are used',
+  RestaurantRecommendations: 'Advanced restaurant dish rankings with nutrition and budget scoring when menu data exists',
 });
 
 // What a Free user would gain from Premium: built features that are unavailable,

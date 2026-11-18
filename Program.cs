@@ -9,6 +9,7 @@ using SmartNutrition.FoodAnalysis;
 using SmartNutrition.Nutrition;
 using SmartNutrition.Planning;
 using SmartNutrition.Profiles;
+using SmartNutrition.Restaurants;
 using SmartNutrition.Sync;
 
 namespace SmartNutrition
@@ -93,7 +94,11 @@ namespace SmartNutrition
             builder.Services.AddScoped<IDeletionRecipientLookup, PostgresDeletionRecipientLookup>();
             builder.Services.AddSingleton<IDeletionCompletionMailer>(CreateCompletionMailer);
             builder.Services.AddScoped<DeletionProcessor>();
-            builder.Services.AddHostedService<DeletionProcessingWorker>();
+            if (!RestaurantCatalogCli.IsRequested(args))
+            {
+                builder.Services.AddHostedService<DeletionProcessingWorker>();
+            }
+
             builder.Services.AddScoped<DeletionService>();
             builder.Services.AddSingleton<IBodyAssessmentAiProvider, SimulatedBodyAssessmentAiProvider>();
             builder.Services.AddSingleton<IBodyPhotoStorage>(CreateBodyPhotoStorage);
@@ -101,6 +106,14 @@ namespace SmartNutrition
             builder.Services.AddSingleton<NutritionCalculator>();
             builder.Services.AddScoped<INutritionAssessmentService, NutritionAssessmentService>();
             builder.Services.AddScoped<MealPlanService>();
+            builder.Services.AddScoped<AdaptiveMealPlanService>();
+            builder.Services.AddScoped<GroceryListService>();
+            builder.Services.Configure<RestaurantCatalogOptions>(
+                builder.Configuration.GetSection(RestaurantCatalogOptions.SectionName));
+            builder.Services.AddSingleton<IRestaurantCatalogSource, FileRestaurantCatalogSource>();
+            builder.Services.AddHttpClient<IRestaurantDataProvider, OsmNominatimRestaurantProvider>();
+            builder.Services.AddScoped<RestaurantCatalogImportService>();
+            builder.Services.AddScoped<RestaurantRecommendationService>();
             builder.Services.AddScoped<SmartNutrition.Billing.SubscriptionService>();
             builder.Services.Configure<NutritionAssistantOptions>(
                 builder.Configuration.GetSection(NutritionAssistantOptions.SectionName));
@@ -138,6 +151,14 @@ namespace SmartNutrition
 
             var app = builder.Build();
 
+            if (RestaurantCatalogCli.IsRequested(args))
+            {
+                Environment.ExitCode = await RestaurantCatalogCli.RunAsync(
+                    app.Services,
+                    args,
+                    CancellationToken.None);
+                return;
+            }
 
             // Configure the HTTP request pipeline.
             if (!app.Environment.IsDevelopment())

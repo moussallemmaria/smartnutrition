@@ -1,14 +1,15 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { getPlanningReviewStatus } from '../api/adaptivePlan';
 import { generateMealPlan, getCurrentMealPlan, getMealPlanSettings, requestNewOptions, selectMeal } from '../api/mealPlan';
 import { ChoiceChips } from '../components/form';
 import { ScreenShell } from '../components/ScreenShell';
 import { GhostButton, MessageBox, PrimaryButton } from '../components/ui';
+import { shouldLockMainApp } from '../lib/adaptivePlanUi';
 import {
   canSwap,
   dayRelation,
-  dayTotals,
   describeNewOptionsPrompt,
   isoDate,
   describeSwapStatus,
@@ -19,6 +20,14 @@ import {
   todayIndex,
   withSlot,
 } from '../lib/mealPlanUi';
+import {
+  clearPendingSlot,
+  confirmLabel,
+  dayTotalsWithPending,
+  selectionPresentation,
+  statusTag,
+  withPendingSelection,
+} from '../lib/mealSelectionUi';
 import { formatNumber } from '../lib/nutritionAssessmentUi';
 import { clearSession, loadSession } from '../session';
 import { colors, radius } from '../theme';
@@ -40,6 +49,9 @@ export default function PlanScreen() {
   const [dayIndex, setDayIndex] = useState(0);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
+  // FR-014: local picks until Confirm persists them (no API / no swap quota on tap).
+  const [pendingBySlotId, setPendingBySlotId] = useState({});
+  const [confirmingSlotId, setConfirmingSlotId] = useState(null);
   // FR-015: the meal whose options the user asked to replace, waiting for confirmation.
   const [pendingSlot, setPendingSlot] = useState(null);
 
@@ -55,12 +67,17 @@ export default function PlanScreen() {
       return;
     }
 
-    const [planResult, settingsResult] = await Promise.all([
+    const [planResult, settingsResult, reviewResult] = await Promise.all([
       getCurrentMealPlan(session.accessToken),
       getMealPlanSettings(session.accessToken),
+      getPlanningReviewStatus(session.accessToken),
     ]);
-    if (planResult.unauthorized || settingsResult.unauthorized) {
+    if (planResult.unauthorized || settingsResult.unauthorized || reviewResult.unauthorized) {
       await expired();
+      return;
+    }
+    if (reviewResult.ok && shouldLockMainApp(reviewResult.review)) {
+      router.replace('/planning-review');
       return;
     }
     if (!planResult.ok) {
@@ -71,6 +88,8 @@ export default function PlanScreen() {
     const settings = settingsResult.ok
       ? settingsResult.settings
       : { supportedPeriods: [3, 7, 14], defaultPeriod: 7, optionsPerMeal: 3 };
+    setPendingBySlotId({});
+    setConfirmingSlotId(null);
     setState({ status: planResult.plan ? 'plan' : 'empty', plan: planResult.plan, settings });
     if (planResult.plan) setDayIndex(todayIndex(planResult.plan));
     else setDays(settings.defaultPeriod);
@@ -110,26 +129,39 @@ export default function PlanScreen() {
       plan: { ...withSlot(current.plan, result.slot), swapStatus: result.swapStatus },
     }));
 
-  // Choosing among the shown options is free and can be changed any time.
-  const choose = async (slot, option) => {
-    if (busy || slot.selectedMealId === option.mealId) return;
+  // Immediate local pick only — no network. Confirm persists via FR-014 SelectAsync.
+  const choose = (slot, option) => {
+    if (confirmingSlotId || busy) return;
+    setNotice(null);
+    setPendingBySlotId((current) =>
+      withPendingSelection(current, slot.slotId, option.mealId, slot.selectedMealId),
+    );
+  };
+
+  const confirmSlot = async (slot) => {
+    const presentation = selectionPresentation(slot, pendingBySlotId[slot.slotId]);
+    if (!presentation.canConfirm || confirmingSlotId || busy) return;
     const session = await loadSession();
     if (!session) {
       await expired();
       return;
     }
-    setBusy(true);
+    setConfirmingSlotId(slot.slotId);
     setNotice(null);
-    const result = await selectMeal(session.accessToken, slot.slotId, option.mealId);
-    setBusy(false);
+    const result = await selectMeal(session.accessToken, slot.slotId, presentation.displaySelectedId);
+    setConfirmingSlotId(null);
     if (result.unauthorized) {
       await expired();
       return;
     }
     if (!result.ok) {
-      setNotice(result);
+      setNotice({
+        ...result,
+        title: result.title || `Your ${slotLabel(slot.slotType).toLowerCase()} choice could not be saved.`,
+      });
       return;
     }
+    setPendingBySlotId((current) => clearPendingSlot(current, slot.slotId));
     applySlot(result);
   };
 
@@ -161,10 +193,11 @@ export default function PlanScreen() {
       }
       return;
     }
+    setPendingBySlotId((current) => clearPendingSlot(current, slot.slotId));
     applySlot(result);
     setNotice({
       kind: 'success',
-      title: `Here are ${result.slot.options.length} new ${slotLabel(slot.slotType).toLowerCase()} options. Choose the one you'd like.`,
+      title: `Here are ${result.slot.options.length} new ${slotLabel(slot.slotType).toLowerCase()} options. Choose one, then confirm.`,
     });
   };
 
@@ -216,7 +249,7 @@ export default function PlanScreen() {
 
   const { plan } = state;
   const day = plan.days[dayIndex] ?? plan.days[0];
-  const totals = dayTotals(day);
+  const totals = dayTotalsWithPending(day, pendingBySlotId);
   // Compare plan days with the server's idea of today (the profile time zone).
   const relation = dayRelation(day.date, plan.swapStatus.today ?? isoDate());
   const prompt = pendingSlot ? describeNewOptionsPrompt(plan.swapStatus, pendingSlot.slotType, relation) : null;
@@ -266,75 +299,97 @@ export default function PlanScreen() {
 
       {notice ? <MessageBox {...notice} /> : null}
 
-      {day.slots.map((slot) => (
-        <View key={slot.slotId} style={styles.card}>
-          <View style={styles.slotHeader}>
-            <View style={[styles.slotIcon, { backgroundColor: SLOT_TINTS[slot.slotType] ?? colors.green }]}>
-              <Text style={styles.slotIconText}>{slotIcon(slot.slotType)}</Text>
+      {day.slots.map((slot) => {
+        const presentation = selectionPresentation(slot, pendingBySlotId[slot.slotId]);
+        const tag = statusTag(presentation);
+        const confirming = confirmingSlotId === slot.slotId;
+        const label = slotLabel(slot.slotType);
+        return (
+          <View key={slot.slotId} style={styles.card}>
+            <View style={styles.slotHeader}>
+              <View style={[styles.slotIcon, { backgroundColor: SLOT_TINTS[slot.slotType] ?? colors.green }]}>
+                <Text style={styles.slotIconText}>{slotIcon(slot.slotType)}</Text>
+              </View>
+              <Text style={styles.cardTitle}>{label}</Text>
+              {tag ? (
+                <Text style={[styles.chosenTag, presentation.isPending && styles.pendingTag]}>{tag}</Text>
+              ) : null}
             </View>
-            <Text style={styles.cardTitle}>{slotLabel(slot.slotType)}</Text>
-            {slot.selectedMealId ? <Text style={styles.chosenTag}>Chosen</Text> : null}
-          </View>
 
-          {slot.options.map((option) => {
-            const isChosen = slot.selectedMealId === option.mealId;
-            return (
-              <Pressable
-                key={option.mealId}
-                accessibilityRole="button"
-                accessibilityLabel={`Choose ${option.name}`}
-                accessibilityState={{ selected: isChosen, disabled: isChosen || busy }}
-                disabled={isChosen || busy}
-                onPress={() => choose(slot, option)}
-                style={({ pressed }) => [
-                  styles.option,
-                  isChosen && styles.optionChosen,
-                  pressed && { opacity: 0.8 },
-                ]}
-              >
-                <View style={styles.optionText}>
-                  <Text style={styles.optionName}>{option.name}</Text>
-                  <Text style={styles.optionMeta}>
-                    {formatNumber(option.calories, 0)} kcal · P {formatNumber(option.proteinG, 0)} g · C{' '}
-                    {formatNumber(option.carbsG, 0)} g · F {formatNumber(option.fatG, 0)} g
-                  </Text>
-                  {option.servingSize || option.cuisines.length ? (
-                    <Text style={styles.footnote}>
-                      {[option.servingSize, option.cuisines.join(', ')].filter(Boolean).join(' · ')}
+            {slot.options.map((option) => {
+              const isChosen = presentation.displaySelectedId === option.mealId;
+              const isSaved = slot.selectedMealId === option.mealId && !presentation.isPending;
+              return (
+                <Pressable
+                  key={option.mealId}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Select ${option.name}`}
+                  accessibilityState={{ selected: isChosen, disabled: confirming || busy }}
+                  disabled={confirming || busy}
+                  onPress={() => choose(slot, option)}
+                  style={({ pressed }) => [
+                    styles.option,
+                    isChosen && (presentation.isPending ? styles.optionPending : styles.optionChosen),
+                    pressed && { opacity: 0.8 },
+                  ]}
+                >
+                  <View style={styles.optionText}>
+                    <Text style={styles.optionName}>{option.name}</Text>
+                    <Text style={styles.optionMeta}>
+                      {formatNumber(option.calories, 0)} kcal · P {formatNumber(option.proteinG, 0)} g · C{' '}
+                      {formatNumber(option.carbsG, 0)} g · F {formatNumber(option.fatG, 0)} g
                     </Text>
-                  ) : null}
-                </View>
-                <View style={[styles.radio, isChosen && styles.radioChosen]}>
-                  {isChosen ? <Text style={styles.radioMark}>✓</Text> : null}
-                </View>
-              </Pressable>
-            );
-          })}
+                    {option.servingSize || option.cuisines.length ? (
+                      <Text style={styles.footnote}>
+                        {[option.servingSize, option.cuisines.join(', ')].filter(Boolean).join(' · ')}
+                      </Text>
+                    ) : null}
+                  </View>
+                  <View style={[styles.radio, isChosen && styles.radioChosen, isSaved && styles.radioConfirmed]}>
+                    {isChosen ? <Text style={styles.radioMark}>✓</Text> : null}
+                  </View>
+                </Pressable>
+              );
+            })}
 
-          {relation === 'past' ? null : (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Show new ${slotLabel(slot.slotType).toLowerCase()} options`}
-              disabled={busy}
-              onPress={() => {
-                setNotice(null);
-                setPendingSlot(slot);
-              }}
-              hitSlop={6}
-              style={({ pressed }) => [styles.newOptions, pressed && { opacity: 0.7 }]}
-            >
-              <Text style={styles.newOptionsText}>
-                {relation === 'future' && !plan.swapStatus.canEditOtherDays ? '🔒 Show new options · Premium' : '🔄 Show new options'}
-              </Text>
-            </Pressable>
-          )}
-        </View>
-      ))}
+            <PrimaryButton
+              title={confirmLabel(label, presentation, confirming)}
+              onPress={() => confirmSlot(slot)}
+              disabled={!presentation.canConfirm || confirming || busy}
+              loading={confirming}
+              showArrow={false}
+            />
+
+            {relation === 'past' ? null : (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Show new ${label.toLowerCase()} options`}
+                disabled={busy || confirmingSlotId != null}
+                onPress={() => {
+                  setNotice(null);
+                  setPendingSlot(slot);
+                }}
+                hitSlop={6}
+                style={({ pressed }) => [styles.newOptions, pressed && { opacity: 0.7 }]}
+              >
+                <Text style={styles.newOptionsText}>
+                  {relation === 'future' && !plan.swapStatus.canEditOtherDays
+                    ? '🔒 Show new options · Premium'
+                    : '🔄 Show new options'}
+                </Text>
+              </Pressable>
+            )}
+          </View>
+        );
+      })}
+
+      <PrimaryButton title="Grocery list" onPress={() => router.push('/grocery')} showArrow={false} />
 
       <Text style={styles.footnote}>
-        Estimates for general wellness planning. You can switch between the options shown at any time. Asking for new
-        options for today's meals uses your one free meal change for the day. More changes, and changes on other days,
-        need Premium.
+        Estimates for general wellness planning. Tap an option to select it, then confirm that meal. Confirming a choice
+        among the options shown is free and unlimited. Asking for new options for today's meals uses your one free meal
+        change for the day. More changes, and changes on other days, need Premium. The grocery list uses confirmed meals
+        only.
       </Text>
 
       <Modal visible={Boolean(prompt)} transparent animationType="fade" onRequestClose={() => setPendingSlot(null)}>
@@ -483,6 +538,10 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     overflow: 'hidden',
   },
+  pendingTag: {
+    color: colors.text,
+    backgroundColor: colors.yellow,
+  },
   option: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -496,6 +555,10 @@ const styles = StyleSheet.create({
   optionChosen: {
     borderColor: colors.focus,
     backgroundColor: colors.green,
+  },
+  optionPending: {
+    borderColor: colors.focus,
+    backgroundColor: colors.yellow,
   },
   newOptions: {
     alignSelf: 'center',
@@ -568,6 +631,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   radioChosen: {
+    borderColor: colors.focus,
+    backgroundColor: colors.focus,
+  },
+  radioConfirmed: {
     borderColor: colors.success,
     backgroundColor: colors.success,
   },

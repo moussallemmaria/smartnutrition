@@ -67,8 +67,21 @@ Implemented. See `Docs/implementation/food-photo-fr024.md`.
 - Entitlement: `FoodPhotoAnalysis` — Free `Limited` (`UsageLimit` null until the SRS defines a number) / Premium `Included`
 - Feature analysis: FR-041 upload + detect + estimate (confirm-to-log is FR-042)
 
+## FR-025 adaptive meal plans
+
+Implemented. See `Docs/implementation/adaptive-meal-plan-fr025.md`.
+
+- Entitlement: `AdaptiveMealPlan` — Free `Basic` / Premium `Advanced`
+- Vehicle: next-plan cycle FR-053–FR-056 (`/api/account/planning-review`, `/planning-review`)
+
+## FR-026 grocery lists
+
+Implemented. See `Docs/implementation/grocery-list-fr026.md`.
+
+- Entitlement: `GroceryList` — Free `Basic` / Premium `Optimized`
+- Entitlement: `RestaurantRecommendations` — Free `Limited` / Premium `Advanced` (see `restaurant-recommendations-fr027.md`)
+- Vehicle: FR-033 consolidation from confirmed home-cooking selections (`/api/account/grocery-lists`, `/grocery`)
+
 ## Not covered yet
 
-- FR-025 adaptive plans: needs the next-plan cycle (FR-053 to FR-056) and tracking data.
-- FR-026 grocery lists: needs FR-033.
-- FR-021 "applicable budget": **not applied**. `FoodPrices` is empty and no meal/food prices are seeded; replacements do not invent prices. Budget filtering waits on real price data.
+- FR-021 "applicable budget": **not applied**. `FoodPrices` is empty and no meal/food prices are seeded; replacements do not invent prices. Budget filtering waits on real price data. Grocery Optimized lists attach estimates only when `FoodPrices` rows exist.

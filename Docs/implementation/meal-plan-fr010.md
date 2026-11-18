@@ -43,7 +43,7 @@ Gate (before anything is generated): the FR-009 readiness check must report `can
 Hard filters in `Planning/MealPlanGenerator.cs` (a meal that fails one is never offered):
 
 - BR-002: no ingredient linked to a recorded allergen. Meals without ingredient data are excluded because they cannot be shown to be allergen-free.
-- BR-003: the meal is listed in `MealDietaryPreferences` for every recorded preference, and neither its name nor an ingredient matches a recorded dislike (whole words, simple plurals: "egg" matches "Eggs" but not "Eggplant").
+- BR-003: the meal is listed in `MealDietaryPreferences` for every recorded preference, and neither its name nor an ingredient matches a recorded dislike (whole words, simple plurals, and known aliases such as tomato/tomatoes or olive/olives). Dislikes come from `UserFoodDislikes` **and** from explicit dislike lists in `UserProfiles.PlanningPreferences` (profile notes), expanded onto matching catalog `Foods` names via `FoodDislikeResolver`. Unrelated vegetables are not excluded.
 
 Ranking (soft): closeness to the slot's share of the daily calorie target, protein, preferred cuisines (`MealCuisines`), and variety (penalties for meals offered on the previous two days). Ties are broken by a stable per-user seed, so a plan is reproducible.
 

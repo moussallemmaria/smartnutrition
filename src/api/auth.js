@@ -6,14 +6,16 @@ import { describeFailure, networkFailure, request } from './http';
 const FIELDS = ['fullName', 'email', 'password', 'confirmPassword'];
 
 function toSession(body) {
-  if (!body?.accessToken) return null;
+  const accessToken = body?.accessToken ?? body?.AccessToken;
+  if (!accessToken) return null;
+  const user = body.user ?? body.User;
   return {
-    accessToken: body.accessToken,
-    expiresIn: body.expiresIn,
+    accessToken,
+    expiresIn: body.expiresIn ?? body.ExpiresIn,
     user: {
-      id: body.user?.id,
-      email: body.user?.email ?? null,
-      fullName: body.user?.fullName ?? null,
+      id: user?.id ?? user?.Id,
+      email: user?.email ?? user?.Email ?? null,
+      fullName: user?.fullName ?? user?.FullName ?? null,
     },
   };
 }
@@ -49,7 +51,17 @@ export async function signIn({ email, password }) {
   if (status === 200) {
     const session = toSession(body);
     if (session) return { ok: true, session };
+    return {
+      ok: false,
+      kind: 'danger',
+      title: 'Sign in returned no session token. Reload the app and try again.',
+      fieldErrors: {},
+      errors: [],
+    };
   }
 
-  return { ok: false, ...describeFailure(status, body, 'Sign in could not be completed.', FIELDS) };
+  return {
+    ok: false,
+    ...describeFailure(status, body, `Sign in could not be completed (HTTP ${status}).`, FIELDS),
+  };
 }

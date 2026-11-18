@@ -1,0 +1,376 @@
+{
+    "schemaVersion":  1,
+    "provider":  "openstreetmap-nominatim",
+    "license":  "ODbL-1.0",
+    "attribution":  "© OpenStreetMap contributors",
+    "attributionUrl":  "https://www.openstreetmap.org/copyright",
+    "searchArea":  "Beirut, Lebanon",
+    "fetchedAtUtc":  "2026-11-18T19:36:10.4127241Z",
+    "notes":  [
+                  "Restaurant names and locations come from OpenStreetMap via the Nominatim geocoding API.",
+                  "Menus, ingredients, allergens, macronutrients, and prices are not present in this snapshot and remain unknown.",
+                  "Do not invent dish or allergen rows for these restaurants."
+              ],
+    "restaurants":  [
+                        {
+                            "restaurantId":  "dd784db9-ad8a-434e-a008-47fce9d9f3eb",
+                            "name":  "Abu Naim Restaurant",
+                            "location":  "Omar Ben Abdel Aziz, Ras Beirut, Beirut, Beirut Governorate, Lebanon",
+                            "externalReference":  "osm:node/2349777072",
+                            "source":  "openstreetmap",
+                            "sourceUrl":  "https://www.openstreetmap.org/node/2349777072",
+                            "latitude":  33.8952358,
+                            "longitude":  35.4834994,
+                            "cuisine":  "lebanese",
+                            "dishes":  [
+
+                                       ],
+                            "updatedAtUtc":  "2026-11-18T19:36:10.3937232Z"
+                        },
+                        {
+                            "restaurantId":  "f2902c26-e475-45c6-a0e1-689f28b6079e",
+                            "name":  "Restaurant Foul Issa",
+                            "location":  "Street 83, Mazraa, El Horge, Beirut Governorate, Lebanon",
+                            "externalReference":  "osm:node/6555729366",
+                            "source":  "openstreetmap",
+                            "sourceUrl":  "https://www.openstreetmap.org/node/6555729366",
+                            "latitude":  33.8682864,
+                            "longitude":  35.5013575,
+                            "cuisine":  null,
+                            "dishes":  [
+
+                                       ],
+                            "updatedAtUtc":  "2026-11-18T19:36:10.4007230Z"
+                        },
+                        {
+                            "restaurantId":  "b45fb493-3862-4ab7-8877-ae1858464482",
+                            "name":  "Tusk artisan bakery and restaurant",
+                            "location":  "Rue Khenchara, البدوي, Qobaiyat, Beirut Governorate, Lebanon",
+                            "externalReference":  "osm:node/8264291917",
+                            "source":  "openstreetmap",
+                            "sourceUrl":  "https://www.openstreetmap.org/node/8264291917",
+                            "latitude":  33.8965165,
+                            "longitude":  35.5307018,
+                            "cuisine":  null,
+                            "dishes":  [
+
+                                       ],
+                            "updatedAtUtc":  "2026-11-18T19:36:10.4047227Z"
+                        },
+                        {
+                            "restaurantId":  "19c9a2f7-afd3-45f5-825a-4135a760a05e",
+                            "name":  "Liza Restaurant",
+                            "location":  "Doumani Road, بيضون, Furn El Hayek, Beirut Governorate, Lebanon",
+                            "externalReference":  "osm:node/4648224594",
+                            "source":  "openstreetmap",
+                            "sourceUrl":  "https://www.openstreetmap.org/node/4648224594",
+                            "latitude":  33.8892303,
+                            "longitude":  35.512424,
+                            "cuisine":  null,
+                            "dishes":  [
+
+                                       ],
+                            "updatedAtUtc":  "2026-11-18T19:36:10.4047227Z"
+                        },
+                        {
+                            "restaurantId":  "d80e41b5-637c-4fb0-bdb0-afa32c0a19cf",
+                            "name":  "Bait al Hamra Guest House, Tawaleet Al Hamra restaurant",
+                            "location":  "Rue de Baalbek, Ras Beirut, Beirut, Beirut Governorate, Lebanon",
+                            "externalReference":  "osm:node/7246199485",
+                            "source":  "openstreetmap",
+                            "sourceUrl":  "https://www.openstreetmap.org/node/7246199485",
+                            "latitude":  33.8949035,
+                            "longitude":  35.4793113,
+                            "cuisine":  null,
+                            "dishes":  [
+
+                                       ],
+                            "updatedAtUtc":  "2026-11-18T19:36:10.4047227Z"
+                        },
+                        {
+                            "restaurantId":  "26faf9ae-0187-4cd8-b312-80554d0092d2",
+                            "name":  "Restaurant Ali Ahmar",
+                            "location":  "Bliss Street, Ras Beirut, Al Jaameah, Beirut Governorate, Lebanon",
+                            "externalReference":  "osm:node/5248725337",
+                            "source":  "openstreetmap",
+                            "sourceUrl":  "https://www.openstreetmap.org/node/5248725337",
+                            "latitude":  33.8991487,
+                            "longitude":  35.4806457,
+                            "cuisine":  null,
+                            "dishes":  [
+
+                                       ],
+                            "updatedAtUtc":  "2026-11-18T19:36:10.4057237Z"
+                        },
+                        {
+                            "restaurantId":  "3133f786-8677-4f47-a6f2-4df41799be70",
+                            "name":  "Restaurant Qaouq",
+                            "location":  "Rue Sélim Boustany, Al Zarif, Zarif, Beirut Governorate, Lebanon",
+                            "externalReference":  "osm:node/6278383122",
+                            "source":  "openstreetmap",
+                            "sourceUrl":  "https://www.openstreetmap.org/node/6278383122",
+                            "latitude":  33.8940652,
+                            "longitude":  35.4924612,
+                            "cuisine":  "فوّال",
+                            "dishes":  [
+
+                                       ],
+                            "updatedAtUtc":  "2026-11-18T19:36:10.4057237Z"
+                        },
+                        {
+                            "restaurantId":  "e8809cd9-c3f1-443c-a912-3659b1b87e76",
+                            "name":  "Khan Baghdad Restaurant",
+                            "location":  "Alfred Nobel, Ras Beirut, Beirut, Beirut Governorate, Lebanon",
+                            "externalReference":  "osm:node/4486184990",
+                            "source":  "openstreetmap",
+                            "sourceUrl":  "https://www.openstreetmap.org/node/4486184990",
+                            "latitude":  33.8939005,
+                            "longitude":  35.4832957,
+                            "cuisine":  "arab;barbecue;chicken;coffee_shop;diner;fish;kebab;lebanese",
+                            "dishes":  [
+
+                                       ],
+                            "updatedAtUtc":  "2026-11-18T19:36:10.4057237Z"
+                        },
+                        {
+                            "restaurantId":  "9e073f4f-17d2-49f4-9e0f-c7ec68ad1ba7",
+                            "name":  "Socrate Restaurant",
+                            "location":  "Sidani Street, Ras Beirut, Beirut, Beirut Governorate, Lebanon",
+                            "externalReference":  "osm:node/8891213184",
+                            "source":  "openstreetmap",
+                            "sourceUrl":  "https://www.openstreetmap.org/node/8891213184",
+                            "latitude":  33.8978577,
+                            "longitude":  35.478325,
+                            "cuisine":  "lebanese;mediterranean;international;indian;chinese;italian",
+                            "dishes":  [
+
+                                       ],
+                            "updatedAtUtc":  "2026-11-18T19:36:10.4067232Z"
+                        },
+                        {
+                            "restaurantId":  "db4e5ef3-4055-4581-9311-bd3cabbe0326",
+                            "name":  "Socrate Restaurant",
+                            "location":  "Street 64, Bir Hassan, Beirut, Mount Lebanon Governorate, Lebanon",
+                            "externalReference":  "osm:node/5021011224",
+                            "source":  "openstreetmap",
+                            "sourceUrl":  "https://www.openstreetmap.org/node/5021011224",
+                            "latitude":  33.8660247,
+                            "longitude":  35.487544,
+                            "cuisine":  "lebanese;mediterranean;international;indian;chinese",
+                            "dishes":  [
+
+                                       ],
+                            "updatedAtUtc":  "2026-11-18T19:36:10.4067232Z"
+                        },
+                        {
+                            "restaurantId":  "cf89c882-9077-4fa3-b613-ab5a03f4fd72",
+                            "name":  "Al Ajami Restaurant",
+                            "location":  "Avenue Rafic Hariri, Unesco, Unesco, Beirut Governorate, Lebanon",
+                            "externalReference":  "osm:node/6248014494",
+                            "source":  "openstreetmap",
+                            "sourceUrl":  "https://www.openstreetmap.org/node/6248014494",
+                            "latitude":  33.8812318,
+                            "longitude":  35.4809156,
+                            "cuisine":  "Shami",
+                            "dishes":  [
+
+                                       ],
+                            "updatedAtUtc":  "2026-11-18T19:36:10.4067232Z"
+                        },
+                        {
+                            "restaurantId":  "344397ec-f5bb-4611-bbf2-f154e6335562",
+                            "name":  "Barbar",
+                            "location":  "Rue de Baalbek, Ras Beirut, Beirut, Beirut Governorate, Lebanon",
+                            "externalReference":  "osm:node/2214678919",
+                            "source":  "openstreetmap",
+                            "sourceUrl":  "https://www.openstreetmap.org/node/2214678919",
+                            "latitude":  33.8944683,
+                            "longitude":  35.483232,
+                            "cuisine":  "regional",
+                            "dishes":  [
+
+                                       ],
+                            "updatedAtUtc":  "2026-11-18T19:36:10.4077238Z"
+                        },
+                        {
+                            "restaurantId":  "b09278a2-adb4-4c45-a2bf-b920e24a3765",
+                            "name":  "مطعم أهلا وسهلا فول وحمّص",
+                            "location":  "Rue Graham, Ayn El Mrayseh, Ain Mreisse, Beirut Governorate, Lebanon",
+                            "externalReference":  "osm:node/7229915633",
+                            "source":  "openstreetmap",
+                            "sourceUrl":  "https://www.openstreetmap.org/node/7229915633",
+                            "latitude":  33.9003738,
+                            "longitude":  35.4910038,
+                            "cuisine":  null,
+                            "dishes":  [
+
+                                       ],
+                            "updatedAtUtc":  "2026-11-18T19:36:10.4077238Z"
+                        },
+                        {
+                            "restaurantId":  "c62bb4e3-518c-418f-8687-08fecfc3836c",
+                            "name":  "Café Hamra",
+                            "location":  "Hamra Street, Ras Beirut, Beirut, Beirut Governorate, Lebanon",
+                            "externalReference":  "osm:way/633016581",
+                            "source":  "openstreetmap",
+                            "sourceUrl":  "https://www.openstreetmap.org/way/633016581",
+                            "latitude":  33.8962258,
+                            "longitude":  35.4794535,
+                            "cuisine":  "lebanese",
+                            "dishes":  [
+
+                                       ],
+                            "updatedAtUtc":  "2026-11-18T19:36:10.4097236Z"
+                        },
+                        {
+                            "restaurantId":  "8a51da58-9348-49a2-b84d-ae0a4b840652",
+                            "name":  "yasmine cafe",
+                            "location":  "Ibrahim El-Ahdab, Basta Tahta, Basta Tahta, Beirut Governorate, Lebanon",
+                            "externalReference":  "osm:way/581836387",
+                            "source":  "openstreetmap",
+                            "sourceUrl":  "https://www.openstreetmap.org/way/581836387",
+                            "latitude":  33.8892859,
+                            "longitude":  35.5045712,
+                            "cuisine":  "pizza;italian;burger",
+                            "dishes":  [
+
+                                       ],
+                            "updatedAtUtc":  "2026-11-18T19:36:10.4097236Z"
+                        },
+                        {
+                            "restaurantId":  "f16e9c0d-1d73-4bd4-be6e-24b44760e338",
+                            "name":  "Flo Cafe",
+                            "location":  "El Iskandar, Mar Mitr, Mar Mitr, Beirut Governorate, Lebanon",
+                            "externalReference":  "osm:node/13536377674",
+                            "source":  "openstreetmap",
+                            "sourceUrl":  "https://www.openstreetmap.org/node/13536377674",
+                            "latitude":  33.8870057,
+                            "longitude":  35.5223034,
+                            "cuisine":  null,
+                            "dishes":  [
+
+                                       ],
+                            "updatedAtUtc":  "2026-11-18T19:36:10.4097236Z"
+                        },
+                        {
+                            "restaurantId":  "65f95eb4-3134-4448-843f-6eb22a6d958b",
+                            "name":  "Home Sweet Home Cafe",
+                            "location":  "Alexander Fleming, Mar Mikhael, Mar Mikhael, Beirut Governorate, Lebanon",
+                            "externalReference":  "osm:node/5980916585",
+                            "source":  "openstreetmap",
+                            "sourceUrl":  "https://www.openstreetmap.org/node/5980916585",
+                            "latitude":  33.8975997,
+                            "longitude":  35.5248916,
+                            "cuisine":  null,
+                            "dishes":  [
+
+                                       ],
+                            "updatedAtUtc":  "2026-11-18T19:36:10.4107260Z"
+                        },
+                        {
+                            "restaurantId":  "93e77d56-9706-4390-82a1-99272ef8bc8f",
+                            "name":  "\"Notes\" Cafe",
+                            "location":  "Adiba Ishac, Achrafieh, Achrafieh, Beirut Governorate, Lebanon",
+                            "externalReference":  "osm:node/7934759085",
+                            "source":  "openstreetmap",
+                            "sourceUrl":  "https://www.openstreetmap.org/node/7934759085",
+                            "latitude":  33.8835597,
+                            "longitude":  35.5189609,
+                            "cuisine":  null,
+                            "dishes":  [
+
+                                       ],
+                            "updatedAtUtc":  "2026-11-18T19:36:10.4107260Z"
+                        },
+                        {
+                            "restaurantId":  "79eb348e-fa2e-4f7b-91d9-ff435dbb06b9",
+                            "name":  "Cafe Younes",
+                            "location":  "Military Hospital, Badaro, Park, Beirut Governorate, Lebanon",
+                            "externalReference":  "osm:node/6534069785",
+                            "source":  "openstreetmap",
+                            "sourceUrl":  "https://www.openstreetmap.org/node/6534069785",
+                            "latitude":  33.8736381,
+                            "longitude":  35.5161177,
+                            "cuisine":  null,
+                            "dishes":  [
+
+                                       ],
+                            "updatedAtUtc":  "2026-11-18T19:36:10.4117245Z"
+                        },
+                        {
+                            "restaurantId":  "070255c3-1951-433a-b2eb-8fe44e2b18fd",
+                            "name":  "cafe badaro",
+                            "location":  "Badaro Street, Badaro, Park, Beirut Governorate, Lebanon",
+                            "externalReference":  "osm:node/4742740664",
+                            "source":  "openstreetmap",
+                            "sourceUrl":  "https://www.openstreetmap.org/node/4742740664",
+                            "latitude":  33.8727076,
+                            "longitude":  35.5157174,
+                            "cuisine":  "lebanese",
+                            "dishes":  [
+
+                                       ],
+                            "updatedAtUtc":  "2026-11-18T19:36:10.4117245Z"
+                        },
+                        {
+                            "restaurantId":  "6579130a-28c2-492d-ada8-e3fe76673d1f",
+                            "name":  "Petit Café",
+                            "location":  "Rue Chatila, Ras Beirut, Beirut, Beirut Governorate, Lebanon",
+                            "externalReference":  "osm:way/478884530",
+                            "source":  "openstreetmap",
+                            "sourceUrl":  "https://www.openstreetmap.org/way/478884530",
+                            "latitude":  33.8912988,
+                            "longitude":  35.4714035,
+                            "cuisine":  null,
+                            "dishes":  [
+
+                                       ],
+                            "updatedAtUtc":  "2026-11-18T19:36:10.4117245Z"
+                        },
+                        {
+                            "restaurantId":  "f3e04ad8-97a1-4e9e-8365-b9aeb6491c98",
+                            "name":  "Caffeine Coffee Beirut",
+                            "location":  "Alexander Fleming, Mar Mikhael, Mar Mikhael, Beirut Governorate, Lebanon",
+                            "externalReference":  "osm:way/588720767",
+                            "source":  "openstreetmap",
+                            "sourceUrl":  "https://www.openstreetmap.org/way/588720767",
+                            "latitude":  33.8972797,
+                            "longitude":  35.5252273,
+                            "cuisine":  "coffee_shop",
+                            "dishes":  [
+
+                                       ],
+                            "updatedAtUtc":  "2026-11-18T19:36:10.4127241Z"
+                        },
+                        {
+                            "restaurantId":  "24f96de7-88d4-4fc1-b167-f2ceb83c54f5",
+                            "name":  "Yasmine Mansour\u0027s café",
+                            "location":  "Rue Abdel-Hamid Zehraoui, Basta Tahta, Basta Tahta, Beirut Governorate, Lebanon",
+                            "externalReference":  "osm:way/786571060",
+                            "source":  "openstreetmap",
+                            "sourceUrl":  "https://www.openstreetmap.org/way/786571060",
+                            "latitude":  33.8892793,
+                            "longitude":  35.5030083,
+                            "cuisine":  "french;coffee_shop",
+                            "dishes":  [
+
+                                       ],
+                            "updatedAtUtc":  "2026-11-18T19:36:10.4127241Z"
+                        },
+                        {
+                            "restaurantId":  "966d979b-79b4-47a4-a943-da173abd5fe7",
+                            "name":  "Lily\u0027s Café",
+                            "location":  "François El Hajj Street, Mina al-Husn, Secteur Minet El Hosn, Beirut Governorate, Lebanon",
+                            "externalReference":  "osm:node/14371704406",
+                            "source":  "openstreetmap",
+                            "sourceUrl":  "https://www.openstreetmap.org/node/14371704406",
+                            "latitude":  33.8991457,
+                            "longitude":  35.5012485,
+                            "cuisine":  null,
+                            "dishes":  [
+
+                                       ],
+                            "updatedAtUtc":  "2026-11-18T19:36:10.4127241Z"
+                        }
+                    ]
+}
