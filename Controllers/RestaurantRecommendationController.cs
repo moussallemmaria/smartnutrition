@@ -42,6 +42,13 @@ public sealed class RestaurantRecommendationController : ControllerBase
             request ?? new RestaurantRecommendRequest(),
             cancellationToken));
 
+    [HttpGet("restaurants/{restaurantId:guid}")]
+    [ProducesResponseType<RestaurantDetailResponse>(StatusCodes.Status200OK)]
+    public Task<IActionResult> GetRestaurant(
+        Guid restaurantId,
+        CancellationToken cancellationToken) =>
+        RunAsync(userId => _restaurants.GetRestaurantAsync(userId, restaurantId, cancellationToken));
+
     private async Task<IActionResult> RunAsync<T>(Func<Guid, Task<MealPlanResult<T>>> action)
         where T : class
     {

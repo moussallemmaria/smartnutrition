@@ -1,0 +1,5381 @@
+{
+  "schemaVersion": 2,
+  "provider": "traveleat-apify",
+  "sourceDatasetId": "Fdw6t0lvwj5WUKh8g",
+  "matchedRestaurantId": "344397ec-f5bb-4611-bbf2-f154e6335562",
+  "matchedRestaurantName": "Barbar",
+  "matchedExternalReference": "osm:node/2214678919",
+  "matchStatus": "matched",
+  "googleMapsUrl": "https://www.google.com/maps/place/Barbar-Hamra/@33.8944087,35.4806934,17z/data=!3m1!4b1!4m6!3m5!1s0x151f172bda34accf:0x228845a89b173790!8m2!3d33.8944043!4d35.4832683!16s%2Fg%2F1tfdw6dq?entry=ttu\u0026g_ep=EgoyMDI2MTExNi4wIKXMDSoASAFQAw%3D%3D",
+  "language": "en",
+  "syncedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+  "notes": [
+    "Ingredients, allergens, and nutrition from Travel Eat are AI-generated estimates and may not reflect the restaurant\u0027s actual preparation. Confirm allergen information directly with the restaurant.",
+    "Absence of an allergen flag does not mean a dish is allergen-free.",
+    "Restaurant identity manually verified (2026-11-19): OSM node 2214678919 matched to Google Maps listing Barbar-Hamra (OSM alternative name: Barbar Restaurant Hamra; ~8 m). Travel Eat resolvedPlaceUrl was missing and was not fabricated. OSM location text and Google Maps URL are preserved as separate source descriptions."
+  ],
+  "reviewFlags": [],
+  "latitude": 33.8944683,
+  "longitude": 35.483232,
+  "location": "Rue de Baalbek, Ras Beirut, Beirut, Beirut Governorate, Lebanon",
+  "dishes": [
+    {
+      "dishId": "7852cd98-aa65-994d-6cc7-b50756e1a74d",
+      "externalDishKey": "7818f107cff023ffe2116c8f394bbd54",
+      "name": "Beef Burger",
+      "displayName": "Beef Burger",
+      "description": "A grilled beef patty served in a soft bun with fresh vegetables and condiments.",
+      "price": 450.000,
+      "currency": "LBP",
+      "priceRaw": "450,000 LBP",
+      "dietaryType": "Other",
+      "dietaryTypeExplanation": "Contains beef.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "bun",
+          "displayName": "Bun",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "beef patty",
+          "displayName": "Beef patty",
+          "allergens": []
+        },
+        {
+          "name": "lettuce",
+          "displayName": "Lettuce",
+          "allergens": []
+        },
+        {
+          "name": "tomato",
+          "displayName": "Tomato",
+          "allergens": []
+        },
+        {
+          "name": "onion",
+          "displayName": "Onion",
+          "allergens": []
+        },
+        {
+          "name": "pickle",
+          "displayName": "Pickle",
+          "allergens": []
+        },
+        {
+          "name": "ketchup",
+          "displayName": "Ketchup",
+          "allergens": []
+        },
+        {
+          "name": "mayonnaise",
+          "displayName": "Mayonnaise",
+          "allergens": [
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "soy",
+          "mappedCatalogAllergenName": "Soy",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "Gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "500-700 kcal",
+        "min": 500,
+        "max": 700,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "25-35g",
+        "min": 25,
+        "max": 35,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "30-45g",
+        "min": 30,
+        "max": 45,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "30-40g",
+        "min": 30,
+        "max": 40,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "200-250g",
+        "min": 200,
+        "max": 250,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "3838d332-2d6d-8a4d-fee3-d2412556d8f8",
+      "externalDishKey": "b9656934c263d0d813e2dae6e58a1b5c",
+      "name": "Cheese Burger",
+      "displayName": "Cheese Burger",
+      "description": "A grilled beef patty topped with melted cheese, served in a soft bun with fresh vegetables and condiments.",
+      "price": 500.000,
+      "currency": "LBP",
+      "priceRaw": "500,000 LBP",
+      "dietaryType": "Other",
+      "dietaryTypeExplanation": "Contains beef and dairy.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "bun",
+          "displayName": "Bun",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "beef patty",
+          "displayName": "Beef patty",
+          "allergens": []
+        },
+        {
+          "name": "cheese",
+          "displayName": "Cheese",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "lettuce",
+          "displayName": "Lettuce",
+          "allergens": []
+        },
+        {
+          "name": "tomato",
+          "displayName": "Tomato",
+          "allergens": []
+        },
+        {
+          "name": "onion",
+          "displayName": "Onion",
+          "allergens": []
+        },
+        {
+          "name": "pickle",
+          "displayName": "Pickle",
+          "allergens": []
+        },
+        {
+          "name": "ketchup",
+          "displayName": "Ketchup",
+          "allergens": []
+        },
+        {
+          "name": "mayonnaise",
+          "displayName": "Mayonnaise",
+          "allergens": [
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "soy",
+          "mappedCatalogAllergenName": "Soy",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "Gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "600-800 kcal",
+        "min": 600,
+        "max": 800,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "30-40g",
+        "min": 30,
+        "max": 40,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "35-50g",
+        "min": 35,
+        "max": 50,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "30-40g",
+        "min": 30,
+        "max": 40,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "220-270g",
+        "min": 220,
+        "max": 270,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "86dddcb5-b1e6-ba4d-e104-6afd806f75b2",
+      "externalDishKey": "74e97f5a506c3ed0f083474d47af8be5",
+      "name": "Beef Burger and Eggs",
+      "displayName": "Beef Burger and Eggs",
+      "description": "A grilled beef patty topped with a fried egg, served in a soft bun with fresh vegetables and condiments.",
+      "price": 500.000,
+      "currency": "LBP",
+      "priceRaw": "500,000 LBP",
+      "dietaryType": "Other",
+      "dietaryTypeExplanation": "Contains beef and eggs.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "bun",
+          "displayName": "Bun",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "beef patty",
+          "displayName": "Beef patty",
+          "allergens": []
+        },
+        {
+          "name": "egg",
+          "displayName": "Egg",
+          "allergens": [
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "lettuce",
+          "displayName": "Lettuce",
+          "allergens": []
+        },
+        {
+          "name": "tomato",
+          "displayName": "Tomato",
+          "allergens": []
+        },
+        {
+          "name": "onion",
+          "displayName": "Onion",
+          "allergens": []
+        },
+        {
+          "name": "pickle",
+          "displayName": "Pickle",
+          "allergens": []
+        },
+        {
+          "name": "ketchup",
+          "displayName": "Ketchup",
+          "allergens": []
+        },
+        {
+          "name": "mayonnaise",
+          "displayName": "Mayonnaise",
+          "allergens": [
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "soy",
+          "mappedCatalogAllergenName": "Soy",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "Gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "550-750 kcal",
+        "min": 550,
+        "max": 750,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "30-40g",
+        "min": 30,
+        "max": 40,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "35-50g",
+        "min": 35,
+        "max": 50,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "30-40g",
+        "min": 30,
+        "max": 40,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "230-280g",
+        "min": 230,
+        "max": 280,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "37a41d94-369c-a943-683f-2dfce524727c",
+      "externalDishKey": "327a8a8a6c1d768a34597cb0944dfd5d",
+      "name": "Cheese Burger and Eggs",
+      "displayName": "Cheese Burger \u0026 Eggs",
+      "description": "A grilled beef patty topped with melted cheese and a fried egg, served in a soft bun with fresh vegetables and condiments.",
+      "price": 550.000,
+      "currency": "LBP",
+      "priceRaw": "550,000 LBP",
+      "dietaryType": "Other",
+      "dietaryTypeExplanation": "Contains beef, dairy, and eggs.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "bun",
+          "displayName": "Bun",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "beef patty",
+          "displayName": "Beef patty",
+          "allergens": []
+        },
+        {
+          "name": "cheese",
+          "displayName": "Cheese",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "egg",
+          "displayName": "Egg",
+          "allergens": [
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "lettuce",
+          "displayName": "Lettuce",
+          "allergens": []
+        },
+        {
+          "name": "tomato",
+          "displayName": "Tomato",
+          "allergens": []
+        },
+        {
+          "name": "onion",
+          "displayName": "Onion",
+          "allergens": []
+        },
+        {
+          "name": "pickle",
+          "displayName": "Pickle",
+          "allergens": []
+        },
+        {
+          "name": "ketchup",
+          "displayName": "Ketchup",
+          "allergens": []
+        },
+        {
+          "name": "mayonnaise",
+          "displayName": "Mayonnaise",
+          "allergens": [
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "soy",
+          "mappedCatalogAllergenName": "Soy",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "Gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "650-850 kcal",
+        "min": 650,
+        "max": 850,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "35-45g",
+        "min": 35,
+        "max": 45,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "40-55g",
+        "min": 40,
+        "max": 55,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "30-40g",
+        "min": 30,
+        "max": 40,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "250-300g",
+        "min": 250,
+        "max": 300,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "fe46484b-4e93-b145-b3d7-4587ad2149a9",
+      "externalDishKey": "f8bb1909132d782735b9b2fd1511dec2",
+      "name": "Double Burger",
+      "displayName": "Double Burger",
+      "description": "Two grilled beef patties stacked in a soft bun with fresh vegetables and condiments.",
+      "price": 750.000,
+      "currency": "LBP",
+      "priceRaw": "750,000 LBP",
+      "dietaryType": "Other",
+      "dietaryTypeExplanation": "Contains beef.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "bun",
+          "displayName": "Bun",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "beef patty",
+          "displayName": "Beef patty",
+          "allergens": []
+        },
+        {
+          "name": "lettuce",
+          "displayName": "Lettuce",
+          "allergens": []
+        },
+        {
+          "name": "tomato",
+          "displayName": "Tomato",
+          "allergens": []
+        },
+        {
+          "name": "onion",
+          "displayName": "Onion",
+          "allergens": []
+        },
+        {
+          "name": "pickle",
+          "displayName": "Pickle",
+          "allergens": []
+        },
+        {
+          "name": "ketchup",
+          "displayName": "Ketchup",
+          "allergens": []
+        },
+        {
+          "name": "mayonnaise",
+          "displayName": "Mayonnaise",
+          "allergens": [
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "soy",
+          "mappedCatalogAllergenName": "Soy",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "Gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "800-1000 kcal",
+        "min": 800,
+        "max": 1000,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "50-60g",
+        "min": 50,
+        "max": 60,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "50-65g",
+        "min": 50,
+        "max": 65,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "30-40g",
+        "min": 30,
+        "max": 40,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "300-350g",
+        "min": 300,
+        "max": 350,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "3abab462-3c18-9d40-e13c-7ad60e3441dc",
+      "externalDishKey": "6d869ea2b85d52bd9b6f9cc0c6acc9a3",
+      "name": "Double Extra Burger",
+      "displayName": "Double Extra Burger",
+      "description": "Two grilled beef patties with extra cheese and fresh vegetables, served in a soft bun.",
+      "price": 850.000,
+      "currency": "LBP",
+      "priceRaw": "850,000 LBP",
+      "dietaryType": "Other",
+      "dietaryTypeExplanation": "Contains beef and dairy.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "bun",
+          "displayName": "Bun",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "beef patty",
+          "displayName": "Beef patty",
+          "allergens": []
+        },
+        {
+          "name": "cheese",
+          "displayName": "Cheese",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "lettuce",
+          "displayName": "Lettuce",
+          "allergens": []
+        },
+        {
+          "name": "tomato",
+          "displayName": "Tomato",
+          "allergens": []
+        },
+        {
+          "name": "onion",
+          "displayName": "Onion",
+          "allergens": []
+        },
+        {
+          "name": "pickle",
+          "displayName": "Pickle",
+          "allergens": []
+        },
+        {
+          "name": "ketchup",
+          "displayName": "Ketchup",
+          "allergens": []
+        },
+        {
+          "name": "mayonnaise",
+          "displayName": "Mayonnaise",
+          "allergens": [
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "soy",
+          "mappedCatalogAllergenName": "Soy",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "Gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "900-1100 kcal",
+        "min": 900,
+        "max": 1100,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "55-65g",
+        "min": 55,
+        "max": 65,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "60-75g",
+        "min": 60,
+        "max": 75,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "30-40g",
+        "min": 30,
+        "max": 40,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "320-380g",
+        "min": 320,
+        "max": 380,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "7f877cb8-b9c2-9242-fe16-6740666dda7e",
+      "externalDishKey": "4ff95b0f419bce0edbbbd6a0cbed9f1e",
+      "name": "Chicken Burger",
+      "displayName": "Chicken Burger",
+      "description": "A crispy breaded chicken patty served in a soft bun with fresh vegetables and mayonnaise.",
+      "price": 500.000,
+      "currency": "LBP",
+      "priceRaw": "500,000 LBP",
+      "dietaryType": "Other",
+      "dietaryTypeExplanation": "Contains chicken.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "bun",
+          "displayName": "Bun",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "chicken patty",
+          "displayName": "Chicken patty",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "lettuce",
+          "displayName": "Lettuce",
+          "allergens": []
+        },
+        {
+          "name": "tomato",
+          "displayName": "Tomato",
+          "allergens": []
+        },
+        {
+          "name": "onion",
+          "displayName": "Onion",
+          "allergens": []
+        },
+        {
+          "name": "pickle",
+          "displayName": "Pickle",
+          "allergens": []
+        },
+        {
+          "name": "mayonnaise",
+          "displayName": "Mayonnaise",
+          "allergens": [
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "soy",
+          "mappedCatalogAllergenName": "Soy",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "Gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "450-650 kcal",
+        "min": 450,
+        "max": 650,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "25-35g",
+        "min": 25,
+        "max": 35,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "25-40g",
+        "min": 25,
+        "max": 40,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "30-40g",
+        "min": 30,
+        "max": 40,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "200-250g",
+        "min": 200,
+        "max": 250,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "37d02ccf-1cfb-b14f-6bab-33191fda3871",
+      "externalDishKey": "206a526bec5d203051c12b599349b5f3",
+      "name": "Chicken Cheese Burger",
+      "displayName": "Chicken Cheese Burger",
+      "description": "A crispy breaded chicken patty topped with melted cheese, served in a soft bun with fresh vegetables and mayonnaise.",
+      "price": 550.000,
+      "currency": "LBP",
+      "priceRaw": "550,000 LBP",
+      "dietaryType": "Other",
+      "dietaryTypeExplanation": "Contains chicken and dairy.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "bun",
+          "displayName": "Bun",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "chicken patty",
+          "displayName": "Chicken patty",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "cheese",
+          "displayName": "Cheese",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "lettuce",
+          "displayName": "Lettuce",
+          "allergens": []
+        },
+        {
+          "name": "tomato",
+          "displayName": "Tomato",
+          "allergens": []
+        },
+        {
+          "name": "onion",
+          "displayName": "Onion",
+          "allergens": []
+        },
+        {
+          "name": "pickle",
+          "displayName": "Pickle",
+          "allergens": []
+        },
+        {
+          "name": "mayonnaise",
+          "displayName": "Mayonnaise",
+          "allergens": [
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "soy",
+          "mappedCatalogAllergenName": "Soy",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "Gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "550-750 kcal",
+        "min": 550,
+        "max": 750,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "30-40g",
+        "min": 30,
+        "max": 40,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "30-45g",
+        "min": 30,
+        "max": 45,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "30-40g",
+        "min": 30,
+        "max": 40,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "220-270g",
+        "min": 220,
+        "max": 270,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "3935dc47-f5fe-af4c-3bd4-e4c87d852b00",
+      "externalDishKey": "ecd72f3c282420ff32bb52d1bef3b954",
+      "name": "Chicken Shawarma",
+      "displayName": "Shawarma Chicken",
+      "description": "Marinated chicken cooked on a vertical spit, shaved into thin slices, and wrapped in pita bread with garlic paste and pickles.",
+      "price": 430.000,
+      "currency": "LBP",
+      "priceRaw": "430,000 LBP",
+      "dietaryType": "Other",
+      "dietaryTypeExplanation": "Contains chicken.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "chicken",
+          "displayName": "Chicken",
+          "allergens": []
+        },
+        {
+          "name": "pita bread",
+          "displayName": "Pita bread",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "garlic paste",
+          "displayName": "Garlic paste",
+          "explanation": "A creamy Lebanese garlic sauce, also known as Toum.",
+          "allergens": [
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "pickle",
+          "displayName": "Pickle",
+          "allergens": []
+        },
+        {
+          "name": "french fries",
+          "displayName": "French fries",
+          "allergens": [
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "soy",
+          "mappedCatalogAllergenName": "Soy",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "Gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "600-800 kcal",
+        "min": 600,
+        "max": 800,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "35-45g",
+        "min": 35,
+        "max": 45,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "30-45g",
+        "min": 30,
+        "max": 45,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "40-50g",
+        "min": 40,
+        "max": 50,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "300-350g",
+        "min": 300,
+        "max": 350,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "2c43bd74-e9b8-9a41-f1f2-35602fbff047",
+      "externalDishKey": "b18de6a6329ba23f9aa8316e53495bc3",
+      "name": "Meat Shawarma",
+      "displayName": "Shawarma Meat",
+      "description": "Marinated beef cooked on a vertical spit, shaved into thin slices, and wrapped in pita bread with tahini sauce, onions, and pickles.",
+      "price": 490.000,
+      "currency": "LBP",
+      "priceRaw": "490,000 LBP",
+      "dietaryType": "Other",
+      "dietaryTypeExplanation": "Contains beef.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "beef",
+          "displayName": "Beef",
+          "allergens": []
+        },
+        {
+          "name": "pita bread",
+          "displayName": "Pita bread",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "tahini sauce",
+          "displayName": "Tahini sauce",
+          "allergens": [
+            {
+              "name": "sesame",
+              "mappedCatalogAllergenName": "Sesame",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "pickle",
+          "displayName": "Pickle",
+          "allergens": []
+        },
+        {
+          "name": "onion",
+          "displayName": "Onion",
+          "allergens": []
+        },
+        {
+          "name": "tomato",
+          "displayName": "Tomato",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "sesame",
+          "mappedCatalogAllergenName": "Sesame",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "Gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "Sesame",
+          "mappedCatalogAllergenName": "Sesame",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "650-850 kcal",
+        "min": 650,
+        "max": 850,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "40-50g",
+        "min": 40,
+        "max": 50,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "35-50g",
+        "min": 35,
+        "max": 50,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "40-50g",
+        "min": 40,
+        "max": 50,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "300-350g",
+        "min": 300,
+        "max": 350,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "da8257d4-2f40-a54d-bb04-2cc1f806f6cb",
+      "externalDishKey": "f209ddb7fc547eb1ebf7f12383a19afa",
+      "name": "French Fries Box",
+      "displayName": "Potato Box",
+      "description": "A serving of golden, crispy french fries.",
+      "price": 300.000,
+      "currency": "LBP",
+      "priceRaw": "300,000 LBP",
+      "dietaryType": "Vegan",
+      "dietaryTypeExplanation": "Consists solely of potatoes, oil, and salt.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "potato",
+          "displayName": "Potato",
+          "allergens": []
+        },
+        {
+          "name": "vegetable oil",
+          "displayName": "Vegetable oil",
+          "allergens": [
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "salt",
+          "displayName": "Salt",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "soy",
+          "mappedCatalogAllergenName": "Soy",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "350-500 kcal",
+        "min": 350,
+        "max": 500,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "3-5g",
+        "min": 3,
+        "max": 5,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "20-30g",
+        "min": 20,
+        "max": 30,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "40-55g",
+        "min": 40,
+        "max": 55,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "150-200g",
+        "min": 150,
+        "max": 200,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "b6711d2e-e092-af4d-d9ad-bd5e8ed6ffda",
+      "externalDishKey": "1852065e5111189a30f0da5cee1c8e59",
+      "name": "French Fries Sandwich",
+      "displayName": "Potato Sandwich",
+      "description": "Crispy french fries wrapped in pita bread with garlic paste and pickles.",
+      "price": 300.000,
+      "currency": "LBP",
+      "priceRaw": "300,000 LBP",
+      "dietaryType": "Vegan",
+      "dietaryTypeExplanation": "Consists of plant-based ingredients: bread, potatoes, garlic paste, and pickles.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "pita bread",
+          "displayName": "Pita bread",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "french fries",
+          "displayName": "French fries",
+          "allergens": [
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "garlic paste",
+          "displayName": "Garlic paste",
+          "explanation": "A creamy Lebanese garlic sauce, also known as Toum.",
+          "allergens": [
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "pickle",
+          "displayName": "Pickle",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "soy",
+          "mappedCatalogAllergenName": "Soy",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "Gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "500-700 kcal",
+        "min": 500,
+        "max": 700,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "10-15g",
+        "min": 10,
+        "max": 15,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "25-40g",
+        "min": 25,
+        "max": 40,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "60-80g",
+        "min": 60,
+        "max": 80,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "250-300g",
+        "min": 250,
+        "max": 300,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "b00c4d10-8ec0-a749-c4f6-ab735eec0071",
+      "externalDishKey": "b25b7ab0529107c6a20f9debf9b97b08",
+      "name": "Large Cabbage Salad with Mayonnaise",
+      "displayName": "Salad Large",
+      "description": "A refreshing large salad of finely shredded cabbage tossed in a creamy mayonnaise dressing.",
+      "price": 400.000,
+      "currency": "LBP",
+      "priceRaw": "400,000 LBP",
+      "dietaryType": "Vegetarian",
+      "dietaryTypeExplanation": "Contains eggs from the mayonnaise.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "cabbage",
+          "displayName": "Cabbage",
+          "allergens": []
+        },
+        {
+          "name": "mayonnaise",
+          "displayName": "Mayonnaise",
+          "allergens": [
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "salt",
+          "displayName": "Salt",
+          "allergens": []
+        },
+        {
+          "name": "lemon juice",
+          "displayName": "Lemon juice",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "soy",
+          "mappedCatalogAllergenName": "Soy",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "Eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "300-450 kcal",
+        "min": 300,
+        "max": 450,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "2-5g",
+        "min": 2,
+        "max": 5,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "25-40g",
+        "min": 25,
+        "max": 40,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "15-25g",
+        "min": 15,
+        "max": 25,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "250-300g",
+        "min": 250,
+        "max": 300,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "f503639b-677d-bd4c-66f8-6d2fa61f2e69",
+      "externalDishKey": "a488aff40be659c6b0b0eb6d217abbb7",
+      "name": "Small Cabbage Salad with Mayonnaise",
+      "displayName": "Salad Small",
+      "description": "A refreshing small salad of finely shredded cabbage tossed in a creamy mayonnaise dressing.",
+      "price": 150.000,
+      "currency": "LBP",
+      "priceRaw": "150,000 LBP",
+      "dietaryType": "Vegetarian",
+      "dietaryTypeExplanation": "Contains eggs from the mayonnaise.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "cabbage",
+          "displayName": "Cabbage",
+          "allergens": []
+        },
+        {
+          "name": "mayonnaise",
+          "displayName": "Mayonnaise",
+          "allergens": [
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "salt",
+          "displayName": "Salt",
+          "allergens": []
+        },
+        {
+          "name": "lemon juice",
+          "displayName": "Lemon juice",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "soy",
+          "mappedCatalogAllergenName": "Soy",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "Eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "150-250 kcal",
+        "min": 150,
+        "max": 250,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "1-3g",
+        "min": 1,
+        "max": 3,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "15-25g",
+        "min": 15,
+        "max": 25,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "8-15g",
+        "min": 8,
+        "max": 15,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "100-150g",
+        "min": 100,
+        "max": 150,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "ff24e076-ec49-9141-594a-d13818039b1d",
+      "externalDishKey": "1b53ebec501c68d6bd9089b816391cc8",
+      "name": "Large Garlic Paste",
+      "displayName": "Garlic paste",
+      "description": "A large container of thick, emulsified garlic sauce, perfect as a dip or spread.",
+      "price": 400.000,
+      "currency": "LBP",
+      "priceRaw": "400,000 LBP",
+      "dietaryType": "Vegan",
+      "dietaryTypeExplanation": "Made from garlic, oil, lemon juice, and salt, containing no animal products.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "garlic",
+          "displayName": "Garlic",
+          "allergens": []
+        },
+        {
+          "name": "vegetable oil",
+          "displayName": "Vegetable oil",
+          "allergens": [
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "lemon juice",
+          "displayName": "Lemon juice",
+          "allergens": []
+        },
+        {
+          "name": "salt",
+          "displayName": "Salt",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "soy",
+          "mappedCatalogAllergenName": "Soy",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "600-800 kcal",
+        "min": 600,
+        "max": 800,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "1-3g",
+        "min": 1,
+        "max": 3,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "60-80g",
+        "min": 60,
+        "max": 80,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "10-15g",
+        "min": 10,
+        "max": 15,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "150-200g",
+        "min": 150,
+        "max": 200,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "3229a0d1-e8fd-b249-b678-ca0571f3327c",
+      "externalDishKey": "d2784185573700c07c710ef6f71eba58",
+      "name": "Broasted Chicken (4 pieces)",
+      "displayName": "Broasted/4 pc",
+      "description": "Four pieces of crispy, juicy pressure-fried chicken, served with a side of french fries and garlic paste.",
+      "price": 950.000,
+      "currency": "LBP",
+      "priceRaw": "950,000 LBP",
+      "dietaryType": "Other",
+      "dietaryTypeExplanation": "Contains chicken.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "chicken",
+          "displayName": "Chicken",
+          "allergens": []
+        },
+        {
+          "name": "flour",
+          "displayName": "Flour",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "spices",
+          "displayName": "Spices",
+          "allergens": []
+        },
+        {
+          "name": "vegetable oil",
+          "displayName": "Vegetable oil",
+          "allergens": [
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "french fries",
+          "displayName": "French fries",
+          "allergens": [
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "garlic paste",
+          "displayName": "Garlic paste",
+          "explanation": "A creamy Lebanese garlic sauce, also known as Toum.",
+          "allergens": [
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "soy",
+          "mappedCatalogAllergenName": "Soy",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "Gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "1000-1400 kcal",
+        "min": 1000,
+        "max": 1400,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "60-80g",
+        "min": 60,
+        "max": 80,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "70-100g",
+        "min": 70,
+        "max": 100,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "50-70g",
+        "min": 50,
+        "max": 70,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "500-600g",
+        "min": 500,
+        "max": 600,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "a45893fd-47db-864f-e567-4f5a8ca4d7bc",
+      "externalDishKey": "a73debf6383eebeb7831fe5ecc6f85be",
+      "name": "Broasted Chicken (8 pieces)",
+      "displayName": "Broasted/8 pc",
+      "description": "Eight pieces of crispy, juicy pressure-fried chicken, served with a side of french fries and garlic paste.",
+      "priceRaw": "1,700,000 LBP",
+      "dietaryType": "Other",
+      "dietaryTypeExplanation": "Contains chicken.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "chicken",
+          "displayName": "Chicken",
+          "allergens": []
+        },
+        {
+          "name": "flour",
+          "displayName": "Flour",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "spices",
+          "displayName": "Spices",
+          "allergens": []
+        },
+        {
+          "name": "vegetable oil",
+          "displayName": "Vegetable oil",
+          "allergens": [
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "french fries",
+          "displayName": "French fries",
+          "allergens": [
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "garlic paste",
+          "displayName": "Garlic paste",
+          "explanation": "A creamy Lebanese garlic sauce, also known as Toum.",
+          "allergens": [
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "soy",
+          "mappedCatalogAllergenName": "Soy",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "Gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "2000-2800 kcal",
+        "min": 2000,
+        "max": 2800,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "120-160g",
+        "min": 120,
+        "max": 160,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "140-200g",
+        "min": 140,
+        "max": 200,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "100-140g",
+        "min": 100,
+        "max": 140,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "1000-1200g",
+        "min": 1000,
+        "max": 1200,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "e998dce0-6bb9-9140-21e4-ac84d5a98134",
+      "externalDishKey": "81b4a1af06d3c00680ea55f9cca71f0f",
+      "name": "Beef Burger Plate",
+      "displayName": "Beef Burger plate",
+      "description": "A classic beef burger served open-faced or alongside a generous portion of french fries and creamy coleslaw.",
+      "price": 950.000,
+      "currency": "LBP",
+      "priceRaw": "950,000 LBP",
+      "dietaryType": "Other",
+      "dietaryTypeExplanation": "Contains beef, eggs, and dairy.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "bun",
+          "displayName": "Bun",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "beef patty",
+          "displayName": "Beef patty",
+          "allergens": []
+        },
+        {
+          "name": "lettuce",
+          "displayName": "Lettuce",
+          "allergens": []
+        },
+        {
+          "name": "tomato",
+          "displayName": "Tomato",
+          "allergens": []
+        },
+        {
+          "name": "onion",
+          "displayName": "Onion",
+          "allergens": []
+        },
+        {
+          "name": "pickle",
+          "displayName": "Pickle",
+          "allergens": []
+        },
+        {
+          "name": "ketchup",
+          "displayName": "Ketchup",
+          "allergens": []
+        },
+        {
+          "name": "mayonnaise",
+          "displayName": "Mayonnaise",
+          "allergens": [
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "french fries",
+          "displayName": "French fries",
+          "allergens": [
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "coleslaw",
+          "displayName": "Coleslaw",
+          "allergens": [
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "soy",
+          "mappedCatalogAllergenName": "Soy",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "Gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "1000-1300 kcal",
+        "min": 1000,
+        "max": 1300,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "40-55g",
+        "min": 40,
+        "max": 55,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "60-80g",
+        "min": 60,
+        "max": 80,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "80-100g",
+        "min": 80,
+        "max": 100,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "500-600g",
+        "min": 500,
+        "max": 600,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "90697798-393d-9d49-4ef6-89e78a3017ca",
+      "externalDishKey": "45714eb00ac72946dc2606d1b985440d",
+      "name": "Beef Burger Extra Plate",
+      "displayName": "Beef Burger Extra",
+      "description": "Two grilled beef patties with extra cheese, served open-faced or alongside a generous portion of french fries and creamy coleslaw.",
+      "priceRaw": "1,350,000 LBP",
+      "dietaryType": "Other",
+      "dietaryTypeExplanation": "Contains beef, dairy, and eggs.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "bun",
+          "displayName": "Bun",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "beef patty",
+          "displayName": "Beef patty",
+          "allergens": []
+        },
+        {
+          "name": "cheese",
+          "displayName": "Cheese",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "lettuce",
+          "displayName": "Lettuce",
+          "allergens": []
+        },
+        {
+          "name": "tomato",
+          "displayName": "Tomato",
+          "allergens": []
+        },
+        {
+          "name": "onion",
+          "displayName": "Onion",
+          "allergens": []
+        },
+        {
+          "name": "pickle",
+          "displayName": "Pickle",
+          "allergens": []
+        },
+        {
+          "name": "ketchup",
+          "displayName": "Ketchup",
+          "allergens": []
+        },
+        {
+          "name": "mayonnaise",
+          "displayName": "Mayonnaise",
+          "allergens": [
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "french fries",
+          "displayName": "French fries",
+          "allergens": [
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "coleslaw",
+          "displayName": "Coleslaw",
+          "allergens": [
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "soy",
+          "mappedCatalogAllergenName": "Soy",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "Gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "1400-1700 kcal",
+        "min": 1400,
+        "max": 1700,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "65-85g",
+        "min": 65,
+        "max": 85,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "90-110g",
+        "min": 90,
+        "max": 110,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "80-100g",
+        "min": 80,
+        "max": 100,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "650-750g",
+        "min": 650,
+        "max": 750,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "86276bb0-4eab-a343-1401-7c26befeadf9",
+      "externalDishKey": "acd095fc0011d2fff473501f2c721a50",
+      "name": "Beef Burger and Egg Plate",
+      "displayName": "Beef Burger and Egg",
+      "description": "A classic beef burger topped with a fried egg, served open-faced or alongside a generous portion of french fries and creamy coleslaw.",
+      "priceRaw": "1,000,000 LBP",
+      "dietaryType": "Other",
+      "dietaryTypeExplanation": "Contains beef and eggs.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "bun",
+          "displayName": "Bun",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "beef patty",
+          "displayName": "Beef patty",
+          "allergens": []
+        },
+        {
+          "name": "egg",
+          "displayName": "Egg",
+          "allergens": [
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "lettuce",
+          "displayName": "Lettuce",
+          "allergens": []
+        },
+        {
+          "name": "tomato",
+          "displayName": "Tomato",
+          "allergens": []
+        },
+        {
+          "name": "onion",
+          "displayName": "Onion",
+          "allergens": []
+        },
+        {
+          "name": "pickle",
+          "displayName": "Pickle",
+          "allergens": []
+        },
+        {
+          "name": "ketchup",
+          "displayName": "Ketchup",
+          "allergens": []
+        },
+        {
+          "name": "mayonnaise",
+          "displayName": "Mayonnaise",
+          "allergens": [
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "french fries",
+          "displayName": "French fries",
+          "allergens": [
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "coleslaw",
+          "displayName": "Coleslaw",
+          "allergens": [
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "soy",
+          "mappedCatalogAllergenName": "Soy",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "Gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "1050-1350 kcal",
+        "min": 1050,
+        "max": 1350,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "45-60g",
+        "min": 45,
+        "max": 60,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "65-85g",
+        "min": 65,
+        "max": 85,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "80-100g",
+        "min": 80,
+        "max": 100,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "530-630g",
+        "min": 530,
+        "max": 630,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "15036162-72ed-9448-306d-0a1c0231eb75",
+      "externalDishKey": "4aeda8f5b777417578233db12cb68005",
+      "name": "Cheese Burger and Egg Plate",
+      "displayName": "Cheese Burger \u0026 Egg",
+      "description": "A classic beef burger topped with melted cheese and a fried egg, served open-faced or alongside a generous portion of french fries and creamy coleslaw.",
+      "priceRaw": "1,050,000 LBP",
+      "dietaryType": "Other",
+      "dietaryTypeExplanation": "Contains beef, dairy, and eggs.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "bun",
+          "displayName": "Bun",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "beef patty",
+          "displayName": "Beef patty",
+          "allergens": []
+        },
+        {
+          "name": "cheese",
+          "displayName": "Cheese",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "egg",
+          "displayName": "Egg",
+          "allergens": [
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "lettuce",
+          "displayName": "Lettuce",
+          "allergens": []
+        },
+        {
+          "name": "tomato",
+          "displayName": "Tomato",
+          "allergens": []
+        },
+        {
+          "name": "onion",
+          "displayName": "Onion",
+          "allergens": []
+        },
+        {
+          "name": "pickle",
+          "displayName": "Pickle",
+          "allergens": []
+        },
+        {
+          "name": "ketchup",
+          "displayName": "Ketchup",
+          "allergens": []
+        },
+        {
+          "name": "mayonnaise",
+          "displayName": "Mayonnaise",
+          "allergens": [
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "french fries",
+          "displayName": "French fries",
+          "allergens": [
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "coleslaw",
+          "displayName": "Coleslaw",
+          "allergens": [
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "soy",
+          "mappedCatalogAllergenName": "Soy",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "Gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "1150-1450 kcal",
+        "min": 1150,
+        "max": 1450,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "50-65g",
+        "min": 50,
+        "max": 65,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "70-90g",
+        "min": 70,
+        "max": 90,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "80-100g",
+        "min": 80,
+        "max": 100,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "550-650g",
+        "min": 550,
+        "max": 650,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "9f9b9e4d-ed5e-b54d-0356-672cacfda5c1",
+      "externalDishKey": "4d98f4bfcc3df68f12303584a11f2faf",
+      "name": "French Fries Plate",
+      "displayName": "Freis Plate",
+      "description": "A generous plate of golden, crispy french fries.",
+      "price": 600.000,
+      "currency": "LBP",
+      "priceRaw": "600,000 LBP",
+      "dietaryType": "Vegan",
+      "dietaryTypeExplanation": "Consists solely of potatoes, oil, and salt.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "potato",
+          "displayName": "Potato",
+          "allergens": []
+        },
+        {
+          "name": "vegetable oil",
+          "displayName": "Vegetable oil",
+          "allergens": [
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "salt",
+          "displayName": "Salt",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "soy",
+          "mappedCatalogAllergenName": "Soy",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "700-1000 kcal",
+        "min": 700,
+        "max": 1000,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "6-10g",
+        "min": 6,
+        "max": 10,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "40-60g",
+        "min": 40,
+        "max": 60,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "80-110g",
+        "min": 80,
+        "max": 110,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "300-400g",
+        "min": 300,
+        "max": 400,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "29597566-9477-804a-288b-325335237f86",
+      "externalDishKey": "f8ec7e715db1684938ebd789234c9b7f",
+      "name": "Half and Half Shawarma Plate (Meat and Chicken)",
+      "displayName": "Plate Half Half(shawrma.meat .chicken)",
+      "description": "A mixed plate offering both marinated beef and chicken shawarma, accompanied by pita bread, a selection of sauces, fresh vegetables, and french fries.",
+      "priceRaw": "1,400,000 LBP",
+      "dietaryType": "Other",
+      "dietaryTypeExplanation": "Contains beef and chicken.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "beef",
+          "displayName": "Beef",
+          "allergens": []
+        },
+        {
+          "name": "chicken",
+          "displayName": "Chicken",
+          "allergens": []
+        },
+        {
+          "name": "pita bread",
+          "displayName": "Pita bread",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "tahini sauce",
+          "displayName": "Tahini sauce",
+          "allergens": [
+            {
+              "name": "sesame",
+              "mappedCatalogAllergenName": "Sesame",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "garlic paste",
+          "displayName": "Garlic paste",
+          "explanation": "A creamy Lebanese garlic sauce, also known as Toum.",
+          "allergens": [
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "pickle",
+          "displayName": "Pickle",
+          "allergens": []
+        },
+        {
+          "name": "onion",
+          "displayName": "Onion",
+          "allergens": []
+        },
+        {
+          "name": "tomato",
+          "displayName": "Tomato",
+          "allergens": []
+        },
+        {
+          "name": "french fries",
+          "displayName": "French fries",
+          "allergens": [
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "sesame",
+          "mappedCatalogAllergenName": "Sesame",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "soy",
+          "mappedCatalogAllergenName": "Soy",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "Gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "Sesame",
+          "mappedCatalogAllergenName": "Sesame",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "1000-1300 kcal",
+        "min": 1000,
+        "max": 1300,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "60-80g",
+        "min": 60,
+        "max": 80,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "55-80g",
+        "min": 55,
+        "max": 80,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "70-90g",
+        "min": 70,
+        "max": 90,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "500-600g",
+        "min": 500,
+        "max": 600,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "07053eef-47ff-ab43-3af5-0e99fa4975c0",
+      "externalDishKey": "ca963600f6fab8b05d5be3d1e7e4679b",
+      "name": "Lamb and Rice",
+      "displayName": "Sheep and Rice",
+      "description": "Tender, slow-cooked lamb, often stuffed with aromatic spiced rice and toasted nuts, creating a rich and flavorful dish.",
+      "priceRaw": "1,400,000 LBP",
+      "dietaryType": "Other",
+      "dietaryTypeExplanation": "Contains lamb.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "lamb",
+          "displayName": "Lamb",
+          "allergens": []
+        },
+        {
+          "name": "rice",
+          "displayName": "Rice",
+          "allergens": []
+        },
+        {
+          "name": "onion",
+          "displayName": "Onion",
+          "allergens": []
+        },
+        {
+          "name": "garlic",
+          "displayName": "Garlic",
+          "allergens": []
+        },
+        {
+          "name": "spices",
+          "displayName": "Spices",
+          "explanation": "A blend of Middle Eastern spices like allspice, cinnamon, cardamom, bay leaf, and black pepper.",
+          "allergens": []
+        },
+        {
+          "name": "pine nuts",
+          "displayName": "Pine nuts",
+          "allergens": [
+            {
+              "name": "nuts",
+              "mappedCatalogAllergenName": "Tree nuts",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "almond",
+          "displayName": "Almond",
+          "allergens": [
+            {
+              "name": "nuts",
+              "mappedCatalogAllergenName": "Tree nuts",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "vegetable oil",
+          "displayName": "Vegetable oil",
+          "allergens": [
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "salt",
+          "displayName": "Salt",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "nuts",
+          "mappedCatalogAllergenName": "Tree nuts",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "soy",
+          "mappedCatalogAllergenName": "Soy",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "Nuts",
+          "mappedCatalogAllergenName": "Tree nuts",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "800-1100 kcal",
+        "min": 800,
+        "max": 1100,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "50-70g",
+        "min": 50,
+        "max": 70,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "40-60g",
+        "min": 40,
+        "max": 60,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "60-80g",
+        "min": 60,
+        "max": 80,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "400-500g",
+        "min": 400,
+        "max": 500,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "218c8373-9143-a94a-d63d-023267d6d3c3",
+      "externalDishKey": "c3197f3690ea0464114f636e1b9d3904",
+      "name": "Chicken and Rice",
+      "displayName": "Chicken and Rice",
+      "description": "A whole roasted chicken, often stuffed with aromatic spiced rice and toasted nuts, offering a hearty and flavorful meal.",
+      "priceRaw": "1,400,000 LBP",
+      "dietaryType": "Other",
+      "dietaryTypeExplanation": "Contains chicken.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "chicken",
+          "displayName": "Chicken",
+          "allergens": []
+        },
+        {
+          "name": "rice",
+          "displayName": "Rice",
+          "allergens": []
+        },
+        {
+          "name": "onion",
+          "displayName": "Onion",
+          "allergens": []
+        },
+        {
+          "name": "garlic",
+          "displayName": "Garlic",
+          "allergens": []
+        },
+        {
+          "name": "spices",
+          "displayName": "Spices",
+          "explanation": "A blend of Middle Eastern spices like allspice, cinnamon, cardamom, bay leaf, and black pepper.",
+          "allergens": []
+        },
+        {
+          "name": "pine nuts",
+          "displayName": "Pine nuts",
+          "allergens": [
+            {
+              "name": "nuts",
+              "mappedCatalogAllergenName": "Tree nuts",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "almond",
+          "displayName": "Almond",
+          "allergens": [
+            {
+              "name": "nuts",
+              "mappedCatalogAllergenName": "Tree nuts",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "vegetable oil",
+          "displayName": "Vegetable oil",
+          "allergens": [
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "salt",
+          "displayName": "Salt",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "nuts",
+          "mappedCatalogAllergenName": "Tree nuts",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "soy",
+          "mappedCatalogAllergenName": "Soy",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "Nuts",
+          "mappedCatalogAllergenName": "Tree nuts",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "700-1000 kcal",
+        "min": 700,
+        "max": 1000,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "50-70g",
+        "min": 50,
+        "max": 70,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "30-50g",
+        "min": 30,
+        "max": 50,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "60-80g",
+        "min": 60,
+        "max": 80,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "400-500g",
+        "min": 400,
+        "max": 500,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "859a7a92-50c8-8944-21e2-30931cbd06a5",
+      "externalDishKey": "2c199bf9ef82933dc0b317952b7eb602",
+      "name": "Stuffed Zucchini, Grape Leaves, and Cutlets",
+      "displayName": "Koussa Warak Inab and Cutlets",
+      "description": "A traditional platter featuring tender zucchini and grape leaves stuffed with a savory rice and meat mixture, served alongside crispy meat cutlets.",
+      "priceRaw": "1,400,000 LBP",
+      "dietaryType": "Other",
+      "dietaryTypeExplanation": "Contains beef/lamb and eggs.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "zucchini",
+          "displayName": "Zucchini",
+          "allergens": []
+        },
+        {
+          "name": "grape leaf",
+          "displayName": "Grape leaf",
+          "allergens": []
+        },
+        {
+          "name": "rice",
+          "displayName": "Rice",
+          "allergens": []
+        },
+        {
+          "name": "ground beef",
+          "displayName": "Ground beef",
+          "allergens": []
+        },
+        {
+          "name": "onion",
+          "displayName": "Onion",
+          "allergens": []
+        },
+        {
+          "name": "tomato",
+          "displayName": "Tomato",
+          "allergens": []
+        },
+        {
+          "name": "garlic",
+          "displayName": "Garlic",
+          "allergens": []
+        },
+        {
+          "name": "mint",
+          "displayName": "Mint",
+          "allergens": []
+        },
+        {
+          "name": "parsley",
+          "displayName": "Parsley",
+          "allergens": []
+        },
+        {
+          "name": "lemon juice",
+          "displayName": "Lemon juice",
+          "allergens": []
+        },
+        {
+          "name": "olive oil",
+          "displayName": "Olive oil",
+          "allergens": []
+        },
+        {
+          "name": "salt",
+          "displayName": "Salt",
+          "allergens": []
+        },
+        {
+          "name": "black pepper",
+          "displayName": "Black pepper",
+          "allergens": []
+        },
+        {
+          "name": "cutlet",
+          "displayName": "Cutlet",
+          "explanation": "A small, flattened piece of meat, often breaded and fried.",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "soy",
+          "mappedCatalogAllergenName": "Soy",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "Gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "800-1100 kcal",
+        "min": 800,
+        "max": 1100,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "40-60g",
+        "min": 40,
+        "max": 60,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "40-60g",
+        "min": 40,
+        "max": 60,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "70-90g",
+        "min": 70,
+        "max": 90,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "450-550g",
+        "min": 450,
+        "max": 550,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "a3165f26-d54f-8f40-1670-9b8f274cad05",
+      "externalDishKey": "b83582cd748981ad13b1326ae8abbb5e",
+      "name": "Kibbeh and Shishbarak",
+      "displayName": "Kibbeh Sheshberek",
+      "description": "A comforting dish featuring small kibbeh balls and delicate meat-filled shishbarak dumplings, all simmered in a rich, tangy yogurt sauce.",
+      "priceRaw": "1,400,000 LBP",
+      "dietaryType": "Other",
+      "dietaryTypeExplanation": "Contains beef/lamb, dairy, and gluten.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "kibbeh",
+          "displayName": "Kibbeh",
+          "explanation": "A Middle Eastern dish made of bulgur, minced onions, and ground meat.",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "shishbarak dough",
+          "displayName": "Shishbarak dough",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "shishbarak filling",
+          "displayName": "Shishbarak filling",
+          "explanation": "Ground meat, onion, and spices.",
+          "allergens": [
+            {
+              "name": "nuts",
+              "mappedCatalogAllergenName": "Tree nuts",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "yogurt sauce",
+          "displayName": "Yogurt sauce",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "vegetable oil",
+          "displayName": "Vegetable oil",
+          "allergens": [
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "nuts",
+          "mappedCatalogAllergenName": "Tree nuts",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "soy",
+          "mappedCatalogAllergenName": "Soy",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "Gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "Milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "700-1000 kcal",
+        "min": 700,
+        "max": 1000,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "40-60g",
+        "min": 40,
+        "max": 60,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "40-60g",
+        "min": 40,
+        "max": 60,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "50-70g",
+        "min": 50,
+        "max": 70,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "400-500g",
+        "min": 400,
+        "max": 500,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "7031b8b5-8368-8d42-af43-d24facc0da72",
+      "externalDishKey": "791e2ed802e53e1b56cbf3032cac4a79",
+      "name": "Fasolya, Molokhia, and Bamia",
+      "displayName": "Faswlya, mulukhiyah, bazila",
+      "description": "A trio of classic Middle Eastern stews: hearty white bean stew, vibrant molokhia stew, and tangy okra stew, all served with fluffy rice.",
+      "priceRaw": "1,400,000 LBP",
+      "dietaryType": "Other",
+      "dietaryTypeExplanation": "Assuming these traditional stews contain meat (beef/lamb/chicken).",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "white bean",
+          "displayName": "White bean",
+          "allergens": []
+        },
+        {
+          "name": "tomato",
+          "displayName": "Tomato",
+          "allergens": []
+        },
+        {
+          "name": "onion",
+          "displayName": "Onion",
+          "allergens": []
+        },
+        {
+          "name": "garlic",
+          "displayName": "Garlic",
+          "allergens": []
+        },
+        {
+          "name": "cilantro",
+          "displayName": "Cilantro",
+          "allergens": []
+        },
+        {
+          "name": "beef",
+          "displayName": "Beef",
+          "explanation": "Optional, but common in traditional stews.",
+          "allergens": []
+        },
+        {
+          "name": "molokhia leaves",
+          "displayName": "Molokhia leaves",
+          "explanation": "Jute mallow leaves, a leafy green vegetable.",
+          "allergens": []
+        },
+        {
+          "name": "chicken",
+          "displayName": "Chicken",
+          "explanation": "Optional, but common in traditional stews.",
+          "allergens": []
+        },
+        {
+          "name": "okra",
+          "displayName": "Okra",
+          "allergens": []
+        },
+        {
+          "name": "rice",
+          "displayName": "Rice",
+          "allergens": []
+        },
+        {
+          "name": "vegetable oil",
+          "displayName": "Vegetable oil",
+          "allergens": [
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "salt",
+          "displayName": "Salt",
+          "allergens": []
+        },
+        {
+          "name": "spices",
+          "displayName": "Spices",
+          "allergens": []
+        },
+        {
+          "name": "lemon juice",
+          "displayName": "Lemon juice",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "soy",
+          "mappedCatalogAllergenName": "Soy",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "700-1000 kcal",
+        "min": 700,
+        "max": 1000,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "40-60g",
+        "min": 40,
+        "max": 60,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "30-50g",
+        "min": 30,
+        "max": 50,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "80-100g",
+        "min": 80,
+        "max": 100,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "500-600g",
+        "min": 500,
+        "max": 600,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "c4fe8fac-1af2-a241-ee48-3dcb1561518e",
+      "externalDishKey": "bc494ce8e0a15cda43b0bc1eaa777164",
+      "name": "Biryani",
+      "displayName": "Biryani",
+      "description": "A layered and aromatic rice dish, typically served with tender pieces of meat, characterized by its rich flavors and vibrant colors.",
+      "priceRaw": "1,400,000 LBP",
+      "dietaryType": "Other",
+      "dietaryTypeExplanation": "This dish contains meat.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "rice",
+          "displayName": "Rice",
+          "allergens": []
+        },
+        {
+          "name": "meat",
+          "displayName": "Meat",
+          "explanation": "Likely lamb or chicken, as indicated by \u0027\u0644\u062D\u0645\u0629\u0027 (meat) on the menu.",
+          "allergens": []
+        },
+        {
+          "name": "onion",
+          "displayName": "Onion",
+          "allergens": []
+        },
+        {
+          "name": "garlic",
+          "displayName": "Garlic",
+          "allergens": []
+        },
+        {
+          "name": "ginger",
+          "displayName": "Ginger",
+          "allergens": []
+        },
+        {
+          "name": "tomato",
+          "displayName": "Tomato",
+          "allergens": []
+        },
+        {
+          "name": "yogurt",
+          "displayName": "Yogurt",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "ghee",
+          "displayName": "Ghee",
+          "explanation": "Clarified butter, commonly used in Indian cuisine.",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "cardamom",
+          "displayName": "Cardamom",
+          "allergens": []
+        },
+        {
+          "name": "cinnamon",
+          "displayName": "Cinnamon",
+          "allergens": []
+        },
+        {
+          "name": "clove",
+          "displayName": "Clove",
+          "allergens": []
+        },
+        {
+          "name": "bay leaf",
+          "displayName": "Bay leaf",
+          "allergens": []
+        },
+        {
+          "name": "cumin",
+          "displayName": "Cumin",
+          "allergens": []
+        },
+        {
+          "name": "coriander",
+          "displayName": "Coriander",
+          "allergens": []
+        },
+        {
+          "name": "turmeric",
+          "displayName": "Turmeric",
+          "allergens": []
+        },
+        {
+          "name": "chili pepper",
+          "displayName": "Chili pepper",
+          "allergens": []
+        },
+        {
+          "name": "mint",
+          "displayName": "Mint",
+          "allergens": []
+        },
+        {
+          "name": "cilantro",
+          "displayName": "Cilantro",
+          "allergens": []
+        },
+        {
+          "name": "saffron",
+          "displayName": "Saffron",
+          "allergens": []
+        },
+        {
+          "name": "salt",
+          "displayName": "Salt",
+          "allergens": []
+        },
+        {
+          "name": "black pepper",
+          "displayName": "Black pepper",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "Milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "600-800 kcal",
+        "min": 600,
+        "max": 800,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "30-40g",
+        "min": 30,
+        "max": 40,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "25-35g",
+        "min": 25,
+        "max": 35,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "70-90g",
+        "min": 70,
+        "max": 90,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "400-500g",
+        "min": 400,
+        "max": 500,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "a8a711b4-55d5-a044-fecb-afd0f1f8556b",
+      "externalDishKey": "345bdb436168eced6a69319879f0a4e8",
+      "name": "Fish and Rice",
+      "displayName": "Fish And Rice",
+      "description": "Flaky, tender fish fillets are typically pan-fried or baked, then served atop a bed of fragrant rice that has been cooked with caramelized onions and spices, often garnished with toasted nuts and fresh herbs.",
+      "priceRaw": "1,400,000 LBP",
+      "dietaryType": "Pescetarian",
+      "dietaryTypeExplanation": "This dish contains fish.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "fish",
+          "displayName": "Fish",
+          "explanation": "Likely a white fish such as cod, snapper, or sea bass, common for Sayadieh.",
+          "allergens": [
+            {
+              "name": "fish",
+              "mappedCatalogAllergenName": "Fish",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "rice",
+          "displayName": "Rice",
+          "allergens": []
+        },
+        {
+          "name": "onion",
+          "displayName": "Onion",
+          "explanation": "Caramelized for flavor and color.",
+          "allergens": []
+        },
+        {
+          "name": "fish stock",
+          "displayName": "Fish stock",
+          "allergens": [
+            {
+              "name": "fish",
+              "mappedCatalogAllergenName": "Fish",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "olive oil",
+          "displayName": "Olive oil",
+          "allergens": []
+        },
+        {
+          "name": "lemon juice",
+          "displayName": "Lemon juice",
+          "allergens": []
+        },
+        {
+          "name": "pine nuts",
+          "displayName": "Pine nuts",
+          "allergens": [
+            {
+              "name": "nuts",
+              "mappedCatalogAllergenName": "Tree nuts",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "almond",
+          "displayName": "Almond",
+          "allergens": [
+            {
+              "name": "nuts",
+              "mappedCatalogAllergenName": "Tree nuts",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "parsley",
+          "displayName": "Parsley",
+          "allergens": []
+        },
+        {
+          "name": "cumin",
+          "displayName": "Cumin",
+          "allergens": []
+        },
+        {
+          "name": "coriander",
+          "displayName": "Coriander",
+          "allergens": []
+        },
+        {
+          "name": "turmeric",
+          "displayName": "Turmeric",
+          "allergens": []
+        },
+        {
+          "name": "cinnamon",
+          "displayName": "Cinnamon",
+          "allergens": []
+        },
+        {
+          "name": "salt",
+          "displayName": "Salt",
+          "allergens": []
+        },
+        {
+          "name": "black pepper",
+          "displayName": "Black pepper",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "fish",
+          "mappedCatalogAllergenName": "Fish",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "fish",
+          "mappedCatalogAllergenName": "Fish",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "nuts",
+          "mappedCatalogAllergenName": "Tree nuts",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "Nuts",
+          "mappedCatalogAllergenName": "Tree nuts",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "550-700 kcal",
+        "min": 550,
+        "max": 700,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "35-45g",
+        "min": 35,
+        "max": 45,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "20-30g",
+        "min": 20,
+        "max": 30,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "60-80g",
+        "min": 60,
+        "max": 80,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "450-550g",
+        "min": 450,
+        "max": 550,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "e008af8d-58a4-8741-3207-fc36a75c88c0",
+      "externalDishKey": "cf9c2d7099280368fa80432a5f8a9f1a",
+      "name": "Mexican Chicken Plate",
+      "displayName": "MEXICAN CHICKEN PLATE",
+      "description": "A vibrant dish featuring seasoned chicken, often sliced or shredded, cooked with colorful bell peppers and onions in a zesty, spicy sauce, accompanied by rice, beans, and a fresh side salad.",
+      "priceRaw": "1,400,000 LBP",
+      "dietaryType": "Other",
+      "dietaryTypeExplanation": "This dish contains chicken.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "chicken",
+          "displayName": "Chicken",
+          "explanation": "Likely grilled or pan-fried chicken breast or thigh.",
+          "allergens": []
+        },
+        {
+          "name": "bell pepper",
+          "displayName": "Bell pepper",
+          "allergens": []
+        },
+        {
+          "name": "onion",
+          "displayName": "Onion",
+          "allergens": []
+        },
+        {
+          "name": "tomato",
+          "displayName": "Tomato",
+          "allergens": []
+        },
+        {
+          "name": "jalape\u00F1o",
+          "displayName": "Jalape\u00F1o",
+          "explanation": "A medium-sized chili pepper, commonly used in Mexican cuisine.",
+          "allergens": []
+        },
+        {
+          "name": "cumin",
+          "displayName": "Cumin",
+          "allergens": []
+        },
+        {
+          "name": "chili powder",
+          "displayName": "Chili powder",
+          "allergens": []
+        },
+        {
+          "name": "paprika",
+          "displayName": "Paprika",
+          "allergens": []
+        },
+        {
+          "name": "oregano",
+          "displayName": "Oregano",
+          "allergens": []
+        },
+        {
+          "name": "garlic",
+          "displayName": "Garlic",
+          "allergens": []
+        },
+        {
+          "name": "lime juice",
+          "displayName": "Lime juice",
+          "allergens": []
+        },
+        {
+          "name": "olive oil",
+          "displayName": "Olive oil",
+          "allergens": []
+        },
+        {
+          "name": "rice",
+          "displayName": "Rice",
+          "explanation": "Served as a side dish.",
+          "allergens": []
+        },
+        {
+          "name": "black bean",
+          "displayName": "Black bean",
+          "explanation": "Served as a side dish.",
+          "allergens": []
+        },
+        {
+          "name": "lettuce",
+          "displayName": "Lettuce",
+          "explanation": "Part of the accompanying salad.",
+          "allergens": []
+        },
+        {
+          "name": "cucumber",
+          "displayName": "Cucumber",
+          "explanation": "Part of the accompanying salad.",
+          "allergens": []
+        },
+        {
+          "name": "salad dressing",
+          "displayName": "Salad dressing",
+          "explanation": "Typically a vinaigrette made with oil, vinegar, salt, and pepper.",
+          "allergens": []
+        },
+        {
+          "name": "salt",
+          "displayName": "Salt",
+          "allergens": []
+        },
+        {
+          "name": "black pepper",
+          "displayName": "Black pepper",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "None identified",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "650-850 kcal",
+        "min": 650,
+        "max": 850,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "40-50g",
+        "min": 40,
+        "max": 50,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "25-35g",
+        "min": 25,
+        "max": 35,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "60-80g",
+        "min": 60,
+        "max": 80,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "500-600g",
+        "min": 500,
+        "max": 600,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "a5bb39f3-a169-9546-a033-d4d88b2b092b",
+      "externalDishKey": "168579e655cf4dc45d96ae2d30e0fdf5",
+      "name": "Cabbage Salad Large with Mayonnaise",
+      "displayName": "\u0639\u0644\u0628\u0629 \u0633\u0644\u0637\u0629 \u0645\u0644\u0641\u0648\u0641 \u0645\u0639 \u0645\u0627\u064A\u0648\u0646\u064A\u0632 \u0643\u0628\u064A\u0631\u0629",
+      "description": "A refreshing large salad featuring finely shredded cabbage tossed in a creamy mayonnaise dressing.",
+      "price": 400.000,
+      "currency": "LBP",
+      "priceRaw": "400,000 LBP",
+      "dietaryType": "Vegetarian",
+      "dietaryTypeExplanation": "Contains mayonnaise which is made with eggs.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "cabbage",
+          "displayName": "Cabbage",
+          "allergens": []
+        },
+        {
+          "name": "mayonnaise",
+          "displayName": "Mayonnaise",
+          "allergens": [
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "salt",
+          "displayName": "Salt",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "soy",
+          "mappedCatalogAllergenName": "Soy",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "Eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "400-600 kcal",
+        "min": 400,
+        "max": 600,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "5-10g",
+        "min": 5,
+        "max": 10,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "30-50g",
+        "min": 30,
+        "max": 50,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "20-30g",
+        "min": 20,
+        "max": 30,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "300-400g",
+        "min": 300,
+        "max": 400,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "e953d3b2-ff35-ab41-3c05-cfd5cbd2fe8d",
+      "externalDishKey": "3f4cdebfcf5ffa690d17a97bc8ada2e4",
+      "name": "Cabbage Salad Small with Mayonnaise",
+      "displayName": "\u0639\u0644\u0628\u0629 \u0633\u0644\u0637\u0629 \u0645\u0644\u0641\u0648\u0641 \u0645\u0639 \u0645\u0627\u064A\u0648\u0646\u064A\u0632 \u0635\u063A\u064A\u0631\u0629",
+      "description": "A refreshing small salad featuring finely shredded cabbage tossed in a creamy mayonnaise dressing.",
+      "price": 150.000,
+      "currency": "LBP",
+      "priceRaw": "150,000 LBP",
+      "dietaryType": "Vegetarian",
+      "dietaryTypeExplanation": "Contains mayonnaise which is made with eggs.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "cabbage",
+          "displayName": "Cabbage",
+          "allergens": []
+        },
+        {
+          "name": "mayonnaise",
+          "displayName": "Mayonnaise",
+          "allergens": [
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "salt",
+          "displayName": "Salt",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "soy",
+          "mappedCatalogAllergenName": "Soy",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "Eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "200-300 kcal",
+        "min": 200,
+        "max": 300,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "2-5g",
+        "min": 2,
+        "max": 5,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "15-25g",
+        "min": 15,
+        "max": 25,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "10-15g",
+        "min": 10,
+        "max": 15,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "150-200g",
+        "min": 150,
+        "max": 200,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "776fedc8-0c66-9247-4e1f-3591563e78d0",
+      "externalDishKey": "e9ef94bfae2cb26ebe739fa2a2f100f2",
+      "name": "Russian Salad Large",
+      "displayName": "\u0639\u0644\u0628\u0629 \u0633\u0644\u0637\u0629 \u0631\u0648\u0633\u064A\u0629 \u0643\u0628\u064A\u0631\u0629",
+      "description": "A classic large Russian salad, featuring a medley of diced vegetables in a rich and creamy mayonnaise dressing.",
+      "price": 400.000,
+      "currency": "LBP",
+      "priceRaw": "400,000 LBP",
+      "dietaryType": "Vegetarian",
+      "dietaryTypeExplanation": "Contains mayonnaise which is made with eggs.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "potato",
+          "displayName": "Potato",
+          "allergens": []
+        },
+        {
+          "name": "carrot",
+          "displayName": "Carrot",
+          "allergens": []
+        },
+        {
+          "name": "pea",
+          "displayName": "Pea",
+          "allergens": []
+        },
+        {
+          "name": "mayonnaise",
+          "displayName": "Mayonnaise",
+          "allergens": [
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "salt",
+          "displayName": "Salt",
+          "allergens": []
+        },
+        {
+          "name": "black pepper",
+          "displayName": "Black pepper",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "soy",
+          "mappedCatalogAllergenName": "Soy",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "Eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "500-700 kcal",
+        "min": 500,
+        "max": 700,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "10-15g",
+        "min": 10,
+        "max": 15,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "40-60g",
+        "min": 40,
+        "max": 60,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "30-40g",
+        "min": 30,
+        "max": 40,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "350-450g",
+        "min": 350,
+        "max": 450,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "f10a263f-9959-b34f-8791-41a39568def9",
+      "externalDishKey": "adf8ad530066658921aa1420581442e8",
+      "name": "Russian Salad Small",
+      "displayName": "\u0639\u0644\u0628\u0629 \u0633\u0644\u0637\u0629 \u0631\u0648\u0633\u064A\u0629 \u0635\u063A\u064A\u0631\u0629",
+      "description": "A classic small Russian salad, featuring a medley of diced vegetables in a rich and creamy mayonnaise dressing.",
+      "price": 150.000,
+      "currency": "LBP",
+      "priceRaw": "150,000 LBP",
+      "dietaryType": "Vegetarian",
+      "dietaryTypeExplanation": "Contains mayonnaise which is made with eggs.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "potato",
+          "displayName": "Potato",
+          "allergens": []
+        },
+        {
+          "name": "carrot",
+          "displayName": "Carrot",
+          "allergens": []
+        },
+        {
+          "name": "pea",
+          "displayName": "Pea",
+          "allergens": []
+        },
+        {
+          "name": "mayonnaise",
+          "displayName": "Mayonnaise",
+          "allergens": [
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            },
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "salt",
+          "displayName": "Salt",
+          "allergens": []
+        },
+        {
+          "name": "black pepper",
+          "displayName": "Black pepper",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "soy",
+          "mappedCatalogAllergenName": "Soy",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "Eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "250-350 kcal",
+        "min": 250,
+        "max": 350,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "5-8g",
+        "min": 5,
+        "max": 8,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "20-30g",
+        "min": 20,
+        "max": 30,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "15-20g",
+        "min": 15,
+        "max": 20,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "150-200g",
+        "min": 150,
+        "max": 200,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "f80c164b-e2b9-a848-a169-2a6194851cc7",
+      "externalDishKey": "c6690a859160ab266a5405b15d0b4f16",
+      "name": "Garlic Paste Large",
+      "displayName": "\u0639\u0644\u0628\u0629 \u062B\u0648\u0645 \u0643\u0628\u064A\u0631\u0629",
+      "description": "A generous portion of traditional Lebanese toum, a thick and potent garlic emulsion, perfect as a dip or accompaniment.",
+      "price": 400.000,
+      "currency": "LBP",
+      "priceRaw": "400,000 LBP",
+      "dietaryType": "Vegan",
+      "dietaryTypeExplanation": "This garlic paste (toum) is traditionally made without any animal products, using only garlic, oil, lemon juice, and salt.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "garlic",
+          "displayName": "Garlic",
+          "allergens": []
+        },
+        {
+          "name": "vegetable oil",
+          "displayName": "Vegetable oil",
+          "explanation": "Often sunflower, canola, or soy oil.",
+          "allergens": [
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "lemon juice",
+          "displayName": "Lemon juice",
+          "allergens": []
+        },
+        {
+          "name": "salt",
+          "displayName": "Salt",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "soy",
+          "mappedCatalogAllergenName": "Soy",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "800-1200 kcal",
+        "min": 800,
+        "max": 1200,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "2-5g",
+        "min": 2,
+        "max": 5,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "80-120g",
+        "min": 80,
+        "max": 120,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "10-20g",
+        "min": 10,
+        "max": 20,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "150-200g",
+        "min": 150,
+        "max": 200,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "71bccf12-2c03-b244-377c-696f6e1f7ef0",
+      "externalDishKey": "368a8cf9fd4773ad569107d13e402527",
+      "name": "Garlic Paste Small",
+      "displayName": "\u0639\u0644\u0628\u0629 \u062B\u0648\u0645 \u0635\u063A\u064A\u0631\u0629",
+      "description": "A small portion of traditional Lebanese toum, a thick and potent garlic emulsion, perfect as a dip or accompaniment.",
+      "price": 150.000,
+      "currency": "LBP",
+      "priceRaw": "150,000 LBP",
+      "dietaryType": "Vegan",
+      "dietaryTypeExplanation": "This garlic paste (toum) is traditionally made without any animal products, using only garlic, oil, lemon juice, and salt.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "garlic",
+          "displayName": "Garlic",
+          "allergens": []
+        },
+        {
+          "name": "vegetable oil",
+          "displayName": "Vegetable oil",
+          "explanation": "Often sunflower, canola, or soy oil.",
+          "allergens": [
+            {
+              "name": "soy",
+              "mappedCatalogAllergenName": "Soy",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "lemon juice",
+          "displayName": "Lemon juice",
+          "allergens": []
+        },
+        {
+          "name": "salt",
+          "displayName": "Salt",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "soy",
+          "mappedCatalogAllergenName": "Soy",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "250-400 kcal",
+        "min": 250,
+        "max": 400,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "1-2g",
+        "min": 1,
+        "max": 2,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "25-40g",
+        "min": 25,
+        "max": 40,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "3-7g",
+        "min": 3,
+        "max": 7,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "50-70g",
+        "min": 50,
+        "max": 70,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9QRvjuUqmoLJPSM81WO8JQ-lLH3RQDC26Ijtwot8C09bL7ZlOk_qJLGc7JtbfTkbHPn0j3C_EAEHLV3BtDGj-5LHP1VkGN5355sQIV9ACaOY2Sr8PIxZfif9bGlQ6IrM2GMPMbESG1f_bA=w2048-h2048-k-no"
+      ],
+      "language": "en",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:28:28.7680549+00:00",
+      "source": "traveleat-apify"
+    }
+  ]
+}

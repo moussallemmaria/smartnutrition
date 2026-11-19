@@ -150,10 +150,11 @@ public class RestaurantCatalogTests
         {
             Assert.Contains("Beirut", item.Location ?? "", StringComparison.OrdinalIgnoreCase);
             Assert.Equal(0, item.CompatibleDishCount);
-            Assert.Contains(item.MissingDataNotes, note => note.Contains("Menu is not available", StringComparison.OrdinalIgnoreCase));
+            Assert.False(item.HasMenu);
+            Assert.Contains(item.MissingDataNotes, note => note.Contains("Menu has not been imported", StringComparison.OrdinalIgnoreCase));
         });
         Assert.Empty(result.Value.Dishes);
-        Assert.Contains(result.Value.Notes, note => note.Contains("unknown menus", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(result.Value.Notes, note => note.Contains("no imported menu", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -170,7 +171,7 @@ public class RestaurantCatalogTests
         Assert.Equal("Advanced", result.Value!.Mode);
         Assert.NotEmpty(result.Value.Restaurants);
         Assert.Empty(result.Value.Dishes);
-        Assert.Contains(result.Value.Notes, note => note.Contains("unknown menus", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(result.Value.Notes, note => note.Contains("no imported menu", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -191,7 +192,7 @@ public class RestaurantCatalogTests
             new RestaurantRecommendRequest { LocationQuery = "Nowhereville" },
             CancellationToken.None);
         Assert.Empty(missing.Value!.Restaurants);
-        Assert.Contains(missing.Value.Notes, note => note.Contains("search area", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(missing.Value.Notes, note => note.Contains("search", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]

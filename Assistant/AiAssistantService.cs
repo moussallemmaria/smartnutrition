@@ -40,15 +40,18 @@ public sealed class AiAssistantService
     private readonly IUserDatabase _database;
     private readonly INutritionAssistantProvider _provider;
     private readonly TimeProvider _clock;
+    private readonly IPlanAccessLoader _planAccess;
 
     public AiAssistantService(
         IUserDatabase database,
         INutritionAssistantProvider provider,
-        TimeProvider clock)
+        TimeProvider clock,
+        IPlanAccessLoader planAccess)
     {
         _database = database;
         _provider = provider;
         _clock = clock;
+        _planAccess = planAccess;
     }
 
     public async Task<AssistantResult<AssistantAccessResponse>> GetAccessAsync(
@@ -126,7 +129,7 @@ public sealed class AiAssistantService
             .Where(item => item.UserID == userId)
             .Select(item => item.TimeZone)
             .SingleOrDefaultAsync(cancellationToken);
-        var plan = await PlanAccess.LoadAsync(scope.Db, userId, Today(timeZone), cancellationToken);
+        var plan = await _planAccess.LoadAsync(scope.Db, userId, Today(timeZone), cancellationToken);
         if (!plan.Allows(DomainRules.Features.AiAssistant))
         {
             await scope.CommitAsync(cancellationToken);
@@ -388,7 +391,7 @@ public sealed class AiAssistantService
             .Select(item => item.TimeZone)
             .SingleOrDefaultAsync(cancellationToken);
         var today = Today(timeZone);
-        var plan = await PlanAccess.LoadAsync(db, userId, today, cancellationToken);
+        var plan = await _planAccess.LoadAsync(db, userId, today, cancellationToken);
         var feature = plan.For(DomainRules.Features.AiAssistant);
         var used = await CountUserMessagesAsync(db, userId, cancellationToken);
         var unlimited = string.Equals(feature.AccessMode, DomainRules.AccessModes.Included, StringComparison.Ordinal);

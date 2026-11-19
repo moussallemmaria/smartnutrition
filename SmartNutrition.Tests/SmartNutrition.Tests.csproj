@@ -24,4 +24,8 @@
     <ProjectReference Include="..\SmartNutrition.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <None Update="Fixtures\TravelEat\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

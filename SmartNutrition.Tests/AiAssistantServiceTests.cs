@@ -5,6 +5,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using SmartNutrition.Assistant;
 using SmartNutrition.Auth;
+using SmartNutrition.Billing;
 using SmartNutrition.Controllers;
 using SmartNutrition.Data;
 using SmartNutrition.Models.Assistant;
@@ -344,7 +345,7 @@ public class AiAssistantServiceTests
         }
 
         public AiAssistantService CreateService(INutritionAssistantProvider provider) =>
-            new(this, provider, new FixedTimeProvider(ClockNow));
+            new(this, provider, new FixedTimeProvider(ClockNow), PassthroughPlanAccessLoader.Instance);
 
         public async Task AddSubscriptionAsync(string planCode)
         {

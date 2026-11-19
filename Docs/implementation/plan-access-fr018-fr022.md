@@ -41,6 +41,48 @@ Until a real payment integration exists:
 - The Profile card and plan dialogs say **"Premium can't be bought in the app yet."**
 - The API never trusts a client flag for Premium; it loads `PlanAccess` for the JWT subject only.
 
+## Development-only Premium override (local testing)
+
+For FR-027 and other Premium features, Development can temporarily treat **one allowlisted test account** as Premium **without** writing a `Subscriptions` row or touching shared Supabase.
+
+### How it works
+
+`PlanAccess.LoadAsync` (via `IPlanAccessLoader` / `PlanAccessLoader`) applies the override only when **all** of these are true:
+
+1. `ASPNETCORE_ENVIRONMENT` is exactly `Development` (not Production, Staging, or anything else).
+2. `DevelopmentPremium:Enabled` is `true`.
+3. The JWT user matches an exact entry in `DevelopmentPremium:AllowedUserIds` **or** an exact email in `DevelopmentPremium:AllowedEmails` (email match is case-insensitive; no partial matches).
+
+Then PlanAccess returns the real Premium plan ID and loads the existing Premium rows from `PlanEntitlements`. It does **not** invent entitlement objects, create subscriptions, or bypass feature checks in individual services.
+
+If Premium plan/entitlement rows cannot be loaded, or the account is not allowlisted, behavior **fails closed** to normal Free resolution.
+
+### Enable for one test account (User Secrets)
+
+```bash
+dotnet user-secrets set "DevelopmentPremium:Enabled" "true" --project SmartNutrition.csproj
+dotnet user-secrets set "DevelopmentPremium:AllowedUserIds:0" "<TEST_USER_GUID>" --project SmartNutrition.csproj
+# optional instead of / in addition to user id:
+dotnet user-secrets set "DevelopmentPremium:AllowedEmails:0" "your-test@example.com" --project SmartNutrition.csproj
+```
+
+Restart the API with `ASPNETCORE_ENVIRONMENT=Development`. Log in as that test account only. Profile `GET /api/account/subscription` and restaurants Advanced mode use the same PlanAccess path.
+
+Do **not** put real test emails or user IDs in committed `appsettings*.json` (defaults stay `Enabled: false` with empty allowlists).
+
+### Disable
+
+```bash
+dotnet user-secrets set "DevelopmentPremium:Enabled" "false" --project SmartNutrition.csproj
+# or clear AllowedUserIds / AllowedEmails
+```
+
+Restart the API. The account returns to Free unless a real Active Premium subscription exists.
+
+### Why it cannot activate in Production
+
+The environment name must equal `Development` exactly. Enabling the flag and allowlisting a user in Production/Staging configuration still leaves PlanAccess on normal subscription resolution.
+
 ## Durable swap concurrency (database trigger)
 
 Application checks + a per-user in-process lock cover one API host. For multiple API instances, apply (only after approval):

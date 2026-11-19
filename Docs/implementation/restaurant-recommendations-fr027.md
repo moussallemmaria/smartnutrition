@@ -1,69 +1,118 @@
 # FR-027 Restaurant Recommendations
 
-Personalized restaurant recommendations for the authenticated JWT subject from the catalog tables `Restaurants`, `RestaurantDishes`, and `DishAllergens`, combined with the caller’s nutrition assessment, allergens, food dislikes (including planning-note extraction via `FoodDislikeResolver`), and optional `UserProfiles.DailyBudget` / `BudgetCurrency`. Free users receive **Limited** recommendations; Premium users receive **Advanced** recommendations. Entitlement is `PlanEntitlements.RestaurantRecommendations` via `PlanAccess` (`Limited` / `Advanced`).
+Personalized restaurant recommendations for the authenticated JWT subject from catalog `Restaurants` / `RestaurantDishes` / `DishAllergens`, optional OpenStreetMap Development overlays, and optional Travel Eat / Apify menu overlays, combined with the caller’s nutrition assessment, allergens, food dislikes (`FoodDislikeResolver`), and budget fields. Free users receive **Limited** recommendations; Premium users receive **Advanced** ranked dishes via `PlanAccess` / `PlanEntitlements.RestaurantRecommendations`.
 
 ## SRS mapping
 
 | Requirement | Behavior |
 |---|---|
-| FR-027 | Free → limited restaurant recommendations; Premium → advanced recommendations using nutritional requirements, restrictions, preferences, and budget information when recorded |
-| FR-038 (allergen exclusion) | Dishes linked in `DishAllergens` to a caller allergen are excluded |
-| BR-003 (dislikes) | Explicit structured dislikes and note-listed foods exclude matching **dish names**; unrelated vegetables stay available |
+| FR-027 | Free → Limited restaurants; Premium → Advanced ranked dishes using nutritional requirements, restrictions, preferences, and budget when recorded |
+| FR-038 | Dishes with catalog allergen links **or** AI-estimated allergens mapped to the user’s allergens are excluded (conservative) |
+| BR-003 | Structured + note dislikes exclude matching **dish names and ingredient names** (olive vs olive oil preserved) |
 | BR Free/Premium | Active Premium → Advanced; expired/cancelled/inactive → Free Limited |
 
-No invented restaurants, ratings, opening hours, prices, or numeric Free usage caps. `PlanEntitlements.UsageLimit` for this feature remains null until the SRS defines a number (same approach as AI assistant / food photo).
+No invented Free numeric usage caps. `UsageLimit` stays null until the SRS defines one.
+
+## Completed in this implementation
+
+- Limited / Advanced PlanAccess enforcement (backend, not UI-only)
+- OSM Beirut discovery snapshot + visible © OpenStreetMap attribution + copyright link
+- Travel Eat / Apify menu provider (`IRestaurantMenuProvider`) with dataset/run import and gated paid start
+- Local menu overlays under `Data/RestaurantCatalog/menus/` (shared production DB never written)
+- Name + location search, restaurant details, Google Maps open action
+- AI estimate warnings; nutrition ranges preserved; allergen confidence preserved
+- Free/Premium recommendation reasons and honest empty/menu-unavailable states
+- Automated backend + frontend tests for provider, import, UI helpers
 
 ## Limited vs Advanced
 
 **Limited (Free)**  
-- Lists **restaurants** that still have at least one compatible dish after allergen and dislike filters.  
-- Also lists catalog restaurants whose **menu is unknown**, with honest `missingDataNotes` (allergen/dislike/budget filters cannot apply until dish rows exist).  
-- Sample dish names and transparent missing-data notes.  
-- Upgrade prompt describes Advanced capabilities.  
-- Does not return the ranked dish list.
+- Lists restaurants with compatible dishes after filters.  
+- Lists restaurants with **no imported menu** separately (`menuStatus=unavailable`) — not labeled as “0 compatible dishes”.  
+- No ranked dish list.
 
 **Advanced (Premium)**  
-- Returns **ranked dishes** scored with recorded calories vs per-meal target (assessment calorie target ÷ preferred meals per day) and budget compatibility when dish `Price`/`Currency` match the user’s daily budget currency.  
-- Reasons only cite verified catalog/profile facts; missing calories/prices are listed under `missingDataNotes`, never fabricated.  
-- Also returns the compatible restaurant grouping.
-
-## Location
-
-Optional `locationQuery` on `POST .../recommend` filters `Restaurants.Location` with a case-insensitive contains match (manual search area). Device GPS is not required. Denied location permission is irrelevant because the user can type an area name.
+- Ranked dishes with optional calorie-range midpoint scoring (labeled as estimates) and budget flags only when currencies match.  
+- Ingredient/allergen/nutrition provenance called out as AI estimates when from Travel Eat.
 
 ## Endpoints
 
-All require JWT. Identity is the token subject.
-
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/account/restaurant-recommendations/access` | Plan code + Limited/Advanced access |
-| POST | `/api/account/restaurant-recommendations/recommend` | Run recommendations (`locationQuery` optional) |
+| GET | `/api/account/restaurant-recommendations/access` | Plan + Limited/Advanced |
+| POST | `/api/account/restaurant-recommendations/recommend` | Recommend (`locationQuery`, `nameQuery`) |
+| GET | `/api/account/restaurant-recommendations/restaurants/{id}` | Restaurant detail for JWT user |
 
-Cross-user data is never loaded; queries are scoped to the JWT user id for profile/allergies/dislikes/budget/assessment.
+## Travel Eat / Apify architecture
 
-## Data sources
+```
+Apify dataset/run (existing) ──► ApifyTravelEatMenuProvider
+        │
+        ▼
+TravelEatMenuNormalizer ──► RestaurantMenuImportService
+        │
+        ▼
+Data/RestaurantCatalog/menus/*.json  (Development overlay)
+        │
+        ▼
+CompositeRestaurantCatalogSource + RestaurantCatalogMerger
+        │
+        ▼
+RestaurantRecommendationService ──► mobile /restaurants
+```
 
-- **Primary:** existing EF catalog `Restaurants` / `RestaurantDishes` / `DishAllergens` (admin-managed; RLS already allows authenticated read).  
-- **Development overlay:** `RestaurantCatalog:UseFileSnapshot` merges `Data/RestaurantCatalog/beirut-osm-snapshot.json` in memory. Source is OpenStreetMap via Nominatim (ODbL; © OpenStreetMap contributors). Names and locations only — menus, allergens, and prices remain unknown unless a verified dish source is added later.  
-- **Import CLI:** `restaurant-catalog-refresh` rewrites the JSON snapshot; `restaurant-catalog-import` upserts into the database only when `AllowDatabaseImport=true` and the connection is a **local** database. Shared project `punnhqbwgvprdjrvtwpf` is always refused.  
-- No fake seed restaurants are shipped in production migrations.
+- Actor id (config): `Apify:ActorId` = `traveleat/google-maps-menu-scraper-managed`
+- Opening Restaurants **never** starts paid runs.
+- Paid start requires `Apify:AllowStartActorRun=true` **and** CLI `--confirm-paid-run`.
 
-## Mobile
+### Secure configuration (local only)
 
-- `/restaurants` — search area field, Limited restaurant list, Advanced ranked dishes, notes, upgrade prompt  
-- Home and Profile entry points  
-- Profile Premium extras advertise Advanced restaurant rankings once shipped
+```bash
+dotnet user-secrets set "Apify:ApiToken" "<token>" --project SmartNutrition.csproj
+dotnet user-secrets set "Apify:ActorId" "traveleat/google-maps-menu-scraper-managed" --project SmartNutrition.csproj
+```
+
+Do not put tokens in Expo / `EXPO_PUBLIC_*` / source control / logs / API responses.
+
+### Import Barbar / Liza without re-paying
+
+```bash
+dotnet run --project SmartNutrition.csproj --no-launch-profile -- restaurant-menu-import-dataset --datasetId <ID> --match "Barbar" --language en
+dotnet run --project SmartNutrition.csproj --no-launch-profile -- restaurant-menu-import-run --runId <ID> --match "Liza Restaurant" --language ar
+dotnet run --project SmartNutrition.csproj --no-launch-profile -- restaurant-menu-import-file export.json --match "Barbar"
+```
+
+See `Data/RestaurantCatalog/menus/README.md`.
+
+## Data provenance
+
+| Kind | Handling |
+|---|---|
+| OSM name/location | Licensed ODbL; attributed in UI |
+| Travel Eat dish/price text | Provider-extracted from menu photos |
+| Ingredients / allergens / nutrition | AI estimates; confidence kept; never “confirmed safe” from missing flags |
+| Missing fields | Remain unknown |
 
 ## Database
 
-**No new EF migration.** Tables and Free Limited / Premium Advanced entitlements were already seeded.
+Shared Supabase `punnhqbwgvprdjrvtwpf` is **not** modified by menu import. Development uses file overlays. A future isolated-DB migration for rich dish columns is optional and must not be applied to the shared project without explicit approval (`DatabaseMigrationRunner.TargetMigration` remains unchanged).
 
-## Not in this slice
+## Tests
 
-- FR-034 restaurant meal-slot selection / FR-035 “three dishes” meal-plan mode (separate meal-plan restaurant mode)  
-- Paid Google Places / commercial menu APIs (menus, allergens, prices) — OSM Nominatim covers name/location only  
-- Invented Free daily recommendation caps  
-- GPS capture or storage of precise coordinates  
-- In-app Premium purchase  
-- Writing restaurant rows into shared production Supabase `punnhqbwgvprdjrvtwpf` 
+```bash
+dotnet test SmartNutrition.Tests/SmartNutrition.Tests.csproj
+npm test
+dotnet build SmartNutrition.csproj -c Release
+```
+
+## Manual iPhone verification still required
+
+1. Import Barbar/Liza overlays with your Apify dataset/run IDs.  
+2. Restart API (5227) + proxy (5228) + reload Expo Go.
+3. Search name/area, open Google Maps, confirm OSM attribution, Free vs Premium, AI warning, Arabic RTL where present.
+4. For Premium Advanced on a dedicated test account without writing Supabase: use the Development-only PlanAccess allowlist (`DevelopmentPremium` user secrets). See `plan-access-fr018-fr022.md`.
+
+## Not claimed without your credentials
+
+- Live import of the two paid test datasets (IDs live in your Apify account).  
+- Physical-device pass/fail until you run the steps above.

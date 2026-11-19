@@ -18,15 +18,18 @@ public sealed class RestaurantRecommendationService
     private readonly IUserDatabase _database;
     private readonly TimeProvider _clock;
     private readonly IRestaurantCatalogSource _catalogSource;
+    private readonly IPlanAccessLoader _planAccess;
 
     public RestaurantRecommendationService(
         IUserDatabase database,
         TimeProvider clock,
-        IRestaurantCatalogSource catalogSource)
+        IRestaurantCatalogSource catalogSource,
+        IPlanAccessLoader planAccess)
     {
         _database = database;
         _clock = clock;
         _catalogSource = catalogSource;
+        _planAccess = planAccess;
     }
 
     public async Task<MealPlanResult<RestaurantAccessResponse>> GetAccessAsync(
@@ -62,7 +65,7 @@ public sealed class RestaurantRecommendationService
         }
 
         var access = await BuildAccessAsync(db, userId, cancellationToken);
-        var feature = (await PlanAccess.LoadAsync(db, userId, await TodayAsync(db, userId, cancellationToken), cancellationToken))
+        var feature = (await _planAccess.LoadAsync(db, userId, await TodayAsync(db, userId, cancellationToken), cancellationToken))
             .For(DomainRules.Features.RestaurantRecommendations);
         if (!feature.IsAvailable)
         {
@@ -72,7 +75,8 @@ public sealed class RestaurantRecommendationService
                 "Restaurant recommendations are not available on your current plan.");
         }
 
-        var locationQuery = NormalizeLocation(request.LocationQuery);
+        var locationQuery = NormalizeText(request.LocationQuery);
+        var nameQuery = NormalizeText(request.NameQuery);
         var profile = await db.UserProfiles.AsNoTracking()
             .SingleOrDefaultAsync(item => item.UserID == userId, cancellationToken);
         var assessment = await db.NutritionAssessments.AsNoTracking()
@@ -84,6 +88,8 @@ public sealed class RestaurantRecommendationService
             .Where(item => item.UserID == userId)
             .Select(item => item.AllergenID)
             .ToListAsync(cancellationToken);
+        var allergenNameToId = await db.Allergens.AsNoTracking()
+            .ToDictionaryAsync(item => item.Name, item => item.AllergenID, StringComparer.OrdinalIgnoreCase, cancellationToken);
         var dislikes = await LoadDislikesAsync(db, userId, cancellationToken);
 
         var dbRestaurants = await db.Restaurants.AsNoTracking().ToListAsync(cancellationToken);
@@ -94,13 +100,26 @@ public sealed class RestaurantRecommendationService
             .ToDictionary(group => group.Key, group => group.Select(item => item.AllergenID).ToHashSet());
 
         var snapshot = await _catalogSource.LoadSnapshotAsync(cancellationToken);
-        var catalog = RestaurantCatalogMerger.Merge(dbRestaurants, dbDishes, allergensByDish, snapshot);
+        var catalog = RestaurantCatalogMerger.Merge(
+            dbRestaurants,
+            dbDishes,
+            allergensByDish,
+            snapshot,
+            menuOverlays: null,
+            allergenNameToId);
         var restaurants = catalog.Restaurants.ToList();
         if (locationQuery is not null)
         {
             restaurants = restaurants
                 .Where(item => item.Location != null
                     && item.Location.Contains(locationQuery, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+        }
+
+        if (nameQuery is not null)
+        {
+            restaurants = restaurants
+                .Where(item => item.Name.Contains(nameQuery, StringComparison.OrdinalIgnoreCase))
                 .ToList();
         }
 
@@ -124,13 +143,13 @@ public sealed class RestaurantRecommendationService
                 continue;
             }
 
-            if (dish.AllergenIds.Any(id => allergenIds.Contains(id)))
+            if (ConflictsWithUserAllergens(dish, allergenIds))
             {
                 excludedAllergen++;
                 continue;
             }
 
-            if (dislikes.Any(dislike => FoodDislikeResolver.TermMatchesFood(dislike, dish.Name)))
+            if (ConflictsWithDislikes(dish, dislikes))
             {
                 excludedDislike++;
                 continue;
@@ -139,13 +158,16 @@ public sealed class RestaurantRecommendationService
             eligible.Add((restaurant, dish));
         }
 
-        var notes = new List<string>();
+        var notes = new List<string>
+        {
+            "Ingredients, allergens, and nutrition are AI-generated estimates and may not reflect the restaurant's actual preparation. Confirm allergen information directly with the restaurant.",
+        };
         notes.AddRange(catalog.AttributionNotes);
         notes.AddRange(catalog.ProviderNotes);
 
-        if (restaurants.Count == 0 && locationQuery is not null)
+        if (restaurants.Count == 0 && (locationQuery is not null || nameQuery is not null))
         {
-            notes.Add("No restaurants in the catalog match that search area.");
+            notes.Add("No restaurants in the catalog match that search.");
         }
         else if (catalog.Restaurants.Count == 0)
         {
@@ -194,34 +216,42 @@ public sealed class RestaurantRecommendationService
         else
         {
             restaurantDtos = GroupRestaurants(eligible, includeAdvancedNotes: false);
-            dishDtos = [];
+            // Free still sees compatible menu items (unranked) so imported menus are usable.
+            dishDtos = eligible
+                .Select(item => ToDishDto(
+                    item.Restaurant,
+                    item.Dish,
+                    ["Listed because this dish passes your allergen and dislike filters."],
+                    BuildLimitedMissingNotes(item.Dish),
+                    budgetCompatible: null))
+                .OrderBy(item => item.DishName, StringComparer.OrdinalIgnoreCase)
+                .ToList();
             notes.Add(
-                "Limited mode lists compatible restaurants from the catalog. Premium Advanced adds ranked dishes with nutrition and budget scoring when data exists.");
+                "Limited mode lists compatible restaurants and menu items. Premium Advanced adds nutrition/budget ranking.");
         }
 
-        // Honest menu-unknown rows: OSM/name-location overlays often have no dishes.
+        // Honest menu-unavailable rows: OSM locations without Travel Eat / DB menus.
         var eligibleRestaurantIds = eligible.Select(item => item.Restaurant.RestaurantId).ToHashSet();
-        var menuUnknown = restaurants
-            .Where(item => !dishesByRestaurant.ContainsKey(item.RestaurantId)
-                || dishesByRestaurant[item.RestaurantId].Count == 0)
+        var menuUnavailable = restaurants
+            .Where(item => !item.HasMenu)
             .Where(item => !eligibleRestaurantIds.Contains(item.RestaurantId))
-            .Select(ToMenuUnknownRestaurant)
+            .Select(ToMenuUnavailableRestaurant)
             .ToList();
-        if (menuUnknown.Count > 0)
+        if (menuUnavailable.Count > 0)
         {
-            restaurantDtos = restaurantDtos.Concat(menuUnknown)
-                .OrderByDescending(item => item.CompatibleDishCount)
+            restaurantDtos = restaurantDtos.Concat(menuUnavailable)
+                .OrderByDescending(item => item.HasMenu)
+                .ThenByDescending(item => item.CompatibleDishCount)
                 .ThenBy(item => item.Name, StringComparer.OrdinalIgnoreCase)
                 .ToList();
             notes.Add(
-                $"{menuUnknown.Count} restaurant(s) are listed with unknown menus. Allergen, dislike, nutrition, and budget filters cannot be applied until verified dish data is available.");
+                $"{menuUnavailable.Count} restaurant(s) have no imported menu yet. They are listed for discovery only; this is not the same as zero compatible dishes.");
         }
 
-        var restaurantsWithDishes = restaurants.Count(item =>
-            dishesByRestaurant.TryGetValue(item.RestaurantId, out var list) && list.Count > 0);
+        var restaurantsWithDishes = restaurants.Count(item => item.HasMenu);
         if (eligible.Count == 0 && restaurantsWithDishes > 0)
         {
-            notes.Add("No catalog dishes remain after applying your recorded allergens and food dislikes.");
+            notes.Add("Menu data is available, but no dishes remain after applying your recorded allergens and food dislikes.");
         }
 
         var response = new RestaurantRecommendResponse
@@ -229,6 +259,7 @@ public sealed class RestaurantRecommendationService
             Access = access,
             Mode = advanced ? "Advanced" : "Limited",
             LocationQuery = locationQuery,
+            NameQuery = nameQuery,
             HasNutritionTargets = assessment is not null,
             CalorieTarget = assessment?.CalorieTarget,
             DailyBudget = profile?.DailyBudget,
@@ -240,6 +271,8 @@ public sealed class RestaurantRecommendationService
             Restaurants = restaurantDtos,
             Dishes = dishDtos,
             Notes = notes,
+            OsmAttribution = "© OpenStreetMap contributors",
+            OsmAttributionUrl = "https://www.openstreetmap.org/copyright",
             UpgradePrompt = advanced
                 ? null
                 : "Premium unlocks Advanced restaurant recommendations: ranked dishes with nutrition fit and budget compatibility when menu prices are recorded.",
@@ -249,25 +282,145 @@ public sealed class RestaurantRecommendationService
         return MealPlanResult<RestaurantRecommendResponse>.Ok(response);
     }
 
-    private static RecommendedRestaurantDto ToMenuUnknownRestaurant(RestaurantCatalogEntry restaurant) =>
+    public async Task<MealPlanResult<RestaurantDetailResponse>> GetRestaurantAsync(
+        Guid userId,
+        Guid restaurantId,
+        CancellationToken cancellationToken)
+    {
+        // Detail always includes imported dishes (after allergen/dislike filters), even on Free.
+        // Ranking remains Advanced-only via RecommendAsync.
+        var recommend = await RecommendAsync(
+            userId,
+            new RestaurantRecommendRequest(),
+            cancellationToken);
+        if (recommend.Outcome != MealPlanOutcome.Success || recommend.Value is null)
+        {
+            return MealPlanResult<RestaurantDetailResponse>.Fail(
+                recommend.Outcome,
+                recommend.Message ?? "Restaurant details are unavailable.");
+        }
+
+        var restaurant = recommend.Value.Restaurants.FirstOrDefault(item => item.RestaurantId == restaurantId);
+        if (restaurant is null)
+        {
+            return MealPlanResult<RestaurantDetailResponse>.Fail(
+                MealPlanOutcome.NotFound,
+                "Restaurant was not found in the catalog.");
+        }
+
+        var dishes = recommend.Value.Dishes
+            .Where(item => item.RestaurantId == restaurantId)
+            .ToList();
+        if (dishes.Count == 0 && restaurant.HasMenu)
+        {
+            // Rebuild unranked dish cards for Free detail from sample names is insufficient;
+            // re-run recommend path notes already explain filters. Leave empty when none eligible.
+            dishes = [];
+        }
+
+        var notes = recommend.Value.Notes.ToList();
+        if (restaurant.HasMenu && dishes.Count == 0 && recommend.Value.Mode == "Limited")
+        {
+            notes.Add(
+                "This restaurant has an imported menu. Compatible dish cards appear here after filters; Premium Advanced adds ranking.");
+        }
+
+        return MealPlanResult<RestaurantDetailResponse>.Ok(new RestaurantDetailResponse
+        {
+            Restaurant = restaurant,
+            Dishes = dishes,
+            Notes = notes,
+            OsmAttribution = recommend.Value.OsmAttribution,
+            OsmAttributionUrl = recommend.Value.OsmAttributionUrl,
+        });
+    }
+
+    private static RecommendedRestaurantDto ToMenuUnavailableRestaurant(RestaurantCatalogEntry restaurant) =>
         new()
         {
             RestaurantId = restaurant.RestaurantId,
             Name = restaurant.Name,
             Location = restaurant.Location,
+            Latitude = restaurant.Latitude,
+            Longitude = restaurant.Longitude,
+            GoogleMapsUrl = restaurant.GoogleMapsUrl ?? BuildMapsUrl(restaurant),
+            SourceUrl = restaurant.SourceUrl,
+            HasMenu = false,
+            MenuStatus = "unavailable",
             CompatibleDishCount = 0,
+            CatalogDishCount = 0,
             SampleDishNames = [],
             Reasons =
             [
-                "Restaurant name and location are present in the catalog.",
+                "Restaurant name and location are present in the OpenStreetMap catalog.",
             ],
             MissingDataNotes =
             [
-                "Menu is not available from the catalog source.",
-                "Allergen and dislike filters could not be applied to dishes.",
-                "Dish prices and nutrition values are unknown.",
+                "Menu has not been imported for this restaurant.",
+                "This is not a zero-compatible-dish result; no menu rows exist to filter.",
+                "Allergen, dislike, nutrition, and budget checks require imported dishes.",
             ],
         };
+
+    private static bool ConflictsWithUserAllergens(
+        RestaurantCatalogDishEntry dish,
+        IReadOnlyList<Guid> userAllergenIds)
+    {
+        if (dish.AllergenIds.Any(userAllergenIds.Contains))
+        {
+            return true;
+        }
+
+        // Conservative: any AI estimate mapped to a user allergen excludes the dish.
+        return false;
+    }
+
+    private static bool ConflictsWithDislikes(
+        RestaurantCatalogDishEntry dish,
+        IReadOnlyList<string> dislikes)
+    {
+        if (dislikes.Any(dislike => FoodDislikeResolver.TermMatchesFood(dislike, dish.Name)))
+        {
+            return true;
+        }
+
+        if (dish.DisplayName is not null
+            && dislikes.Any(dislike => FoodDislikeResolver.TermMatchesFood(dislike, dish.DisplayName)))
+        {
+            return true;
+        }
+
+        foreach (var ingredient in dish.Ingredients)
+        {
+            if (dislikes.Any(dislike => FoodDislikeResolver.TermMatchesFood(dislike, ingredient.Name)))
+            {
+                return true;
+            }
+
+            if (ingredient.DisplayName is not null
+                && dislikes.Any(dislike => FoodDislikeResolver.TermMatchesFood(dislike, ingredient.DisplayName)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static string? BuildMapsUrl(RestaurantCatalogEntry restaurant)
+    {
+        if (restaurant.Latitude is double lat && restaurant.Longitude is double lon)
+        {
+            return $"https://www.google.com/maps/search/?api=1&query={lat.ToString(System.Globalization.CultureInfo.InvariantCulture)},{lon.ToString(System.Globalization.CultureInfo.InvariantCulture)}";
+        }
+
+        if (!string.IsNullOrWhiteSpace(restaurant.Location))
+        {
+            return "https://www.google.com/maps/search/?api=1&query=" + Uri.EscapeDataString(restaurant.Name + ", " + restaurant.Location);
+        }
+
+        return null;
+    }
 
     private static IReadOnlyList<RecommendedDishDto> RankDishesAdvanced(
         IReadOnlyList<(RestaurantCatalogEntry Restaurant, RestaurantCatalogDishEntry Dish)> eligible,
@@ -288,10 +441,18 @@ public sealed class RestaurantRecommendationService
                     var distance = Math.Abs(calories - target);
                     var closeness = Math.Max(0m, 1m - distance / target);
                     score += closeness * 100m;
-                    reasons.Add(
-                        distance <= target * 0.25m
-                            ? "Calories are near your per-meal target from your nutrition assessment."
-                            : "Calories are recorded; farther from your per-meal target than closer options.");
+                    if (item.Dish.CaloriesRange?.Raw is not null)
+                    {
+                        reasons.Add(
+                            "Estimated calorie range midpoint is compared to your per-meal target; this is not a laboratory measurement.");
+                    }
+                    else
+                    {
+                        reasons.Add(
+                            distance <= target * 0.25m
+                                ? "Calories are near your per-meal target from your nutrition assessment."
+                                : "Calories are recorded; farther from your per-meal target than closer options.");
+                    }
                 }
                 else
                 {
@@ -335,9 +496,10 @@ public sealed class RestaurantRecommendationService
                 missing.Add("Dish price is not recorded.");
             }
 
-            if (item.Dish.ProteinG is not null || item.Dish.CarbsG is not null || item.Dish.FatG is not null)
+            if (item.Dish.ProteinG is not null || item.Dish.CarbsG is not null || item.Dish.FatG is not null
+                || item.Dish.ProteinRange is not null || item.Dish.CarbsRange is not null || item.Dish.FatRange is not null)
             {
-                reasons.Add("Macronutrient values are recorded on the menu item.");
+                reasons.Add("Macronutrient estimates are present on the menu item.");
                 score += 5m;
             }
             else
@@ -345,25 +507,14 @@ public sealed class RestaurantRecommendationService
                 missing.Add("Macronutrients are not recorded for this dish.");
             }
 
-            reasons.Add("Passes your recorded allergen and dislike filters.");
-
-            return (Score: score, Dto: new RecommendedDishDto
+            reasons.Add("Passes your recorded allergen and dislike filters (AI allergen estimates are treated conservatively).");
+            if (string.Equals(item.Dish.Provenance, "AiEstimated", StringComparison.OrdinalIgnoreCase)
+                || string.Equals(item.Dish.Origin, "traveleat-apify", StringComparison.OrdinalIgnoreCase))
             {
-                DishId = item.Dish.DishId,
-                RestaurantId = item.Restaurant.RestaurantId,
-                RestaurantName = item.Restaurant.Name,
-                RestaurantLocation = item.Restaurant.Location,
-                DishName = item.Dish.Name,
-                EstimatedCalories = item.Dish.EstimatedCalories,
-                ProteinG = item.Dish.ProteinG,
-                CarbsG = item.Dish.CarbsG,
-                FatG = item.Dish.FatG,
-                Price = item.Dish.Price,
-                Currency = item.Dish.Currency,
-                BudgetCompatible = budgetCompatible,
-                Reasons = reasons,
-                MissingDataNotes = missing,
-            });
+                missing.Add("Ingredients/allergens/nutrition are AI estimates, not restaurant-confirmed.");
+            }
+
+            return (Score: score, Dto: ToDishDto(item.Restaurant, item.Dish, reasons, missing, budgetCompatible));
         })
         .OrderByDescending(item => item.Score)
         .ThenBy(item => item.Dto.DishName, StringComparer.OrdinalIgnoreCase)
@@ -408,10 +559,17 @@ public sealed class RestaurantRecommendationService
                     RestaurantId = restaurant.RestaurantId,
                     Name = restaurant.Name,
                     Location = restaurant.Location,
+                    Latitude = restaurant.Latitude,
+                    Longitude = restaurant.Longitude,
+                    GoogleMapsUrl = restaurant.GoogleMapsUrl ?? BuildMapsUrl(restaurant),
+                    SourceUrl = restaurant.SourceUrl,
+                    HasMenu = true,
+                    MenuStatus = "available",
                     CompatibleDishCount = dishes.Count,
+                    CatalogDishCount = dishes.Count,
                     SampleDishNames = dishes
                         .OrderBy(dish => dish.Name, StringComparer.OrdinalIgnoreCase)
-                        .Select(dish => dish.Name)
+                        .Select(dish => dish.DisplayName ?? dish.Name)
                         .Take(5)
                         .ToList(),
                     Reasons = reasons,
@@ -423,13 +581,60 @@ public sealed class RestaurantRecommendationService
             .ToList();
     }
 
+    private static RecommendedDishDto ToDishDto(
+        RestaurantCatalogEntry restaurant,
+        RestaurantCatalogDishEntry dish,
+        IReadOnlyList<string> reasons,
+        IReadOnlyList<string> missing,
+        bool? budgetCompatible) =>
+        new()
+        {
+            DishId = dish.DishId,
+            RestaurantId = restaurant.RestaurantId,
+            RestaurantName = restaurant.Name,
+            RestaurantLocation = restaurant.Location,
+            DishName = dish.Name,
+            DisplayName = dish.DisplayName,
+            Description = dish.Description,
+            EstimatedCalories = dish.EstimatedCalories,
+            CaloriesRange = dish.CaloriesRange?.Raw,
+            ProteinG = dish.ProteinG,
+            ProteinRange = dish.ProteinRange?.Raw,
+            CarbsG = dish.CarbsG,
+            CarbsRange = dish.CarbsRange?.Raw,
+            FatG = dish.FatG,
+            FatRange = dish.FatRange?.Raw,
+            ServingSizeRange = dish.ServingSizeRange?.Raw,
+            Price = dish.Price,
+            Currency = dish.Currency,
+            PriceRaw = dish.PriceRaw,
+            DietaryType = dish.DietaryType,
+            BudgetCompatible = budgetCompatible,
+            Provenance = dish.Provenance,
+            Language = dish.Language,
+            IngredientNames = dish.Ingredients.Select(item => item.Name).ToList(),
+            IngredientDisplayNames = dish.Ingredients
+                .Select(item => item.DisplayName ?? item.Name)
+                .ToList(),
+            AllergenWarnings = TravelEatMenuNormalizer.MergeAllergenDocuments(dish.AllergenEstimates)
+                .Select(item =>
+                    $"{item.MappedCatalogAllergenName ?? item.Name}"
+                    + (string.IsNullOrWhiteSpace(item.Confidence)
+                        ? " (AI estimate)"
+                        : $" (AI estimate, confidence {item.Confidence})"))
+                .ToList(),
+            MenuPhotoUrls = dish.MenuPhotoUrls.ToList(),
+            Reasons = reasons,
+            MissingDataNotes = missing,
+        };
+
     private async Task<RestaurantAccessResponse> BuildAccessAsync(
         ApplicationDbContext db,
         Guid userId,
         CancellationToken cancellationToken)
     {
         var today = await TodayAsync(db, userId, cancellationToken);
-        var plan = await PlanAccess.LoadAsync(db, userId, today, cancellationToken);
+        var plan = await _planAccess.LoadAsync(db, userId, today, cancellationToken);
         var feature = plan.For(DomainRules.Features.RestaurantRecommendations);
         var advanced = string.Equals(feature.AccessMode, DomainRules.AccessModes.Advanced, StringComparison.Ordinal)
             || string.Equals(feature.AccessMode, DomainRules.AccessModes.Included, StringComparison.Ordinal);
@@ -514,10 +719,36 @@ public sealed class RestaurantRecommendationService
         }
     }
 
-    private static string? NormalizeLocation(string? locationQuery)
+    private static string? NormalizeText(string? value)
     {
-        var trimmed = locationQuery?.Trim();
+        var trimmed = value?.Trim();
         return string.IsNullOrWhiteSpace(trimmed) ? null : trimmed;
+    }
+
+    private static IReadOnlyList<string> BuildLimitedMissingNotes(RestaurantCatalogDishEntry dish)
+    {
+        var missing = new List<string>();
+        if (dish.Price is null)
+        {
+            missing.Add("Dish price is not recorded.");
+        }
+
+        if (dish.CaloriesRange is null && dish.EstimatedCalories is null)
+        {
+            missing.Add("Dish calories are not recorded.");
+        }
+        else if (dish.CaloriesRange is not null)
+        {
+            missing.Add("Calorie values are AI-estimated ranges, not laboratory measurements.");
+        }
+
+        if (string.Equals(dish.Provenance, "AiEstimated", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(dish.Origin, "traveleat-apify", StringComparison.OrdinalIgnoreCase))
+        {
+            missing.Add("Ingredients/allergens/nutrition are AI estimates, not restaurant-confirmed.");
+        }
+
+        return missing;
     }
 
     private static async Task<MealPlanOutcome?> EnsureUserAsync(

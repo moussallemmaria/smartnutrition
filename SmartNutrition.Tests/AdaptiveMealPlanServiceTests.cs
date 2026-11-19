@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SmartNutrition.Billing;
 using SmartNutrition.Data;
 using SmartNutrition.Nutrition;
 using SmartNutrition.Planning;
@@ -353,15 +354,15 @@ public class AdaptiveMealPlanServiceTests
         public MealPlanService CreateMealPlanService(DateTimeOffset now)
         {
             var clock = new FixedTimeProvider(now);
-            return new MealPlanService(this, new NutritionAssessmentService(this, clock, new NutritionCalculator()), clock);
+            return new MealPlanService(this, new NutritionAssessmentService(this, clock, new NutritionCalculator()), clock, PassthroughPlanAccessLoader.Instance);
         }
 
         public AdaptiveMealPlanService CreateAdaptiveService(DateTimeOffset now)
         {
             var clock = new FixedTimeProvider(now);
             var assessments = new NutritionAssessmentService(this, clock, new NutritionCalculator());
-            var meals = new MealPlanService(this, assessments, clock);
-            return new AdaptiveMealPlanService(this, assessments, meals, clock);
+            var meals = new MealPlanService(this, assessments, clock, PassthroughPlanAccessLoader.Instance);
+            return new AdaptiveMealPlanService(this, assessments, meals, clock, PassthroughPlanAccessLoader.Instance);
         }
 
         public async Task AddSubscriptionAsync(string planCode)

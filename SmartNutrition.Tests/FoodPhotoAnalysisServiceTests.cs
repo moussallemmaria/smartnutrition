@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using SmartNutrition.Assessments;
+using SmartNutrition.Billing;
 using SmartNutrition.Data;
 using SmartNutrition.FoodAnalysis;
 using Xunit;
@@ -298,7 +299,7 @@ public class FoodPhotoAnalysisServiceTests
         }
 
         public FoodPhotoAnalysisService CreateService(IFoodPhotoAnalysisProvider provider) =>
-            new(this, new RecordingStorage(), provider, new FixedTimeProvider(ClockNow));
+            new(this, new RecordingStorage(), provider, new FixedTimeProvider(ClockNow), PassthroughPlanAccessLoader.Instance);
 
         public async Task AddSubscriptionAsync(string planCode)
         {

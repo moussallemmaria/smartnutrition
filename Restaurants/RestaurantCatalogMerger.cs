@@ -3,9 +3,8 @@ using SmartNutrition.Data;
 namespace SmartNutrition.Restaurants;
 
 /// <summary>
-/// Merges database catalog rows with an optional provider/file snapshot.
-/// Database rows win on conflicts. Missing/null snapshot dish fields never overwrite
-/// richer verified values (file overlays are additive for Development).
+/// Merges database catalog rows with OSM/file snapshots and Travel Eat menu overlays.
+/// Database rows win on identity conflicts. Null/empty overlay fields never wipe richer data.
 /// </summary>
 public static class RestaurantCatalogMerger
 {
@@ -13,10 +12,13 @@ public static class RestaurantCatalogMerger
         IReadOnlyList<Restaurant> databaseRestaurants,
         IReadOnlyList<RestaurantDish> databaseDishes,
         IReadOnlyDictionary<Guid, HashSet<Guid>> allergensByDish,
-        RestaurantCatalogSnapshotDocument? snapshot)
+        RestaurantCatalogSnapshotDocument? snapshot,
+        IReadOnlyList<RestaurantMenuOverlayDocument>? menuOverlays = null,
+        IReadOnlyDictionary<string, Guid>? allergenNameToId = null)
     {
         var restaurants = new Dictionary<Guid, RestaurantCatalogEntry>();
         var byExternal = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
+        var byName = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
         var attribution = new List<string>();
         var providerNotes = new List<string>();
 
@@ -28,12 +30,11 @@ public static class RestaurantCatalogMerger
                 Name = restaurant.Name,
                 Location = restaurant.Location,
                 ExternalReference = restaurant.ExternalReference,
+                HasMenu = false,
+                MenuStatus = "unknown",
                 Origin = "database",
             };
-            if (!string.IsNullOrWhiteSpace(restaurant.ExternalReference))
-            {
-                byExternal[restaurant.ExternalReference.Trim()] = restaurant.RestaurantID;
-            }
+            IndexRestaurant(restaurant.RestaurantID, restaurant.ExternalReference, restaurant.Name, byExternal, byName);
         }
 
         if (snapshot is not null)
@@ -42,8 +43,8 @@ public static class RestaurantCatalogMerger
             {
                 attribution.Add(
                     string.IsNullOrWhiteSpace(snapshot.AttributionUrl)
-                        ? $"Catalog overlay: {snapshot.Attribution} ({snapshot.License})."
-                        : $"Catalog overlay: {snapshot.Attribution} ({snapshot.License}) — {snapshot.AttributionUrl}");
+                        ? $"Location catalog: {snapshot.Attribution} ({snapshot.License})."
+                        : $"Location catalog: {snapshot.Attribution} ({snapshot.License}) — {snapshot.AttributionUrl}");
             }
 
             providerNotes.AddRange(snapshot.Notes.Where(note => !string.IsNullOrWhiteSpace(note)));
@@ -53,7 +54,6 @@ public static class RestaurantCatalogMerger
                 if (!string.IsNullOrWhiteSpace(restaurant.ExternalReference)
                     && byExternal.TryGetValue(restaurant.ExternalReference.Trim(), out var existingId))
                 {
-                    // Keep database row; do not replace verified identity/location from lower-detail overlay.
                     _ = existingId;
                     continue;
                 }
@@ -69,12 +69,20 @@ public static class RestaurantCatalogMerger
                     Name = restaurant.Name.Trim(),
                     Location = restaurant.Location,
                     ExternalReference = restaurant.ExternalReference,
+                    SourceUrl = restaurant.SourceUrl,
+                    GoogleMapsUrl = restaurant.GoogleMapsUrl,
+                    Latitude = restaurant.Latitude,
+                    Longitude = restaurant.Longitude,
+                    HasMenu = restaurant.Dishes.Count > 0,
+                    MenuStatus = restaurant.Dishes.Count > 0 ? "available" : "unavailable",
                     Origin = snapshot.Provider,
                 };
-                if (!string.IsNullOrWhiteSpace(restaurant.ExternalReference))
-                {
-                    byExternal[restaurant.ExternalReference.Trim()] = restaurant.RestaurantId;
-                }
+                IndexRestaurant(
+                    restaurant.RestaurantId,
+                    restaurant.ExternalReference,
+                    restaurant.Name,
+                    byExternal,
+                    byName);
             }
         }
 
@@ -94,54 +102,96 @@ public static class RestaurantCatalogMerger
                 Price = dish.Price,
                 Currency = dish.Currency,
                 AllergenIds = allergens?.ToList() ?? [],
+                Provenance = "database",
                 Origin = "database",
             });
         }
 
-        var dishIds = dishes.Select(item => item.DishId).ToHashSet();
+        var dishKeys = dishes.Select(item => item.DishId).ToHashSet();
         if (snapshot is not null)
         {
             foreach (var restaurant in snapshot.Restaurants)
             {
-                if (!restaurants.ContainsKey(restaurant.RestaurantId)
-                    && (string.IsNullOrWhiteSpace(restaurant.ExternalReference)
-                        || !byExternal.ContainsKey(restaurant.ExternalReference.Trim())))
+                var restaurantId = ResolveRestaurantId(restaurant.RestaurantId, restaurant.ExternalReference, byExternal)
+                    ?? restaurant.RestaurantId;
+                if (!restaurants.ContainsKey(restaurantId))
                 {
                     continue;
                 }
 
-                var restaurantId = restaurant.RestaurantId;
-                if (!string.IsNullOrWhiteSpace(restaurant.ExternalReference)
-                    && byExternal.TryGetValue(restaurant.ExternalReference.Trim(), out var mapped))
-                {
-                    restaurantId = mapped;
-                }
-
                 foreach (var dish in restaurant.Dishes)
                 {
-                    if (dishIds.Contains(dish.DishId))
+                    if (dishKeys.Contains(dish.DishId))
                     {
-                        // Prefer existing verified dish; never overwrite with snapshot duplicate id.
                         continue;
                     }
 
-                    dishes.Add(new RestaurantCatalogDishEntry
-                    {
-                        DishId = dish.DishId,
-                        RestaurantId = restaurantId,
-                        Name = dish.Name.Trim(),
-                        EstimatedCalories = dish.EstimatedCalories,
-                        ProteinG = dish.ProteinG,
-                        CarbsG = dish.CarbsG,
-                        FatG = dish.FatG,
-                        Price = dish.Price,
-                        Currency = dish.Currency,
-                        AllergenIds = [],
-                        Origin = snapshot.Provider,
-                    });
-                    dishIds.Add(dish.DishId);
+                    dishes.Add(ToDishEntry(dish, restaurantId, snapshot.Provider, allergenNameToId));
+                    dishKeys.Add(dish.DishId);
                 }
             }
+        }
+
+        foreach (var overlay in menuOverlays ?? [])
+        {
+            providerNotes.AddRange(overlay.Notes.Where(note => !string.IsNullOrWhiteSpace(note)));
+            providerNotes.AddRange(overlay.ReviewFlags.Where(note => !string.IsNullOrWhiteSpace(note)));
+
+            Guid? restaurantId = overlay.MatchedRestaurantId;
+            if (restaurantId is null
+                && !string.IsNullOrWhiteSpace(overlay.MatchedExternalReference)
+                && byExternal.TryGetValue(overlay.MatchedExternalReference.Trim(), out var byRef))
+            {
+                restaurantId = byRef;
+            }
+
+            if (restaurantId is null
+                && !string.IsNullOrWhiteSpace(overlay.MatchedRestaurantName)
+                && byName.TryGetValue(overlay.MatchedRestaurantName.Trim(), out var byNm))
+            {
+                restaurantId = byNm;
+            }
+
+            if (restaurantId is null || !restaurants.TryGetValue(restaurantId.Value, out var restaurant))
+            {
+                providerNotes.Add(
+                    $"Menu overlay for '{overlay.MatchedRestaurantName}' was not linked (matchStatus={overlay.MatchStatus}).");
+                continue;
+            }
+
+            restaurants[restaurantId.Value] = restaurant with
+            {
+                HasMenu = overlay.Dishes.Count > 0,
+                MenuStatus = overlay.Dishes.Count > 0 ? "available" : "unavailable",
+                GoogleMapsUrl = Prefer(restaurant.GoogleMapsUrl, overlay.ResolvedPlaceUrl ?? overlay.GoogleMapsUrl),
+                Latitude = restaurant.Latitude ?? overlay.Latitude,
+                Longitude = restaurant.Longitude ?? overlay.Longitude,
+                Location = PreferRicher(restaurant.Location, overlay.Location),
+            };
+
+            foreach (var dish in overlay.Dishes)
+            {
+                if (dishKeys.Contains(dish.DishId))
+                {
+                    continue;
+                }
+
+                dishes.Add(ToDishEntry(dish, restaurantId.Value, overlay.Provider, allergenNameToId));
+                dishKeys.Add(dish.DishId);
+            }
+        }
+
+        // Refresh HasMenu from final dish set.
+        var dishRestaurantIds = dishes.Select(item => item.RestaurantId).ToHashSet();
+        foreach (var id in restaurants.Keys.ToList())
+        {
+            var current = restaurants[id];
+            var hasMenu = dishRestaurantIds.Contains(id);
+            restaurants[id] = current with
+            {
+                HasMenu = hasMenu,
+                MenuStatus = hasMenu ? "available" : "unavailable",
+            };
         }
 
         return new RestaurantCatalogLoadResult
@@ -149,7 +199,152 @@ public static class RestaurantCatalogMerger
             Restaurants = restaurants.Values.ToList(),
             Dishes = dishes,
             AttributionNotes = attribution,
-            ProviderNotes = providerNotes,
+            ProviderNotes = providerNotes.Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
         };
+    }
+
+    private static RestaurantCatalogDishEntry ToDishEntry(
+        RestaurantCatalogDishDocument dish,
+        Guid restaurantId,
+        string origin,
+        IReadOnlyDictionary<string, Guid>? allergenNameToId)
+    {
+        var estimates = dish.AllergenEstimates.ToList();
+        foreach (var name in dish.AllergenNames)
+        {
+            estimates.Add(new RestaurantCatalogAllergenDocument
+            {
+                Name = name,
+                MappedCatalogAllergenName = TravelEatMenuNormalizer.MapAllergenName(name) ?? name,
+                Confidence = "high",
+                Provenance = "Unknown",
+            });
+        }
+
+        // Dish-level + ingredient-rolled estimates can repeat the same allergen; keep one
+        // label with the strongest confidence. Ingredient.Allergens on each ingredient stay intact.
+        estimates = TravelEatMenuNormalizer.MergeAllergenDocuments(estimates);
+
+        var allergenIds = new List<Guid>();
+        if (allergenNameToId is not null)
+        {
+            foreach (var estimate in estimates)
+            {
+                var key = estimate.MappedCatalogAllergenName ?? estimate.Name;
+                if (!string.IsNullOrWhiteSpace(key) && allergenNameToId.TryGetValue(key, out var id))
+                {
+                    allergenIds.Add(id);
+                }
+            }
+        }
+
+        var (price, currency) = ResolvePrice(dish);
+
+        return new RestaurantCatalogDishEntry
+        {
+            DishId = dish.DishId,
+            RestaurantId = restaurantId,
+            Name = dish.Name,
+            DisplayName = dish.DisplayName,
+            Description = dish.Description,
+            EstimatedCalories = dish.EstimatedCalories ?? Midpoint(dish.CaloriesRange),
+            ProteinG = dish.ProteinG ?? Midpoint(dish.ProteinRange),
+            CarbsG = dish.CarbsG ?? Midpoint(dish.CarbsRange),
+            FatG = dish.FatG ?? Midpoint(dish.FatRange),
+            CaloriesRange = dish.CaloriesRange,
+            ProteinRange = dish.ProteinRange,
+            FatRange = dish.FatRange,
+            CarbsRange = dish.CarbsRange,
+            ServingSizeRange = dish.ServingSizeGrams,
+            Price = price,
+            Currency = currency,
+            PriceRaw = string.IsNullOrWhiteSpace(dish.PriceRaw) ? null : dish.PriceRaw.Trim(),
+            DietaryType = dish.DietaryType,
+            Ingredients = dish.Ingredients,
+            AllergenEstimates = estimates,
+            AllergenIds = allergenIds.Distinct().ToList(),
+            MenuPhotoUrls = dish.MenuPhotoUrls,
+            Language = dish.Language,
+            Provenance = dish.Provenance ?? origin,
+            Origin = origin,
+        };
+    }
+
+    /// <summary>
+    /// Prefer re-parsing <see cref="RestaurantCatalogDishDocument.PriceRaw"/> so older overlays
+    /// with mis-parsed thousands separators recover without rewriting menu JSON files.
+    /// </summary>
+    private static (decimal? Price, string? Currency) ResolvePrice(RestaurantCatalogDishDocument dish)
+    {
+        if (!string.IsNullOrWhiteSpace(dish.PriceRaw))
+        {
+            var (amount, currency) = TravelEatMenuNormalizer.ParsePrice(dish.PriceRaw);
+            if (amount is not null && currency is not null)
+            {
+                return (amount, currency);
+            }
+        }
+
+        return (dish.Price, dish.Currency);
+    }
+
+    private static decimal? Midpoint(RestaurantCatalogNutritionRangeDocument? range)
+    {
+        if (range?.Min is decimal min && range.Max is decimal max)
+        {
+            return (min + max) / 2m;
+        }
+
+        return range?.Min ?? range?.Max;
+    }
+
+    private static void IndexRestaurant(
+        Guid id,
+        string? externalReference,
+        string name,
+        Dictionary<string, Guid> byExternal,
+        Dictionary<string, Guid> byName)
+    {
+        if (!string.IsNullOrWhiteSpace(externalReference))
+        {
+            byExternal[externalReference.Trim()] = id;
+        }
+
+        if (!string.IsNullOrWhiteSpace(name))
+        {
+            byName[name.Trim()] = id;
+        }
+    }
+
+    private static Guid? ResolveRestaurantId(
+        Guid restaurantId,
+        string? externalReference,
+        Dictionary<string, Guid> byExternal)
+    {
+        if (!string.IsNullOrWhiteSpace(externalReference)
+            && byExternal.TryGetValue(externalReference.Trim(), out var mapped))
+        {
+            return mapped;
+        }
+
+        return restaurantId;
+    }
+
+    private static string? Prefer(string? existing, string? incoming) =>
+        string.IsNullOrWhiteSpace(existing) ? incoming : existing;
+
+    private static string? PreferRicher(string? existing, string? incoming)
+    {
+        if (string.IsNullOrWhiteSpace(existing))
+        {
+            return incoming;
+        }
+
+        if (string.IsNullOrWhiteSpace(incoming))
+        {
+            return existing;
+        }
+
+        return incoming.Length >= existing.Length ? incoming : existing;
     }
 }

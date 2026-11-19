@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using SmartNutrition.Auth;
+using SmartNutrition.Billing;
 using SmartNutrition.Controllers;
 using SmartNutrition.Data;
 using SmartNutrition.Models.Planning;
@@ -439,7 +440,8 @@ public class MealPlanServiceTests
     public async Task Subscription_status_reports_the_plan_and_its_features()
     {
         var free = await TestDatabase.CreateAsync(withAssessment: false);
-        var freeStatus = await new SmartNutrition.Billing.SubscriptionService(free, new FixedTimeProvider(ClockNow))
+        var freeStatus = await new SmartNutrition.Billing.SubscriptionService(
+                free, new FixedTimeProvider(ClockNow), PassthroughPlanAccessLoader.Instance)
             .GetAsync(free.UserId, CancellationToken.None);
 
         Assert.Equal("Free", freeStatus!.PlanCode);
@@ -449,7 +451,8 @@ public class MealPlanServiceTests
 
         var premium = await TestDatabase.CreateAsync(withAssessment: false);
         await premium.AddSubscriptionAsync("Premium");
-        var premiumStatus = await new SmartNutrition.Billing.SubscriptionService(premium, new FixedTimeProvider(ClockNow))
+        var premiumStatus = await new SmartNutrition.Billing.SubscriptionService(
+                premium, new FixedTimeProvider(ClockNow), PassthroughPlanAccessLoader.Instance)
             .GetAsync(premium.UserId, CancellationToken.None);
 
         Assert.True(premiumStatus!.IsPremium);
@@ -757,7 +760,7 @@ public class MealPlanServiceTests
         public MealPlanService CreateService(DateTimeOffset? now = null)
         {
             var clock = new FixedTimeProvider(now ?? ClockNow);
-            return new MealPlanService(this, new NutritionAssessmentService(this, clock, new NutritionCalculator()), clock);
+            return new MealPlanService(this, new NutritionAssessmentService(this, clock, new NutritionCalculator()), clock, PassthroughPlanAccessLoader.Instance);
         }
 
         public async Task SetFreeUsageLimitAsync(string featureCode, int limit)

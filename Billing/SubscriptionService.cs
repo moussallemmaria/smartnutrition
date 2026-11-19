@@ -25,11 +25,16 @@ public sealed class SubscriptionService
 {
     private readonly IUserDatabase _database;
     private readonly TimeProvider _clock;
+    private readonly IPlanAccessLoader _planAccess;
 
-    public SubscriptionService(IUserDatabase database, TimeProvider clock)
+    public SubscriptionService(
+        IUserDatabase database,
+        TimeProvider clock,
+        IPlanAccessLoader planAccess)
     {
         _database = database;
         _clock = clock;
+        _planAccess = planAccess;
     }
 
     public async Task<SubscriptionStatusResponse?> GetAsync(Guid userId, CancellationToken cancellationToken)
@@ -51,7 +56,7 @@ public sealed class SubscriptionService
             .Where(item => item.UserID == userId)
             .Select(item => item.TimeZone)
             .SingleOrDefaultAsync(cancellationToken);
-        var access = await PlanAccess.LoadAsync(db, userId, Today(timeZone), cancellationToken);
+        var access = await _planAccess.LoadAsync(db, userId, Today(timeZone), cancellationToken);
         await scope.CommitAsync(cancellationToken);
 
         var order = DomainRules.Features.All.Select((code, index) => (code, index)).ToDictionary(item => item.code, item => item.index);

@@ -14,11 +14,11 @@ public sealed class RestaurantAccessResponse
 
 public sealed class RestaurantRecommendRequest
 {
-    /// <summary>
-    /// Optional search area matched against <c>Restaurants.Location</c> (contains, case-insensitive).
-    /// Manual area entry — no device GPS required.
-    /// </summary>
+    /// <summary>Optional search area matched against restaurant location (contains).</summary>
     public string? LocationQuery { get; init; }
+
+    /// <summary>Optional restaurant name filter (contains, case-insensitive).</summary>
+    public string? NameQuery { get; init; }
 }
 
 public sealed class RecommendedDishDto
@@ -28,13 +28,29 @@ public sealed class RecommendedDishDto
     public required string RestaurantName { get; init; }
     public string? RestaurantLocation { get; init; }
     public required string DishName { get; init; }
+    public string? DisplayName { get; init; }
+    public string? Description { get; init; }
     public decimal? EstimatedCalories { get; init; }
+    public string? CaloriesRange { get; init; }
     public decimal? ProteinG { get; init; }
+    public string? ProteinRange { get; init; }
     public decimal? CarbsG { get; init; }
+    public string? CarbsRange { get; init; }
     public decimal? FatG { get; init; }
+    public string? FatRange { get; init; }
+    public string? ServingSizeRange { get; init; }
     public decimal? Price { get; init; }
     public string? Currency { get; init; }
+    /// <summary>Original printed price (e.g. 450,000 LBP / $18) when available.</summary>
+    public string? PriceRaw { get; init; }
+    public string? DietaryType { get; init; }
     public bool? BudgetCompatible { get; init; }
+    public string? Provenance { get; init; }
+    public string? Language { get; init; }
+    public IReadOnlyList<string> IngredientNames { get; init; } = [];
+    public IReadOnlyList<string> IngredientDisplayNames { get; init; } = [];
+    public IReadOnlyList<string> AllergenWarnings { get; init; } = [];
+    public IReadOnlyList<string> MenuPhotoUrls { get; init; } = [];
     public required IReadOnlyList<string> Reasons { get; init; }
     public required IReadOnlyList<string> MissingDataNotes { get; init; }
 }
@@ -44,10 +60,26 @@ public sealed class RecommendedRestaurantDto
     public required Guid RestaurantId { get; init; }
     public required string Name { get; init; }
     public string? Location { get; init; }
+    public double? Latitude { get; init; }
+    public double? Longitude { get; init; }
+    public string? GoogleMapsUrl { get; init; }
+    public string? SourceUrl { get; init; }
+    public required bool HasMenu { get; init; }
+    public required string MenuStatus { get; init; }
     public required int CompatibleDishCount { get; init; }
+    public required int CatalogDishCount { get; init; }
     public required IReadOnlyList<string> SampleDishNames { get; init; }
     public required IReadOnlyList<string> Reasons { get; init; }
     public required IReadOnlyList<string> MissingDataNotes { get; init; }
+}
+
+public sealed class RestaurantDetailResponse
+{
+    public required RecommendedRestaurantDto Restaurant { get; init; }
+    public required IReadOnlyList<RecommendedDishDto> Dishes { get; init; }
+    public required IReadOnlyList<string> Notes { get; init; }
+    public required string OsmAttribution { get; init; }
+    public required string OsmAttributionUrl { get; init; }
 }
 
 public sealed class RestaurantRecommendResponse
@@ -55,6 +87,7 @@ public sealed class RestaurantRecommendResponse
     public required RestaurantAccessResponse Access { get; init; }
     public required string Mode { get; init; }
     public string? LocationQuery { get; init; }
+    public string? NameQuery { get; init; }
     public required bool HasNutritionTargets { get; init; }
     public decimal? CalorieTarget { get; init; }
     public decimal? DailyBudget { get; init; }
@@ -66,5 +99,7 @@ public sealed class RestaurantRecommendResponse
     public required IReadOnlyList<RecommendedRestaurantDto> Restaurants { get; init; }
     public required IReadOnlyList<RecommendedDishDto> Dishes { get; init; }
     public required IReadOnlyList<string> Notes { get; init; }
+    public required string OsmAttribution { get; init; }
+    public required string OsmAttributionUrl { get; init; }
     public string? UpgradePrompt { get; init; }
 }

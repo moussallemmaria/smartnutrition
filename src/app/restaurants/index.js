@@ -1,16 +1,28 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { getRestaurantAccess, recommendRestaurants } from '../../api/restaurants';
 import { ScreenShell } from '../../components/ScreenShell';
 import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
-import { describeEmpty, formatPrice } from '../../lib/restaurantUi';
+import {
+  buildGoogleMapsUrl,
+  describeEmpty,
+  describeMenuStatus,
+  dishPrimaryTitle,
+  formatPrice,
+  isArabicText,
+} from '../../lib/restaurantUi';
 import { clearSession, loadSession } from '../../session';
 import { colors, radius } from '../../theme';
+
+const AI_WARNING =
+  'Ingredients, allergens, and nutrition are AI-generated estimates and may not reflect the restaurant\'s actual preparation. Confirm allergen information directly with the restaurant.';
 
 export default function RestaurantsScreen() {
   const [state, setState] = useState({ status: 'loading' });
   const [locationQuery, setLocationQuery] = useState('');
+  const [nameQuery, setNameQuery] = useState('');
+  const [selectedId, setSelectedId] = useState(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
 
@@ -20,7 +32,7 @@ export default function RestaurantsScreen() {
   }, []);
 
   const runRecommend = useCallback(
-    async (area) => {
+    async (area, name) => {
       const session = await loadSession();
       if (!session) {
         await expired();
@@ -42,6 +54,7 @@ export default function RestaurantsScreen() {
 
         const recommendResult = await recommendRestaurants(session.accessToken, {
           locationQuery: area,
+          nameQuery: name,
         });
         if (recommendResult.unauthorized) {
           await expired();
@@ -76,7 +89,7 @@ export default function RestaurantsScreen() {
   useFocusEffect(
     useCallback(() => {
       setState({ status: 'loading' });
-      runRecommend('');
+      runRecommend('', '');
     }, [runRecommend]),
   );
 
@@ -101,7 +114,7 @@ export default function RestaurantsScreen() {
             {item}
           </Text>
         ))}
-        <PrimaryButton title="Try again" onPress={() => runRecommend(locationQuery)} />
+        <PrimaryButton title="Try again" onPress={() => runRecommend(locationQuery, nameQuery)} />
         <GhostButton title="Back to home" onPress={() => router.replace('/home')} />
       </ScreenShell>
     );
@@ -109,6 +122,8 @@ export default function RestaurantsScreen() {
 
   const { access, result } = state;
   const empty = result.restaurants.length === 0 && result.dishes.length === 0;
+  const selected = result.restaurants.find((item) => item.restaurantId === selectedId) || null;
+  const selectedDishes = result.dishes.filter((dish) => dish.restaurantId === selectedId);
 
   return (
     <ScreenShell>
@@ -118,21 +133,33 @@ export default function RestaurantsScreen() {
         and food preferences.
       </Text>
 
+      <MessageBox kind="warning" title={AI_WARNING} />
+
       <View style={styles.card}>
-        <Text style={styles.cardTitle}>Search area</Text>
-        <Text style={styles.muted}>
-          Optional. Matches the restaurant location text in the catalog. Device location is not required.
-        </Text>
+        <Text style={styles.cardTitle}>Search</Text>
+        <Text style={styles.muted}>Filter by restaurant name and/or area text from the catalog.</Text>
         <TextInput
-          value={locationQuery}
-          onChangeText={setLocationQuery}
-          placeholder="e.g. Beirut"
+          value={nameQuery}
+          onChangeText={setNameQuery}
+          placeholder="Restaurant name"
           placeholderTextColor={colors.muted}
           style={styles.input}
           autoCapitalize="words"
           autoCorrect={false}
         />
-        <PrimaryButton title={busy ? 'Searching…' : 'Update recommendations'} onPress={() => runRecommend(locationQuery)} />
+        <TextInput
+          value={locationQuery}
+          onChangeText={setLocationQuery}
+          placeholder="Area, e.g. Beirut or Hamra"
+          placeholderTextColor={colors.muted}
+          style={styles.input}
+          autoCapitalize="words"
+          autoCorrect={false}
+        />
+        <PrimaryButton
+          title={busy ? 'Searching…' : 'Update recommendations'}
+          onPress={() => runRecommend(locationQuery, nameQuery)}
+        />
       </View>
 
       {access.limitNote ? <MessageBox kind="success" title={access.limitNote} /> : null}
@@ -152,23 +179,35 @@ export default function RestaurantsScreen() {
         </View>
       ) : null}
 
-      {result.mode === 'Advanced' && result.dishes.length > 0 ? (
+      {result.dishes.length > 0 ? (
         <View style={styles.card}>
-          <Text style={styles.cardTitle}>Ranked dishes</Text>
+          <Text style={styles.cardTitle}>
+            {result.mode === 'Advanced' ? 'Ranked dishes' : 'Compatible dishes'}
+          </Text>
           {result.dishes.map((dish) => (
             <View key={dish.dishId} style={styles.item}>
-              <Text style={styles.itemTitle}>{dish.dishName}</Text>
+              <Text
+                style={[styles.itemTitle, isArabicText(dishPrimaryTitle(dish)) ? styles.rtl : null]}
+              >
+                {dishPrimaryTitle(dish)}
+              </Text>
               <Text style={styles.muted}>
                 {dish.restaurantName}
                 {dish.restaurantLocation ? ` · ${dish.restaurantLocation}` : ''}
               </Text>
               <Text style={styles.muted}>
-                {dish.estimatedCalories != null ? `${dish.estimatedCalories} kcal` : 'Calories not recorded'}
+                {dish.caloriesRange ||
+                  (dish.estimatedCalories != null ? `${dish.estimatedCalories} kcal` : 'Calories not recorded')}
                 {' · '}
-                {formatPrice(dish.price, dish.currency)}
+                {formatPrice(dish.price, dish.currency, dish.priceRaw)}
                 {dish.budgetCompatible === true ? ' · Within daily budget' : ''}
                 {dish.budgetCompatible === false ? ' · Over daily budget' : ''}
               </Text>
+              {dish.allergenWarnings.map((warning) => (
+                <Text key={warning} style={styles.missing}>
+                  {warning}
+                </Text>
+              ))}
               {dish.reasons.map((reason) => (
                 <Text key={reason} style={styles.reason}>
                   {reason}
@@ -187,32 +226,100 @@ export default function RestaurantsScreen() {
       {result.restaurants.length > 0 ? (
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Restaurants</Text>
-          {result.restaurants.map((restaurant) => (
-            <View key={restaurant.restaurantId} style={styles.item}>
-              <Text style={styles.itemTitle}>{restaurant.name}</Text>
-              {restaurant.location ? <Text style={styles.muted}>{restaurant.location}</Text> : null}
-              <Text style={styles.muted}>
-                {restaurant.compatibleDishCount} compatible dish
-                {restaurant.compatibleDishCount === 1 ? '' : 'es'}
-                {restaurant.compatibleDishCount === 0 ? ' · menu unknown' : ''}
+          {result.restaurants.map((restaurant) => {
+            const mapsUrl = buildGoogleMapsUrl(restaurant);
+            return (
+              <View key={restaurant.restaurantId} style={styles.item}>
+                <Pressable onPress={() => setSelectedId(restaurant.restaurantId)}>
+                  <Text style={styles.itemTitle}>{restaurant.name}</Text>
+                </Pressable>
+                {restaurant.location ? <Text style={styles.muted}>{restaurant.location}</Text> : null}
+                <Text style={styles.muted}>{describeMenuStatus(restaurant)}</Text>
+                {restaurant.sampleDishNames.length > 0 ? (
+                  <Text style={styles.muted}>Examples: {restaurant.sampleDishNames.join(', ')}</Text>
+                ) : null}
+                {restaurant.reasons.map((reason) => (
+                  <Text key={reason} style={styles.reason}>
+                    {reason}
+                  </Text>
+                ))}
+                {(restaurant.missingDataNotes || []).map((note) => (
+                  <Text key={note} style={styles.missing}>
+                    {note}
+                  </Text>
+                ))}
+                {mapsUrl ? (
+                  <PrimaryButton title="Open in Google Maps" onPress={() => Linking.openURL(mapsUrl)} />
+                ) : (
+                  <Text style={styles.missing}>No map link is available for this restaurant.</Text>
+                )}
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
+
+      {selected ? (
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Restaurant details</Text>
+          <Text style={styles.itemTitle}>{selected.name}</Text>
+          {selected.location ? <Text style={styles.muted}>{selected.location}</Text> : null}
+          <Text style={styles.muted}>{describeMenuStatus(selected)}</Text>
+          {!selected.hasMenu ? (
+            <Text style={styles.missing}>
+              Menu unavailable. Import a Travel Eat dataset before dish-level filtering is possible.
+            </Text>
+          ) : null}
+          {selectedDishes.length === 0 && selected.hasMenu && result.mode === 'Limited' ? (
+            <Text style={styles.muted}>
+              Premium Advanced unlocks ranked dish details for imported menus. Sample names:{' '}
+              {selected.sampleDishNames.join(', ') || 'none listed'}.
+            </Text>
+          ) : null}
+          {selectedDishes.map((dish) => (
+            <View key={dish.dishId} style={styles.item}>
+              <Text
+                style={[styles.itemTitle, isArabicText(dishPrimaryTitle(dish)) ? styles.rtl : null]}
+              >
+                {dishPrimaryTitle(dish)}
               </Text>
-              {restaurant.sampleDishNames.length > 0 ? (
-                <Text style={styles.muted}>Examples: {restaurant.sampleDishNames.join(', ')}</Text>
+              {dish.description ? (
+                <Text style={[styles.muted, isArabicText(dish.description) ? styles.rtl : null]}>
+                  {dish.description}
+                </Text>
               ) : null}
-              {restaurant.reasons.map((reason) => (
-                <Text key={reason} style={styles.reason}>
-                  {reason}
+              <Text style={styles.muted}>{formatPrice(dish.price, dish.currency, dish.priceRaw)}</Text>
+              {dish.ingredientDisplayNames.length > 0 ? (
+                <Text
+                  style={[
+                    styles.muted,
+                    dish.ingredientDisplayNames.some(isArabicText) ? styles.rtl : null,
+                  ]}
+                >
+                  Ingredients: {dish.ingredientDisplayNames.join(', ')}
+                </Text>
+              ) : (
+                <Text style={styles.missing}>Ingredient list unknown or incomplete.</Text>
+              )}
+              {dish.allergenWarnings.map((warning) => (
+                <Text key={warning} style={styles.missing}>
+                  {warning}
                 </Text>
               ))}
-              {(restaurant.missingDataNotes || []).map((note) => (
-                <Text key={note} style={styles.missing}>
-                  {note}
-                </Text>
-              ))}
+              <Text style={styles.muted}>
+                {dish.caloriesRange || 'Nutrition estimate unavailable'}
+                {dish.servingSizeRange ? ` · serving ${dish.servingSizeRange}` : ''}
+              </Text>
+              {dish.dietaryType ? <Text style={styles.muted}>Dietary: {dish.dietaryType}</Text> : null}
             </View>
           ))}
         </View>
       ) : null}
+
+      <Pressable onPress={() => Linking.openURL(result.osmAttributionUrl || 'https://www.openstreetmap.org/copyright')}>
+        <Text style={styles.attribution}>{result.osmAttribution || '© OpenStreetMap contributors'}</Text>
+      </Pressable>
+      <Text style={styles.muted}>OpenStreetMap provides restaurant locations. Menus come from imported Travel Eat data when available.</Text>
 
       <GhostButton title="Back to home" onPress={() => router.replace('/home')} />
     </ScreenShell>
@@ -241,9 +348,17 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     color: colors.text,
     backgroundColor: colors.background,
+    marginBottom: 8,
   },
   item: { paddingVertical: 10, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border, gap: 4 },
   itemTitle: { fontSize: 16, fontWeight: '600', color: colors.text },
   reason: { color: colors.text, lineHeight: 18 },
   missing: { color: colors.muted, fontStyle: 'italic', lineHeight: 18 },
+  attribution: {
+    color: colors.text,
+    textDecorationLine: 'underline',
+    marginBottom: 4,
+    marginTop: 8,
+  },
+  rtl: { writingDirection: 'rtl', textAlign: 'right' },
 });

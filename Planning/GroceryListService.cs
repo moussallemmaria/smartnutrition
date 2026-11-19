@@ -13,11 +13,13 @@ public sealed class GroceryListService
 {
     private readonly IUserDatabase _database;
     private readonly TimeProvider _clock;
+    private readonly IPlanAccessLoader _planAccess;
 
-    public GroceryListService(IUserDatabase database, TimeProvider clock)
+    public GroceryListService(IUserDatabase database, TimeProvider clock, IPlanAccessLoader planAccess)
     {
         _database = database;
         _clock = clock;
+        _planAccess = planAccess;
     }
 
     public async Task<MealPlanResult<GroceryAccessResponse>> GetAccessAsync(
@@ -98,7 +100,7 @@ public sealed class GroceryListService
                 "Create a meal plan before generating a grocery list.");
         }
 
-        var feature = (await PlanAccess.LoadAsync(db, userId, await TodayAsync(db, userId, cancellationToken), cancellationToken))
+        var feature = (await _planAccess.LoadAsync(db, userId, await TodayAsync(db, userId, cancellationToken), cancellationToken))
             .For(DomainRules.Features.GroceryList);
         if (!feature.IsAvailable)
         {
@@ -462,7 +464,7 @@ public sealed class GroceryListService
         CancellationToken cancellationToken)
     {
         var today = await TodayAsync(db, userId, cancellationToken);
-        var plan = await PlanAccess.LoadAsync(db, userId, today, cancellationToken);
+        var plan = await _planAccess.LoadAsync(db, userId, today, cancellationToken);
         var feature = plan.For(DomainRules.Features.GroceryList);
         var optimized = string.Equals(feature.AccessMode, DomainRules.AccessModes.Optimized, StringComparison.Ordinal);
         return new GroceryAccessResponse

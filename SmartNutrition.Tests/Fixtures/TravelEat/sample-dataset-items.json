@@ -1,0 +1,89 @@
+[
+  {
+    "recordType": "DEMO",
+    "isDemo": true,
+    "name": "Demo dish — TEST FIXTURE ONLY",
+    "price": "0"
+  },
+  {
+    "recordType": "DIAGNOSTIC",
+    "message": "No menu photos — TEST FIXTURE ONLY",
+    "place": "https://maps.example.test/test-bistro"
+  },
+  {
+    "recordType": "DISH",
+    "isDemo": false,
+    "name": "Grilled Test Chicken",
+    "originalName": "دجاج مشوي تجريبي",
+    "category": "Mains",
+    "price": "18 USD",
+    "composition": "TEST FIXTURE: chicken with herbs.",
+    "description": "TEST FIXTURE dish — not a real restaurant menu item.",
+    "ingredients": [
+      {
+        "name": "chicken",
+        "display_name": "دجاج",
+        "explanation": null,
+        "allergens": []
+      },
+      {
+        "name": "yogurt",
+        "display_name": "Yogurt",
+        "explanation": "AI estimate",
+        "allergens": [
+          { "name": "Milk", "confidence": "high" }
+        ]
+      }
+    ],
+    "dietaryType": "Other",
+    "dietaryTypeExplanation": "Contains chicken and dairy.",
+    "allergens": "Milk",
+    "type": "dish",
+    "isAlcoholic": false,
+    "nutritionInfo": {
+      "serving_size_grams": "300-400g",
+      "calories": "500-700 kcal",
+      "protein": "30-40g",
+      "fat": "15-25g",
+      "carbs": "10-20g"
+    },
+    "place": "https://maps.example.test/test-bistro",
+    "resolvedPlaceUrl": "https://www.google.com/maps/place/Test+Bistro",
+    "menuPhotoUrls": [
+      "https://example.test/menu-photo.jpg"
+    ],
+    "menuPhotosFound": 1,
+    "menuSource": "maps"
+  },
+  {
+    "recordType": "DISH",
+    "name": "Tomato Test Salad",
+    "originalName": "Tomato Test Salad",
+    "price": "120000 LBP",
+    "description": "TEST FIXTURE salad.",
+    "ingredients": [
+      {
+        "name": "tomato",
+        "display_name": "Tomato",
+        "allergens": []
+      },
+      {
+        "name": "olive oil",
+        "display_name": "Olive oil",
+        "allergens": []
+      }
+    ],
+    "allergens": "",
+    "nutritionInfo": {
+      "serving_size_grams": "200g",
+      "calories": "180-220 kcal",
+      "protein": "3-5g",
+      "fat": "10-14g",
+      "carbs": "12-18g"
+    },
+    "place": "https://maps.example.test/test-bistro",
+    "resolvedPlaceUrl": null,
+    "menuPhotoUrls": [],
+    "menuSource": "maps"
+  }
+]

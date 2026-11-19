@@ -1,5 +1,5 @@
 import { describeFailure, networkFailure, request } from './http';
-import { pickAccess, pickRecommend } from '../lib/restaurantUi';
+import { pickAccess, pickRecommend, pickRestaurant, pickDish } from '../lib/restaurantUi';
 
 function unauthorized() {
   return {
@@ -25,11 +25,14 @@ export async function getRestaurantAccess(token) {
   };
 }
 
-export async function recommendRestaurants(token, { locationQuery } = {}) {
+export async function recommendRestaurants(token, { locationQuery, nameQuery } = {}) {
   const { status, body, networkError } = await request('/api/account/restaurant-recommendations/recommend', {
     method: 'POST',
     token,
-    body: { locationQuery: locationQuery?.trim() ? locationQuery.trim() : null },
+    body: {
+      locationQuery: locationQuery?.trim() ? locationQuery.trim() : null,
+      nameQuery: nameQuery?.trim() ? nameQuery.trim() : null,
+    },
   });
   if (networkError) return networkFailure(networkError);
   if (status === 401) return unauthorized();
@@ -47,5 +50,30 @@ export async function recommendRestaurants(token, { locationQuery } = {}) {
   return {
     ok: false,
     ...describeFailure(status, body, `Restaurant recommendations could not be loaded (HTTP ${status}).`),
+  };
+}
+
+export async function getRestaurantDetail(token, restaurantId) {
+  const { status, body, networkError } = await request(
+    `/api/account/restaurant-recommendations/restaurants/${encodeURIComponent(restaurantId)}`,
+    { token },
+  );
+  if (networkError) return networkFailure(networkError);
+  if (status === 401) return unauthorized();
+  if (status === 200) {
+    return {
+      ok: true,
+      detail: {
+        restaurant: pickRestaurant(body.restaurant),
+        dishes: (body.dishes ?? []).map(pickDish).filter(Boolean),
+        notes: Array.isArray(body.notes) ? body.notes.filter(Boolean) : [],
+        osmAttribution: body.osmAttribution ?? '© OpenStreetMap contributors',
+        osmAttributionUrl: body.osmAttributionUrl ?? 'https://www.openstreetmap.org/copyright',
+      },
+    };
+  }
+  return {
+    ok: false,
+    ...describeFailure(status, body, `Restaurant details could not be loaded (HTTP ${status}).`),
   };
 }

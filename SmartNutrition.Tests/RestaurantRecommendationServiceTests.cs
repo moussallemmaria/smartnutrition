@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SmartNutrition.Billing;
 using SmartNutrition.Data;
 using SmartNutrition.Models.Restaurants;
 using SmartNutrition.Nutrition;
@@ -64,7 +65,7 @@ public class RestaurantRecommendationServiceTests
         Assert.Equal(MealPlanOutcome.Success, result.Outcome);
         Assert.Equal("Limited", result.Value!.Mode);
         Assert.NotEmpty(result.Value.Restaurants);
-        Assert.Empty(result.Value.Dishes);
+        Assert.NotEmpty(result.Value.Dishes);
         Assert.NotNull(result.Value.UpgradePrompt);
     }
 
@@ -149,7 +150,7 @@ public class RestaurantRecommendationServiceTests
             CancellationToken.None);
         Assert.Equal(MealPlanOutcome.Success, empty.Outcome);
         Assert.Empty(empty.Value!.Restaurants);
-        Assert.Contains(empty.Value.Notes, note => note.Contains("search area", StringComparison.OrdinalIgnoreCase));
+        Assert.Contains(empty.Value.Notes, note => note.Contains("search", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -177,6 +178,90 @@ public class RestaurantRecommendationServiceTests
         Assert.True(cheap.BudgetCompatible);
         var expensive = Assert.Single(result.Value.Dishes, item => item.DishName.Contains("Steak", StringComparison.OrdinalIgnoreCase));
         Assert.False(expensive.BudgetCompatible);
+    }
+
+    [Fact]
+    public async Task Advanced_preserves_LBP_USD_and_missing_prices_without_FX()
+    {
+        var database = await TestDb.CreateAsync();
+        await database.AddSubscriptionAsync("Premium");
+        var restaurantId = Guid.Parse("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee");
+        var source = new StaticCatalogSource(new RestaurantCatalogSnapshotDocument
+        {
+            SchemaVersion = 1,
+            Provider = "test",
+            License = "ODbL-1.0",
+            Attribution = "test",
+            Restaurants =
+            [
+                new RestaurantCatalogRestaurantDocument
+                {
+                    RestaurantId = restaurantId,
+                    Name = "Price Sample Kitchen",
+                    Location = "Beirut, Lebanon",
+                    ExternalReference = "osm:node/price-sample",
+                    Dishes =
+                    [
+                        new RestaurantCatalogDishDocument
+                        {
+                            DishId = Guid.Parse("11111111-1111-4111-8111-111111111111"),
+                            Name = "Beef Burger",
+                            EstimatedCalories = 550m,
+                            ProteinG = 30m,
+                            // Mis-parsed thousands in stored numeric; PriceRaw is authoritative.
+                            Price = 450m,
+                            Currency = "LBP",
+                            PriceRaw = "450,000 LBP",
+                        },
+                        new RestaurantCatalogDishDocument
+                        {
+                            DishId = Guid.Parse("22222222-2222-4222-8222-222222222222"),
+                            Name = "Armenian Mante",
+                            EstimatedCalories = 480m,
+                            ProteinG = 22m,
+                            Price = 18m,
+                            Currency = "USD",
+                            PriceRaw = "$18",
+                        },
+                        new RestaurantCatalogDishDocument
+                        {
+                            DishId = Guid.Parse("33333333-3333-4333-8333-333333333333"),
+                            Name = "Chef Special",
+                            EstimatedCalories = 500m,
+                            ProteinG = 25m,
+                            Price = null,
+                            Currency = null,
+                            PriceRaw = null,
+                        },
+                    ],
+                },
+            ],
+        });
+
+        var result = await database.CreateService(Now, source).RecommendAsync(
+            database.UserId,
+            new RestaurantRecommendRequest(),
+            CancellationToken.None);
+
+        Assert.Equal(MealPlanOutcome.Success, result.Outcome);
+        Assert.Equal("Advanced", result.Value!.Mode);
+
+        var lbp = Assert.Single(result.Value.Dishes, item => item.DishName == "Beef Burger");
+        Assert.Equal(450000m, lbp.Price);
+        Assert.Equal("LBP", lbp.Currency);
+        Assert.Equal("450,000 LBP", lbp.PriceRaw);
+        Assert.Null(lbp.BudgetCompatible);
+
+        var usd = Assert.Single(result.Value.Dishes, item => item.DishName == "Armenian Mante");
+        Assert.Equal(18m, usd.Price);
+        Assert.Equal("USD", usd.Currency);
+        Assert.Equal("$18", usd.PriceRaw);
+
+        var missing = Assert.Single(result.Value.Dishes, item => item.DishName == "Chef Special");
+        Assert.Null(missing.Price);
+        Assert.Null(missing.Currency);
+        Assert.Null(missing.PriceRaw);
+        Assert.Contains(missing.MissingDataNotes, note => note.Contains("price", StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -332,6 +417,14 @@ public class RestaurantRecommendationServiceTests
         public override DateTimeOffset GetUtcNow() => now;
     }
 
+    private sealed class StaticCatalogSource(RestaurantCatalogSnapshotDocument snapshot) : IRestaurantCatalogSource
+    {
+        public string ProviderName => snapshot.Provider;
+
+        public Task<RestaurantCatalogSnapshotDocument?> LoadSnapshotAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<RestaurantCatalogSnapshotDocument?>(snapshot);
+    }
+
     internal sealed class TestDb : IUserDatabase
     {
         private readonly string _name = Guid.NewGuid().ToString("N");
@@ -383,12 +476,12 @@ public class RestaurantRecommendationServiceTests
         }
 
         public RestaurantRecommendationService CreateService(DateTimeOffset now) =>
-            new(this, new FixedTimeProvider(now), new EmptyRestaurantCatalogSource());
+            new(this, new FixedTimeProvider(now), new EmptyRestaurantCatalogSource(), PassthroughPlanAccessLoader.Instance);
 
         public RestaurantRecommendationService CreateService(
             DateTimeOffset now,
             IRestaurantCatalogSource catalogSource) =>
-            new(this, new FixedTimeProvider(now), catalogSource);
+            new(this, new FixedTimeProvider(now), catalogSource, PassthroughPlanAccessLoader.Instance);
 
         public async Task AddSubscriptionAsync(string planCode)
         {

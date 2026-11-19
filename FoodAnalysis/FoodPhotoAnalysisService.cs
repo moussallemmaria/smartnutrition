@@ -46,17 +46,20 @@ public sealed class FoodPhotoAnalysisService
     private readonly IBodyPhotoStorage _storage;
     private readonly IFoodPhotoAnalysisProvider _provider;
     private readonly TimeProvider _clock;
+    private readonly IPlanAccessLoader _planAccess;
 
     public FoodPhotoAnalysisService(
         IUserDatabase database,
         IBodyPhotoStorage storage,
         IFoodPhotoAnalysisProvider provider,
-        TimeProvider clock)
+        TimeProvider clock,
+        IPlanAccessLoader planAccess)
     {
         _database = database;
         _storage = storage;
         _provider = provider;
         _clock = clock;
+        _planAccess = planAccess;
     }
 
     public async Task<FoodPhotoResult<FoodPhotoAccessResponse>> GetAccessAsync(
@@ -376,7 +379,7 @@ public sealed class FoodPhotoAnalysisService
             .Where(item => item.UserID == userId)
             .Select(item => item.TimeZone)
             .SingleOrDefaultAsync(cancellationToken);
-        var plan = await PlanAccess.LoadAsync(db, userId, Today(timeZone), cancellationToken);
+        var plan = await _planAccess.LoadAsync(db, userId, Today(timeZone), cancellationToken);
         var feature = plan.For(DomainRules.Features.FoodPhotoAnalysis);
         var used = await CountSuccessfulAnalysesAsync(db, userId, cancellationToken);
         var unlimited = string.Equals(feature.AccessMode, DomainRules.AccessModes.Included, StringComparison.Ordinal);

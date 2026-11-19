@@ -110,9 +110,17 @@ namespace SmartNutrition
             builder.Services.AddScoped<GroceryListService>();
             builder.Services.Configure<RestaurantCatalogOptions>(
                 builder.Configuration.GetSection(RestaurantCatalogOptions.SectionName));
-            builder.Services.AddSingleton<IRestaurantCatalogSource, FileRestaurantCatalogSource>();
+            builder.Services.Configure<ApifyOptions>(
+                builder.Configuration.GetSection(ApifyOptions.SectionName));
+            builder.Services.Configure<SmartNutrition.Billing.DevelopmentPremiumOptions>(
+                builder.Configuration.GetSection(SmartNutrition.Billing.DevelopmentPremiumOptions.SectionName));
+            builder.Services.AddSingleton<SmartNutrition.Billing.IPlanAccessLoader, SmartNutrition.Billing.PlanAccessLoader>();
+            builder.Services.AddSingleton<FileRestaurantCatalogSource>();
+            builder.Services.AddSingleton<IRestaurantCatalogSource, CompositeRestaurantCatalogSource>();
             builder.Services.AddHttpClient<IRestaurantDataProvider, OsmNominatimRestaurantProvider>();
+            builder.Services.AddHttpClient<IRestaurantMenuProvider, ApifyTravelEatMenuProvider>();
             builder.Services.AddScoped<RestaurantCatalogImportService>();
+            builder.Services.AddScoped<RestaurantMenuImportService>();
             builder.Services.AddScoped<RestaurantRecommendationService>();
             builder.Services.AddScoped<SmartNutrition.Billing.SubscriptionService>();
             builder.Services.Configure<NutritionAssistantOptions>(

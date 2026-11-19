@@ -69,12 +69,18 @@ public sealed class MealPlanService
     private readonly IUserDatabase _database;
     private readonly INutritionAssessmentService _assessments;
     private readonly TimeProvider _clock;
+    private readonly IPlanAccessLoader _planAccess;
 
-    public MealPlanService(IUserDatabase database, INutritionAssessmentService assessments, TimeProvider clock)
+    public MealPlanService(
+        IUserDatabase database,
+        INutritionAssessmentService assessments,
+        TimeProvider clock,
+        IPlanAccessLoader planAccess)
     {
         _database = database;
         _assessments = assessments;
         _clock = clock;
+        _planAccess = planAccess;
     }
 
     public static MealPlanSettingsResponse Settings() => new()
@@ -553,7 +559,7 @@ public sealed class MealPlanService
             .CountAsync(
                 change => change.UserID == userId && change.ChangedAt >= startUtc && change.ChangedAt < endUtc,
                 cancellationToken);
-        var access = await PlanAccess.LoadAsync(db, userId, today, cancellationToken);
+        var access = await _planAccess.LoadAsync(db, userId, today, cancellationToken);
 
         // FR-020: DailyMealSwap gives the daily allowance (Free: Limited, 1).
         // FR-021: MultipleMealSwaps lifts it. FR-022: MultiDayPlanEditing allows other days.

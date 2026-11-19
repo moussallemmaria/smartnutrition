@@ -1,0 +1,4430 @@
+{
+  "schemaVersion": 2,
+  "provider": "traveleat-apify",
+  "sourceDatasetId": "cw6stPzR0sJpE3jBO",
+  "matchedRestaurantId": "19c9a2f7-afd3-45f5-825a-4135a760a05e",
+  "matchedRestaurantName": "Liza Restaurant",
+  "matchedExternalReference": "osm:node/4648224594",
+  "matchStatus": "matched",
+  "googleMapsUrl": "https://www.google.com/maps/place/Liza/@33.8889701,35.5096269,17z/data=!3m1!4b1!4m6!3m5!1s0x151f16fd1564d30b:0x88ecfcb2a888a0ab!8m2!3d33.8889657!4d35.5122018!16s%2Fg%2F11bzyx0354?entry=ttu\u0026g_ep=EgoyMDI2MTExNi4wIKXMDSoASAFQAw%3D%3D",
+  "language": "ar",
+  "syncedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+  "notes": [
+    "Ingredients, allergens, and nutrition from Travel Eat are AI-generated estimates and may not reflect the restaurant\u0027s actual preparation. Confirm allergen information directly with the restaurant.",
+    "Absence of an allergen flag does not mean a dish is allergen-free.",
+    "Restaurant identity manually verified (2026-11-19): OSM node 4648224594 (Liza Restaurant) matched to Google Maps listing Liza / \u0645\u0637\u0639\u0645 \u0644\u064A\u0632\u0627 (~36 m). Travel Eat resolvedPlaceUrl was missing and was not fabricated. OSM location text and Google Maps URL are preserved as separate source descriptions."
+  ],
+  "reviewFlags": [],
+  "latitude": 33.8892303,
+  "longitude": 35.512424,
+  "location": "Doumani Road, \u0628\u064A\u0636\u0648\u0646, Furn El Hayek, Beirut Governorate, Lebanon",
+  "dishes": [
+    {
+      "dishId": "431a212b-e508-a849-ecec-36e23dcb1b17",
+      "externalDishKey": "83301ca5fe581afd63b4e1b857b77904",
+      "name": "\u0645\u0627\u0646\u062A\u064A \u0623\u0631\u0645\u0646\u064A",
+      "displayName": "ARMENIAN MANTE",
+      "description": "\u0632\u0644\u0627\u0628\u064A\u0629 \u0635\u063A\u064A\u0631\u0629 \u0645\u062D\u0634\u0648\u0629 \u0628\u0627\u0644\u0644\u062D\u0645 \u0627\u0644\u0628\u0642\u0631\u064A \u0627\u0644\u0645\u0641\u0631\u0648\u0645\u060C \u062A\u0642\u062F\u0645 \u0645\u0639 \u0635\u0644\u0635\u0629 \u0627\u0644\u0637\u0645\u0627\u0637\u0645 \u0648\u0627\u0644\u0632\u0628\u0627\u062F\u064A \u0627\u0644\u0645\u0646\u0639\u0634\u060C \u0648\u0645\u0632\u064A\u0646\u0629 \u0628\u0627\u0644\u0646\u0639\u0646\u0627\u0639 \u0648\u0627\u0644\u0635\u0646\u0648\u0628\u0631.",
+      "price": 18,
+      "currency": "USD",
+      "priceRaw": "$18",
+      "dietaryType": "Other",
+      "dietaryTypeExplanation": "\u064A\u062D\u062A\u0648\u064A \u0627\u0644\u0637\u0628\u0642 \u0639\u0644\u0649 \u0644\u062D\u0645 \u0628\u0642\u0631\u064A \u0648\u0645\u0646\u062A\u062C\u0627\u062A \u0623\u0644\u0628\u0627\u0646 (\u0632\u0628\u0627\u062F\u064A) \u0648\u063A\u0644\u0648\u062A\u064A\u0646 (\u0639\u062C\u064A\u0646\u0629 \u0627\u0644\u0632\u0644\u0627\u0628\u064A\u0629) \u0648\u0645\u0643\u0633\u0631\u0627\u062A (\u0635\u0646\u0648\u0628\u0631).",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "beef",
+          "displayName": "\u0644\u062D\u0645 \u0628\u0642\u0631\u064A",
+          "allergens": []
+        },
+        {
+          "name": "onion",
+          "displayName": "\u0628\u0635\u0644",
+          "allergens": []
+        },
+        {
+          "name": "wheat flour",
+          "displayName": "\u062F\u0642\u064A\u0642 \u0642\u0645\u062D",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "water",
+          "displayName": "\u0645\u0627\u0621",
+          "allergens": []
+        },
+        {
+          "name": "salt",
+          "displayName": "\u0645\u0644\u062D",
+          "allergens": []
+        },
+        {
+          "name": "tomato",
+          "displayName": "\u0637\u0645\u0627\u0637\u0645",
+          "allergens": []
+        },
+        {
+          "name": "garlic",
+          "displayName": "\u062B\u0648\u0645",
+          "allergens": []
+        },
+        {
+          "name": "olive oil",
+          "displayName": "\u0632\u064A\u062A \u0632\u064A\u062A\u0648\u0646",
+          "allergens": []
+        },
+        {
+          "name": "yogurt",
+          "displayName": "\u0632\u0628\u0627\u062F\u064A",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "mint",
+          "displayName": "\u0646\u0639\u0646\u0627\u0639",
+          "allergens": []
+        },
+        {
+          "name": "pine nut",
+          "displayName": "\u0635\u0646\u0648\u0628\u0631",
+          "allergens": [
+            {
+              "name": "nuts",
+              "mappedCatalogAllergenName": "Tree nuts",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "nuts",
+          "mappedCatalogAllergenName": "Tree nuts",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "\u063A\u0644\u0648\u062A\u064A\u0646\u060C \u062D\u0644\u064A\u0628\u060C \u0645\u0643\u0633\u0631\u0627\u062A",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "500-700 kcal",
+        "min": 500,
+        "max": 700,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "30-40g",
+        "min": 30,
+        "max": 40,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "25-35g",
+        "min": 25,
+        "max": 35,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "40-50g",
+        "min": 40,
+        "max": 50,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "300-400g",
+        "min": 300,
+        "max": 400,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "a8ee57ec-5f0e-9c4f-1587-845f424ae1d6",
+      "externalDishKey": "19b46d27b944fcb3cf09511d178df747",
+      "name": "\u0641\u062A\u0629 \u0628\u0627\u0630\u0646\u062C\u0627\u0646 \u0628\u0627\u0644\u062D\u0628\u0642",
+      "displayName": "FATTIT BETENJAN BEL HABAK",
+      "description": "\u0637\u0628\u0642\u0627\u062A \u0645\u0646 \u0627\u0644\u0628\u0627\u0630\u0646\u062C\u0627\u0646 \u0627\u0644\u0645\u0642\u0644\u064A\u060C \u0627\u0644\u0632\u0628\u0627\u062F\u064A \u0627\u0644\u0643\u0631\u064A\u0645\u064A\u060C \u0648\u0635\u0644\u0635\u0629 \u0627\u0644\u0637\u0645\u0627\u0637\u0645 \u0627\u0644\u063A\u0646\u064A\u0629\u060C \u0645\u0632\u064A\u0646\u0629 \u0628\u0627\u0644\u062D\u0628\u0642 \u0648\u0627\u0644\u0635\u0646\u0648\u0628\u0631 \u0648\u0627\u0644\u062E\u0628\u0632 \u0627\u0644\u0645\u0642\u0644\u064A \u0627\u0644\u0645\u0642\u0631\u0645\u0634.",
+      "price": 16,
+      "currency": "USD",
+      "priceRaw": "$16",
+      "dietaryType": "Vegetarian",
+      "dietaryTypeExplanation": "\u0627\u0644\u0637\u0628\u0642 \u0646\u0628\u0627\u062A\u064A \u0648\u064A\u062D\u062A\u0648\u064A \u0639\u0644\u0649 \u0645\u0646\u062A\u062C\u0627\u062A \u0623\u0644\u0628\u0627\u0646 (\u0632\u0628\u0627\u062F\u064A) \u0648\u063A\u0644\u0648\u062A\u064A\u0646 (\u062E\u0628\u0632 \u0645\u0642\u0644\u064A) \u0648\u0645\u0643\u0633\u0631\u0627\u062A (\u0635\u0646\u0648\u0628\u0631).",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "eggplant",
+          "displayName": "\u0628\u0627\u0630\u0646\u062C\u0627\u0646",
+          "allergens": []
+        },
+        {
+          "name": "yogurt",
+          "displayName": "\u0632\u0628\u0627\u062F\u064A",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "tomato",
+          "displayName": "\u0637\u0645\u0627\u0637\u0645",
+          "allergens": []
+        },
+        {
+          "name": "garlic",
+          "displayName": "\u062B\u0648\u0645",
+          "allergens": []
+        },
+        {
+          "name": "olive oil",
+          "displayName": "\u0632\u064A\u062A \u0632\u064A\u062A\u0648\u0646",
+          "allergens": []
+        },
+        {
+          "name": "basil",
+          "displayName": "\u062D\u0628\u0642",
+          "allergens": []
+        },
+        {
+          "name": "pine nut",
+          "displayName": "\u0635\u0646\u0648\u0628\u0631",
+          "allergens": [
+            {
+              "name": "nuts",
+              "mappedCatalogAllergenName": "Tree nuts",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "wheat flour",
+          "displayName": "\u062F\u0642\u064A\u0642 \u0642\u0645\u062D",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "yeast",
+          "displayName": "\u062E\u0645\u064A\u0631\u0629",
+          "allergens": []
+        },
+        {
+          "name": "frying oil",
+          "displayName": "\u0632\u064A\u062A \u0644\u0644\u0642\u0644\u064A",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "nuts",
+          "mappedCatalogAllergenName": "Tree nuts",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "\u062D\u0644\u064A\u0628\u060C \u063A\u0644\u0648\u062A\u064A\u0646\u060C \u0645\u0643\u0633\u0631\u0627\u062A",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "450-650 kcal",
+        "min": 450,
+        "max": 650,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "15-25g",
+        "min": 15,
+        "max": 25,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "30-40g",
+        "min": 30,
+        "max": 40,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "35-45g",
+        "min": 35,
+        "max": 45,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "350-450g",
+        "min": 350,
+        "max": 450,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "bcb69ad3-cd67-a24d-afbd-366cd9b7ba22",
+      "externalDishKey": "98c96a08e3aa754e76edc8cd9cc5b656",
+      "name": "\u0635\u064A\u0627\u062F\u064A\u0629 \u0633\u0645\u0643",
+      "displayName": "SAMAK TAJINE",
+      "description": "\u0633\u0645\u0643 \u0623\u0628\u064A\u0636 \u0637\u0627\u0632\u062C \u0645\u0642\u0644\u064A \u064A\u0642\u062F\u0645 \u0645\u0639 \u0635\u0644\u0635\u0629 \u0627\u0644\u0637\u062D\u064A\u0646\u0629 \u0628\u0627\u0644\u062D\u0645\u0636\u064A\u0627\u062A\u060C \u0648\u0645\u0632\u064A\u0646 \u0628\u0627\u0644\u062C\u0648\u0632.",
+      "price": 37,
+      "currency": "USD",
+      "priceRaw": "$37",
+      "dietaryType": "Pescetarian",
+      "dietaryTypeExplanation": "\u064A\u062D\u062A\u0648\u064A \u0627\u0644\u0637\u0628\u0642 \u0639\u0644\u0649 \u0633\u0645\u0643 \u0648\u0633\u0645\u0633\u0645 \u0648\u0645\u0643\u0633\u0631\u0627\u062A\u060C \u0648\u0644\u0627 \u064A\u062D\u062A\u0648\u064A \u0639\u0644\u0649 \u0644\u062D\u0648\u0645 \u062D\u0645\u0631\u0627\u0621 \u0623\u0648 \u062F\u0648\u0627\u062C\u0646.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "white fish",
+          "displayName": "\u0633\u0645\u0643 \u0623\u0628\u064A\u0636",
+          "allergens": [
+            {
+              "name": "fish",
+              "mappedCatalogAllergenName": "Fish",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "frying oil",
+          "displayName": "\u0632\u064A\u062A \u0644\u0644\u0642\u0644\u064A",
+          "allergens": []
+        },
+        {
+          "name": "sesame seed",
+          "displayName": "\u0628\u0630\u0648\u0631 \u0633\u0645\u0633\u0645",
+          "allergens": [
+            {
+              "name": "sesame",
+              "mappedCatalogAllergenName": "Sesame",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "olive oil",
+          "displayName": "\u0632\u064A\u062A \u0632\u064A\u062A\u0648\u0646",
+          "allergens": []
+        },
+        {
+          "name": "lemon juice",
+          "displayName": "\u0639\u0635\u064A\u0631 \u0644\u064A\u0645\u0648\u0646",
+          "allergens": []
+        },
+        {
+          "name": "walnut",
+          "displayName": "\u062C\u0648\u0632",
+          "allergens": [
+            {
+              "name": "nuts",
+              "mappedCatalogAllergenName": "Tree nuts",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "fish",
+          "mappedCatalogAllergenName": "Fish",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "sesame",
+          "mappedCatalogAllergenName": "Sesame",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "nuts",
+          "mappedCatalogAllergenName": "Tree nuts",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "\u0633\u0645\u0643\u060C \u0633\u0645\u0633\u0645\u060C \u0645\u0643\u0633\u0631\u0627\u062A",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "600-800 kcal",
+        "min": 600,
+        "max": 800,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "40-50g",
+        "min": 40,
+        "max": 50,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "35-50g",
+        "min": 35,
+        "max": 50,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "30-40g",
+        "min": 30,
+        "max": 40,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "400-500g",
+        "min": 400,
+        "max": 500,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "2d68d06a-42af-a241-3202-57d832cb10ce",
+      "externalDishKey": "dd96358ff468c2773c61abcdb48c2f46",
+      "name": "\u062E\u0631\u0648\u0641 \u0628\u0627\u0644\u0628\u0647\u0627\u0631\u0627\u062A \u0627\u0644\u062E\u0645\u0633\u0629",
+      "displayName": "FIVE SPICES KHAROUF",
+      "description": "\u0641\u062E\u0630 \u062E\u0631\u0648\u0641 \u0645\u0637\u0647\u0648 \u0628\u0628\u0637\u0621 \u062D\u062A\u0649 \u064A\u0635\u0628\u062D \u0637\u0631\u064A\u0627\u064B\u060C \u064A\u0642\u062F\u0645 \u0645\u0639 \u0623\u0631\u0632 \u0645\u062A\u0628\u0644 \u0628\u062E\u0644\u0637\u0629 \u0628\u0647\u0627\u0631\u0627\u062A \u062E\u0645\u0633\u0629\u060C \u0648\u0645\u0632\u064A\u0646 \u0628\u0627\u0644\u0644\u0648\u0632 \u0648\u0627\u0644\u0641\u0633\u062A\u0642 \u0648\u0627\u0644\u0632\u0628\u064A\u0628.",
+      "price": 40,
+      "currency": "USD",
+      "priceRaw": "$40",
+      "dietaryType": "Other",
+      "dietaryTypeExplanation": "\u064A\u062D\u062A\u0648\u064A \u0627\u0644\u0637\u0628\u0642 \u0639\u0644\u0649 \u0644\u062D\u0645 \u062E\u0631\u0648\u0641 \u0648\u0645\u0643\u0633\u0631\u0627\u062A (\u0644\u0648\u0632 \u0648\u0641\u0633\u062A\u0642).",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "lamb",
+          "displayName": "\u0644\u062D\u0645 \u062E\u0631\u0648\u0641",
+          "allergens": []
+        },
+        {
+          "name": "rice",
+          "displayName": "\u0623\u0631\u0632",
+          "allergens": []
+        },
+        {
+          "name": "star anise",
+          "displayName": "\u064A\u0627\u0646\u0633\u0648\u0646 \u0646\u062C\u0645\u064A",
+          "allergens": []
+        },
+        {
+          "name": "clove",
+          "displayName": "\u0642\u0631\u0646\u0641\u0644",
+          "allergens": []
+        },
+        {
+          "name": "cinnamon",
+          "displayName": "\u0642\u0631\u0641\u0629",
+          "allergens": []
+        },
+        {
+          "name": "Sichuan pepper",
+          "displayName": "\u0641\u0644\u0641\u0644 \u0633\u064A\u062A\u0634\u0648\u0627\u0646",
+          "allergens": []
+        },
+        {
+          "name": "fennel seed",
+          "displayName": "\u0628\u0630\u0648\u0631 \u0627\u0644\u0634\u0645\u0631",
+          "allergens": []
+        },
+        {
+          "name": "almond",
+          "displayName": "\u0644\u0648\u0632",
+          "allergens": [
+            {
+              "name": "nuts",
+              "mappedCatalogAllergenName": "Tree nuts",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "pistachio",
+          "displayName": "\u0641\u0633\u062A\u0642",
+          "allergens": [
+            {
+              "name": "nuts",
+              "mappedCatalogAllergenName": "Tree nuts",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "raisin",
+          "displayName": "\u0632\u0628\u064A\u0628",
+          "allergens": []
+        },
+        {
+          "name": "olive oil",
+          "displayName": "\u0632\u064A\u062A \u0632\u064A\u062A\u0648\u0646",
+          "allergens": []
+        },
+        {
+          "name": "salt",
+          "displayName": "\u0645\u0644\u062D",
+          "allergens": []
+        },
+        {
+          "name": "pepper",
+          "displayName": "\u0641\u0644\u0641\u0644",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "nuts",
+          "mappedCatalogAllergenName": "Tree nuts",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "\u0645\u0643\u0633\u0631\u0627\u062A",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "800-1000 kcal",
+        "min": 800,
+        "max": 1000,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "50-60g",
+        "min": 50,
+        "max": 60,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "45-60g",
+        "min": 45,
+        "max": 60,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "60-70g",
+        "min": 60,
+        "max": 70,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "500-600g",
+        "min": 500,
+        "max": 600,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "1ef421f3-461f-b049-0bc1-7e721058aa5b",
+      "externalDishKey": "0fa8d0047d87b866853309a1b4f11372",
+      "name": "\u0643\u0628\u0633\u0629",
+      "displayName": "KABSE",
+      "description": "\u0637\u0628\u0642 \u0623\u0631\u0632 \u063A\u0646\u064A \u0628\u0627\u0644\u0628\u0647\u0627\u0631\u0627\u062A \u0645\u0639 \u062F\u062C\u0627\u062C \u0645\u0634\u0648\u064A \u0645\u062A\u0628\u0644\u060C \u0628\u0635\u0644\u060C \u062C\u0632\u0631\u060C \u0648\u0645\u0632\u064A\u0646 \u0628\u0645\u0643\u0633\u0631\u0627\u062A \u0645\u0634\u0643\u0644\u0629.",
+      "price": 27,
+      "currency": "USD",
+      "priceRaw": "$27",
+      "dietaryType": "Other",
+      "dietaryTypeExplanation": "\u064A\u062D\u062A\u0648\u064A \u0627\u0644\u0637\u0628\u0642 \u0639\u0644\u0649 \u062F\u062C\u0627\u062C \u0648\u0645\u0643\u0633\u0631\u0627\u062A (\u0644\u0648\u0632\u060C \u0643\u0627\u062C\u0648\u060C \u0641\u0633\u062A\u0642).",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "chicken",
+          "displayName": "\u062F\u062C\u0627\u062C",
+          "allergens": []
+        },
+        {
+          "name": "rice",
+          "displayName": "\u0623\u0631\u0632",
+          "allergens": []
+        },
+        {
+          "name": "onion",
+          "displayName": "\u0628\u0635\u0644",
+          "allergens": []
+        },
+        {
+          "name": "carrot",
+          "displayName": "\u062C\u0632\u0631",
+          "allergens": []
+        },
+        {
+          "name": "almond",
+          "displayName": "\u0644\u0648\u0632",
+          "allergens": [
+            {
+              "name": "nuts",
+              "mappedCatalogAllergenName": "Tree nuts",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "cashew",
+          "displayName": "\u0643\u0627\u062C\u0648",
+          "allergens": [
+            {
+              "name": "nuts",
+              "mappedCatalogAllergenName": "Tree nuts",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "pistachio",
+          "displayName": "\u0641\u0633\u062A\u0642",
+          "allergens": [
+            {
+              "name": "nuts",
+              "mappedCatalogAllergenName": "Tree nuts",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "cumin",
+          "displayName": "\u0643\u0645\u0648\u0646",
+          "allergens": []
+        },
+        {
+          "name": "coriander",
+          "displayName": "\u0643\u0632\u0628\u0631\u0629",
+          "allergens": []
+        },
+        {
+          "name": "cardamom",
+          "displayName": "\u0647\u064A\u0644",
+          "allergens": []
+        },
+        {
+          "name": "black pepper",
+          "displayName": "\u0641\u0644\u0641\u0644 \u0623\u0633\u0648\u062F",
+          "allergens": []
+        },
+        {
+          "name": "olive oil",
+          "displayName": "\u0632\u064A\u062A \u0632\u064A\u062A\u0648\u0646",
+          "allergens": []
+        },
+        {
+          "name": "lemon juice",
+          "displayName": "\u0639\u0635\u064A\u0631 \u0644\u064A\u0645\u0648\u0646",
+          "allergens": []
+        },
+        {
+          "name": "garlic",
+          "displayName": "\u062B\u0648\u0645",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "nuts",
+          "mappedCatalogAllergenName": "Tree nuts",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "\u0645\u0643\u0633\u0631\u0627\u062A",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "700-900 kcal",
+        "min": 700,
+        "max": 900,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "45-55g",
+        "min": 45,
+        "max": 55,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "30-40g",
+        "min": 30,
+        "max": 40,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "70-80g",
+        "min": 70,
+        "max": 80,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "450-550g",
+        "min": 450,
+        "max": 550,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "41001374-7d60-bc4c-9aa2-7743432259ba",
+      "externalDishKey": "be7ee3f77620999ef01eb2dc29407285",
+      "name": "\u0637\u0628\u0642 \u0627\u0644\u064A\u0648\u0645",
+      "displayName": "PLAT DU JOUR",
+      "description": "\u0637\u0628\u0642 \u062E\u0627\u0635 \u064A\u062A\u063A\u064A\u0631 \u064A\u0648\u0645\u064A\u0627\u064B\u060C \u064A\u0631\u062C\u0649 \u0627\u0644\u0627\u0633\u062A\u0641\u0633\u0627\u0631 \u0639\u0646 \u062A\u0641\u0627\u0635\u064A\u0644\u0647.",
+      "dietaryType": "Other",
+      "dietaryTypeExplanation": "\u0644\u0627 \u064A\u0645\u0643\u0646 \u062A\u062D\u062F\u064A\u062F \u0627\u0644\u062A\u0635\u0646\u064A\u0641 \u0627\u0644\u063A\u0630\u0627\u0626\u064A \u0644\u0623\u0646\u0647 \u0637\u0628\u0642 \u0645\u062A\u063A\u064A\u0631 \u064A\u0648\u0645\u064A\u0627\u064B.",
+      "isAlcoholic": false,
+      "ingredients": [],
+      "allergenEstimates": [
+        {
+          "name": "\u063A\u064A\u0631 \u0645\u062D\u062F\u062F",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "600-800 kcal",
+        "min": 600,
+        "max": 800,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "30-50g",
+        "min": 30,
+        "max": 50,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "25-40g",
+        "min": 25,
+        "max": 40,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "50-70g",
+        "min": 50,
+        "max": 70,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "400-500g",
+        "min": 400,
+        "max": 500,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "0a13c734-fb7b-b147-4975-3ce6753fee65",
+      "externalDishKey": "17256ff418ab87510cfd5f6048cce557",
+      "name": "\u0644\u062D\u0645 \u0645\u0634\u0648\u064A \u0639\u062C\u0644 \u0628\u0648\u0628\u064A",
+      "displayName": "BOBBY VEAL LAHM MECHWE",
+      "description": "\u0642\u0637\u0639 \u0644\u062D\u0645 \u0639\u062C\u0644 \u0628\u0648\u0628\u064A \u0645\u0634\u0648\u064A\u0629 \u0639\u0644\u0649 \u0627\u0644\u0641\u062D\u0645\u060C \u062A\u0642\u062F\u0645 \u0645\u0639 \u0633\u0644\u0637\u0629 \u0645\u0644\u0641\u0648\u0641 \u0645\u0646\u0639\u0634\u0629 \u0648\u0628\u0637\u0627\u0637\u0633 \u0635\u063A\u064A\u0631\u0629.",
+      "price": 32,
+      "currency": "USD",
+      "priceRaw": "$32",
+      "dietaryType": "Other",
+      "dietaryTypeExplanation": "\u064A\u062D\u062A\u0648\u064A \u0627\u0644\u0637\u0628\u0642 \u0639\u0644\u0649 \u0644\u062D\u0645 \u0639\u062C\u0644.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "veal",
+          "displayName": "\u0644\u062D\u0645 \u0639\u062C\u0644",
+          "allergens": []
+        },
+        {
+          "name": "cabbage",
+          "displayName": "\u0645\u0644\u0641\u0648\u0641",
+          "allergens": []
+        },
+        {
+          "name": "lemon juice",
+          "displayName": "\u0639\u0635\u064A\u0631 \u0644\u064A\u0645\u0648\u0646",
+          "allergens": []
+        },
+        {
+          "name": "olive oil",
+          "displayName": "\u0632\u064A\u062A \u0632\u064A\u062A\u0648\u0646",
+          "allergens": []
+        },
+        {
+          "name": "mint",
+          "displayName": "\u0646\u0639\u0646\u0627\u0639",
+          "allergens": []
+        },
+        {
+          "name": "salt",
+          "displayName": "\u0645\u0644\u062D",
+          "allergens": []
+        },
+        {
+          "name": "potato",
+          "displayName": "\u0628\u0637\u0627\u0637\u0633",
+          "allergens": []
+        },
+        {
+          "name": "pepper",
+          "displayName": "\u0641\u0644\u0641\u0644",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "\u0644\u0627 \u064A\u0648\u062C\u062F",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "600-750 kcal",
+        "min": 600,
+        "max": 750,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "45-55g",
+        "min": 45,
+        "max": 55,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "30-40g",
+        "min": 30,
+        "max": 40,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "30-40g",
+        "min": 30,
+        "max": 40,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "400-500g",
+        "min": 400,
+        "max": 500,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "58b3e55c-fef5-b540-e599-94db3e67bed2",
+      "externalDishKey": "7f18e06a539fe35bb54758f94e5a4506",
+      "name": "\u0623\u0633\u064A\u0627\u062E \u0631\u064A\u0628 \u0622\u064A \u0628\u0644\u0627\u0643 \u0623\u0646\u062C\u0648\u0633 \u0645\u0634\u0648\u064A\u0629 \u0639\u0644\u0649 \u0627\u0644\u0641\u062D\u0645",
+      "displayName": "CHARRED GRILLED BLACK ANGUS RIB EYE SKEWERS",
+      "description": "\u0623\u0633\u064A\u0627\u062E \u0645\u0646 \u0644\u062D\u0645 \u0628\u0644\u0627\u0643 \u0623\u0646\u062C\u0648\u0633 \u0631\u064A\u0628 \u0622\u064A \u0627\u0644\u0645\u0634\u0648\u064A \u0639\u0644\u0649 \u0627\u0644\u0641\u062D\u0645\u060C \u062A\u0642\u062F\u0645 \u0645\u0639 \u0628\u0637\u0627\u0637\u0633 \u0648\u0641\u0637\u0631 \u0645\u062A\u0628\u0644 \u0628\u0627\u0644\u0623\u0639\u0634\u0627\u0628.",
+      "price": 38,
+      "currency": "USD",
+      "priceRaw": "$38",
+      "dietaryType": "Other",
+      "dietaryTypeExplanation": "\u064A\u062D\u062A\u0648\u064A \u0627\u0644\u0637\u0628\u0642 \u0639\u0644\u0649 \u0644\u062D\u0645 \u0628\u0642\u0631\u064A.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "beef",
+          "displayName": "\u0644\u062D\u0645 \u0628\u0642\u0631\u064A",
+          "allergens": []
+        },
+        {
+          "name": "potato",
+          "displayName": "\u0628\u0637\u0627\u0637\u0633",
+          "allergens": []
+        },
+        {
+          "name": "mushroom",
+          "displayName": "\u0641\u0637\u0631",
+          "allergens": []
+        },
+        {
+          "name": "parsley",
+          "displayName": "\u0628\u0642\u062F\u0648\u0646\u0633",
+          "allergens": []
+        },
+        {
+          "name": "thyme",
+          "displayName": "\u0632\u0639\u062A\u0631",
+          "allergens": []
+        },
+        {
+          "name": "rosemary",
+          "displayName": "\u0625\u0643\u0644\u064A\u0644 \u0627\u0644\u062C\u0628\u0644",
+          "allergens": []
+        },
+        {
+          "name": "olive oil",
+          "displayName": "\u0632\u064A\u062A \u0632\u064A\u062A\u0648\u0646",
+          "allergens": []
+        },
+        {
+          "name": "salt",
+          "displayName": "\u0645\u0644\u062D",
+          "allergens": []
+        },
+        {
+          "name": "pepper",
+          "displayName": "\u0641\u0644\u0641\u0644",
+          "allergens": []
+        },
+        {
+          "name": "garlic",
+          "displayName": "\u062B\u0648\u0645",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "\u0644\u0627 \u064A\u0648\u062C\u062F",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "700-900 kcal",
+        "min": 700,
+        "max": 900,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "50-60g",
+        "min": 50,
+        "max": 60,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "45-55g",
+        "min": 45,
+        "max": 55,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "20-30g",
+        "min": 20,
+        "max": 30,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "400-500g",
+        "min": 400,
+        "max": 500,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "14f8ec20-7d8a-8446-fafb-48dd0f04de05",
+      "externalDishKey": "22b33e8c1ef0f27eb70f651fb2bebe79",
+      "name": "\u0634\u064A\u0634 \u0637\u0627\u0648\u0648\u0642",
+      "displayName": "CHICH TAOUK",
+      "description": "\u0635\u062F\u0648\u0631 \u062F\u062C\u0627\u062C \u0645\u062A\u0628\u0644\u0629 \u0628\u0627\u0644\u0632\u0639\u062A\u0631 \u0648\u0627\u0644\u062B\u0648\u0645\u060C \u0645\u0634\u0648\u064A\u0629 \u062D\u062A\u0649 \u0627\u0644\u0643\u0645\u0627\u0644.",
+      "price": 21,
+      "currency": "USD",
+      "priceRaw": "$21",
+      "dietaryType": "Other",
+      "dietaryTypeExplanation": "\u064A\u062D\u062A\u0648\u064A \u0627\u0644\u0637\u0628\u0642 \u0639\u0644\u0649 \u062F\u062C\u0627\u062C \u0648\u0645\u0646\u062A\u062C\u0627\u062A \u0623\u0644\u0628\u0627\u0646 (\u0632\u0628\u0627\u062F\u064A \u0641\u064A \u0627\u0644\u062A\u062A\u0628\u064A\u0644\u0629).",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "chicken breast",
+          "displayName": "\u0635\u062F\u0631 \u062F\u062C\u0627\u062C",
+          "allergens": []
+        },
+        {
+          "name": "thyme",
+          "displayName": "\u0632\u0639\u062A\u0631",
+          "allergens": []
+        },
+        {
+          "name": "garlic",
+          "displayName": "\u062B\u0648\u0645",
+          "allergens": []
+        },
+        {
+          "name": "lemon juice",
+          "displayName": "\u0639\u0635\u064A\u0631 \u0644\u064A\u0645\u0648\u0646",
+          "allergens": []
+        },
+        {
+          "name": "olive oil",
+          "displayName": "\u0632\u064A\u062A \u0632\u064A\u062A\u0648\u0646",
+          "allergens": []
+        },
+        {
+          "name": "yogurt",
+          "displayName": "\u0632\u0628\u0627\u062F\u064A",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "tomato paste",
+          "displayName": "\u0645\u0639\u062C\u0648\u0646 \u0637\u0645\u0627\u0637\u0645",
+          "allergens": []
+        },
+        {
+          "name": "paprika",
+          "displayName": "\u0628\u0627\u0628\u0631\u064A\u0643\u0627",
+          "allergens": []
+        },
+        {
+          "name": "cumin",
+          "displayName": "\u0643\u0645\u0648\u0646",
+          "allergens": []
+        },
+        {
+          "name": "salt",
+          "displayName": "\u0645\u0644\u062D",
+          "allergens": []
+        },
+        {
+          "name": "pepper",
+          "displayName": "\u0641\u0644\u0641\u0644",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "\u062D\u0644\u064A\u0628",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "400-550 kcal",
+        "min": 400,
+        "max": 550,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "40-50g",
+        "min": 40,
+        "max": 50,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "20-30g",
+        "min": 20,
+        "max": 30,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "10-15g",
+        "min": 10,
+        "max": 15,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "300-400g",
+        "min": 300,
+        "max": 400,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "8800911c-020a-9c48-2b1e-28607930bbb3",
+      "externalDishKey": "655562bf047ee097f60ab8c48c0d0bad",
+      "name": "\u0643\u0641\u062A\u0629",
+      "displayName": "KAFTA",
+      "description": "\u0644\u062D\u0645 \u0636\u0623\u0646 \u0645\u0641\u0631\u0648\u0645 \u0645\u0645\u0632\u0648\u062C \u0628\u0627\u0644\u0628\u0642\u062F\u0648\u0646\u0633 \u0648\u0627\u0644\u0628\u0635\u0644 \u0648\u0627\u0644\u0628\u0647\u0627\u0631\u0627\u062A\u060C \u0645\u0634\u0648\u064A \u0623\u0648 \u0645\u062E\u0628\u0648\u0632.",
+      "price": 22,
+      "currency": "USD",
+      "priceRaw": "$22",
+      "dietaryType": "Other",
+      "dietaryTypeExplanation": "\u064A\u062D\u062A\u0648\u064A \u0627\u0644\u0637\u0628\u0642 \u0639\u0644\u0649 \u0644\u062D\u0645 \u0636\u0623\u0646.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "lamb",
+          "displayName": "\u0644\u062D\u0645 \u0636\u0623\u0646",
+          "allergens": []
+        },
+        {
+          "name": "parsley",
+          "displayName": "\u0628\u0642\u062F\u0648\u0646\u0633",
+          "allergens": []
+        },
+        {
+          "name": "onion",
+          "displayName": "\u0628\u0635\u0644",
+          "allergens": []
+        },
+        {
+          "name": "salt",
+          "displayName": "\u0645\u0644\u062D",
+          "allergens": []
+        },
+        {
+          "name": "pepper",
+          "displayName": "\u0641\u0644\u0641\u0644",
+          "allergens": []
+        },
+        {
+          "name": "allspice",
+          "displayName": "\u0628\u0647\u0627\u0631 \u062D\u0644\u0648",
+          "allergens": []
+        },
+        {
+          "name": "cinnamon",
+          "displayName": "\u0642\u0631\u0641\u0629",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "\u0644\u0627 \u064A\u0648\u062C\u062F",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "450-600 kcal",
+        "min": 450,
+        "max": 600,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "35-45g",
+        "min": 35,
+        "max": 45,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "30-40g",
+        "min": 30,
+        "max": 40,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "5-10g",
+        "min": 5,
+        "max": 10,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "250-350g",
+        "min": 250,
+        "max": 350,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "2a00e045-7915-a140-2b78-2e33253b7c39",
+      "externalDishKey": "fee4e0fbf44be9eaf4893065856ab0d0",
+      "name": "\u0645\u0634\u0627\u0648\u064A \u0645\u0634\u0643\u0644\u0629",
+      "displayName": "MIXED GRILL",
+      "description": "\u062A\u0634\u0643\u064A\u0644\u0629 \u0645\u0646 \u0627\u0644\u0644\u062D\u0648\u0645 \u0627\u0644\u0645\u0634\u0648\u064A\u0629 \u0628\u0645\u0627 \u0641\u064A \u0630\u0644\u0643 \u0644\u062D\u0645 \u0627\u0644\u0639\u062C\u0644\u060C \u0627\u0644\u0643\u0641\u062A\u0629\u060C \u0648\u0627\u0644\u0634\u064A\u0634 \u0637\u0627\u0648\u0648\u0642\u060C \u062A\u0642\u062F\u0645 \u0645\u0639 \u0633\u0644\u0637\u0629 \u0627\u0644\u0645\u0644\u0641\u0648\u0641 \u0648\u0627\u0644\u0628\u0637\u0627\u0637\u0633 \u0627\u0644\u0635\u063A\u064A\u0631\u0629.",
+      "price": 35,
+      "currency": "USD",
+      "priceRaw": "$35",
+      "dietaryType": "Other",
+      "dietaryTypeExplanation": "\u064A\u062D\u062A\u0648\u064A \u0627\u0644\u0637\u0628\u0642 \u0639\u0644\u0649 \u0644\u062D\u0645 \u0639\u062C\u0644\u060C \u0644\u062D\u0645 \u0636\u0623\u0646\u060C \u062F\u062C\u0627\u062C\u060C \u0648\u0645\u0646\u062A\u062C\u0627\u062A \u0623\u0644\u0628\u0627\u0646 (\u0632\u0628\u0627\u062F\u064A \u0641\u064A \u062A\u062A\u0628\u064A\u0644\u0629 \u0627\u0644\u0634\u064A\u0634 \u0637\u0627\u0648\u0648\u0642).",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "veal",
+          "displayName": "\u0644\u062D\u0645 \u0639\u062C\u0644",
+          "allergens": []
+        },
+        {
+          "name": "lamb",
+          "displayName": "\u0644\u062D\u0645 \u0636\u0623\u0646",
+          "allergens": []
+        },
+        {
+          "name": "parsley",
+          "displayName": "\u0628\u0642\u062F\u0648\u0646\u0633",
+          "allergens": []
+        },
+        {
+          "name": "onion",
+          "displayName": "\u0628\u0635\u0644",
+          "allergens": []
+        },
+        {
+          "name": "chicken",
+          "displayName": "\u062F\u062C\u0627\u062C",
+          "allergens": []
+        },
+        {
+          "name": "thyme",
+          "displayName": "\u0632\u0639\u062A\u0631",
+          "allergens": []
+        },
+        {
+          "name": "garlic",
+          "displayName": "\u062B\u0648\u0645",
+          "allergens": []
+        },
+        {
+          "name": "yogurt",
+          "displayName": "\u0632\u0628\u0627\u062F\u064A",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "cabbage",
+          "displayName": "\u0645\u0644\u0641\u0648\u0641",
+          "allergens": []
+        },
+        {
+          "name": "lemon juice",
+          "displayName": "\u0639\u0635\u064A\u0631 \u0644\u064A\u0645\u0648\u0646",
+          "allergens": []
+        },
+        {
+          "name": "olive oil",
+          "displayName": "\u0632\u064A\u062A \u0632\u064A\u062A\u0648\u0646",
+          "allergens": []
+        },
+        {
+          "name": "mint",
+          "displayName": "\u0646\u0639\u0646\u0627\u0639",
+          "allergens": []
+        },
+        {
+          "name": "potato",
+          "displayName": "\u0628\u0637\u0627\u0637\u0633",
+          "allergens": []
+        },
+        {
+          "name": "salt",
+          "displayName": "\u0645\u0644\u062D",
+          "allergens": []
+        },
+        {
+          "name": "pepper",
+          "displayName": "\u0641\u0644\u0641\u0644",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "\u062D\u0644\u064A\u0628",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "800-1000 kcal",
+        "min": 800,
+        "max": 1000,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "60-70g",
+        "min": 60,
+        "max": 70,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "45-60g",
+        "min": 45,
+        "max": 60,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "30-40g",
+        "min": 30,
+        "max": 40,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "500-600g",
+        "min": 500,
+        "max": 600,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "e3d95327-cfa1-ae4c-8f67-4fb704422598",
+      "externalDishKey": "743532a160e3bfc3994f438248ebae95",
+      "name": "\u0628\u0648\u062F\u0646\u063A \u0627\u0644\u0623\u0631\u0632 \u0644\u0627\u0645\u064A \u062C\u0627\u0646",
+      "displayName": "L\u0027AMI JEAN RICE PUDDING",
+      "description": "\u0628\u0648\u062F\u0646\u063A \u0623\u0631\u0632 \u0643\u0631\u064A\u0645\u064A \u063A\u0646\u064A \u0628\u0643\u0631\u0627\u0645\u064A\u0644 \u0627\u0644\u0632\u0628\u062F\u0629 \u0627\u0644\u0645\u0645\u0644\u062D\u0629\u060C \u0648\u0645\u0632\u064A\u0646 \u0628\u0642\u0637\u0639 \u0627\u0644\u0643\u0631\u0648\u0627\u0643\u0627\u0646 \u0627\u0644\u0645\u0642\u0631\u0645\u0634\u0629.",
+      "price": 15,
+      "currency": "USD",
+      "priceRaw": "$15",
+      "dietaryType": "Vegetarian",
+      "dietaryTypeExplanation": "\u064A\u062D\u062A\u0648\u064A \u0627\u0644\u0637\u0628\u0642 \u0639\u0644\u0649 \u0645\u0646\u062A\u062C\u0627\u062A \u0623\u0644\u0628\u0627\u0646 (\u062D\u0644\u064A\u0628\u060C \u0632\u0628\u062F\u0629\u060C \u0643\u0631\u064A\u0645\u0629) \u0648\u0642\u062F \u064A\u062D\u062A\u0648\u064A \u0639\u0644\u0649 \u0645\u0643\u0633\u0631\u0627\u062A.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "rice",
+          "displayName": "\u0623\u0631\u0632",
+          "allergens": []
+        },
+        {
+          "name": "milk",
+          "displayName": "\u062D\u0644\u064A\u0628",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "sugar",
+          "displayName": "\u0633\u0643\u0631",
+          "allergens": []
+        },
+        {
+          "name": "vanilla extract",
+          "displayName": "\u062E\u0644\u0627\u0635\u0629 \u0641\u0627\u0646\u064A\u0644\u064A\u0627",
+          "allergens": []
+        },
+        {
+          "name": "butter",
+          "displayName": "\u0632\u0628\u062F\u0629",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "cream",
+          "displayName": "\u0643\u0631\u064A\u0645\u0629",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "salt",
+          "displayName": "\u0645\u0644\u062D",
+          "allergens": []
+        },
+        {
+          "name": "nuts",
+          "displayName": "\u0645\u0643\u0633\u0631\u0627\u062A",
+          "explanation": "\u0642\u062F \u064A\u062D\u062A\u0648\u064A \u0639\u0644\u0649 \u0645\u0643\u0633\u0631\u0627\u062A \u0645\u062B\u0644 \u0627\u0644\u0644\u0648\u0632 \u0623\u0648 \u0627\u0644\u0628\u0646\u062F\u0642.",
+          "allergens": [
+            {
+              "name": "nuts",
+              "mappedCatalogAllergenName": "Tree nuts",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "nuts",
+          "mappedCatalogAllergenName": "Tree nuts",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "\u062D\u0644\u064A\u0628\u060C \u0645\u0643\u0633\u0631\u0627\u062A",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "400-550 kcal",
+        "min": 400,
+        "max": 550,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "10-15g",
+        "min": 10,
+        "max": 15,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "15-25g",
+        "min": 15,
+        "max": 25,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "60-80g",
+        "min": 60,
+        "max": 80,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "200-300g",
+        "min": 200,
+        "max": 300,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "b9bf34e3-3b4b-884a-0932-6e810b81a4c7",
+      "externalDishKey": "9638dc0a390e882c82dd606a379ef99b",
+      "name": "\u0643\u0631\u0627\u0628\u064A\u062C",
+      "displayName": "KARABIJ",
+      "description": "\u062D\u0644\u0648\u0649 \u0633\u0645\u064A\u062F \u0645\u062D\u0634\u0648\u0629 \u0628\u0627\u0644\u0641\u0633\u062A\u0642\u060C \u062A\u0642\u062F\u0645 \u0645\u0639 \u0635\u0644\u0635\u0629 \u0627\u0644\u0646\u0627\u0637\u0641 \u0627\u0644\u062E\u0641\u064A\u0641\u0629 \u0648\u0627\u0644\u0631\u0642\u064A\u0642\u0629.",
+      "price": 28,
+      "currency": "USD",
+      "priceRaw": "$28",
+      "dietaryType": "Vegetarian",
+      "dietaryTypeExplanation": "\u064A\u062D\u062A\u0648\u064A \u0627\u0644\u0637\u0628\u0642 \u0639\u0644\u0649 \u063A\u0644\u0648\u062A\u064A\u0646 (\u0633\u0645\u064A\u062F \u0648\u062F\u0642\u064A\u0642)\u060C \u0648\u0645\u0646\u062A\u062C\u0627\u062A \u0623\u0644\u0628\u0627\u0646 (\u0632\u0628\u062F\u0629)\u060C \u0648\u0645\u0643\u0633\u0631\u0627\u062A (\u0641\u0633\u062A\u0642).",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "semolina",
+          "displayName": "\u0633\u0645\u064A\u062F",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "wheat flour",
+          "displayName": "\u062F\u0642\u064A\u0642 \u0642\u0645\u062D",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "butter",
+          "displayName": "\u0632\u0628\u062F\u0629",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "sugar",
+          "displayName": "\u0633\u0643\u0631",
+          "allergens": []
+        },
+        {
+          "name": "yeast",
+          "displayName": "\u062E\u0645\u064A\u0631\u0629",
+          "allergens": []
+        },
+        {
+          "name": "mahlab",
+          "displayName": "\u0645\u062D\u0644\u0628",
+          "explanation": "\u0628\u0647\u0627\u0631 \u0639\u0637\u0631\u064A \u0645\u0646 \u0628\u0630\u0648\u0631 \u0627\u0644\u0643\u0631\u0632 \u0627\u0644\u0628\u0631\u064A.",
+          "allergens": []
+        },
+        {
+          "name": "pistachio",
+          "displayName": "\u0641\u0633\u062A\u0642",
+          "allergens": [
+            {
+              "name": "nuts",
+              "mappedCatalogAllergenName": "Tree nuts",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "rose water",
+          "displayName": "\u0645\u0627\u0621 \u0648\u0631\u062F",
+          "allergens": []
+        },
+        {
+          "name": "orange blossom water",
+          "displayName": "\u0645\u0627\u0621 \u0632\u0647\u0631",
+          "allergens": []
+        },
+        {
+          "name": "soapwort root extract",
+          "displayName": "\u062E\u0644\u0627\u0635\u0629 \u0639\u0631\u0642 \u0627\u0644\u062D\u0644\u0627\u0648\u0629",
+          "explanation": "\u0645\u0633\u062A\u062E\u0644\u0635 \u0645\u0646 \u062C\u0630\u0648\u0631 \u0646\u0628\u0627\u062A \u0639\u0631\u0642 \u0627\u0644\u062D\u0644\u0627\u0648\u0629 \u064A\u0633\u062A\u062E\u062F\u0645 \u0644\u0625\u0639\u062F\u0627\u062F \u0627\u0644\u0646\u0627\u0637\u0641.",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "nuts",
+          "mappedCatalogAllergenName": "Tree nuts",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "\u063A\u0644\u0648\u062A\u064A\u0646\u060C \u062D\u0644\u064A\u0628\u060C \u0645\u0643\u0633\u0631\u0627\u062A",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "450-600 kcal",
+        "min": 450,
+        "max": 600,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "8-12g",
+        "min": 8,
+        "max": 12,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "25-35g",
+        "min": 25,
+        "max": 35,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "50-70g",
+        "min": 50,
+        "max": 70,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "150-250g",
+        "min": 150,
+        "max": 250,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "ea6ba181-2488-b14c-dd84-6c4426e112f6",
+      "externalDishKey": "2979d68bd1b366de2e39affc1de8be5e",
+      "name": "\u0639\u062B\u0645\u0627\u0644\u064A\u0629",
+      "displayName": "OSSMALIYE",
+      "description": "\u0637\u0628\u0642\u0627\u062A \u0645\u0646 \u0627\u0644\u0634\u0639\u064A\u0631\u064A\u0629 \u0627\u0644\u0645\u0642\u0631\u0645\u0634\u0629 \u0627\u0644\u0645\u062D\u0634\u0648\u0629 \u0628\u0643\u0631\u064A\u0645\u0629 \u0627\u0644\u0642\u0634\u0637\u0629 \u0627\u0644\u0645\u0646\u0632\u0644\u064A\u0629\u060C \u0648\u0645\u063A\u0637\u0627\u0629 \u0628\u0645\u0631\u0628\u0649 \u0627\u0644\u062A\u064A\u0646 \u0648\u0627\u0644\u0642\u0637\u0631 \u0627\u0644\u062D\u0644\u0648.",
+      "price": 12,
+      "currency": "USD",
+      "priceRaw": "$12",
+      "dietaryType": "Vegetarian",
+      "dietaryTypeExplanation": "\u064A\u062D\u062A\u0648\u064A \u0627\u0644\u0637\u0628\u0642 \u0639\u0644\u0649 \u063A\u0644\u0648\u062A\u064A\u0646 (\u0634\u0639\u064A\u0631\u064A\u0629) \u0648\u0645\u0646\u062A\u062C\u0627\u062A \u0623\u0644\u0628\u0627\u0646 (\u0642\u0634\u0637\u0629 \u0648\u0632\u0628\u062F\u0629).",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "milk",
+          "displayName": "\u062D\u0644\u064A\u0628",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "cornstarch",
+          "displayName": "\u0646\u0634\u0627 \u0630\u0631\u0629",
+          "allergens": []
+        },
+        {
+          "name": "rose water",
+          "displayName": "\u0645\u0627\u0621 \u0648\u0631\u062F",
+          "allergens": []
+        },
+        {
+          "name": "orange blossom water",
+          "displayName": "\u0645\u0627\u0621 \u0632\u0647\u0631",
+          "allergens": []
+        },
+        {
+          "name": "wheat flour",
+          "displayName": "\u062F\u0642\u064A\u0642 \u0642\u0645\u062D",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "butter",
+          "displayName": "\u0632\u0628\u062F\u0629",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "frying oil",
+          "displayName": "\u0632\u064A\u062A \u0644\u0644\u0642\u0644\u064A",
+          "allergens": []
+        },
+        {
+          "name": "fig",
+          "displayName": "\u062A\u064A\u0646",
+          "allergens": []
+        },
+        {
+          "name": "sugar",
+          "displayName": "\u0633\u0643\u0631",
+          "allergens": []
+        },
+        {
+          "name": "lemon juice",
+          "displayName": "\u0639\u0635\u064A\u0631 \u0644\u064A\u0645\u0648\u0646",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "\u063A\u0644\u0648\u062A\u064A\u0646\u060C \u062D\u0644\u064A\u0628",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "350-500 kcal",
+        "min": 350,
+        "max": 500,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "8-12g",
+        "min": 8,
+        "max": 12,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "15-25g",
+        "min": 15,
+        "max": 25,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "45-65g",
+        "min": 45,
+        "max": 65,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "180-280g",
+        "min": 180,
+        "max": 280,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "d78ee6dd-ef58-a943-a490-d7fc7ca8ec2d",
+      "externalDishKey": "212fbf2c23881afd12d9e4d1b761aa0c",
+      "name": "\u0643\u0639\u0643\u0629 \u0634\u0648\u0643\u0648\u0644\u0627\u062A\u0629 \u062E\u0627\u0644\u064A\u0629 \u0645\u0646 \u0627\u0644\u063A\u0644\u0648\u062A\u064A\u0646",
+      "displayName": "GLUTEN FREE CHOCOLATE CAKE",
+      "description": "\u0643\u0639\u0643\u0629 \u0634\u0648\u0643\u0648\u0644\u0627\u062A\u0629 \u063A\u0646\u064A\u0629 \u0648\u062E\u0627\u0644\u064A\u0629 \u0645\u0646 \u0627\u0644\u063A\u0644\u0648\u062A\u064A\u0646\u060C \u062A\u0642\u062F\u0645 \u0645\u0639 \u0633\u0648\u0631\u0628\u064A\u0647 \u062A\u0648\u062A \u0627\u0644\u0639\u0644\u064A\u0642 \u0627\u0644\u0645\u0646\u0639\u0634.",
+      "price": 16,
+      "currency": "USD",
+      "priceRaw": "$16",
+      "dietaryType": "Vegetarian",
+      "dietaryTypeExplanation": "\u0627\u0644\u0637\u0628\u0642 \u0646\u0628\u0627\u062A\u064A \u0648\u064A\u062D\u062A\u0648\u064A \u0639\u0644\u0649 \u0628\u064A\u0636 \u0648\u0645\u0646\u062A\u062C\u0627\u062A \u0623\u0644\u0628\u0627\u0646 (\u0632\u0628\u062F\u0629).",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "cocoa powder",
+          "displayName": "\u0645\u0633\u062D\u0648\u0642 \u0627\u0644\u0643\u0627\u0643\u0627\u0648",
+          "allergens": []
+        },
+        {
+          "name": "sugar",
+          "displayName": "\u0633\u0643\u0631",
+          "allergens": []
+        },
+        {
+          "name": "egg",
+          "displayName": "\u0628\u064A\u0636",
+          "allergens": [
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "butter",
+          "displayName": "\u0632\u0628\u062F\u0629",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "rice flour",
+          "displayName": "\u062F\u0642\u064A\u0642 \u0623\u0631\u0632",
+          "allergens": []
+        },
+        {
+          "name": "potato starch",
+          "displayName": "\u0646\u0634\u0627 \u0628\u0637\u0627\u0637\u0633",
+          "allergens": []
+        },
+        {
+          "name": "tapioca starch",
+          "displayName": "\u0646\u0634\u0627 \u062A\u0627\u0628\u064A\u0648\u0643\u0627",
+          "allergens": []
+        },
+        {
+          "name": "baking powder",
+          "displayName": "\u0645\u0633\u062D\u0648\u0642 \u0627\u0644\u062E\u0628\u0632",
+          "allergens": []
+        },
+        {
+          "name": "vanilla extract",
+          "displayName": "\u062E\u0644\u0627\u0635\u0629 \u0641\u0627\u0646\u064A\u0644\u064A\u0627",
+          "allergens": []
+        },
+        {
+          "name": "raspberry",
+          "displayName": "\u062A\u0648\u062A \u0627\u0644\u0639\u0644\u064A\u0642",
+          "allergens": []
+        },
+        {
+          "name": "water",
+          "displayName": "\u0645\u0627\u0621",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "\u0628\u064A\u0636\u060C \u062D\u0644\u064A\u0628",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "350-500 kcal",
+        "min": 350,
+        "max": 500,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "5-10g",
+        "min": 5,
+        "max": 10,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "20-30g",
+        "min": 20,
+        "max": 30,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "40-55g",
+        "min": 40,
+        "max": 55,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "150-200g",
+        "min": 150,
+        "max": 200,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "47c51932-fda9-8148-98e4-5a782d0fa8f1",
+      "externalDishKey": "328f03190663731e98132d9f4585454b",
+      "name": "\u0646\u0645\u0648\u0631\u0629",
+      "displayName": "NAMOURA",
+      "description": "\u0643\u0639\u0643\u0629 \u0633\u0645\u064A\u062F \u0637\u0631\u064A\u0629 \u0628\u0646\u0643\u0647\u0629 \u062C\u0648\u0632 \u0627\u0644\u0647\u0646\u062F\u060C \u0645\u0634\u0628\u0639\u0629 \u0628\u0642\u0637\u0631 \u0639\u0637\u0631\u064A \u062D\u0644\u0648.",
+      "price": 11,
+      "currency": "USD",
+      "priceRaw": "$11",
+      "dietaryType": "Vegetarian",
+      "dietaryTypeExplanation": "\u064A\u062D\u062A\u0648\u064A \u0627\u0644\u0637\u0628\u0642 \u0639\u0644\u0649 \u063A\u0644\u0648\u062A\u064A\u0646 (\u0633\u0645\u064A\u062F) \u0648\u0645\u0646\u062A\u062C\u0627\u062A \u0623\u0644\u0628\u0627\u0646 (\u0632\u0628\u0627\u062F\u064A \u0648\u0632\u0628\u062F\u0629).",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "semolina",
+          "displayName": "\u0633\u0645\u064A\u062F",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "yogurt",
+          "displayName": "\u0632\u0628\u0627\u062F\u064A",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "sugar",
+          "displayName": "\u0633\u0643\u0631",
+          "allergens": []
+        },
+        {
+          "name": "coconut",
+          "displayName": "\u062C\u0648\u0632 \u0627\u0644\u0647\u0646\u062F",
+          "allergens": []
+        },
+        {
+          "name": "butter",
+          "displayName": "\u0632\u0628\u062F\u0629",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "baking powder",
+          "displayName": "\u0645\u0633\u062D\u0648\u0642 \u0627\u0644\u062E\u0628\u0632",
+          "allergens": []
+        },
+        {
+          "name": "water",
+          "displayName": "\u0645\u0627\u0621",
+          "allergens": []
+        },
+        {
+          "name": "lemon juice",
+          "displayName": "\u0639\u0635\u064A\u0631 \u0644\u064A\u0645\u0648\u0646",
+          "allergens": []
+        },
+        {
+          "name": "rose water",
+          "displayName": "\u0645\u0627\u0621 \u0648\u0631\u062F",
+          "allergens": []
+        },
+        {
+          "name": "orange blossom water",
+          "displayName": "\u0645\u0627\u0621 \u0632\u0647\u0631",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "\u063A\u0644\u0648\u062A\u064A\u0646\u060C \u062D\u0644\u064A\u0628",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "300-450 kcal",
+        "min": 300,
+        "max": 450,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "5-8g",
+        "min": 5,
+        "max": 8,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "15-25g",
+        "min": 15,
+        "max": 25,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "40-60g",
+        "min": 40,
+        "max": 60,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "150-200g",
+        "min": 150,
+        "max": 200,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "b8619ab1-5e8c-ac48-fe88-3a9ffe608152",
+      "externalDishKey": "be1ad0b25e59a9390d3a47eb73d65136",
+      "name": "\u0628\u0648\u0638\u0629 \u063A\u0632\u0644 \u0627\u0644\u0628\u0646\u0627\u062A",
+      "displayName": "BOOZA GHAZEL EL BANET",
+      "description": "\u0628\u0648\u0638\u0629 \u0639\u0631\u0628\u064A\u0629 \u062A\u0642\u0644\u064A\u062F\u064A\u0629 \u0645\u0639 \u063A\u0632\u0644 \u0627\u0644\u0628\u0646\u0627\u062A\u060C \u0627\u0644\u0633\u062D\u0644\u0628\u060C \u0648\u0622\u064A\u0633 \u0643\u0631\u064A\u0645\u060C \u0645\u0632\u064A\u0646\u0629 \u0628\u0627\u0644\u0641\u0633\u062A\u0642.",
+      "price": 17,
+      "currency": "USD",
+      "priceRaw": "$17",
+      "dietaryType": "Vegetarian",
+      "dietaryTypeExplanation": "\u064A\u062D\u062A\u0648\u064A \u0627\u0644\u0637\u0628\u0642 \u0639\u0644\u0649 \u063A\u0644\u0648\u062A\u064A\u0646 (\u063A\u0632\u0644 \u0627\u0644\u0628\u0646\u0627\u062A)\u060C \u0648\u0645\u0646\u062A\u062C\u0627\u062A \u0623\u0644\u0628\u0627\u0646 (\u062D\u0644\u064A\u0628\u060C \u0632\u0628\u062F\u0629\u060C \u0643\u0631\u064A\u0645\u0629\u060C \u0622\u064A\u0633 \u0643\u0631\u064A\u0645)\u060C \u0648\u0628\u064A\u0636\u060C \u0648\u0645\u0643\u0633\u0631\u0627\u062A (\u0641\u0633\u062A\u0642).",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "sugar",
+          "displayName": "\u0633\u0643\u0631",
+          "allergens": []
+        },
+        {
+          "name": "wheat flour",
+          "displayName": "\u062F\u0642\u064A\u0642 \u0642\u0645\u062D",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "butter",
+          "displayName": "\u0632\u0628\u062F\u0629",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "nuts",
+          "displayName": "\u0645\u0643\u0633\u0631\u0627\u062A",
+          "explanation": "\u0642\u062F \u064A\u062D\u062A\u0648\u064A \u063A\u0632\u0644 \u0627\u0644\u0628\u0646\u0627\u062A \u0627\u0644\u062A\u0642\u0644\u064A\u062F\u064A \u0639\u0644\u0649 \u0645\u0643\u0633\u0631\u0627\u062A.",
+          "allergens": [
+            {
+              "name": "nuts",
+              "mappedCatalogAllergenName": "Tree nuts",
+              "confidence": "medium",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "milk",
+          "displayName": "\u062D\u0644\u064A\u0628",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "sahlab powder",
+          "displayName": "\u0645\u0633\u062D\u0648\u0642 \u0627\u0644\u0633\u062D\u0644\u0628",
+          "explanation": "\u0645\u0633\u062D\u0648\u0642 \u0645\u0635\u0646\u0648\u0639 \u0645\u0646 \u062C\u0630\u0648\u0631 \u0627\u0644\u0623\u0648\u0631\u0643\u064A\u062F \u0627\u0644\u0645\u062C\u0641\u0641\u0629.",
+          "allergens": []
+        },
+        {
+          "name": "mastic",
+          "displayName": "\u0645\u0633\u062A\u0643\u0629",
+          "explanation": "\u0631\u0627\u062A\u0646\u062C \u0639\u0637\u0631\u064A \u0645\u0646 \u0634\u062C\u0631\u0629 \u0627\u0644\u0645\u0633\u062A\u0643\u0629.",
+          "allergens": []
+        },
+        {
+          "name": "rose water",
+          "displayName": "\u0645\u0627\u0621 \u0648\u0631\u062F",
+          "allergens": []
+        },
+        {
+          "name": "cream",
+          "displayName": "\u0643\u0631\u064A\u0645\u0629",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "egg",
+          "displayName": "\u0628\u064A\u0636",
+          "allergens": [
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "vanilla extract",
+          "displayName": "\u062E\u0644\u0627\u0635\u0629 \u0641\u0627\u0646\u064A\u0644\u064A\u0627",
+          "allergens": []
+        },
+        {
+          "name": "pistachio",
+          "displayName": "\u0641\u0633\u062A\u0642",
+          "allergens": [
+            {
+              "name": "nuts",
+              "mappedCatalogAllergenName": "Tree nuts",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "nuts",
+          "mappedCatalogAllergenName": "Tree nuts",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "nuts",
+          "mappedCatalogAllergenName": "Tree nuts",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "\u063A\u0644\u0648\u062A\u064A\u0646\u060C \u062D\u0644\u064A\u0628\u060C \u0628\u064A\u0636\u060C \u0645\u0643\u0633\u0631\u0627\u062A",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "450-600 kcal",
+        "min": 450,
+        "max": 600,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "10-15g",
+        "min": 10,
+        "max": 15,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "25-35g",
+        "min": 25,
+        "max": 35,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "50-70g",
+        "min": 50,
+        "max": 70,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "200-300g",
+        "min": 200,
+        "max": 300,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "d058ae0d-4f56-a24f-68d6-2218c8c5e044",
+      "externalDishKey": "86f2ce78efc22cf275e9ea3e51b75606",
+      "name": "\u0647\u064A\u0637\u0644\u064A\u0629 \u0645\u0639 \u0641\u0648\u0627\u0643\u0647 \u0645\u0648\u0633\u0645\u064A\u0629",
+      "displayName": "HAYTALIYE WITH SEASONAL FRUITS",
+      "description": "\u0628\u0648\u062F\u0646\u063A \u062D\u0644\u064A\u0628 \u0628\u0627\u0631\u062F \u0648\u0645\u0646\u0639\u0634 (\u0647\u064A\u0637\u0644\u064A\u0629) \u064A\u0642\u062F\u0645 \u0645\u0639 \u0627\u0644\u0639\u0633\u0644 \u0648\u0627\u0644\u0641\u0648\u0627\u0643\u0647 \u0627\u0644\u0645\u0648\u0633\u0645\u064A\u0629 \u0627\u0644\u0637\u0627\u0632\u062C\u0629.",
+      "price": 12,
+      "currency": "USD",
+      "priceRaw": "$12",
+      "dietaryType": "Vegetarian",
+      "dietaryTypeExplanation": "\u064A\u062D\u062A\u0648\u064A \u0627\u0644\u0637\u0628\u0642 \u0639\u0644\u0649 \u0645\u0646\u062A\u062C\u0627\u062A \u0623\u0644\u0628\u0627\u0646 (\u062D\u0644\u064A\u0628).",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "milk",
+          "displayName": "\u062D\u0644\u064A\u0628",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "cornstarch",
+          "displayName": "\u0646\u0634\u0627 \u0630\u0631\u0629",
+          "allergens": []
+        },
+        {
+          "name": "sugar",
+          "displayName": "\u0633\u0643\u0631",
+          "allergens": []
+        },
+        {
+          "name": "rose water",
+          "displayName": "\u0645\u0627\u0621 \u0648\u0631\u062F",
+          "allergens": []
+        },
+        {
+          "name": "orange blossom water",
+          "displayName": "\u0645\u0627\u0621 \u0632\u0647\u0631",
+          "allergens": []
+        },
+        {
+          "name": "honey",
+          "displayName": "\u0639\u0633\u0644",
+          "allergens": []
+        },
+        {
+          "name": "seasonal fruit",
+          "displayName": "\u0641\u0648\u0627\u0643\u0647 \u0645\u0648\u0633\u0645\u064A\u0629",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "\u062D\u0644\u064A\u0628",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "250-400 kcal",
+        "min": 250,
+        "max": 400,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "8-12g",
+        "min": 8,
+        "max": 12,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "5-10g",
+        "min": 5,
+        "max": 10,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "40-60g",
+        "min": 40,
+        "max": 60,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "250-350g",
+        "min": 250,
+        "max": 350,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "5fd91501-a97e-894e-784b-3601ffd92973",
+      "externalDishKey": "a28582b885ad531e5cf0ee9b6c76028f",
+      "name": "\u0628\u0631\u064A\u0648\u0634 \u0628\u0642\u0644\u0627\u0648\u0629",
+      "displayName": "BAKLAWA BRIOCHE",
+      "description": "\u0628\u0631\u064A\u0648\u0634 \u0637\u0631\u064A \u0628\u0646\u0643\u0647\u0629 \u0627\u0644\u0628\u0642\u0644\u0627\u0648\u0629\u060C \u064A\u0642\u062F\u0645 \u0645\u0639 \u0622\u064A\u0633 \u0643\u0631\u064A\u0645 \u0627\u0644\u0642\u0634\u0637\u0629\u060C \u0627\u0644\u0639\u0633\u0644\u060C \u0648\u0627\u0644\u062C\u0648\u0632.",
+      "price": 19,
+      "currency": "USD",
+      "priceRaw": "$19",
+      "dietaryType": "Vegetarian",
+      "dietaryTypeExplanation": "\u064A\u062D\u062A\u0648\u064A \u0627\u0644\u0637\u0628\u0642 \u0639\u0644\u0649 \u063A\u0644\u0648\u062A\u064A\u0646 (\u0628\u0631\u064A\u0648\u0634)\u060C \u0648\u0645\u0646\u062A\u062C\u0627\u062A \u0623\u0644\u0628\u0627\u0646 (\u0632\u0628\u062F\u0629\u060C \u062D\u0644\u064A\u0628\u060C \u0643\u0631\u064A\u0645\u0629\u060C \u0622\u064A\u0633 \u0643\u0631\u064A\u0645)\u060C \u0648\u0628\u064A\u0636\u060C \u0648\u0645\u0643\u0633\u0631\u0627\u062A (\u062C\u0648\u0632).",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "wheat flour",
+          "displayName": "\u062F\u0642\u064A\u0642 \u0642\u0645\u062D",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "butter",
+          "displayName": "\u0632\u0628\u062F\u0629",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "egg",
+          "displayName": "\u0628\u064A\u0636",
+          "allergens": [
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "sugar",
+          "displayName": "\u0633\u0643\u0631",
+          "allergens": []
+        },
+        {
+          "name": "milk",
+          "displayName": "\u062D\u0644\u064A\u0628",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "yeast",
+          "displayName": "\u062E\u0645\u064A\u0631\u0629",
+          "allergens": []
+        },
+        {
+          "name": "cornstarch",
+          "displayName": "\u0646\u0634\u0627 \u0630\u0631\u0629",
+          "allergens": []
+        },
+        {
+          "name": "rose water",
+          "displayName": "\u0645\u0627\u0621 \u0648\u0631\u062F",
+          "allergens": []
+        },
+        {
+          "name": "orange blossom water",
+          "displayName": "\u0645\u0627\u0621 \u0632\u0647\u0631",
+          "allergens": []
+        },
+        {
+          "name": "cream",
+          "displayName": "\u0643\u0631\u064A\u0645\u0629",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "honey",
+          "displayName": "\u0639\u0633\u0644",
+          "allergens": []
+        },
+        {
+          "name": "walnut",
+          "displayName": "\u062C\u0648\u0632",
+          "allergens": [
+            {
+              "name": "nuts",
+              "mappedCatalogAllergenName": "Tree nuts",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "lemon juice",
+          "displayName": "\u0639\u0635\u064A\u0631 \u0644\u064A\u0645\u0648\u0646",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "nuts",
+          "mappedCatalogAllergenName": "Tree nuts",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "\u063A\u0644\u0648\u062A\u064A\u0646\u060C \u062D\u0644\u064A\u0628\u060C \u0628\u064A\u0636\u060C \u0645\u0643\u0633\u0631\u0627\u062A",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "500-700 kcal",
+        "min": 500,
+        "max": 700,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "10-15g",
+        "min": 10,
+        "max": 15,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "30-45g",
+        "min": 30,
+        "max": 45,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "60-80g",
+        "min": 60,
+        "max": 80,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "200-300g",
+        "min": 200,
+        "max": 300,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "69770c16-bee6-9f48-7821-7cdb9b8ef500",
+      "externalDishKey": "cf52ea9e5c01919a5c38041bf33db256",
+      "name": "\u0628\u0633\u0643\u0648\u064A\u062A \u0648\u0628\u0648\u0638\u0629 (4 \u0642\u0637\u0639)",
+      "displayName": "BISCUIT W BOOZA (4 PCS)",
+      "description": "\u0623\u0631\u0628\u0639 \u0642\u0637\u0639 \u0645\u0646 \u0628\u0633\u0643\u0648\u064A\u062A \u063A\u0646\u062F\u0648\u0631 \u0627\u0644\u0645\u0642\u0631\u0645\u0634 \u0645\u0639 \u0622\u064A\u0633 \u0643\u0631\u064A\u0645 \u0627\u0644\u0628\u0648\u0638\u0629 \u0628\u0646\u0643\u0647\u0629 \u0644\u0648\u0643\u0648\u0645 \u0627\u0644\u0648\u0631\u062F.",
+      "price": 18,
+      "currency": "USD",
+      "priceRaw": "$18",
+      "dietaryType": "Vegetarian",
+      "dietaryTypeExplanation": "\u064A\u062D\u062A\u0648\u064A \u0627\u0644\u0637\u0628\u0642 \u0639\u0644\u0649 \u0645\u0646\u062A\u062C\u0627\u062A \u0623\u0644\u0628\u0627\u0646 (\u062D\u0644\u064A\u0628\u060C \u0643\u0631\u064A\u0645\u0629\u060C \u062D\u0644\u064A\u0628 \u0628\u0648\u062F\u0631\u0629)\u060C \u0648\u0628\u064A\u0636\u060C \u0648\u063A\u0644\u0648\u062A\u064A\u0646 (\u0628\u0633\u0643\u0648\u064A\u062A)\u060C \u0648\u0645\u0643\u0633\u0631\u0627\u062A (\u0641\u064A \u0627\u0644\u0644\u0648\u0643\u0648\u0645).",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "milk",
+          "displayName": "\u062D\u0644\u064A\u0628",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "cream",
+          "displayName": "\u0643\u0631\u064A\u0645\u0629",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "sugar",
+          "displayName": "\u0633\u0643\u0631",
+          "allergens": []
+        },
+        {
+          "name": "egg",
+          "displayName": "\u0628\u064A\u0636",
+          "allergens": [
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "mastic",
+          "displayName": "\u0645\u0633\u062A\u0643\u0629",
+          "explanation": "\u0631\u0627\u062A\u0646\u062C \u0639\u0637\u0631\u064A \u0645\u0646 \u0634\u062C\u0631\u0629 \u0627\u0644\u0645\u0633\u062A\u0643\u0629.",
+          "allergens": []
+        },
+        {
+          "name": "sahlab powder",
+          "displayName": "\u0645\u0633\u062D\u0648\u0642 \u0627\u0644\u0633\u062D\u0644\u0628",
+          "explanation": "\u0645\u0633\u062D\u0648\u0642 \u0645\u0635\u0646\u0648\u0639 \u0645\u0646 \u062C\u0630\u0648\u0631 \u0627\u0644\u0623\u0648\u0631\u0643\u064A\u062F \u0627\u0644\u0645\u062C\u0641\u0641\u0629.",
+          "allergens": []
+        },
+        {
+          "name": "rose water",
+          "displayName": "\u0645\u0627\u0621 \u0648\u0631\u062F",
+          "allergens": []
+        },
+        {
+          "name": "starch",
+          "displayName": "\u0646\u0634\u0627",
+          "allergens": []
+        },
+        {
+          "name": "nuts",
+          "displayName": "\u0645\u0643\u0633\u0631\u0627\u062A",
+          "explanation": "\u0642\u062F \u064A\u062D\u062A\u0648\u064A \u0627\u0644\u0644\u0648\u0643\u0648\u0645 \u0639\u0644\u0649 \u0645\u0643\u0633\u0631\u0627\u062A.",
+          "allergens": []
+        },
+        {
+          "name": "wheat flour",
+          "displayName": "\u062F\u0642\u064A\u0642 \u0642\u0645\u062D",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "vegetable oil",
+          "displayName": "\u0632\u064A\u062A \u0646\u0628\u0627\u062A\u064A",
+          "allergens": []
+        },
+        {
+          "name": "milk powder",
+          "displayName": "\u062D\u0644\u064A\u0628 \u0628\u0648\u062F\u0631\u0629",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "\u062D\u0644\u064A\u0628\u060C \u0628\u064A\u0636\u060C \u063A\u0644\u0648\u062A\u064A\u0646\u060C \u0645\u0643\u0633\u0631\u0627\u062A",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "400-550 kcal",
+        "min": 400,
+        "max": 550,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "8-12g",
+        "min": 8,
+        "max": 12,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "20-30g",
+        "min": 20,
+        "max": 30,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "50-70g",
+        "min": 50,
+        "max": 70,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "200-300g",
+        "min": 200,
+        "max": 300,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "089e0af8-56bd-9d46-403c-cbc50c55955d",
+      "externalDishKey": "9bdbe004bba0c0f8a0e12c183a3a4cd6",
+      "name": "\u0622\u064A\u0633 \u0643\u0631\u064A\u0645 \u0648\u0633\u0648\u0631\u0628\u064A\u0647 (4 \u0642\u0637\u0639)",
+      "displayName": "ICE CREAM \u0026 SORBET (4 PCS)",
+      "description": "\u062A\u0634\u0643\u064A\u0644\u0629 \u0645\u0646 \u0623\u0631\u0628\u0639 \u0642\u0637\u0639 \u0645\u0646 \u0627\u0644\u0622\u064A\u0633 \u0643\u0631\u064A\u0645 \u0648\u0627\u0644\u0633\u0648\u0631\u0628\u064A\u0647 \u0628\u0646\u0643\u0647\u0627\u062A \u0645\u062A\u0646\u0648\u0639\u0629 \u0645\u062B\u0644 \u0642\u0645\u0631 \u0627\u0644\u062F\u064A\u0646\u060C \u0627\u0644\u0641\u0631\u0627\u0648\u0644\u0629\u060C \u0627\u0644\u0634\u0648\u0643\u0648\u0644\u0627\u062A\u0629\u060C \u0648\u0627\u0644\u0641\u0633\u062A\u0642\u060C \u0628\u0627\u0644\u0625\u0636\u0627\u0641\u0629 \u0625\u0644\u0649 \u0644\u0648\u0643\u0648\u0645 \u0627\u0644\u0648\u0631\u062F \u0648\u0627\u0644\u0633\u062D\u0644\u0628 \u0648\u0627\u0644\u062D\u0644\u0627\u0648\u0629.",
+      "price": 32,
+      "currency": "USD",
+      "priceRaw": "$32",
+      "dietaryType": "Vegetarian",
+      "dietaryTypeExplanation": "\u064A\u062D\u062A\u0648\u064A \u0627\u0644\u0637\u0628\u0642 \u0639\u0644\u0649 \u0645\u0646\u062A\u062C\u0627\u062A \u0623\u0644\u0628\u0627\u0646 (\u062D\u0644\u064A\u0628\u060C \u0643\u0631\u064A\u0645\u0629)\u060C \u0648\u0628\u064A\u0636\u060C \u0648\u0645\u0643\u0633\u0631\u0627\u062A (\u0641\u0633\u062A\u0642)\u060C \u0648\u0633\u0645\u0633\u0645 (\u0637\u062D\u064A\u0646\u0629 \u0641\u064A \u0627\u0644\u062D\u0644\u0627\u0648\u0629).",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "apricot puree",
+          "displayName": "\u0647\u0631\u064A\u0633 \u0627\u0644\u0645\u0634\u0645\u0634",
+          "allergens": []
+        },
+        {
+          "name": "strawberry puree",
+          "displayName": "\u0647\u0631\u064A\u0633 \u0627\u0644\u0641\u0631\u0627\u0648\u0644\u0629",
+          "allergens": []
+        },
+        {
+          "name": "mulberry puree",
+          "displayName": "\u0647\u0631\u064A\u0633 \u0627\u0644\u062A\u0648\u062A",
+          "allergens": []
+        },
+        {
+          "name": "lemon juice",
+          "displayName": "\u0639\u0635\u064A\u0631 \u0644\u064A\u0645\u0648\u0646",
+          "allergens": []
+        },
+        {
+          "name": "sugar",
+          "displayName": "\u0633\u0643\u0631",
+          "allergens": []
+        },
+        {
+          "name": "water",
+          "displayName": "\u0645\u0627\u0621",
+          "allergens": []
+        },
+        {
+          "name": "milk",
+          "displayName": "\u062D\u0644\u064A\u0628",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "cream",
+          "displayName": "\u0643\u0631\u064A\u0645\u0629",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "egg",
+          "displayName": "\u0628\u064A\u0636",
+          "allergens": [
+            {
+              "name": "eggs",
+              "mappedCatalogAllergenName": "Eggs",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "vanilla extract",
+          "displayName": "\u062E\u0644\u0627\u0635\u0629 \u0641\u0627\u0646\u064A\u0644\u064A\u0627",
+          "allergens": []
+        },
+        {
+          "name": "chocolate",
+          "displayName": "\u0634\u0648\u0643\u0648\u0644\u0627\u062A\u0629",
+          "allergens": []
+        },
+        {
+          "name": "pistachio",
+          "displayName": "\u0641\u0633\u062A\u0642",
+          "allergens": [
+            {
+              "name": "nuts",
+              "mappedCatalogAllergenName": "Tree nuts",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "rose water",
+          "displayName": "\u0645\u0627\u0621 \u0648\u0631\u062F",
+          "allergens": []
+        },
+        {
+          "name": "mastic",
+          "displayName": "\u0645\u0633\u062A\u0643\u0629",
+          "explanation": "\u0631\u0627\u062A\u0646\u062C \u0639\u0637\u0631\u064A \u0645\u0646 \u0634\u062C\u0631\u0629 \u0627\u0644\u0645\u0633\u062A\u0643\u0629.",
+          "allergens": []
+        },
+        {
+          "name": "sahlab powder",
+          "displayName": "\u0645\u0633\u062D\u0648\u0642 \u0627\u0644\u0633\u062D\u0644\u0628",
+          "explanation": "\u0645\u0633\u062D\u0648\u0642 \u0645\u0635\u0646\u0648\u0639 \u0645\u0646 \u062C\u0630\u0648\u0631 \u0627\u0644\u0623\u0648\u0631\u0643\u064A\u062F \u0627\u0644\u0645\u062C\u0641\u0641\u0629.",
+          "allergens": []
+        },
+        {
+          "name": "tahini",
+          "displayName": "\u0637\u062D\u064A\u0646\u0629",
+          "allergens": [
+            {
+              "name": "sesame",
+              "mappedCatalogAllergenName": "Sesame",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "soapwort root extract",
+          "displayName": "\u062E\u0644\u0627\u0635\u0629 \u0639\u0631\u0642 \u0627\u0644\u062D\u0644\u0627\u0648\u0629",
+          "explanation": "\u0645\u0633\u062A\u062E\u0644\u0635 \u0645\u0646 \u062C\u0630\u0648\u0631 \u0646\u0628\u0627\u062A \u0639\u0631\u0642 \u0627\u0644\u062D\u0644\u0627\u0648\u0629 \u064A\u0633\u062A\u062E\u062F\u0645 \u0644\u0625\u0639\u062F\u0627\u062F \u0627\u0644\u062D\u0644\u0627\u0648\u0629.",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "eggs",
+          "mappedCatalogAllergenName": "Eggs",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "nuts",
+          "mappedCatalogAllergenName": "Tree nuts",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "sesame",
+          "mappedCatalogAllergenName": "Sesame",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "\u062D\u0644\u064A\u0628\u060C \u0628\u064A\u0636\u060C \u0645\u0643\u0633\u0631\u0627\u062A\u060C \u0633\u0645\u0633\u0645",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "500-700 kcal",
+        "min": 500,
+        "max": 700,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "10-15g",
+        "min": 10,
+        "max": 15,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "25-35g",
+        "min": 25,
+        "max": 35,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "60-80g",
+        "min": 60,
+        "max": 80,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "300-400g",
+        "min": 300,
+        "max": 400,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "c7135b71-8af7-a44b-430a-58877d28ebf0",
+      "externalDishKey": "af3632d21eeac8f4024ab2907a417c83",
+      "name": "\u0645\u0627\u0621",
+      "displayName": "WATER",
+      "description": "\u0645\u0627\u0621 \u0634\u0631\u0628 \u0646\u0642\u064A \u0648\u0645\u0646\u0639\u0634.",
+      "price": 7,
+      "currency": "USD",
+      "priceRaw": "$7",
+      "dietaryType": "Vegan",
+      "dietaryTypeExplanation": "\u0627\u0644\u0645\u0646\u062A\u062C \u064A\u062A\u0643\u0648\u0646 \u0645\u0646 \u0627\u0644\u0645\u0627\u0621 \u0641\u0642\u0637\u060C \u0648\u0647\u0648 \u0646\u0628\u0627\u062A\u064A \u0628\u0627\u0644\u0643\u0627\u0645\u0644.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "water",
+          "displayName": "\u0645\u0627\u0621",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "\u0644\u0627 \u064A\u0648\u062C\u062F",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "0 kcal",
+        "min": 0,
+        "max": 0,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "0g",
+        "min": 0,
+        "max": 0,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "0g",
+        "min": 0,
+        "max": 0,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "0g",
+        "min": 0,
+        "max": 0,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "500g",
+        "min": 500,
+        "max": 500,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "6d0ad909-e3d1-8b44-54a8-212b7a93b428",
+      "externalDishKey": "62c6c13bafc6dc8dd100e47510f294dd",
+      "name": "\u0633\u0627\u0646 \u0628\u064A\u0644\u064A\u063A\u0631\u064A\u0646\u0648",
+      "displayName": "SAN PELLEGRINO",
+      "description": "\u0645\u064A\u0627\u0647 \u0645\u0639\u062F\u0646\u064A\u0629 \u063A\u0627\u0632\u064A\u0629 \u0625\u064A\u0637\u0627\u0644\u064A\u0629 \u0645\u0646\u0639\u0634\u0629.",
+      "price": 9,
+      "currency": "USD",
+      "priceRaw": "$9",
+      "dietaryType": "Vegan",
+      "dietaryTypeExplanation": "\u0627\u0644\u0645\u0646\u062A\u062C \u064A\u062A\u0643\u0648\u0646 \u0645\u0646 \u0645\u064A\u0627\u0647 \u0645\u0639\u062F\u0646\u064A\u0629 \u063A\u0627\u0632\u064A\u0629 \u0641\u0642\u0637\u060C \u0648\u0647\u0648 \u0646\u0628\u0627\u062A\u064A \u0628\u0627\u0644\u0643\u0627\u0645\u0644.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "carbonated mineral water",
+          "displayName": "\u0645\u064A\u0627\u0647 \u0645\u0639\u062F\u0646\u064A\u0629 \u063A\u0627\u0632\u064A\u0629",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "\u0644\u0627 \u064A\u0648\u062C\u062F",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "0 kcal",
+        "min": 0,
+        "max": 0,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "0g",
+        "min": 0,
+        "max": 0,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "0g",
+        "min": 0,
+        "max": 0,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "0g",
+        "min": 0,
+        "max": 0,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "500g",
+        "min": 500,
+        "max": 500,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "9f1bc135-5b26-b248-3cc5-ac5891771a0e",
+      "externalDishKey": "3960e6af22755adc8a527438bd1acd24",
+      "name": "\u0645\u064A\u0627\u0647 \u0631\u064A\u0645 \u0627\u0644\u0641\u0648\u0627\u0631\u0629",
+      "displayName": "RIM SPARKLING WATER",
+      "description": "\u0645\u064A\u0627\u0647 \u0641\u0648\u0627\u0631\u0629 \u0645\u0646\u0639\u0634\u0629.",
+      "price": 5,
+      "currency": "USD",
+      "priceRaw": "$5",
+      "dietaryType": "Vegan",
+      "dietaryTypeExplanation": "\u0627\u0644\u0645\u0646\u062A\u062C \u064A\u062A\u0643\u0648\u0646 \u0645\u0646 \u0645\u064A\u0627\u0647 \u063A\u0627\u0632\u064A\u0629 \u0641\u0642\u0637\u060C \u0648\u0647\u0648 \u0646\u0628\u0627\u062A\u064A \u0628\u0627\u0644\u0643\u0627\u0645\u0644.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "carbonated water",
+          "displayName": "\u0645\u064A\u0627\u0647 \u063A\u0627\u0632\u064A\u0629",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "\u0644\u0627 \u064A\u0648\u062C\u062F",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "0 kcal",
+        "min": 0,
+        "max": 0,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "0g",
+        "min": 0,
+        "max": 0,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "0g",
+        "min": 0,
+        "max": 0,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "0g",
+        "min": 0,
+        "max": 0,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "500g",
+        "min": 500,
+        "max": 500,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "935439f2-569a-bd40-71a4-1b9ec29b0cdb",
+      "externalDishKey": "938fa5d40e4d8229980662f259862022",
+      "name": "\u0645\u0634\u0631\u0648\u0628\u0627\u062A \u063A\u0627\u0632\u064A\u0629",
+      "displayName": "SOFT DRINKS",
+      "description": "\u0645\u062C\u0645\u0648\u0639\u0629 \u0645\u062A\u0646\u0648\u0639\u0629 \u0645\u0646 \u0627\u0644\u0645\u0634\u0631\u0648\u0628\u0627\u062A \u0627\u0644\u063A\u0627\u0632\u064A\u0629 \u0627\u0644\u0645\u0646\u0639\u0634\u0629.",
+      "price": 5,
+      "currency": "USD",
+      "priceRaw": "$5",
+      "dietaryType": "Vegan",
+      "dietaryTypeExplanation": "\u0627\u0644\u0645\u0634\u0631\u0648\u0628\u0627\u062A \u0627\u0644\u063A\u0627\u0632\u064A\u0629 \u0639\u0627\u062F\u0629 \u0645\u0627 \u062A\u0643\u0648\u0646 \u0646\u0628\u0627\u062A\u064A\u0629 \u0628\u0627\u0644\u0643\u0627\u0645\u0644.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "carbonated water",
+          "displayName": "\u0645\u064A\u0627\u0647 \u063A\u0627\u0632\u064A\u0629",
+          "allergens": []
+        },
+        {
+          "name": "sugar",
+          "displayName": "\u0633\u0643\u0631",
+          "allergens": []
+        },
+        {
+          "name": "artificial flavor",
+          "displayName": "\u0646\u0643\u0647\u0627\u062A \u0635\u0646\u0627\u0639\u064A\u0629",
+          "allergens": []
+        },
+        {
+          "name": "coloring",
+          "displayName": "\u0645\u0644\u0648\u0646\u0627\u062A",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "\u0644\u0627 \u064A\u0648\u062C\u062F",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "120-150 kcal",
+        "min": 120,
+        "max": 150,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "0g",
+        "min": 0,
+        "max": 0,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "0g",
+        "min": 0,
+        "max": 0,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "30-40g",
+        "min": 30,
+        "max": 40,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "330g",
+        "min": 330,
+        "max": 330,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "a64af95f-4ee4-b247-b9de-8401b74b0257",
+      "externalDishKey": "d66decbb91c818bbd65b52b6006c8709",
+      "name": "\u0639\u0635\u064A\u0631 \u0644\u064A\u0645\u0648\u0646 \u0645\u0646\u0632\u0644\u064A",
+      "displayName": "HOMEMADE LEMONADE",
+      "description": "\u0639\u0635\u064A\u0631 \u0644\u064A\u0645\u0648\u0646 \u0637\u0627\u0632\u062C \u0645\u062D\u0636\u0631 \u0645\u0646\u0632\u0644\u064A\u0627\u064B \u0648\u0645\u0646\u0639\u0634.",
+      "price": 4,
+      "currency": "USD",
+      "priceRaw": "$4",
+      "dietaryType": "Vegan",
+      "dietaryTypeExplanation": "\u0627\u0644\u0645\u0634\u0631\u0648\u0628 \u0645\u0635\u0646\u0648\u0639 \u0645\u0646 \u0645\u0643\u0648\u0646\u0627\u062A \u0646\u0628\u0627\u062A\u064A\u0629 \u0628\u0627\u0644\u0643\u0627\u0645\u0644.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "lemon juice",
+          "displayName": "\u0639\u0635\u064A\u0631 \u0644\u064A\u0645\u0648\u0646",
+          "allergens": []
+        },
+        {
+          "name": "sugar",
+          "displayName": "\u0633\u0643\u0631",
+          "allergens": []
+        },
+        {
+          "name": "water",
+          "displayName": "\u0645\u0627\u0621",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "\u0644\u0627 \u064A\u0648\u062C\u062F",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "100-150 kcal",
+        "min": 100,
+        "max": 150,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "0g",
+        "min": 0,
+        "max": 0,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "0g",
+        "min": 0,
+        "max": 0,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "25-40g",
+        "min": 25,
+        "max": 40,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "300g",
+        "min": 300,
+        "max": 300,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "4b303808-9159-9640-bca0-441fc8422d6d",
+      "externalDishKey": "f31f58668263c66679c4f57842c6388c",
+      "name": "\u0639\u0635\u064A\u0631 \u0628\u0631\u062A\u0642\u0627\u0644 \u0637\u0627\u0632\u062C",
+      "displayName": "FRESH ORANGE JUICE",
+      "description": "\u0639\u0635\u064A\u0631 \u0628\u0631\u062A\u0642\u0627\u0644 \u0637\u0627\u0632\u062C \u0648\u0645\u0639\u0635\u0648\u0631 \u062D\u062F\u064A\u062B\u0627\u064B.",
+      "price": 7,
+      "currency": "USD",
+      "priceRaw": "$7",
+      "dietaryType": "Vegan",
+      "dietaryTypeExplanation": "\u0627\u0644\u0645\u0634\u0631\u0648\u0628 \u0645\u0635\u0646\u0648\u0639 \u0645\u0646 \u0639\u0635\u064A\u0631 \u0627\u0644\u0628\u0631\u062A\u0642\u0627\u0644 \u0627\u0644\u0637\u0628\u064A\u0639\u064A \u0641\u0642\u0637\u060C \u0648\u0647\u0648 \u0646\u0628\u0627\u062A\u064A \u0628\u0627\u0644\u0643\u0627\u0645\u0644.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "orange juice",
+          "displayName": "\u0639\u0635\u064A\u0631 \u0628\u0631\u062A\u0642\u0627\u0644",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "\u0644\u0627 \u064A\u0648\u062C\u062F",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "100-120 kcal",
+        "min": 100,
+        "max": 120,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "1-2g",
+        "min": 1,
+        "max": 2,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "0g",
+        "min": 0,
+        "max": 0,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "20-30g",
+        "min": 20,
+        "max": 30,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "250g",
+        "min": 250,
+        "max": 250,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "de8ac3f6-bf5b-9742-f39e-25c3858be366",
+      "externalDishKey": "53f9278e14c5e036a2ff8c0e07d03d53",
+      "name": "\u0634\u0627\u064A \u0645\u062B\u0644\u062C \u0645\u0646\u0632\u0644\u064A",
+      "displayName": "HOMEMADE ICED TEA",
+      "description": "\u0634\u0627\u064A \u0645\u062B\u0644\u062C \u0645\u0646\u0639\u0634 \u0645\u062D\u0636\u0631 \u0645\u0646\u0632\u0644\u064A\u0627\u064B.",
+      "price": 5,
+      "currency": "USD",
+      "priceRaw": "$5",
+      "dietaryType": "Vegan",
+      "dietaryTypeExplanation": "\u0627\u0644\u0645\u0634\u0631\u0648\u0628 \u0645\u0635\u0646\u0648\u0639 \u0645\u0646 \u0645\u0643\u0648\u0646\u0627\u062A \u0646\u0628\u0627\u062A\u064A\u0629 \u0628\u0627\u0644\u0643\u0627\u0645\u0644.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "black tea",
+          "displayName": "\u0634\u0627\u064A \u0623\u0633\u0648\u062F",
+          "allergens": []
+        },
+        {
+          "name": "water",
+          "displayName": "\u0645\u0627\u0621",
+          "allergens": []
+        },
+        {
+          "name": "sugar",
+          "displayName": "\u0633\u0643\u0631",
+          "allergens": []
+        },
+        {
+          "name": "lemon",
+          "displayName": "\u0644\u064A\u0645\u0648\u0646",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "\u0644\u0627 \u064A\u0648\u062C\u062F",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "80-120 kcal",
+        "min": 80,
+        "max": 120,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "0g",
+        "min": 0,
+        "max": 0,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "0g",
+        "min": 0,
+        "max": 0,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "20-30g",
+        "min": 20,
+        "max": 30,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "300g",
+        "min": 300,
+        "max": 300,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "051ac99c-1403-a94e-ed1a-6b9c85e20f45",
+      "externalDishKey": "70b272ce3d72f2cc9a92e1e927869ac2",
+      "name": "\u0628\u064A\u0631\u0629 \u062E\u0627\u0644\u064A\u0629 \u0645\u0646 \u0627\u0644\u0643\u062D\u0648\u0644",
+      "displayName": "NON-ALCOHOLIC BEER",
+      "description": "\u0628\u064A\u0631\u0629 \u0645\u0646\u0639\u0634\u0629 \u062E\u0627\u0644\u064A\u0629 \u0645\u0646 \u0627\u0644\u0643\u062D\u0648\u0644.",
+      "price": 5,
+      "currency": "USD",
+      "priceRaw": "$5",
+      "dietaryType": "Vegan",
+      "dietaryTypeExplanation": "\u0627\u0644\u0645\u0634\u0631\u0648\u0628 \u0645\u0635\u0646\u0648\u0639 \u0645\u0646 \u0645\u0643\u0648\u0646\u0627\u062A \u0646\u0628\u0627\u062A\u064A\u0629 \u0628\u0627\u0644\u0643\u0627\u0645\u0644\u060C \u0648\u0644\u0643\u0646\u0647 \u064A\u062D\u062A\u0648\u064A \u0639\u0644\u0649 \u0627\u0644\u063A\u0644\u0648\u062A\u064A\u0646.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "water",
+          "displayName": "\u0645\u0627\u0621",
+          "allergens": []
+        },
+        {
+          "name": "malted barley",
+          "displayName": "\u0634\u0639\u064A\u0631 \u0645\u0645\u0644\u062A",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "hops",
+          "displayName": "\u062C\u0646\u062C\u0644",
+          "allergens": []
+        },
+        {
+          "name": "yeast",
+          "displayName": "\u062E\u0645\u064A\u0631\u0629",
+          "allergens": []
+        },
+        {
+          "name": "carbon dioxide",
+          "displayName": "\u062B\u0627\u0646\u064A \u0623\u0643\u0633\u064A\u062F \u0627\u0644\u0643\u0631\u0628\u0648\u0646",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "\u063A\u0644\u0648\u062A\u064A\u0646",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "60-80 kcal",
+        "min": 60,
+        "max": 80,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "1-2g",
+        "min": 1,
+        "max": 2,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "0g",
+        "min": 0,
+        "max": 0,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "10-15g",
+        "min": 10,
+        "max": 15,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "330g",
+        "min": 330,
+        "max": 330,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "5253de9d-d88e-ba40-41b9-d1f76ecc2428",
+      "externalDishKey": "4b2b9758f8fbcc377a0d06832ae033a1",
+      "name": "\u0628\u064A\u0631\u0629 \u0623\u0644\u0645\u0627\u0632\u0627",
+      "displayName": "ALMAZA",
+      "description": "\u0628\u064A\u0631\u0629 \u0623\u0644\u0645\u0627\u0632\u0627 \u0627\u0644\u0644\u0628\u0646\u0627\u0646\u064A\u0629.",
+      "price": 6,
+      "currency": "USD",
+      "priceRaw": "$6",
+      "dietaryType": "Vegan",
+      "dietaryTypeExplanation": "\u0627\u0644\u0645\u0634\u0631\u0648\u0628 \u0645\u0635\u0646\u0648\u0639 \u0645\u0646 \u0645\u0643\u0648\u0646\u0627\u062A \u0646\u0628\u0627\u062A\u064A\u0629 \u0628\u0627\u0644\u0643\u0627\u0645\u0644\u060C \u0648\u0644\u0643\u0646\u0647 \u064A\u062D\u062A\u0648\u064A \u0639\u0644\u0649 \u0627\u0644\u063A\u0644\u0648\u062A\u064A\u0646.",
+      "isAlcoholic": true,
+      "ingredients": [
+        {
+          "name": "water",
+          "displayName": "\u0645\u0627\u0621",
+          "allergens": []
+        },
+        {
+          "name": "malted barley",
+          "displayName": "\u0634\u0639\u064A\u0631 \u0645\u0645\u0644\u062A",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "hops",
+          "displayName": "\u062C\u0646\u062C\u0644",
+          "allergens": []
+        },
+        {
+          "name": "yeast",
+          "displayName": "\u062E\u0645\u064A\u0631\u0629",
+          "allergens": []
+        },
+        {
+          "name": "carbon dioxide",
+          "displayName": "\u062B\u0627\u0646\u064A \u0623\u0643\u0633\u064A\u062F \u0627\u0644\u0643\u0631\u0628\u0648\u0646",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "\u063A\u0644\u0648\u062A\u064A\u0646",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "140-160 kcal",
+        "min": 140,
+        "max": 160,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "1-2g",
+        "min": 1,
+        "max": 2,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "0g",
+        "min": 0,
+        "max": 0,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "10-15g",
+        "min": 10,
+        "max": 15,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "330g",
+        "min": 330,
+        "max": 330,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "e4b1ebae-2812-ab44-0c62-b79c4997ed2e",
+      "externalDishKey": "44218a77ba69b1b3432dbb2d03a76d3d",
+      "name": "\u0628\u064A\u0631\u0629 \u0625\u0644\u0645\u064A\u0631",
+      "displayName": "ELMIR BEER",
+      "description": "\u0628\u064A\u0631\u0629 \u0625\u0644\u0645\u064A\u0631.",
+      "price": 12,
+      "currency": "USD",
+      "priceRaw": "$12",
+      "dietaryType": "Vegan",
+      "dietaryTypeExplanation": "\u0627\u0644\u0645\u0634\u0631\u0648\u0628 \u0645\u0635\u0646\u0648\u0639 \u0645\u0646 \u0645\u0643\u0648\u0646\u0627\u062A \u0646\u0628\u0627\u062A\u064A\u0629 \u0628\u0627\u0644\u0643\u0627\u0645\u0644\u060C \u0648\u0644\u0643\u0646\u0647 \u064A\u062D\u062A\u0648\u064A \u0639\u0644\u0649 \u0627\u0644\u063A\u0644\u0648\u062A\u064A\u0646.",
+      "isAlcoholic": true,
+      "ingredients": [
+        {
+          "name": "water",
+          "displayName": "\u0645\u0627\u0621",
+          "allergens": []
+        },
+        {
+          "name": "malted barley",
+          "displayName": "\u0634\u0639\u064A\u0631 \u0645\u0645\u0644\u062A",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "hops",
+          "displayName": "\u062C\u0646\u062C\u0644",
+          "allergens": []
+        },
+        {
+          "name": "yeast",
+          "displayName": "\u062E\u0645\u064A\u0631\u0629",
+          "allergens": []
+        },
+        {
+          "name": "carbon dioxide",
+          "displayName": "\u062B\u0627\u0646\u064A \u0623\u0643\u0633\u064A\u062F \u0627\u0644\u0643\u0631\u0628\u0648\u0646",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "\u063A\u0644\u0648\u062A\u064A\u0646",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "150-180 kcal",
+        "min": 150,
+        "max": 180,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "1-2g",
+        "min": 1,
+        "max": 2,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "0g",
+        "min": 0,
+        "max": 0,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "12-18g",
+        "min": 12,
+        "max": 18,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "330g",
+        "min": 330,
+        "max": 330,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "aad89e5f-62ac-ac4d-f197-e809838b0980",
+      "externalDishKey": "1c74abd80acd3481e0b3a6ba0dedd0ec",
+      "name": "\u0647\u0627\u064A\u0646\u0643\u0646",
+      "displayName": "HEINEKEN",
+      "description": "\u0628\u064A\u0631\u0629 \u0647\u0627\u064A\u0646\u0643\u0646 \u0627\u0644\u0639\u0627\u0644\u0645\u064A\u0629.",
+      "price": 8,
+      "currency": "USD",
+      "priceRaw": "$8",
+      "dietaryType": "Vegan",
+      "dietaryTypeExplanation": "\u0627\u0644\u0645\u0634\u0631\u0648\u0628 \u0645\u0635\u0646\u0648\u0639 \u0645\u0646 \u0645\u0643\u0648\u0646\u0627\u062A \u0646\u0628\u0627\u062A\u064A\u0629 \u0628\u0627\u0644\u0643\u0627\u0645\u0644\u060C \u0648\u0644\u0643\u0646\u0647 \u064A\u062D\u062A\u0648\u064A \u0639\u0644\u0649 \u0627\u0644\u063A\u0644\u0648\u062A\u064A\u0646.",
+      "isAlcoholic": true,
+      "ingredients": [
+        {
+          "name": "water",
+          "displayName": "\u0645\u0627\u0621",
+          "allergens": []
+        },
+        {
+          "name": "malted barley",
+          "displayName": "\u0634\u0639\u064A\u0631 \u0645\u0645\u0644\u062A",
+          "allergens": [
+            {
+              "name": "gluten",
+              "mappedCatalogAllergenName": "Gluten",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "hops",
+          "displayName": "\u062C\u0646\u062C\u0644",
+          "allergens": []
+        },
+        {
+          "name": "yeast",
+          "displayName": "\u062E\u0645\u064A\u0631\u0629",
+          "allergens": []
+        },
+        {
+          "name": "carbon dioxide",
+          "displayName": "\u062B\u0627\u0646\u064A \u0623\u0643\u0633\u064A\u062F \u0627\u0644\u0643\u0631\u0628\u0648\u0646",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "gluten",
+          "mappedCatalogAllergenName": "Gluten",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "\u063A\u0644\u0648\u062A\u064A\u0646",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "140-160 kcal",
+        "min": 140,
+        "max": 160,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "1-2g",
+        "min": 1,
+        "max": 2,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "0g",
+        "min": 0,
+        "max": 0,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "10-15g",
+        "min": 10,
+        "max": 15,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "330g",
+        "min": 330,
+        "max": 330,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "ac50f040-8969-b342-0193-165145d7b29a",
+      "externalDishKey": "ea1b7268544a28e5e24c7ba971a4525d",
+      "name": "\u0642\u0647\u0648\u0629 \u0644\u0628\u0646\u0627\u0646\u064A\u0629",
+      "displayName": "LEBANESE COFFEE",
+      "description": "\u0642\u0647\u0648\u0629 \u0644\u0628\u0646\u0627\u0646\u064A\u0629 \u062A\u0642\u0644\u064A\u062F\u064A\u0629 \u063A\u0646\u064A\u0629 \u0628\u0646\u0643\u0647\u0629 \u0627\u0644\u0647\u064A\u0644.",
+      "price": 4,
+      "currency": "USD",
+      "priceRaw": "$4",
+      "dietaryType": "Vegan",
+      "dietaryTypeExplanation": "\u0627\u0644\u0645\u0634\u0631\u0648\u0628 \u0645\u0635\u0646\u0648\u0639 \u0645\u0646 \u0645\u0643\u0648\u0646\u0627\u062A \u0646\u0628\u0627\u062A\u064A\u0629 \u0628\u0627\u0644\u0643\u0627\u0645\u0644.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "coffee",
+          "displayName": "\u0642\u0647\u0648\u0629",
+          "allergens": []
+        },
+        {
+          "name": "water",
+          "displayName": "\u0645\u0627\u0621",
+          "allergens": []
+        },
+        {
+          "name": "cardamom",
+          "displayName": "\u0647\u064A\u0644",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "\u0644\u0627 \u064A\u0648\u062C\u062F",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "5-10 kcal",
+        "min": 5,
+        "max": 10,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "0g",
+        "min": 0,
+        "max": 0,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "0g",
+        "min": 0,
+        "max": 0,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "1-2g",
+        "min": 1,
+        "max": 2,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "100g",
+        "min": 100,
+        "max": 100,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "ffa49226-36e3-994f-1928-bd1d8b14ba71",
+      "externalDishKey": "b10dbcf8f83bd5e0044c90eccff15ef4",
+      "name": "\u0642\u0647\u0648\u0629 \u0628\u064A\u0636\u0627\u0621",
+      "displayName": "WHITE COFFEE",
+      "description": "\u0645\u0634\u0631\u0648\u0628 \u0633\u0627\u062E\u0646 \u0645\u0647\u062F\u0626 \u0645\u0635\u0646\u0648\u0639 \u0645\u0646 \u0627\u0644\u0645\u0627\u0621 \u0627\u0644\u0633\u0627\u062E\u0646 \u0648\u0645\u0627\u0621 \u0627\u0644\u0632\u0647\u0631.",
+      "price": 3,
+      "currency": "USD",
+      "priceRaw": "$3",
+      "dietaryType": "Vegan",
+      "dietaryTypeExplanation": "\u0627\u0644\u0645\u0634\u0631\u0648\u0628 \u0645\u0635\u0646\u0648\u0639 \u0645\u0646 \u0645\u0643\u0648\u0646\u0627\u062A \u0646\u0628\u0627\u062A\u064A\u0629 \u0628\u0627\u0644\u0643\u0627\u0645\u0644.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "hot water",
+          "displayName": "\u0645\u0627\u0621 \u0633\u0627\u062E\u0646",
+          "allergens": []
+        },
+        {
+          "name": "orange blossom water",
+          "displayName": "\u0645\u0627\u0621 \u0632\u0647\u0631",
+          "allergens": []
+        },
+        {
+          "name": "sugar",
+          "displayName": "\u0633\u0643\u0631",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "\u0644\u0627 \u064A\u0648\u062C\u062F",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "20-50 kcal",
+        "min": 20,
+        "max": 50,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "0g",
+        "min": 0,
+        "max": 0,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "0g",
+        "min": 0,
+        "max": 0,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "5-12g",
+        "min": 5,
+        "max": 12,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "150g",
+        "min": 150,
+        "max": 150,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "d8a61f7f-7159-9c44-ba26-08b5decb25f3",
+      "externalDishKey": "65d623790c05e43f7f0def3710dc71c9",
+      "name": "\u0625\u0633\u0628\u0631\u064A\u0633\u0648",
+      "displayName": "ESPRESSO",
+      "description": "\u062C\u0631\u0639\u0629 \u0645\u0631\u0643\u0632\u0629 \u0645\u0646 \u0627\u0644\u0642\u0647\u0648\u0629 \u0627\u0644\u063A\u0646\u064A\u0629.",
+      "price": 4,
+      "currency": "USD",
+      "priceRaw": "$4",
+      "dietaryType": "Vegan",
+      "dietaryTypeExplanation": "\u0627\u0644\u0645\u0634\u0631\u0648\u0628 \u0645\u0635\u0646\u0648\u0639 \u0645\u0646 \u0645\u0643\u0648\u0646\u0627\u062A \u0646\u0628\u0627\u062A\u064A\u0629 \u0628\u0627\u0644\u0643\u0627\u0645\u0644.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "coffee",
+          "displayName": "\u0642\u0647\u0648\u0629",
+          "allergens": []
+        },
+        {
+          "name": "water",
+          "displayName": "\u0645\u0627\u0621",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "\u0644\u0627 \u064A\u0648\u062C\u062F",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "1-5 kcal",
+        "min": 1,
+        "max": 5,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "0g",
+        "min": 0,
+        "max": 0,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "0g",
+        "min": 0,
+        "max": 0,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "0g",
+        "min": 0,
+        "max": 0,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "30g",
+        "min": 30,
+        "max": 30,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "1305bb68-7a8a-b94e-55f7-8ca2d9756695",
+      "externalDishKey": "cb8f9d353cf095f9ec28bdd15428135d",
+      "name": "\u0625\u0633\u0628\u0631\u064A\u0633\u0648 \u0645\u0632\u062F\u0648\u062C",
+      "displayName": "DOUBLE ESPRESSO",
+      "description": "\u062C\u0631\u0639\u0629 \u0645\u0632\u062F\u0648\u062C\u0629 \u0645\u0646 \u0627\u0644\u0625\u0633\u0628\u0631\u064A\u0633\u0648 \u0627\u0644\u063A\u0646\u064A.",
+      "price": 6,
+      "currency": "USD",
+      "priceRaw": "$6",
+      "dietaryType": "Vegan",
+      "dietaryTypeExplanation": "\u0627\u0644\u0645\u0634\u0631\u0648\u0628 \u0645\u0635\u0646\u0648\u0639 \u0645\u0646 \u0645\u0643\u0648\u0646\u0627\u062A \u0646\u0628\u0627\u062A\u064A\u0629 \u0628\u0627\u0644\u0643\u0627\u0645\u0644.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "coffee",
+          "displayName": "\u0642\u0647\u0648\u0629",
+          "allergens": []
+        },
+        {
+          "name": "water",
+          "displayName": "\u0645\u0627\u0621",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "\u0644\u0627 \u064A\u0648\u062C\u062F",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "2-10 kcal",
+        "min": 2,
+        "max": 10,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "0g",
+        "min": 0,
+        "max": 0,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "0g",
+        "min": 0,
+        "max": 0,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "0g",
+        "min": 0,
+        "max": 0,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "60g",
+        "min": 60,
+        "max": 60,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "4886ba11-7b2b-9e4b-5e82-fa2e7e7ce570",
+      "externalDishKey": "0be6602555944703f402577d1baa1352",
+      "name": "\u0643\u0627\u0628\u062A\u0634\u064A\u0646\u0648",
+      "displayName": "CAPPUCCINO",
+      "description": "\u0645\u0634\u0631\u0648\u0628 \u0642\u0647\u0648\u0629 \u0643\u0644\u0627\u0633\u064A\u0643\u064A \u0645\u0639 \u0627\u0644\u0625\u0633\u0628\u0631\u064A\u0633\u0648 \u0648\u0627\u0644\u062D\u0644\u064A\u0628 \u0627\u0644\u0645\u0628\u062E\u0631 \u0648\u0627\u0644\u0631\u063A\u0648\u0629.",
+      "price": 6,
+      "currency": "USD",
+      "priceRaw": "$6",
+      "dietaryType": "Vegetarian",
+      "dietaryTypeExplanation": "\u064A\u062D\u062A\u0648\u064A \u0627\u0644\u0645\u0634\u0631\u0648\u0628 \u0639\u0644\u0649 \u0645\u0646\u062A\u062C\u0627\u062A \u0623\u0644\u0628\u0627\u0646 (\u062D\u0644\u064A\u0628).",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "espresso",
+          "displayName": "\u0625\u0633\u0628\u0631\u064A\u0633\u0648",
+          "allergens": []
+        },
+        {
+          "name": "steamed milk",
+          "displayName": "\u062D\u0644\u064A\u0628 \u0645\u0628\u062E\u0631",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        },
+        {
+          "name": "frothed milk",
+          "displayName": "\u062D\u0644\u064A\u0628 \u0631\u063A\u0648\u064A",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "\u062D\u0644\u064A\u0628",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "80-120 kcal",
+        "min": 80,
+        "max": 120,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "5-8g",
+        "min": 5,
+        "max": 8,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "3-6g",
+        "min": 3,
+        "max": 6,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "8-12g",
+        "min": 8,
+        "max": 12,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "180g",
+        "min": 180,
+        "max": 180,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "49dc36fd-0b75-b049-d43a-1ac417f56420",
+      "externalDishKey": "ee5b2423617a1682771def528f65799b",
+      "name": "\u0643\u0627\u0641\u064A\u0647 \u0644\u0627\u062A\u064A\u0647",
+      "displayName": "CAFE LATTE",
+      "description": "\u0645\u0634\u0631\u0648\u0628 \u0642\u0647\u0648\u0629 \u0646\u0627\u0639\u0645 \u0648\u0643\u0631\u064A\u0645\u064A \u0645\u0639 \u0627\u0644\u0625\u0633\u0628\u0631\u064A\u0633\u0648 \u0648\u0627\u0644\u062D\u0644\u064A\u0628 \u0627\u0644\u0645\u0628\u062E\u0631.",
+      "price": 6,
+      "currency": "USD",
+      "priceRaw": "$6",
+      "dietaryType": "Vegetarian",
+      "dietaryTypeExplanation": "\u064A\u062D\u062A\u0648\u064A \u0627\u0644\u0645\u0634\u0631\u0648\u0628 \u0639\u0644\u0649 \u0645\u0646\u062A\u062C\u0627\u062A \u0623\u0644\u0628\u0627\u0646 (\u062D\u0644\u064A\u0628).",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "espresso",
+          "displayName": "\u0625\u0633\u0628\u0631\u064A\u0633\u0648",
+          "allergens": []
+        },
+        {
+          "name": "steamed milk",
+          "displayName": "\u062D\u0644\u064A\u0628 \u0645\u0628\u062E\u0631",
+          "allergens": [
+            {
+              "name": "milk",
+              "mappedCatalogAllergenName": "Milk",
+              "confidence": "high",
+              "provenance": "AiEstimated"
+            }
+          ]
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "milk",
+          "mappedCatalogAllergenName": "Milk",
+          "confidence": "high",
+          "provenance": "AiEstimated"
+        },
+        {
+          "name": "\u062D\u0644\u064A\u0628",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "100-150 kcal",
+        "min": 100,
+        "max": 150,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "6-10g",
+        "min": 6,
+        "max": 10,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "4-8g",
+        "min": 4,
+        "max": 8,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "10-15g",
+        "min": 10,
+        "max": 15,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "200g",
+        "min": 200,
+        "max": 200,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    },
+    {
+      "dishId": "8e53145d-c46a-9241-08a0-da401256262e",
+      "externalDishKey": "7a0ec5108f16ee2c460410c0da20c9e7",
+      "name": "\u0634\u0627\u064A \u0623\u0639\u0634\u0627\u0628 \u0641\u064A\u0648\u062C\u0646",
+      "displayName": "TISANE FUSION TEA",
+      "description": "\u0645\u0632\u064A\u062C \u0641\u0631\u064A\u062F \u0645\u0646 \u0634\u0627\u064A \u0627\u0644\u0623\u0639\u0634\u0627\u0628 \u0627\u0644\u0645\u0646\u0639\u0634.",
+      "price": 3,
+      "currency": "USD",
+      "priceRaw": "$3",
+      "dietaryType": "Vegan",
+      "dietaryTypeExplanation": "\u0627\u0644\u0645\u0634\u0631\u0648\u0628 \u0645\u0635\u0646\u0648\u0639 \u0645\u0646 \u0645\u0643\u0648\u0646\u0627\u062A \u0646\u0628\u0627\u062A\u064A\u0629 \u0628\u0627\u0644\u0643\u0627\u0645\u0644.",
+      "isAlcoholic": false,
+      "ingredients": [
+        {
+          "name": "herbal tea blend",
+          "displayName": "\u0645\u0632\u064A\u062C \u0634\u0627\u064A \u0623\u0639\u0634\u0627\u0628",
+          "explanation": "\u0645\u0632\u064A\u062C \u0645\u0646 \u0627\u0644\u0623\u0639\u0634\u0627\u0628 \u0645\u062B\u0644 \u0627\u0644\u0628\u0627\u0628\u0648\u0646\u062C\u060C \u0627\u0644\u0646\u0639\u0646\u0627\u0639\u060C \u0627\u0644\u0643\u0631\u0643\u062F\u064A\u0647\u060C \u0627\u0644\u0632\u0646\u062C\u0628\u064A\u0644.",
+          "allergens": []
+        },
+        {
+          "name": "hot water",
+          "displayName": "\u0645\u0627\u0621 \u0633\u0627\u062E\u0646",
+          "allergens": []
+        }
+      ],
+      "allergenEstimates": [
+        {
+          "name": "\u0644\u0627 \u064A\u0648\u062C\u062F",
+          "confidence": "medium",
+          "provenance": "AiEstimated"
+        }
+      ],
+      "allergenNames": [],
+      "caloriesRange": {
+        "raw": "0-5 kcal",
+        "min": 0,
+        "max": 5,
+        "unit": "kcal"
+      },
+      "proteinRange": {
+        "raw": "0g",
+        "min": 0,
+        "max": 0,
+        "unit": "g"
+      },
+      "fatRange": {
+        "raw": "0g",
+        "min": 0,
+        "max": 0,
+        "unit": "g"
+      },
+      "carbsRange": {
+        "raw": "0-1g",
+        "min": 0,
+        "max": 1,
+        "unit": "g"
+      },
+      "servingSizeGrams": {
+        "raw": "200g",
+        "min": 200,
+        "max": 200,
+        "unit": "g"
+      },
+      "menuPhotoUrls": [
+        "https://lh3.googleusercontent.com/gps-cs-s/ANWiy9Q564ug-k3UHmUNZIS0m06Y7JyKHCxOB6BjCr3D3V3-jqfi8Ikxaiv39RpnK-6jihESoC8989f6K_7Nxh1qd2JIRUQfs6qw2K9KrIX1hW9yXEgeHJ1F04c5JLPMEDcTBQ8kQ1mSIrRuXDA=w2048-h2048-k-no"
+      ],
+      "language": "ar",
+      "provenance": "AiEstimated",
+      "lastUpdatedAtUtc": "2026-11-19T18:34:20.1066888+00:00",
+      "source": "traveleat-apify"
+    }
+  ]
+}

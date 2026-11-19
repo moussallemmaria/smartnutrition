@@ -21,17 +21,20 @@ public sealed class AdaptiveMealPlanService
     private readonly INutritionAssessmentService _assessments;
     private readonly MealPlanService _mealPlans;
     private readonly TimeProvider _clock;
+    private readonly IPlanAccessLoader _planAccess;
 
     public AdaptiveMealPlanService(
         IUserDatabase database,
         INutritionAssessmentService assessments,
         MealPlanService mealPlans,
-        TimeProvider clock)
+        TimeProvider clock,
+        IPlanAccessLoader planAccess)
     {
         _database = database;
         _assessments = assessments;
         _mealPlans = mealPlans;
         _clock = clock;
+        _planAccess = planAccess;
     }
 
     public async Task<MealPlanResult<PlanningReviewStatusResponse>> GetReviewStatusAsync(
@@ -856,13 +859,13 @@ public sealed class AdaptiveMealPlanService
             Reasons: reasons);
     }
 
-    private static async Task<AdaptiveAccessResponse> LoadAdaptationAccessAsync(
+    private async Task<AdaptiveAccessResponse> LoadAdaptationAccessAsync(
         ApplicationDbContext db,
         Guid userId,
         DateOnly today,
         CancellationToken cancellationToken)
     {
-        var plan = await PlanAccess.LoadAsync(db, userId, today, cancellationToken);
+        var plan = await _planAccess.LoadAsync(db, userId, today, cancellationToken);
         var feature = plan.For(DomainRules.Features.AdaptiveMealPlan);
         var advanced = string.Equals(feature.AccessMode, DomainRules.AccessModes.Advanced, StringComparison.Ordinal);
         var level = advanced ? "Advanced" : "Basic";

@@ -13,6 +13,7 @@ namespace SmartNutrition.Controllers;
 [Produces("application/json")]
 [Authorize]
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
+
 public sealed class GroceryListController : ControllerBase
 {
     private readonly GroceryListService _grocery;

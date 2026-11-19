@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SmartNutrition.Billing;
 using SmartNutrition.Data;
 using SmartNutrition.Nutrition;
 using SmartNutrition.Planning;
@@ -390,11 +391,11 @@ public class GroceryListServiceTests
         public MealPlanService CreateMealPlanService(DateTimeOffset now)
         {
             var clock = new FixedTimeProvider(now);
-            return new MealPlanService(this, new NutritionAssessmentService(this, clock, new NutritionCalculator()), clock);
+            return new MealPlanService(this, new NutritionAssessmentService(this, clock, new NutritionCalculator()), clock, PassthroughPlanAccessLoader.Instance);
         }
 
         public GroceryListService CreateGroceryService(DateTimeOffset now) =>
-            new(this, new FixedTimeProvider(now));
+            new(this, new FixedTimeProvider(now), PassthroughPlanAccessLoader.Instance);
 
         public async Task AddSubscriptionAsync(string planCode)
         {
