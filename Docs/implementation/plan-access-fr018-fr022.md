@@ -126,4 +126,4 @@ Implemented. See `Docs/implementation/grocery-list-fr026.md`.
 
 ## Not covered yet
 
-- FR-021 "applicable budget": **not applied**. `FoodPrices` is empty and no meal/food prices are seeded; replacements do not invent prices. Budget filtering waits on real price data. Grocery Optimized lists attach estimates only when `FoodPrices` rows exist.
+- FR-021 "applicable budget" during meal swaps: still **not** auto-filtering replacements by price inside `ReplaceOptionsAsync`. FR-028 (revised) recommends restaurant dishes/combinations within `DailyBudget` using menu prices — see [budget-optimization-fr028.md](budget-optimization-fr028.md). FR-037 is out of scope. Grocery Optimized lists still attach estimates only when `FoodPrices` rows exist. No FX conversion.

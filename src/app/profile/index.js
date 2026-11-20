@@ -546,6 +546,11 @@ export default function Profile() {
             onPress={() => router.push('/restaurants')}
             showArrow={false}
           />
+          <PrimaryButton
+            title="Budget optimization"
+            onPress={() => router.push('/budget')}
+            showArrow={false}
+          />
         </Section>
       ) : null}
 

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { colors, radius } from '../theme';
 
 export function Section({ icon, tint = colors.green, title, description, children }) {
@@ -71,9 +71,21 @@ export function Chip({ label, selected = false, onPress, onRemove, tint = colors
 }
 
 // options: [{ value, label }]. Single mode returns a value or null (tap again to clear when allowClear).
-export function ChoiceChips({ options, value, onChange, multiple = false, allowClear = false, tint, disabled }) {
+export function ChoiceChips({
+  options,
+  value,
+  onChange,
+  multiple = false,
+  allowClear = false,
+  tint,
+  disabled,
+  dismissKeyboardOnPress = true,
+}) {
   const isSelected = (option) => (multiple ? value.includes(option.value) : value === option.value);
   const toggle = (option) => {
+    if (dismissKeyboardOnPress) {
+      Keyboard.dismiss();
+    }
     if (multiple) {
       onChange(isSelected(option) ? value.filter((item) => item !== option.value) : [...value, option.value]);
     } else {

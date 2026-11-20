@@ -5,6 +5,7 @@ namespace SmartNutrition.Restaurants;
 
 /// <summary>
 /// Loads the OSM location snapshot and merges Travel Eat menu overlay JSON files.
+/// Caches the merged snapshot briefly so FR-027 / FR-028 do not re-parse large JSON on every request.
 /// </summary>
 public sealed class CompositeRestaurantCatalogSource : IRestaurantCatalogSource
 {
@@ -15,10 +16,15 @@ public sealed class CompositeRestaurantCatalogSource : IRestaurantCatalogSource
         AllowTrailingCommas = true,
     };
 
+    private static readonly TimeSpan CacheTtl = TimeSpan.FromSeconds(60);
+
     private readonly FileRestaurantCatalogSource _fileSource;
     private readonly ApifyOptions _apify;
     private readonly IHostEnvironment _environment;
     private readonly ILogger<CompositeRestaurantCatalogSource> _logger;
+    private readonly object _cacheGate = new();
+    private byte[]? _cachedBytes;
+    private DateTimeOffset _cachedAt;
 
     public CompositeRestaurantCatalogSource(
         FileRestaurantCatalogSource fileSource,
@@ -36,6 +42,11 @@ public sealed class CompositeRestaurantCatalogSource : IRestaurantCatalogSource
 
     public async Task<RestaurantCatalogSnapshotDocument?> LoadSnapshotAsync(CancellationToken cancellationToken)
     {
+        if (TryGetCached(out var cached))
+        {
+            return cached;
+        }
+
         var snapshot = await _fileSource.LoadSnapshotAsync(cancellationToken);
         var overlays = await LoadMenuOverlaysAsync(cancellationToken);
         if (snapshot is null)
@@ -81,6 +92,7 @@ public sealed class CompositeRestaurantCatalogSource : IRestaurantCatalogSource
                 $"Travel Eat menu overlays loaded: {overlays.Count}. OpenStreetMap supplies locations only; menus come from Travel Eat / Apify imports.");
         }
 
+        StoreCache(snapshot);
         return snapshot;
     }
 
@@ -117,6 +129,30 @@ public sealed class CompositeRestaurantCatalogSource : IRestaurantCatalogSource
         }
 
         return overlays;
+    }
+
+    private bool TryGetCached(out RestaurantCatalogSnapshotDocument? snapshot)
+    {
+        lock (_cacheGate)
+        {
+            if (_cachedBytes is null || DateTimeOffset.UtcNow - _cachedAt > CacheTtl)
+            {
+                snapshot = null;
+                return false;
+            }
+
+            snapshot = JsonSerializer.Deserialize<RestaurantCatalogSnapshotDocument>(_cachedBytes, JsonOptions);
+            return snapshot is not null;
+        }
+    }
+
+    private void StoreCache(RestaurantCatalogSnapshotDocument snapshot)
+    {
+        lock (_cacheGate)
+        {
+            _cachedBytes = JsonSerializer.SerializeToUtf8Bytes(snapshot, JsonOptions);
+            _cachedAt = DateTimeOffset.UtcNow;
+        }
     }
 
     private string ResolveMenusDirectory()

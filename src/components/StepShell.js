@@ -1,10 +1,20 @@
-import { KeyboardAvoidingView, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import {
+  Keyboard,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import Animated, { SlideInLeft, SlideInRight } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { colors, radius } from '../theme';
 import { PastelBackdrop } from './ui';
 
-// One question per screen. The page does not scroll; each step is sized to fit.
+// One question per screen. The body scrolls when the keyboard is open so fields
+// and the footer stay reachable; footer stays outside the scroll area.
 export function StepShell({
   step,
   total,
@@ -24,7 +34,11 @@ export function StepShell({
     <View style={styles.root}>
       <PastelBackdrop />
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-        <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView
+          style={styles.safe}
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          keyboardVerticalOffset={Platform.OS === 'ios' ? 8 : 0}
+        >
           <View style={styles.inner}>
             <View style={styles.top}>
               <Pressable
@@ -49,14 +63,25 @@ export function StepShell({
             </View>
 
             <Animated.View key={step} entering={Entering} style={styles.card}>
-              <View style={[styles.tile, { backgroundColor: tint }]}>
-                <Text style={styles.tileEmoji}>{icon}</Text>
-              </View>
-              <Text style={styles.title} accessibilityRole="header">
-                {title}
-              </Text>
-              {description ? <Text style={styles.description}>{description}</Text> : null}
-              <View style={styles.body}>{children}</View>
+              <ScrollView
+                style={styles.bodyScroll}
+                contentContainerStyle={styles.bodyContent}
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+                showsVerticalScrollIndicator={false}
+                onScrollBeginDrag={Keyboard.dismiss}
+              >
+                <Pressable onPress={Keyboard.dismiss} accessible={false}>
+                  <View style={[styles.tile, { backgroundColor: tint }]}>
+                    <Text style={styles.tileEmoji}>{icon}</Text>
+                  </View>
+                  <Text style={styles.title} accessibilityRole="header">
+                    {title}
+                  </Text>
+                  {description ? <Text style={styles.description}>{description}</Text> : null}
+                </Pressable>
+                <View style={styles.body}>{children}</View>
+              </ScrollView>
             </Animated.View>
 
             <View style={styles.footer}>{footer}</View>
@@ -158,9 +183,16 @@ const styles = StyleSheet.create({
     color: colors.muted,
     marginTop: 6,
   },
-  body: {
+  bodyScroll: {
     flex: 1,
+  },
+  bodyContent: {
+    flexGrow: 1,
+    paddingBottom: 8,
+  },
+  body: {
     marginTop: 18,
+    gap: 12,
   },
   footer: {
     paddingTop: 12,

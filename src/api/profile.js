@@ -1,3 +1,4 @@
+import { cacheKey, dedupe, invalidate, invalidateUserData, tokenPart } from '../lib/apiCache';
 import { describeFailure, networkFailure, request } from './http';
 
 // Matches Controllers/ProfileController.cs and Models/Profile/ProfileDtos.cs.
@@ -37,17 +38,24 @@ export async function getProfileOptions(token) {
   return failure(status, body, 'The profile options could not be loaded.');
 }
 
-export async function getProfile(token) {
-  const { status, body, networkError } = await request('/api/profile', { token });
-  if (networkError) return networkFailure(networkError);
-  if (status === 200) return { ok: true, profile: body };
-  if (status === 404) return { ok: false, notFound: true };
-  return failure(status, body, 'Your profile could not be loaded.');
+export async function getProfile(token, { force = false } = {}) {
+  const key = cacheKey(['profile', tokenPart(token)]);
+  if (force) invalidate(key);
+  return dedupe(key, async () => {
+    const { status, body, networkError } = await request('/api/profile', { token });
+    if (networkError) return networkFailure(networkError);
+    if (status === 200) return { ok: true, profile: body };
+    if (status === 404) return { ok: false, notFound: true };
+    return failure(status, body, 'Your profile could not be loaded.');
+  });
 }
 
 export async function saveProfile(token, values) {
   const { status, body, networkError } = await request('/api/profile', { method: 'PUT', body: values, token });
   if (networkError) return networkFailure(networkError);
-  if (status === 200) return { ok: true, profile: body };
+  if (status === 200) {
+    invalidateUserData();
+    return { ok: true, profile: body };
+  }
   return failure(status, body, 'Your profile could not be saved.');
 }

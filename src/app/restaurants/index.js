@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { getRestaurantAccess, recommendRestaurants } from '../../api/restaurants';
 import { ScreenShell } from '../../components/ScreenShell';
@@ -25,6 +25,7 @@ export default function RestaurantsScreen() {
   const [selectedId, setSelectedId] = useState(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState(null);
+  const hasReadyRef = useRef(false);
 
   const expired = useCallback(async () => {
     await clearSession();
@@ -65,6 +66,7 @@ export default function RestaurantsScreen() {
           return;
         }
 
+        hasReadyRef.current = true;
         setState({
           status: 'ready',
           access: recommendResult.result.access ?? accessResult.access,
@@ -88,7 +90,10 @@ export default function RestaurantsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      setState({ status: 'loading' });
+      // Soft refresh: keep the last catalog paint while a focus reload runs.
+      if (!hasReadyRef.current) {
+        setState({ status: 'loading' });
+      }
       runRecommend('', '');
     }, [runRecommend]),
   );

@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { getPlanningReviewStatus } from '../api/adaptivePlan';
 import { getCurrentMealPlan } from '../api/mealPlan';
@@ -11,6 +11,7 @@ import { shouldLockMainApp } from '../lib/adaptivePlanUi';
 import { buildProgressSnapshot, buildTargets, formatToday, pickNextStep } from '../lib/homeToday';
 import { selectedOption, slotIcon, slotLabel, todayIndex } from '../lib/mealPlanUi';
 import { formatNumber } from '../lib/nutritionAssessmentUi';
+import { startTimer } from '../lib/perf';
 import { clearSession, loadSession } from '../session';
 import { colors, radius } from '../theme';
 
@@ -18,23 +19,51 @@ import { colors, radius } from '../theme';
 // bottom tab bar is how the user moves between features.
 export default function Home() {
   const [state, setState] = useState({ status: 'loading' });
+  const readyRef = useRef(false);
 
   const load = useCallback(async () => {
+    const timer = startTimer('home.load');
     const session = await loadSession();
     if (!session) {
       router.replace('/sign-in?expired=1');
       return;
     }
 
-    const [syncResult, readinessResult, planResult, reviewResult] = await Promise.all([
-      getSync(session.accessToken),
+    // Keep the last Home paint visible while cached/soft refreshes complete.
+    const keepVisible = readyRef.current;
+
+    // Sync unlocks the greeting; other sections fill in without blocking first paint when cached.
+    const syncResult = await getSync(session.accessToken);
+    if (syncResult.unauthorized) {
+      await clearSession();
+      router.replace('/sign-in?expired=1');
+      return;
+    }
+    if (!syncResult.ok) {
+      if (!keepVisible) setState({ status: 'error', message: syncResult });
+      timer.end({ sync: 'failed' });
+      return;
+    }
+
+    if (!keepVisible) {
+      readyRef.current = true;
+      setState({
+        status: 'ready',
+        session,
+        sync: syncResult.sync,
+        readiness: null,
+        plan: null,
+        refreshing: true,
+      });
+    }
+
+    const [readinessResult, planResult, reviewResult] = await Promise.all([
       getNutritionAssessmentReadiness(session.accessToken),
       getCurrentMealPlan(session.accessToken),
       getPlanningReviewStatus(session.accessToken),
     ]);
     if (
-      syncResult.unauthorized
-      || readinessResult.unauthorized
+      readinessResult.unauthorized
       || planResult.unauthorized
       || reviewResult.unauthorized
     ) {
@@ -46,19 +75,17 @@ export default function Home() {
       router.replace('/planning-review');
       return;
     }
-    if (!syncResult.ok) {
-      setState({ status: 'error', message: syncResult });
-      return;
-    }
 
-    // Readiness and the plan are optional here: without them Home still shows the rest.
+    readyRef.current = true;
     setState({
       status: 'ready',
       session,
       sync: syncResult.sync,
       readiness: readinessResult.ok ? readinessResult.readiness : null,
       plan: planResult.ok ? planResult.plan : null,
+      refreshing: false,
     });
+    timer.end({ soft: keepVisible });
   }, []);
 
   useFocusEffect(
@@ -144,6 +171,15 @@ export default function Home() {
           Advanced dish ranking and budget checks when prices are recorded.
         </Text>
         <PrimaryButton title="Open restaurants" onPress={() => router.push('/restaurants')} showArrow />
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Budget Optimization</Text>
+        <Text style={styles.footnote}>
+          Find restaurant dishes and meal combinations that fit your daily budget and nutritional plan using real menu
+          prices. Premium adds advanced nutritional ranking.
+        </Text>
+        <PrimaryButton title="Open Budget Optimization" onPress={() => router.push('/budget')} showArrow />
       </View>
 
       {targets?.length ? (

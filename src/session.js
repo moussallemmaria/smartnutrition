@@ -1,5 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
+import { invalidateAll } from './lib/apiCache';
 
 // On a phone this stays in the iOS Keychain / Android Keystore.
 // The browser has no secure store, so the same session lives in sessionStorage for this tab.
@@ -19,15 +20,24 @@ const webStore = {
 
 const store = Platform.OS === 'web' ? webStore : SecureStore;
 
+/** In-memory mirror so every screen does not wait on SecureStore / sessionStorage. */
+let memorySession = null;
+
 export async function saveSession(session) {
   const expiresAt = Date.now() + (Number(session.expiresIn) || 3600) * 1000;
-  await store.setItemAsync(
-    SESSION_KEY,
-    JSON.stringify({ accessToken: session.accessToken, expiresAt, user: session.user }),
-  );
+  const stored = { accessToken: session.accessToken, expiresAt, user: session.user };
+  memorySession = stored;
+  await store.setItemAsync(SESSION_KEY, JSON.stringify(stored));
 }
 
 export async function loadSession() {
+  if (
+    memorySession?.accessToken
+    && memorySession.expiresAt > Date.now() + EXPIRY_MARGIN_MS
+  ) {
+    return memorySession;
+  }
+
   let stored = null;
   try {
     const raw = await store.getItemAsync(SESSION_KEY);
@@ -37,13 +47,16 @@ export async function loadSession() {
   }
 
   if (!stored?.accessToken || !(stored.expiresAt > Date.now() + EXPIRY_MARGIN_MS)) {
-    if (stored) await clearSession();
+    if (stored || memorySession) await clearSession();
     return null;
   }
+  memorySession = stored;
   return stored;
 }
 
 export async function clearSession() {
+  memorySession = null;
+  invalidateAll();
   try {
     await store.deleteItemAsync(SESSION_KEY);
   } catch {

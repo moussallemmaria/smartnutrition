@@ -1,3 +1,4 @@
+import { cacheKey, dedupe, invalidate, tokenPart } from '../lib/apiCache';
 import { describeFailure, networkFailure, request } from './http';
 import { pickAssessmentFields, pickReadiness } from '../lib/nutritionAssessmentUi';
 
@@ -24,11 +25,15 @@ function failure(status, body, fallbackTitle) {
   };
 }
 
-export async function getNutritionAssessmentReadiness(token) {
-  const { status, body, networkError } = await request('/api/account/nutrition-assessments/readiness', { token });
-  if (networkError) return networkFailure(networkError);
-  if (status === 200) return { ok: true, readiness: pickReadiness(body) };
-  return failure(status, body, 'Nutrition assessment readiness could not be loaded.');
+export async function getNutritionAssessmentReadiness(token, { force = false } = {}) {
+  const key = cacheKey(['readiness', tokenPart(token)]);
+  if (force) invalidate(key);
+  return dedupe(key, async () => {
+    const { status, body, networkError } = await request('/api/account/nutrition-assessments/readiness', { token });
+    if (networkError) return networkFailure(networkError);
+    if (status === 200) return { ok: true, readiness: pickReadiness(body) };
+    return failure(status, body, 'Nutrition assessment readiness could not be loaded.');
+  });
 }
 
 export async function getLatestNutritionAssessment(token) {

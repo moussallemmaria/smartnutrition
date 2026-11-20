@@ -52,7 +52,7 @@ Uses existing `GroceryLists`, `GroceryListItems`, `MealIngredients`, `Foods`, an
 ## Not in this slice
 
 - Store aisle categories (Food has no category column)
-- Budget-optimized shopping without real `FoodPrices` (FR-028 remains separate)
+- Restaurant budget recommendations (FR-028 revised; separate from grocery `FoodPrices` costing — see [budget-optimization-fr028.md](budget-optimization-fr028.md))
 - AI-generated grocery content
 - Sharing / export
 - In-app Premium purchase

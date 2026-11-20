@@ -65,6 +65,7 @@ const PREMIUM_EXTRA_LABELS = Object.freeze({
   AdaptiveMealPlan: 'Advanced adaptive meal plans after each planning period',
   GroceryList: 'Optimized grocery lists ordered by how often ingredients are used',
   RestaurantRecommendations: 'Advanced restaurant dish rankings with nutrition and budget scoring when menu data exists',
+  BudgetOptimization: 'Advanced nutritional ranking of affordable restaurant dishes and meal combinations within your budget',
 });
 
 // What a Free user would gain from Premium: built features that are unavailable,

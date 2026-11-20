@@ -1,12 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
 import { getProfile, getProfileOptions, saveProfile } from '../../api/profile';
 import { ChoiceChips, FieldError, FieldLabel, OptionList, TagInput } from '../../components/form';
+import { NumericKeyboardAccessory } from '../../components/NumericKeyboardAccessory';
 import { ScreenShell } from '../../components/ScreenShell';
 import { StepShell } from '../../components/StepShell';
 import { Field, GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
-import { DEFAULT_ROUTE, resolveReturnRoute } from '../../lib/profileReturn';
+import { invalidateUserData } from '../../lib/apiCache';
+import { BUDGET_KEYBOARD_ACCESSORY_ID, selectBudgetCurrency } from '../../lib/keyboardUi';
+import { DEFAULT_ROUTE, resolveProfileStep, resolveReturnRoute } from '../../lib/profileReturn';
 import { emptyForm, formFromProfile, LIMITS, requestFromForm, validateProfile } from '../../profileForm';
 import { clearSession, loadSession } from '../../session';
 import { colors, radius } from '../../theme';
@@ -107,7 +110,7 @@ const pick = (errors, fields) =>
   Object.fromEntries(Object.entries(errors).filter(([field]) => fields.includes(field)));
 
 export default function EditProfile() {
-  const { returnTo } = useLocalSearchParams();
+  const { returnTo, step: stepParam } = useLocalSearchParams();
   const returnRoute = resolveReturnRoute(returnTo);
   const [status, setStatus] = useState('loading');
   const [options, setOptions] = useState(null);
@@ -161,12 +164,16 @@ export default function EditProfile() {
     if (profileResult.ok) {
       setForm(formFromProfile(profileResult.profile));
       setIsNew(false);
+      const deepLinkStep = resolveProfileStep(stepParam, { hasExistingProfile: true });
+      setStep(deepLinkStep ?? 0);
     } else {
       setForm(emptyForm(session.user?.fullName ?? ''));
       setIsNew(true);
+      // New onboarding always starts at step 1 (index 0), even if a deep link is present.
+      setStep(0);
     }
     setStatus('ready');
-  }, [expire]);
+  }, [expire, stepParam]);
 
   useEffect(() => {
     load();
@@ -200,7 +207,8 @@ export default function EditProfile() {
         return;
       }
       if (result.ok) {
-        // FR-009: opened from the nutrition review, so go back there to recalculate.
+        invalidateUserData();
+        // FR-009 / FR-028: return to the screen that opened the editor when known.
         if (returnRoute !== DEFAULT_ROUTE && router.canGoBack()) router.back();
         else router.replace(returnRoute);
         return;
@@ -512,16 +520,20 @@ export default function EditProfile() {
               error={fieldErrors.dailyBudget}
               placeholder="Amount"
               keyboardType="decimal-pad"
+              inputAccessoryViewID={BUDGET_KEYBOARD_ACCESSORY_ID}
               maxLength={12}
               editable={!busy}
             />
+            <NumericKeyboardAccessory nativeID={BUDGET_KEYBOARD_ACCESSORY_ID} />
             {form.dailyBudget.trim() ? (
               <>
                 <FieldLabel>Currency</FieldLabel>
                 <ChoiceChips
                   options={options.currencies}
                   value={form.budgetCurrency}
-                  onChange={set('budgetCurrency')}
+                  onChange={(currency) => {
+                    setForm((current) => selectBudgetCurrency(current, currency, Keyboard));
+                  }}
                   tint={colors.lavender}
                   disabled={busy}
                 />

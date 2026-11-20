@@ -1,3 +1,4 @@
+import { cacheKey, dedupe, invalidate, invalidateUserData, tokenPart } from '../lib/apiCache';
 import { describeFailure, networkFailure, request } from './http';
 import { describePlanProblem, pickPlan, pickSelection } from '../lib/mealPlanUi';
 
@@ -24,13 +25,17 @@ export async function getMealPlanSettings(token) {
   return { ok: false, ...describeFailure(status, body, 'Plan settings could not be loaded.') };
 }
 
-export async function getCurrentMealPlan(token) {
-  const { status, body, networkError } = await request('/api/account/meal-plans/current', { token });
-  if (networkError) return networkFailure(networkError);
-  if (status === 401) return unauthorized();
-  if (status === 404) return { ok: true, plan: null };
-  if (status === 200) return { ok: true, plan: pickPlan(body) };
-  return { ok: false, ...describeFailure(status, body, 'Your meal plan could not be loaded.') };
+export async function getCurrentMealPlan(token, { force = false } = {}) {
+  const key = cacheKey(['meal-plan', 'current', tokenPart(token)]);
+  if (force) invalidate(key);
+  return dedupe(key, async () => {
+    const { status, body, networkError } = await request('/api/account/meal-plans/current', { token });
+    if (networkError) return networkFailure(networkError);
+    if (status === 401) return unauthorized();
+    if (status === 404) return { ok: true, plan: null };
+    if (status === 200) return { ok: true, plan: pickPlan(body) };
+    return { ok: false, ...describeFailure(status, body, 'Your meal plan could not be loaded.') };
+  });
 }
 
 export async function generateMealPlan(token, days) {
@@ -41,7 +46,10 @@ export async function generateMealPlan(token, days) {
   });
   if (networkError) return networkFailure(networkError);
   if (status === 401) return unauthorized();
-  if (status === 201 || status === 200) return { ok: true, plan: pickPlan(body) };
+  if (status === 201 || status === 200) {
+    invalidateUserData();
+    return { ok: true, plan: pickPlan(body) };
+  }
   if (status === 422) return { ok: false, ...describePlanProblem(body) };
   return { ok: false, ...describeFailure(status, body, 'Your meal plan could not be created.', ['days']) };
 }
@@ -53,7 +61,10 @@ export async function selectMeal(token, slotId, mealId) {
   );
   if (networkError) return networkFailure(networkError);
   if (status === 401) return unauthorized();
-  if (status === 200) return { ok: true, ...pickSelection(body) };
+  if (status === 200) {
+    invalidateUserData();
+    return { ok: true, ...pickSelection(body) };
+  }
   return { ok: false, ...describeFailure(status, body, 'Your choice could not be saved.', ['mealId']) };
 }
 
@@ -65,7 +76,10 @@ export async function requestNewOptions(token, slotId) {
   );
   if (networkError) return networkFailure(networkError);
   if (status === 401) return unauthorized();
-  if (status === 200) return { ok: true, ...pickSelection(body) };
+  if (status === 200) {
+    invalidateUserData();
+    return { ok: true, ...pickSelection(body) };
+  }
   // FR-017. Today's free change is used and no subscription covers another one.
   if (status === 402) {
     return {

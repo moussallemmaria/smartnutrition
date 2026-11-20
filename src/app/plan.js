@@ -384,12 +384,13 @@ export default function PlanScreen() {
       })}
 
       <PrimaryButton title="Grocery list" onPress={() => router.push('/grocery')} showArrow={false} />
+      <PrimaryButton title="Budget optimization" onPress={() => router.push('/budget')} showArrow={false} />
 
       <Text style={styles.footnote}>
         Estimates for general wellness planning. Tap an option to select it, then confirm that meal. Confirming a choice
         among the options shown is free and unlimited. Asking for new options for today's meals uses your one free meal
-        change for the day. More changes, and changes on other days, need Premium. The grocery list uses confirmed meals
-        only.
+        change for the day. More changes, and changes on other days, need Premium. The grocery list and budget estimate
+        use confirmed meals only.
       </Text>
 
       <Modal visible={Boolean(prompt)} transparent animationType="fade" onRequestClose={() => setPendingSlot(null)}>

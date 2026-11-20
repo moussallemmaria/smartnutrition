@@ -14,6 +14,7 @@ const free = pickSubscription({
     { featureCode: 'AdaptiveMealPlan', accessMode: 'Basic' },
     { featureCode: 'GroceryList', accessMode: 'Basic' },
     { featureCode: 'RestaurantRecommendations', accessMode: 'Limited' },
+    { featureCode: 'BudgetOptimization', accessMode: 'Basic' },
   ],
 });
 
@@ -41,6 +42,7 @@ test('premium extras list only built features a Free user is missing, and nothin
     'Advanced adaptive meal plans after each planning period',
     'Optimized grocery lists ordered by how often ingredients are used',
     'Advanced restaurant dish rankings with nutrition and budget scoring when menu data exists',
+    'Advanced nutritional ranking of affordable restaurant dishes and meal combinations within your budget',
   ]);
   assert.deepEqual(premiumExtras({ ...free, isPremium: true }), []);
 });
