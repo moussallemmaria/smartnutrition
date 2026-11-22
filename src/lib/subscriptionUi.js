@@ -66,6 +66,8 @@ const PREMIUM_EXTRA_LABELS = Object.freeze({
   GroceryList: 'Optimized grocery lists ordered by how often ingredients are used',
   RestaurantRecommendations: 'Advanced restaurant dish rankings with nutrition and budget scoring when menu data exists',
   BudgetOptimization: 'Advanced nutritional ranking of affordable restaurant dishes and meal combinations within your budget',
+  ProgressAnalytics: 'Detailed progress analytics for nutrition intake, activity, meal adherence, and goal progress',
+  WeeklyNutritionReport: 'Weekly nutrition report for the completed week covering intake, adherence, water, activity, and progress',
 });
 
 // What a Free user would gain from Premium: built features that are unavailable,

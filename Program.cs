@@ -109,6 +109,8 @@ namespace SmartNutrition
             builder.Services.AddScoped<AdaptiveMealPlanService>();
             builder.Services.AddScoped<GroceryListService>();
             builder.Services.AddScoped<BudgetOptimizationService>();
+            builder.Services.AddScoped<ProgressAnalyticsService>();
+            builder.Services.AddScoped<WeeklyNutritionReportService>();
             builder.Services.Configure<RestaurantCatalogOptions>(
                 builder.Configuration.GetSection(RestaurantCatalogOptions.SectionName));
             builder.Services.Configure<ApifyOptions>(

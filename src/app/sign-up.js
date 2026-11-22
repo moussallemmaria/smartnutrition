@@ -1,11 +1,16 @@
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { signUp } from '../api/auth';
-import { AuthShell } from '../components/AuthShell';
-import { Field, GhostButton, MessageBox, PrimaryButton } from '../components/ui';
+import {
+  AuthErrorMessage,
+  AuthLayout,
+  AuthPrimaryButton,
+  AuthSecondaryAction,
+  AuthTextField,
+} from '../components/AuthLayout';
+import { AUTH_COPY, AUTH_ROUTES } from '../lib/authUi';
 import { saveSession } from '../session';
-import { colors } from '../theme';
 import { validateSignUp } from '../validation';
 
 export default function SignUp() {
@@ -50,25 +55,35 @@ export default function SignUp() {
 
   if (completed) {
     return (
-      <AuthShell
-        title={completed.requiresEmailConfirmation ? 'Check your inbox' : 'Account created'}
-        subtitle="Thanks for joining SmartNutrition"
+      <AuthLayout
+        title={
+          completed.requiresEmailConfirmation
+            ? AUTH_COPY.success.confirmEmailTitle
+            : AUTH_COPY.success.confirmedTitle
+        }
+        subtitle={AUTH_COPY.success.thanks}
       >
-        <MessageBox {...message} />
+        <AuthErrorMessage {...message} />
         <View style={styles.after}>
           {completed.session ? (
-            <PrimaryButton title="Set up your profile" onPress={() => router.replace('/profile/edit')} />
+            <AuthPrimaryButton
+              title={AUTH_COPY.success.setupProfile}
+              onPress={() => router.replace(AUTH_ROUTES.profileEdit)}
+            />
           ) : (
-            <GhostButton title="Go to sign in" onPress={() => router.replace('/sign-in')} />
+            <AuthPrimaryButton
+              title={AUTH_COPY.success.goSignIn}
+              onPress={() => router.replace(AUTH_ROUTES.signIn)}
+            />
           )}
         </View>
-      </AuthShell>
+      </AuthLayout>
     );
   }
 
   return (
-    <AuthShell title="Create an account" subtitle="Join SmartNutrition and start your journey">
-      <Field
+    <AuthLayout title={AUTH_COPY.signUp.title} subtitle={AUTH_COPY.signUp.subtitle}>
+      <AuthTextField
         label="Full name"
         value={fullName}
         onChangeText={setFullName}
@@ -82,7 +97,7 @@ export default function SignUp() {
         onSubmitEditing={() => emailRef.current?.focus()}
         editable={!submitting}
       />
-      <Field
+      <AuthTextField
         ref={emailRef}
         label="Email address"
         value={email}
@@ -99,7 +114,7 @@ export default function SignUp() {
         onSubmitEditing={() => passwordRef.current?.focus()}
         editable={!submitting}
       />
-      <Field
+      <AuthTextField
         ref={passwordRef}
         label="Password"
         value={password}
@@ -117,7 +132,7 @@ export default function SignUp() {
         onSubmitEditing={() => confirmRef.current?.focus()}
         editable={!submitting}
       />
-      <Field
+      <AuthTextField
         ref={confirmRef}
         label="Confirm password"
         value={confirmPassword}
@@ -135,37 +150,22 @@ export default function SignUp() {
         editable={!submitting}
       />
 
-      <PrimaryButton title="Create account" onPress={submit} loading={submitting} />
+      <AuthPrimaryButton title={AUTH_COPY.signUp.submit} onPress={submit} loading={submitting} />
 
-      <MessageBox {...message} />
+      <AuthErrorMessage {...message} />
 
-      <View style={styles.switchRow}>
-        <Text style={styles.switchText}>Already with us? </Text>
-        <Pressable onPress={() => router.replace('/sign-in')} accessibilityRole="link" disabled={submitting}>
-          <Text style={styles.switchLink}>Sign in</Text>
-        </Pressable>
-      </View>
-    </AuthShell>
+      <AuthSecondaryAction
+        prompt={AUTH_COPY.signUp.switchPrompt}
+        actionLabel={AUTH_COPY.signUp.switchAction}
+        onPress={() => router.replace(AUTH_ROUTES.signIn)}
+        disabled={submitting}
+      />
+    </AuthLayout>
   );
 }
 
 const styles = StyleSheet.create({
   after: {
     marginTop: 20,
-  },
-  switchRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    marginTop: 20,
-  },
-  switchText: {
-    fontSize: 14,
-    color: colors.muted,
-  },
-  switchLink: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.buttonText,
-    textDecorationLine: 'underline',
   },
 });

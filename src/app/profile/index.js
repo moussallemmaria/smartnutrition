@@ -424,6 +424,8 @@ export default function Profile() {
         </View>
       </View>
       <PrimaryButton title="Edit profile" onPress={() => router.push('/profile/edit')} showArrow={false} />
+      <PrimaryButton title="Progress Analytics" onPress={() => router.push('/progress')} showArrow={false} />
+      <PrimaryButton title="Weekly Nutrition Report" onPress={() => router.push('/weekly-report')} showArrow={false} />
       <Section icon="🔄" tint={colors.blue} title="On your account">
         <Text style={styles.muted}>
           This information is stored with your login. Signing in on another device shows the same account, profile, meal plan, progress, and tracking.

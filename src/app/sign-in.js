@@ -1,11 +1,15 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { signIn } from '../api/auth';
-import { AuthShell } from '../components/AuthShell';
-import { Field, MessageBox, PrimaryButton } from '../components/ui';
+import {
+  AuthErrorMessage,
+  AuthLayout,
+  AuthPrimaryButton,
+  AuthSecondaryAction,
+  AuthTextField,
+} from '../components/AuthLayout';
+import { AUTH_COPY, AUTH_ROUTES } from '../lib/authUi';
 import { saveSession } from '../session';
-import { colors } from '../theme';
 import { validateSignIn } from '../validation';
 
 export default function SignIn() {
@@ -14,7 +18,7 @@ export default function SignIn() {
   const [password, setPassword] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [message, setMessage] = useState(
-    expired ? { kind: 'warning', title: 'Your session has ended. Sign in again.', errors: [] } : null,
+    expired ? { kind: 'warning', title: AUTH_COPY.signIn.sessionEnded, errors: [] } : null,
   );
   const [submitting, setSubmitting] = useState(false);
   const passwordRef = useRef(null);
@@ -34,7 +38,7 @@ export default function SignIn() {
       setPassword('');
       if (result.ok) {
         await saveSession(result.session);
-        router.replace('/home');
+        router.replace(AUTH_ROUTES.home);
       } else {
         setFieldErrors(result.fieldErrors);
         setMessage({ kind: result.kind, title: result.title, errors: result.errors });
@@ -45,8 +49,8 @@ export default function SignIn() {
   };
 
   return (
-    <AuthShell title="Welcome back!" subtitle="Sign in to continue your journey">
-      <Field
+    <AuthLayout title={AUTH_COPY.signIn.title} subtitle={AUTH_COPY.signIn.subtitle} compact>
+      <AuthTextField
         label="Email address"
         value={email}
         onChangeText={setEmail}
@@ -62,7 +66,7 @@ export default function SignIn() {
         onSubmitEditing={() => passwordRef.current?.focus()}
         editable={!submitting}
       />
-      <Field
+      <AuthTextField
         ref={passwordRef}
         label="Password"
         value={password}
@@ -80,34 +84,16 @@ export default function SignIn() {
         editable={!submitting}
       />
 
-      <PrimaryButton title="Sign in" onPress={submit} loading={submitting} />
+      <AuthPrimaryButton title={AUTH_COPY.signIn.submit} onPress={submit} loading={submitting} />
 
-      <MessageBox {...message} />
+      <AuthErrorMessage {...message} />
 
-      <View style={styles.switchRow}>
-        <Text style={styles.switchText}>New here? </Text>
-        <Pressable onPress={() => router.replace('/sign-up')} accessibilityRole="link" disabled={submitting}>
-          <Text style={styles.switchLink}>Create an account</Text>
-        </Pressable>
-      </View>
-    </AuthShell>
+      <AuthSecondaryAction
+        prompt={AUTH_COPY.signIn.switchPrompt}
+        actionLabel={AUTH_COPY.signIn.switchAction}
+        onPress={() => router.replace(AUTH_ROUTES.signUp)}
+        disabled={submitting}
+      />
+    </AuthLayout>
   );
 }
-
-const styles = StyleSheet.create({
-  switchRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    marginTop: 20,
-  },
-  switchText: {
-    fontSize: 14,
-    color: colors.muted,
-  },
-  switchLink: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.buttonText,
-    textDecorationLine: 'underline',
-  },
-});

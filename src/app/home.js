@@ -182,6 +182,24 @@ export default function Home() {
         <PrimaryButton title="Open Budget Optimization" onPress={() => router.push('/budget')} showArrow />
       </View>
 
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Progress Analytics</Text>
+        <Text style={styles.footnote}>
+          Review weight, meal adherence, and tracking totals. Premium adds detailed nutrition, water, activity, and goal
+          analytics from recorded data.
+        </Text>
+        <PrimaryButton title="Open Progress Analytics" onPress={() => router.push('/progress')} showArrow />
+      </View>
+
+      <View style={styles.card}>
+        <Text style={styles.cardTitle}>Weekly Nutrition Report</Text>
+        <Text style={styles.footnote}>
+          Premium weekly summary of nutrition intake, meal adherence, water, activity, and progress for the completed
+          week. Free accounts see an upgrade prompt.
+        </Text>
+        <PrimaryButton title="Open Weekly Report" onPress={() => router.push('/weekly-report')} showArrow />
+      </View>
+
       {targets?.length ? (
         <View style={styles.card}>
           <View style={styles.cardHeader}>

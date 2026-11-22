@@ -31,6 +31,10 @@ The plan response's `swapStatus` now also carries `canEditOtherDays`, `today` (t
 
 `GET /api/account/subscription` returns `{ planCode, isPremium, features: [{ featureCode, accessMode, usageLimit }] }` for the caller. Profile shows a "Your plan" card. For Free users it lists only the Premium differences the app already has (`src/lib/subscriptionUi.js`, `PREMIUM_EXTRA_LABELS`), so it never advertises features that are not built.
 
+FR-029 Progress Analytics uses `ProgressAnalytics`: Free **Basic** / Premium **Detailed**. See [progress-analytics-fr029.md](progress-analytics-fr029.md).
+
+FR-030 Weekly Nutrition Report uses `WeeklyNutritionReport`: Free **Unavailable** / Premium **Included**. See [weekly-nutrition-report-fr030.md](weekly-nutrition-report-fr030.md).
+
 ## Payment / Premium activation (not in-app)
 
 The SRS does not define how a user buys Premium in the app. FR-070 covers payment methods for appointments only. **There is no purchase endpoint and no simulated payment success.**

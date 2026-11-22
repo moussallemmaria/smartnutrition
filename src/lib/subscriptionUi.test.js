@@ -15,6 +15,8 @@ const free = pickSubscription({
     { featureCode: 'GroceryList', accessMode: 'Basic' },
     { featureCode: 'RestaurantRecommendations', accessMode: 'Limited' },
     { featureCode: 'BudgetOptimization', accessMode: 'Basic' },
+    { featureCode: 'ProgressAnalytics', accessMode: 'Basic' },
+    { featureCode: 'WeeklyNutritionReport', accessMode: 'Unavailable' },
   ],
 });
 
@@ -43,6 +45,8 @@ test('premium extras list only built features a Free user is missing, and nothin
     'Optimized grocery lists ordered by how often ingredients are used',
     'Advanced restaurant dish rankings with nutrition and budget scoring when menu data exists',
     'Advanced nutritional ranking of affordable restaurant dishes and meal combinations within your budget',
+    'Detailed progress analytics for nutrition intake, activity, meal adherence, and goal progress',
+    'Weekly nutrition report for the completed week covering intake, adherence, water, activity, and progress',
   ]);
   assert.deepEqual(premiumExtras({ ...free, isPremium: true }), []);
 });

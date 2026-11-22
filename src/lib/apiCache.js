@@ -60,6 +60,11 @@ function invalidateUserData() {
   invalidate('profile');
   invalidate('home');
   invalidate('restaurants');
+  invalidate('progress-access');
+  invalidate('progress-analytics');
+  invalidate('weekly-report-access');
+  invalidate('weekly-report-latest');
+  invalidate('weekly-report-list');
 }
 
 async function dedupe(key, loader, { ttlMs = DEFAULT_TTL_MS, cacheIf = defaultCacheIf } = {}) {
