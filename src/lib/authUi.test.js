@@ -8,29 +8,49 @@ const {
   AUTH_COPY,
   AUTH_ROUTES,
   AUTH_FIELDS,
+  AUTH_FONTS,
   authBackdropStops,
   authActionHref,
   describeAuthScreenLayout,
   describeAuthKeyboardBehavior,
   describeAuthVisualSystem,
 } = require('./authUi');
+const { ONBOARDING_TOKENS, ACTIVE_PALETTE } = require('./onboardingTheme');
 
 const repoRoot = path.resolve(__dirname, '../..');
 const validationSource = fs.readFileSync(path.join(repoRoot, 'src/validation.js'), 'utf8');
 
-test('auth design tokens match Butter Yellow + glass Welcome system', () => {
-  assert.equal(AUTH_COLORS.butterYellow, '#FFF4C7');
-  assert.equal(AUTH_COLORS.background, '#FFF8E4');
-  assert.equal(AUTH_COLORS.charcoal, '#252525');
-  assert.equal(AUTH_COLORS.muted, '#696969');
-  assert.equal(AUTH_COLORS.primaryButton, '#252525');
-  assert.equal(AUTH_COLORS.buttonText, '#FFFEFC');
+test('auth design tokens follow the active onboarding palette', () => {
+  assert.equal(ACTIVE_PALETTE, 'videoWarmPastel');
+  // Auth canvas matches Intro / Get Started lightness.
+  assert.equal(AUTH_COLORS.background, ONBOARDING_TOKENS.background);
+  assert.equal(AUTH_COLORS.background, '#FFF9F4');
+  assert.equal(AUTH_COLORS.butterYellow, ONBOARDING_TOKENS.butterYellow);
+  assert.equal(AUTH_COLORS.butterYellow, '#FFDC95');
+  assert.equal(AUTH_COLORS.glow, '#FBECCC');
+  assert.equal(AUTH_COLORS.peach, '#FBECE0');
+  assert.equal(AUTH_COLORS.inputSurface, '#FBECCC');
+  assert.equal(AUTH_COLORS.focus, '#FFDC95');
+  assert.equal(AUTH_COLORS.charcoal, ONBOARDING_TOKENS.charcoal);
+  assert.equal(AUTH_COLORS.charcoal, '#252022');
+  assert.equal(AUTH_COLORS.primaryButton, ONBOARDING_TOKENS.primaryButton);
+  assert.equal(AUTH_COLORS.buttonText, ONBOARDING_TOKENS.primaryButtonText);
   assert.equal(AUTH_RADIUS.button, 22);
-  assert.equal(AUTH_RADIUS.glass, 36);
   assert.equal(AUTH_COPY.brand, 'SmartNutrition');
+  assert.equal(AUTH_FONTS.regular, 'Poppins_400Regular');
 });
 
-test('auth visual system matches Welcome butter yellow glass direction', () => {
+test('auth visual system matches warm pastel glass direction', () => {
+  assert.equal(
+    describeAuthVisualSystem({
+      warmPastelBackground: true,
+      usesFoodPhotograph: false,
+      charcoalPrimary: true,
+      refinedButtons: true,
+      hasGlassSurface: true,
+    }),
+    'ready',
+  );
   assert.equal(
     describeAuthVisualSystem({
       butterYellowBackground: true,
@@ -43,7 +63,7 @@ test('auth visual system matches Welcome butter yellow glass direction', () => {
   );
   assert.equal(
     describeAuthVisualSystem({
-      butterYellowBackground: true,
+      warmPastelBackground: true,
       usesFoodPhotograph: true,
       charcoalPrimary: true,
       refinedButtons: true,
@@ -86,7 +106,7 @@ test('Sign Up and Sign In share branding and warm canvas layout contract', () =>
 test('auth navigation links keep Welcome and cross-screen routes', () => {
   assert.equal(authActionHref('signUp'), '/sign-up');
   assert.equal(authActionHref('signIn'), '/sign-in');
-  assert.equal(authActionHref('welcome'), '/');
+  assert.equal(authActionHref('welcome'), '/welcome');
   assert.equal(authActionHref('home'), '/home');
   assert.equal(authActionHref('profileEdit'), '/profile/edit');
   assert.equal(AUTH_ROUTES.signUp, '/sign-up');
@@ -94,18 +114,20 @@ test('auth navigation links keep Welcome and cross-screen routes', () => {
 });
 
 test('Sign Up copy and registration fields remain intact', () => {
-  assert.equal(AUTH_COPY.signUp.title, 'Create Account');
+  assert.equal(AUTH_COPY.signUp.title, 'Create your account');
   assert.ok(AUTH_COPY.signUp.subtitle.length > 10);
-  assert.equal(AUTH_COPY.signUp.submit, 'Create Account');
+  assert.equal(AUTH_COPY.signUp.submit, 'Sign Up');
+  assert.equal(AUTH_COPY.signUp.switchPrompt, 'Already have an account?');
   assert.equal(AUTH_COPY.signUp.switchAction, 'Sign In');
   assert.deepEqual(AUTH_FIELDS.signUp, ['fullName', 'email', 'password', 'confirmPassword']);
 });
 
 test('Sign In copy and login fields remain intact', () => {
-  assert.equal(AUTH_COPY.signIn.title, 'Sign In');
+  assert.equal(AUTH_COPY.signIn.title, 'Welcome back');
   assert.ok(AUTH_COPY.signIn.subtitle.length > 10);
   assert.equal(AUTH_COPY.signIn.submit, 'Sign In');
-  assert.equal(AUTH_COPY.signIn.switchAction, 'Create Account');
+  assert.equal(AUTH_COPY.signIn.switchPrompt, "Don't have an account?");
+  assert.equal(AUTH_COPY.signIn.switchAction, 'Get Started');
   assert.deepEqual(AUTH_FIELDS.signIn, ['email', 'password']);
 });
 
@@ -142,41 +164,53 @@ test('keyboard and safe-area behavior contract is ready for both screens', () =>
   );
 });
 
-test('auth layout module and screens exist without breaking Welcome glass redesign', () => {
+test('auth layout module and screens exist without breaking Welcome redesign', () => {
   const layout = path.join(repoRoot, 'src/components/AuthLayout.js');
   const signUp = path.join(repoRoot, 'src/app/sign-up.js');
   const signIn = path.join(repoRoot, 'src/app/sign-in.js');
-  const welcome = path.join(repoRoot, 'src/app/index.js');
+  const welcome = path.join(repoRoot, 'src/app/welcome.js');
+  const intro = path.join(repoRoot, 'src/app/index.js');
 
   assert.equal(fs.existsSync(layout), true);
   assert.equal(fs.existsSync(signUp), true);
   assert.equal(fs.existsSync(signIn), true);
+  assert.equal(fs.existsSync(welcome), true);
+  assert.equal(fs.existsSync(intro), true);
 
   const layoutSource = fs.readFileSync(layout, 'utf8');
   const signUpSource = fs.readFileSync(signUp, 'utf8');
   const signInSource = fs.readFileSync(signIn, 'utf8');
   const welcomeSource = fs.readFileSync(welcome, 'utf8');
+  const introSource = fs.readFileSync(intro, 'utf8');
 
   assert.match(layoutSource, /export function AuthLayout/);
   assert.match(layoutSource, /GlassSurface/);
   assert.match(layoutSource, /ButterYellowAtmosphere/);
+  assert.match(layoutSource, /Poppins/);
+  assert.match(layoutSource, /Show password|Hide password|visibilityToggle/);
   assert.match(signUpSource, /AuthLayout/);
   assert.match(signInSource, /AuthLayout/);
   assert.match(signUpSource, /from '\.\.\/api\/auth'/);
   assert.match(signInSource, /from '\.\.\/api\/auth'/);
   assert.match(signUpSource, /router\.replace\(AUTH_ROUTES\.profileEdit\)/);
   assert.match(signInSource, /router\.replace\(AUTH_ROUTES\.home\)/);
+  assert.match(signInSource, /AUTH_ROUTES\.signUp/);
 
-  assert.match(welcomeSource, /GlassSurface/);
-  assert.match(welcomeSource, /Your Nutrition/);
+  assert.match(welcomeSource, /WelcomeHeroPlate/);
+  assert.match(welcomeSource, /Your Nutrition|WELCOME_COPY\.headline/);
   assert.equal(welcomeSource.includes('AuthLayout'), false);
+  assert.equal(welcomeSource.includes('GlassSurface'), false);
   assert.equal(/welcomeHero|ImageBackground|harvest-vegetable|PastelBackdrop/.test(welcomeSource), false);
+  assert.match(introSource, /IntroSplash/);
+  assert.match(layoutSource, /\/welcome/);
 });
 
-test('AuthLayout uses butter yellow glass and no food photograph', () => {
+test('AuthLayout uses warm pastel glass and no food photograph', () => {
   const layoutSource = fs.readFileSync(path.join(repoRoot, 'src/components/AuthLayout.js'), 'utf8');
+  const atmosphereSource = fs.readFileSync(path.join(repoRoot, 'src/components/ButterYellowAtmosphere.js'), 'utf8');
   assert.match(layoutSource, /GlassSurface/);
   assert.match(layoutSource, /ButterYellowAtmosphere/);
+  assert.match(atmosphereSource, /ONBOARDING_TOKENS/);
   assert.equal(/welcomeHero|ImageBackground|harvest-vegetable|PastelBackdrop|\.jpg/.test(layoutSource), false);
 });
 
@@ -189,10 +223,10 @@ test('auth screens do not introduce an app floating settings control', () => {
   }
 });
 
-test('butter yellow wash stays solid without multi-pastel bands', () => {
+test('warm pastel wash stays solid without multi-pastel bands', () => {
   const wash = authBackdropStops();
-  assert.equal(wash.colors[0], AUTH_COLORS.butterYellow);
-  assert.equal(wash.colors[wash.colors.length - 1], AUTH_COLORS.butterYellow);
+  assert.equal(wash.colors[0], AUTH_COLORS.background);
+  assert.equal(wash.colors[wash.colors.length - 1], AUTH_COLORS.background);
   assert.equal(wash.locations[0], 0);
   assert.equal(wash.locations[wash.locations.length - 1], 1);
 });

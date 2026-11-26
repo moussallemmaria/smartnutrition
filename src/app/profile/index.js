@@ -160,7 +160,7 @@ export default function Profile() {
 
   const signOut = useCallback(async (expired = false) => {
     await clearSession();
-    router.replace(expired ? '/sign-in?expired=1' : '/');
+    router.replace(expired ? '/sign-in?expired=1' : '/welcome');
   }, []);
 
   const load = useCallback(async () => {

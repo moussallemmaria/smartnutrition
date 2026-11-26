@@ -1,47 +1,77 @@
 // Shared authentication UI tokens, copy, and navigation helpers.
-// Visual direction: Butter Yellow + Minimal Glass (aligned with Welcome).
+// Colors come from the active onboarding palette so auth stays continuous with Intro + Get Started.
+// Auth surfaces use slightly richer applications of the same palette for form readability.
+
+const { ONBOARDING_TOKENS, hexToRgba } = require('./onboardingTheme');
+
+const butter = ONBOARDING_TOKENS.butterYellow || ONBOARDING_TOKENS.accent;
+const pale = ONBOARDING_TOKENS.glow || ONBOARDING_TOKENS.accentSoft;
+const peach = ONBOARDING_TOKENS.peach;
+const sage = ONBOARDING_TOKENS.green;
+const charcoal = ONBOARDING_TOKENS.charcoal;
 
 const AUTH_COLORS = Object.freeze({
-  cream: '#FFFEFC',
-  background: '#FFF8E4',
-  butterYellow: '#FFF4C7',
-  charcoal: '#252525',
-  muted: '#696969',
-  softGreen: '#E5F3DC',
-  softYellow: '#FFF4C7',
-  buttonText: '#FFFEFC',
-  primaryButton: '#252525',
-  inputBorder: 'rgba(37, 37, 37, 0.12)',
-  focus: '#8CAD9D',
+  cream: ONBOARDING_TOKENS.cream,
+  // Same light warm canvas as Intro Splash / Get Started.
+  background: ONBOARDING_TOKENS.background,
+  butterYellow: butter,
+  accent: butter,
+  accentSoft: pale,
+  glow: pale,
+  peach,
+  charcoal,
+  muted: ONBOARDING_TOKENS.muted || '#6B655C',
+  softGreen: sage,
+  softYellow: pale,
+  buttonText: ONBOARDING_TOKENS.primaryButtonText || ONBOARDING_TOKENS.background,
+  primaryButton: charcoal,
+  // Light pale-yellow fields — readable without darkening the screen.
+  inputSurface: pale,
+  inputBorder: hexToRgba(charcoal, 0.14),
+  focus: butter,
+  focusRing: hexToRgba(butter, 0.4),
+  placeholder: '#9A948A',
   danger: '#9B2C3F',
   white: '#FFFFFF',
-  glassFill: 'rgba(255, 254, 252, 0.72)',
-  glassBorder: 'rgba(255, 255, 255, 0.88)',
+  glassFill: hexToRgba(ONBOARDING_TOKENS.background, 0.88),
+  glassBorder: hexToRgba(butter, 0.28),
+  shadow: ONBOARDING_TOKENS.shadow || butter,
+  markCore: ONBOARDING_TOKENS.markCore || butter,
+  markLeaf: ONBOARDING_TOKENS.markLeaf || sage,
+  secondaryAction: charcoal,
+  linkAccent: butter,
 });
 
 const AUTH_RADIUS = Object.freeze({
-  brand: 12,
+  brand: 18,
   input: 16,
-  button: 22,
+  button: ONBOARDING_TOKENS.buttonRadius || 22,
   control: 14,
-  glass: 36,
+  glass: 28,
+});
+
+const AUTH_FONTS = Object.freeze({
+  regular: 'Poppins_400Regular',
+  medium: 'Poppins_500Medium',
+  semibold: 'Poppins_600SemiBold',
+  bold: 'Poppins_700Bold',
 });
 
 const AUTH_COPY = Object.freeze({
   brand: 'SmartNutrition',
   signUp: {
-    title: 'Create Account',
-    subtitle: 'Join SmartNutrition and start feeling good about every choice.',
-    submit: 'Create Account',
+    title: 'Create your account',
+    subtitle: 'Join SmartNutrition and start building kinder daily habits.',
+    submit: 'Sign Up',
     switchPrompt: 'Already have an account?',
     switchAction: 'Sign In',
   },
   signIn: {
-    title: 'Sign In',
-    subtitle: 'Welcome back. Continue your nutrition journey.',
+    title: 'Welcome back',
+    subtitle: 'Sign in to continue your nutrition journey.',
     submit: 'Sign In',
-    switchPrompt: 'New here?',
-    switchAction: 'Create Account',
+    switchPrompt: "Don't have an account?",
+    switchAction: 'Get Started',
     sessionEnded: 'Your session has ended. Sign in again.',
   },
   success: {
@@ -54,7 +84,7 @@ const AUTH_COPY = Object.freeze({
 });
 
 const AUTH_ROUTES = Object.freeze({
-  welcome: '/',
+  welcome: '/welcome',
   signUp: '/sign-up',
   signIn: '/sign-in',
   home: '/home',
@@ -68,12 +98,13 @@ const AUTH_FIELDS = Object.freeze({
 
 function authBackdropStops() {
   return {
-    colors: [AUTH_COLORS.butterYellow, AUTH_COLORS.butterYellow],
+    colors: [AUTH_COLORS.background, AUTH_COLORS.background],
     locations: [0, 1],
   };
 }
 
 function describeAuthVisualSystem({
+  warmPastelBackground,
   butterYellowBackground,
   usesFoodPhotograph,
   charcoalPrimary,
@@ -81,7 +112,8 @@ function describeAuthVisualSystem({
   hasGlassSurface,
 }) {
   if (usesFoodPhotograph) return 'forbidden-food-photograph';
-  if (!butterYellowBackground) return 'wrong-background';
+  // Accept legacy butterYellowBackground flag or the current warmPastelBackground name.
+  if (!(warmPastelBackground || butterYellowBackground)) return 'wrong-background';
   if (!hasGlassSurface) return 'missing-glass-surface';
   if (!charcoalPrimary) return 'wrong-primary';
   if (!refinedButtons) return 'wrong-button-shape';
@@ -108,7 +140,6 @@ function describeAuthScreenLayout({
 }) {
   if (!usesSharedLayout) return 'missing-shared-layout';
   if (!matchesWelcomeBrand) return 'brand-mismatch';
-  // Shared warm canvas (butter yellow / cream family) — softGreenPrimary no longer required.
   if (!creamBackground) return 'wrong-background';
   if (hasFloatingDevOverlay) return 'dev-overlay-visible';
   if (!Array.isArray(fields) || !Array.isArray(expectedFields)) return 'invalid-fields';
@@ -137,6 +168,7 @@ function describeAuthKeyboardBehavior({
 module.exports = {
   AUTH_COLORS,
   AUTH_RADIUS,
+  AUTH_FONTS,
   AUTH_COPY,
   AUTH_ROUTES,
   AUTH_FIELDS,

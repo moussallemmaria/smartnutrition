@@ -1,9 +1,9 @@
 import { StyleSheet, View } from 'react-native';
-import { WELCOME_TOKENS } from '../lib/welcomeUi';
+import { AUTH_COLORS, AUTH_RADIUS } from '../lib/authUi';
 
 /**
- * Multi-layer frosted glass panel (specular edge + soft fill).
- * No expo-blur — depth comes from stacked translucent layers.
+ * Soft frosted panel for authentication forms.
+ * Colors follow the active onboarding / auth theme tokens.
  */
 export function GlassSurface({ children, style, compact = false }) {
   return (
@@ -18,42 +18,42 @@ export function GlassSurface({ children, style, compact = false }) {
 const styles = StyleSheet.create({
   shell: {
     width: '100%',
-    borderRadius: WELCOME_TOKENS.glassRadius,
-    backgroundColor: WELCOME_TOKENS.glassFill,
+    borderRadius: AUTH_RADIUS.glass,
+    backgroundColor: AUTH_COLORS.glassFill,
     borderWidth: 1.5,
-    borderColor: WELCOME_TOKENS.glassBorder,
+    borderColor: AUTH_COLORS.glassBorder,
     overflow: 'hidden',
-    shadowColor: '#C9B57A',
-    shadowOpacity: 0.24,
-    shadowRadius: 30,
-    shadowOffset: { width: 0, height: 16 },
-    elevation: 6,
+    shadowColor: AUTH_COLORS.shadow,
+    shadowOpacity: 0.26,
+    shadowRadius: 22,
+    shadowOffset: { width: 0, height: 12 },
+    elevation: 5,
   },
   shellCompact: {
-    borderRadius: 32,
+    borderRadius: 24,
   },
   rim: {
     ...StyleSheet.absoluteFillObject,
-    borderRadius: WELCOME_TOKENS.glassRadius,
+    borderRadius: AUTH_RADIUS.glass,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.55)',
+    borderColor: 'rgba(255,255,255,0.62)',
   },
   sheen: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
-    height: '42%',
+    height: '38%',
     backgroundColor: 'rgba(255,255,255,0.28)',
   },
   content: {
-    paddingHorizontal: 26,
-    paddingTop: 28,
-    paddingBottom: 24,
+    paddingHorizontal: 24,
+    paddingTop: 26,
+    paddingBottom: 22,
   },
   contentCompact: {
     paddingHorizontal: 20,
-    paddingTop: 22,
-    paddingBottom: 18,
+    paddingTop: 20,
+    paddingBottom: 16,
   },
 });

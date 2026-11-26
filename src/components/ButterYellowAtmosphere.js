@@ -1,56 +1,61 @@
 import { StyleSheet, View } from 'react-native';
-import { WELCOME_TOKENS } from '../lib/welcomeUi';
+import { ONBOARDING_TOKENS } from '../lib/onboardingTheme';
 
 /**
- * Soft monochrome butter-yellow depth — organic blobs only (no other pastels).
- * Inspired by modern glass-app atmospheres; palette stays Design System yellow.
+ * Soft warm-pastel depth for authentication screens.
+ * Matched to Intro / Get Started lightness (WelcomeAtmosphere), with gentle accent washes.
+ * Export name kept for compatibility with older AuthLayout imports/tests.
  */
 export function ButterYellowAtmosphere() {
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <View style={[styles.blob, styles.blobTopLeft]} />
-      <View style={[styles.blob, styles.blobTopRight]} />
-      <View style={[styles.blob, styles.blobMid]} />
-      <View style={[styles.blob, styles.blobBottom]} />
+      <View style={styles.base} />
+      <View style={styles.wash} />
+      <View style={styles.glow} />
+      <View style={styles.glowSoft} />
+      <View style={styles.peachHint} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  blob: {
+  base: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: ONBOARDING_TOKENS.background,
+  },
+  wash: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: ONBOARDING_TOKENS.glow,
+    opacity: 0.28,
+  },
+  glow: {
     position: 'absolute',
+    top: '18%',
+    left: '8%',
+    right: '8%',
+    height: '42%',
     borderRadius: 999,
+    backgroundColor: ONBOARDING_TOKENS.accent,
+    opacity: 0.26,
   },
-  blobTopLeft: {
-    top: -90,
-    left: -110,
-    width: 280,
-    height: 280,
-    backgroundColor: WELCOME_TOKENS.butterYellow,
-    opacity: 0.95,
+  glowSoft: {
+    position: 'absolute',
+    top: '28%',
+    left: '18%',
+    right: '18%',
+    height: '28%',
+    borderRadius: 999,
+    backgroundColor: ONBOARDING_TOKENS.cream,
+    opacity: 0.42,
   },
-  blobTopRight: {
-    top: 40,
-    right: -120,
-    width: 260,
-    height: 260,
-    backgroundColor: WELCOME_TOKENS.butterDeep,
-    opacity: 0.55,
-  },
-  blobMid: {
-    top: '38%',
-    left: -80,
-    width: 220,
-    height: 220,
-    backgroundColor: WELCOME_TOKENS.butterDeep,
-    opacity: 0.35,
-  },
-  blobBottom: {
-    bottom: -100,
-    right: -70,
-    width: 300,
-    height: 300,
-    backgroundColor: WELCOME_TOKENS.butterYellow,
-    opacity: 0.9,
+  peachHint: {
+    position: 'absolute',
+    bottom: '8%',
+    right: '12%',
+    width: 120,
+    height: 120,
+    borderRadius: 999,
+    backgroundColor: ONBOARDING_TOKENS.peach,
+    opacity: 0.2,
   },
 });
