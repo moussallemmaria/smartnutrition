@@ -505,7 +505,7 @@ public sealed class MealPlanService
             .Select(item => item.TimeZone)
             .SingleOrDefaultAsync(cancellationToken);
         var favoriteIds = await FavoriteMealService.LoadFavoriteMealIdsAsync(db, userId, cancellationToken);
-        var options = await LoadOptionsAsync(db, [slot.SlotID], favoriteIds, cancellationToken);
+        var options = await LoadOptionsAsync(db, [slot.SlotID], favoriteIds, recipeMealIds: null, cancellationToken);
         return new SelectMealResponse
         {
             Slot = ToSlotResponse(slot, options),
@@ -715,6 +715,7 @@ public sealed class MealPlanService
             db,
             slots.Select(slot => slot.SlotID).ToList(),
             favoriteIds,
+            recipeMealIds: null,
             cancellationToken);
         var slotsByDay = slots.ToLookup(slot => slot.PlanDayID);
 
@@ -752,6 +753,7 @@ public sealed class MealPlanService
         ApplicationDbContext db,
         IReadOnlyCollection<Guid> slotIds,
         IReadOnlySet<Guid> favoriteMealIds,
+        IReadOnlySet<Guid>? recipeMealIds,
         CancellationToken cancellationToken)
     {
         var rows = await (
@@ -766,6 +768,8 @@ public sealed class MealPlanService
             where mealIds.Contains(link.MealID)
             select new { link.MealID, cuisine.Name }).ToListAsync(cancellationToken);
         var cuisinesByMeal = cuisineNames.ToLookup(item => item.MealID, item => item.Name);
+        var withRecipes = recipeMealIds
+            ?? await HomeCookingService.LoadEligibleMealIdsAsync(db, mealIds, cancellationToken);
 
         return rows
             .GroupBy(row => row.SlotID)
@@ -784,7 +788,8 @@ public sealed class MealPlanService
                         FatG = row.Meal.FatG,
                         ServingSize = row.Meal.ServingSize,
                         Cuisines = cuisinesByMeal[row.Meal.MealID].OrderBy(name => name).ToList(),
-                        IsFavorite = favoriteMealIds.Contains(row.Meal.MealID)
+                        IsFavorite = favoriteMealIds.Contains(row.Meal.MealID),
+                        HasRecipe = withRecipes.Contains(row.Meal.MealID)
                     })
                     .ToList());
     }

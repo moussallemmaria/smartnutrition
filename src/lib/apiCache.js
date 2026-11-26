@@ -67,6 +67,8 @@ function invalidateUserData() {
   invalidate('weekly-report-list');
   invalidate('favorites');
   invalidate('favorite-status');
+  invalidate('recipe');
+  invalidate('recipe-eligibility');
 }
 
 async function dedupe(key, loader, { ttlMs = DEFAULT_TTL_MS, cacheIf = defaultCacheIf } = {}) {

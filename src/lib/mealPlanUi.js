@@ -34,6 +34,8 @@ function pickOption(raw) {
     cuisines: raw?.cuisines ?? [],
     // FR-031. Reflects server-owned favorite state for this catalog meal.
     isFavorite: Boolean(raw?.isFavorite),
+    // FR-032. True when the catalog meal has enough ingredients and passes restrictions.
+    hasRecipe: Boolean(raw?.hasRecipe),
   };
 }
 

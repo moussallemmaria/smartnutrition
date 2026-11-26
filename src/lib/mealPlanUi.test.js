@@ -67,6 +67,33 @@ test('FR-031 pickOption reflects isFavorite from the server', () => {
   assert.equal(plan.days[0].slots[0].options[0].isFavorite, true);
 });
 
+test('FR-032 pickOption reflects hasRecipe from the server', () => {
+  const plan = pickPlan({
+    ...raw,
+    days: [
+      {
+        ...raw.days[0],
+        slots: [
+          {
+            ...raw.days[0].slots[0],
+            options: [
+              {
+                mealId: 'm1',
+                rank: 1,
+                name: 'Labneh pita',
+                calories: 320,
+                hasRecipe: true,
+                cuisines: [],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  });
+  assert.equal(plan.days[0].slots[0].options[0].hasRecipe, true);
+});
+
 test('totals count only chosen meals', () => {
   const plan = pickPlan(raw);
   assert.deepEqual(dayTotals(plan.days[0]), { calories: 400, proteinG: 20, carbsG: 50, fatG: 10, chosen: 1, slots: 2 });

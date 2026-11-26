@@ -97,6 +97,8 @@ public sealed class MealOptionResponse
     public required IReadOnlyList<string> Cuisines { get; init; }
     /// <summary>FR-031. True when the caller has saved this catalog meal as a favorite.</summary>
     public bool IsFavorite { get; init; }
+    /// <summary>FR-032. True when a home-cooking recipe (ingredients) is available for this meal.</summary>
+    public bool HasRecipe { get; init; }
 }
 
 public sealed class MealPlanProblem

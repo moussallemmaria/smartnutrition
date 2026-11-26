@@ -387,6 +387,20 @@ export default function PlanScreen() {
                         {[option.servingSize, option.cuisines.join(', ')].filter(Boolean).join(' · ')}
                       </Text>
                     ) : null}
+                    {option.hasRecipe ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`View recipe for ${option.name}`}
+                        onPress={(event) => {
+                          event?.stopPropagation?.();
+                          router.push(`/recipe/${option.mealId}?from=plan`);
+                        }}
+                        hitSlop={6}
+                        style={({ pressed }) => [styles.recipeLink, pressed && { opacity: 0.7 }]}
+                      >
+                        <Text style={styles.recipeLinkText}>View Recipe</Text>
+                      </Pressable>
+                    ) : null}
                   </View>
                   <Pressable
                     accessibilityRole="button"
@@ -684,6 +698,16 @@ const styles = StyleSheet.create({
   optionMeta: {
     fontSize: 13,
     color: colors.text,
+  },
+  recipeLink: {
+    alignSelf: 'flex-start',
+    marginTop: 4,
+    paddingVertical: 2,
+  },
+  recipeLinkText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.focus,
   },
   favoriteHit: {
     width: 36,

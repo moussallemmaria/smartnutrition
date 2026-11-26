@@ -381,6 +381,7 @@ internal static class MealCatalogSeed
     {
         var (kcal, protein, carbs, fat) = Totals(def);
         var grams = def.Ingredients.Sum(item => item.Grams);
+        var serving = def.Serving ?? $"1 serving (about {grams:0} g)";
         return new Meal
         {
             MealID = def.Id,
@@ -390,7 +391,9 @@ internal static class MealCatalogSeed
             ProteinG = Math.Round(protein, 1),
             CarbsG = Math.Round(carbs, 1),
             FatG = Math.Round(fat, 1),
-            ServingSize = def.Serving ?? $"1 serving (about {grams:0} g)"
+            ServingSize = serving
+            // FR-032: preparation steps are built at read time in HomeCookingService
+            // from MealIngredients when Instructions is empty. Avoids seed/migration drift.
         };
     }
 

@@ -112,6 +112,7 @@ namespace SmartNutrition
             builder.Services.AddScoped<ProgressAnalyticsService>();
             builder.Services.AddScoped<WeeklyNutritionReportService>();
             builder.Services.AddScoped<FavoriteMealService>();
+            builder.Services.AddScoped<HomeCookingService>();
             builder.Services.Configure<RestaurantCatalogOptions>(
                 builder.Configuration.GetSection(RestaurantCatalogOptions.SectionName));
             builder.Services.Configure<ApifyOptions>(
