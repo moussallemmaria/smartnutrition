@@ -91,6 +91,7 @@ public sealed class RestaurantRecommendationService
         var allergenNameToId = await db.Allergens.AsNoTracking()
             .ToDictionaryAsync(item => item.Name, item => item.AllergenID, StringComparer.OrdinalIgnoreCase, cancellationToken);
         var dislikes = await LoadDislikesAsync(db, userId, cancellationToken);
+        var dietPreferences = await LoadDietPreferencesAsync(db, userId, cancellationToken);
 
         var dbRestaurants = await db.Restaurants.AsNoTracking().ToListAsync(cancellationToken);
         var dbDishes = await db.RestaurantDishes.AsNoTracking().ToListAsync(cancellationToken);
@@ -130,6 +131,7 @@ public sealed class RestaurantRecommendationService
 
         var excludedAllergen = 0;
         var excludedDislike = 0;
+        var excludedDiet = 0;
         var eligible = new List<(RestaurantCatalogEntry Restaurant, RestaurantCatalogDishEntry Dish)>();
         var restaurantById = restaurants.ToDictionary(item => item.RestaurantId);
         var dishesByRestaurant = dishes
@@ -152,6 +154,13 @@ public sealed class RestaurantRecommendationService
             if (ConflictsWithDislikes(dish, dislikes))
             {
                 excludedDislike++;
+                continue;
+            }
+
+            // FR-036. Recorded dietary preferences filter the menu here as well.
+            if (!RestaurantDietFilter.Allows(dish.DietaryType, dietPreferences))
+            {
+                excludedDiet++;
                 continue;
             }
 
@@ -191,12 +200,18 @@ public sealed class RestaurantRecommendationService
         }
 
         decimal? perMealCalories = null;
+        var mealTargets = new RestaurantMealScorer.MealTargets(null, null, null, null);
         if (assessment is not null)
         {
             var mealsPerDay = profile?.PreferredMealsPerDay is > 0
                 ? profile.PreferredMealsPerDay.Value
                 : 3;
             perMealCalories = assessment.CalorieTarget / mealsPerDay;
+            mealTargets = new RestaurantMealScorer.MealTargets(
+                decimal.Round(perMealCalories.Value, 0, MidpointRounding.AwayFromZero),
+                decimal.Round(assessment.ProteinTargetG / mealsPerDay, 1, MidpointRounding.AwayFromZero),
+                decimal.Round(assessment.CarbTargetG / mealsPerDay, 1, MidpointRounding.AwayFromZero),
+                decimal.Round(assessment.FatTargetG / mealsPerDay, 1, MidpointRounding.AwayFromZero));
         }
 
         var advanced = access.IsAdvanced;
@@ -228,6 +243,21 @@ public sealed class RestaurantRecommendationService
                 .ToList();
             notes.Add(
                 "Limited mode lists compatible restaurants and menu items. Premium Advanced adds nutrition/budget ranking.");
+        }
+
+        // FR-036. Every listed dish gets a nutrition analysis, on Free and Premium alike.
+        var dishById = eligible.GroupBy(item => item.Dish.DishId).ToDictionary(group => group.Key, group => group.First().Dish);
+        foreach (var dto in dishDtos)
+        {
+            if (dishById.TryGetValue(dto.DishId, out var analyzed))
+            {
+                dto.Analysis = RestaurantDishAnalyzer.Analyze(analyzed, mealTargets);
+            }
+        }
+
+        if (dietPreferences.Count > 0)
+        {
+            notes.Add($"Only dishes the menu marks as fitting {string.Join(" and ", dietPreferences)} are shown.");
         }
 
         // Honest menu-unavailable rows: OSM locations without Travel Eat / DB menus.
@@ -268,6 +298,7 @@ public sealed class RestaurantRecommendationService
             CatalogDishCount = dishes.Count,
             ExcludedAllergenDishCount = excludedAllergen,
             ExcludedDislikeDishCount = excludedDislike,
+            ExcludedDietDishCount = excludedDiet,
             Restaurants = restaurantDtos,
             Dishes = dishDtos,
             Notes = notes,
@@ -361,6 +392,281 @@ public sealed class RestaurantRecommendationService
                 "Allergen, dislike, nutrition, and budget checks require imported dishes.",
             ],
         };
+
+    /// <summary>
+    /// FR-034 / FR-035. Up to <see cref="DishesPerMeal"/> suitable dishes for one meal of the
+    /// caller's plan that is set to Restaurant. Excludes recorded allergens (including AI
+    /// estimates), dislikes, dietary types that conflict with Vegetarian/Vegan/Pescatarian
+    /// preferences, and dishes whose recorded price is above the daily budget in the same
+    /// currency (FR-028; never converted). Ranks by closeness to the meal's calorie and
+    /// macronutrient share, with a bonus for preferred cuisines (<see cref="RestaurantMealScorer"/>).
+    /// Advanced (Premium) also gets the budget-compatible flag. The chosen dish is not stored.
+    /// </summary>
+    public async Task<MealPlanResult<SlotRestaurantDishesResponse>> RecommendForSlotAsync(
+        Guid userId,
+        Guid slotId,
+        CancellationToken cancellationToken)
+    {
+        await using var scope = await _database.BeginAsync(userId, cancellationToken);
+        var db = scope.Db;
+
+        var gate = await EnsureUserAsync(db, userId, cancellationToken);
+        if (gate is not null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<SlotRestaurantDishesResponse>.Fail(gate.Value);
+        }
+
+        // Ownership: the slot's plan must belong to the caller (plus row-level security).
+        var owned = await (
+            from slot in db.MealSlots.AsNoTracking()
+            join day in db.PlanDays.AsNoTracking() on slot.PlanDayID equals day.PlanDayID
+            join plan in db.MealPlans.AsNoTracking() on day.PlanID equals plan.PlanID
+            where slot.SlotID == slotId && plan.UserID == userId
+            select new { Slot = slot, day.PlanDayID, plan.AssessmentID })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (owned is null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<SlotRestaurantDishesResponse>.Fail(
+                MealPlanOutcome.NotFound,
+                "That meal was not found in your plan.");
+        }
+
+        if (!string.Equals(owned.Slot.PreparationMode, "Restaurant", StringComparison.Ordinal))
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<SlotRestaurantDishesResponse>.Fail(
+                MealPlanOutcome.InvalidRequest,
+                "Switch this meal to ordering from a restaurant to see restaurant dishes.");
+        }
+
+        var access = await BuildAccessAsync(db, userId, cancellationToken);
+        var feature = (await _planAccess.LoadAsync(db, userId, await TodayAsync(db, userId, cancellationToken), cancellationToken))
+            .For(DomainRules.Features.RestaurantRecommendations);
+        if (!feature.IsAvailable)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<SlotRestaurantDishesResponse>.Fail(
+                MealPlanOutcome.SubscriptionRequired,
+                "Restaurant recommendations are not available on your current plan.");
+        }
+
+        var profile = await db.UserProfiles.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.UserID == userId, cancellationToken);
+        var assessment = await db.NutritionAssessments.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.AssessmentID == owned.AssessmentID, cancellationToken);
+        var mealsThatDay = await db.MealSlots.AsNoTracking()
+            .CountAsync(item => item.PlanDayID == owned.PlanDayID, cancellationToken);
+        decimal? MealShare(decimal? daily, int digits) =>
+            daily is decimal value && mealsThatDay > 0
+                ? decimal.Round(value / mealsThatDay, digits, MidpointRounding.AwayFromZero)
+                : null;
+        var mealCalories = MealShare(assessment?.CalorieTarget, 0);
+        var targets = new RestaurantMealScorer.MealTargets(
+            mealCalories,
+            MealShare(assessment?.ProteinTargetG, 1),
+            MealShare(assessment?.CarbTargetG, 1),
+            MealShare(assessment?.FatTargetG, 1));
+
+        var allergenIds = await db.UserAllergies.AsNoTracking()
+            .Where(item => item.UserID == userId)
+            .Select(item => item.AllergenID)
+            .ToListAsync(cancellationToken);
+        var allergenNameToId = await db.Allergens.AsNoTracking()
+            .ToDictionaryAsync(item => item.Name, item => item.AllergenID, StringComparer.OrdinalIgnoreCase, cancellationToken);
+        var dislikes = await LoadDislikesAsync(db, userId, cancellationToken);
+        var dietPreferences = await LoadDietPreferencesAsync(db, userId, cancellationToken);
+        var cuisinePreferences = await (
+            from link in db.UserCuisines.AsNoTracking()
+            join cuisine in db.Cuisines.AsNoTracking() on link.CuisineID equals cuisine.CuisineID
+            where link.UserID == userId
+            orderby cuisine.Name
+            select cuisine.Name).ToListAsync(cancellationToken);
+        var dailyBudget = profile?.DailyBudget;
+        var budgetCurrency = string.IsNullOrWhiteSpace(profile?.BudgetCurrency) ? null : profile!.BudgetCurrency!.Trim();
+
+        var dbRestaurants = await db.Restaurants.AsNoTracking().ToListAsync(cancellationToken);
+        var dbDishes = await db.RestaurantDishes.AsNoTracking().ToListAsync(cancellationToken);
+        var allergensByDish = (await db.DishAllergens.AsNoTracking().ToListAsync(cancellationToken))
+            .GroupBy(item => item.DishID)
+            .ToDictionary(group => group.Key, group => group.Select(item => item.AllergenID).ToHashSet());
+        var snapshot = await _catalogSource.LoadSnapshotAsync(cancellationToken);
+        var catalog = RestaurantCatalogMerger.Merge(
+            dbRestaurants,
+            dbDishes,
+            allergensByDish,
+            snapshot,
+            menuOverlays: null,
+            allergenNameToId);
+        await scope.CommitAsync(cancellationToken);
+
+        var restaurantById = catalog.Restaurants.ToDictionary(item => item.RestaurantId);
+        var excludedAllergen = 0;
+        var excludedDislike = 0;
+        var excludedDiet = 0;
+        var excludedBudget = 0;
+        var eligible = new List<(RestaurantCatalogEntry Restaurant, RestaurantCatalogDishEntry Dish)>();
+        foreach (var dish in catalog.Dishes)
+        {
+            if (!restaurantById.TryGetValue(dish.RestaurantId, out var restaurant))
+            {
+                continue;
+            }
+
+            if (ConflictsWithUserAllergens(dish, allergenIds))
+            {
+                excludedAllergen++;
+                continue;
+            }
+
+            if (ConflictsWithDislikes(dish, dislikes))
+            {
+                excludedDislike++;
+                continue;
+            }
+
+            if (!RestaurantDietFilter.Allows(dish.DietaryType, dietPreferences))
+            {
+                excludedDiet++;
+                continue;
+            }
+
+            if (ExceedsBudget(dish, dailyBudget, budgetCurrency))
+            {
+                excludedBudget++;
+                continue;
+            }
+
+            eligible.Add((restaurant, dish));
+        }
+
+        var advanced = access.IsAdvanced;
+        var dishes = RestaurantMealScorer.Rank(eligible, targets, cuisinePreferences)
+            .Take(DishesPerMeal)
+            .Select(item =>
+            {
+                var reasons = item.Reasons.ToList();
+                var missing = item.Missing.ToList();
+                bool? budgetCompatible = null;
+                if (SameCurrencyPrice(item.Dish, budgetCurrency) is decimal price && dailyBudget is decimal budget)
+                {
+                    // Over-budget dishes were excluded above, so a compared price is within budget.
+                    if (advanced)
+                    {
+                        budgetCompatible = price <= budget;
+                        reasons.Add("Recorded dish price is within your daily food budget.");
+                    }
+                }
+                else if (item.Dish.Price is null)
+                {
+                    missing.Add("Dish price is not recorded.");
+                }
+                else if (dailyBudget is not null)
+                {
+                    missing.Add("Dish currency does not match your budget currency; price is not compared.");
+                }
+
+                reasons.Add("Passes your recorded allergen, dislike, and dietary filters (AI allergen estimates are treated conservatively).");
+                var dto = ToDishDto(item.Restaurant, item.Dish, reasons, missing, budgetCompatible);
+                dto.Analysis = RestaurantDishAnalyzer.Analyze(item.Dish, targets);
+                return dto;
+            })
+            .ToList();
+
+        var notes = new List<string>
+        {
+            "Ingredients, allergens, and nutrition are AI-generated estimates and may not reflect the restaurant's actual preparation. Confirm allergen information directly with the restaurant.",
+            "Your dish choice is kept on this device only; order directly from the restaurant.",
+        };
+        notes.AddRange(catalog.AttributionNotes);
+        if (catalog.Dishes.Count == 0)
+        {
+            notes.Add("No restaurant menus are loaded yet, so no dishes can be suggested.");
+        }
+        else if (dishes.Count == 0)
+        {
+            notes.Add("Menus are loaded, but no dishes remain after your allergies, dislikes, and dietary preferences.");
+        }
+
+        if (mealCalories is null)
+        {
+            notes.Add("No calorie target is available for this meal, so dishes are not ranked by calories.");
+        }
+
+        if (dietPreferences.Count > 0)
+        {
+            notes.Add($"Only dishes the menu marks as fitting {string.Join(" and ", dietPreferences)} are shown.");
+        }
+
+        if (dailyBudget is not null && budgetCurrency is not null)
+        {
+            notes.Add($"Dishes priced above your daily budget ({dailyBudget:0.##} {budgetCurrency}) are left out. Prices in other currencies are not converted.");
+        }
+        else
+        {
+            notes.Add("No daily budget is on file, so dish prices are not compared.");
+        }
+
+        if (dishes.Count is > 0 and < DishesPerMeal)
+        {
+            notes.Add($"Only {dishes.Count} dish{(dishes.Count == 1 ? "" : "es")} fit all of your restrictions right now.");
+        }
+
+        if (!advanced)
+        {
+            notes.Add("Premium also marks which dishes fit your budget when menu prices and your budget use the same currency.");
+        }
+
+        return MealPlanResult<SlotRestaurantDishesResponse>.Ok(new SlotRestaurantDishesResponse
+        {
+            SlotId = owned.Slot.SlotID,
+            SlotType = owned.Slot.SlotType,
+            PreparationMode = owned.Slot.PreparationMode,
+            Mode = advanced ? "Advanced" : "Limited",
+            MealCalorieTarget = mealCalories,
+            CatalogDishCount = catalog.Dishes.Count,
+            ExcludedAllergenDishCount = excludedAllergen,
+            ExcludedDislikeDishCount = excludedDislike,
+            ExcludedDietDishCount = excludedDiet,
+            ExcludedBudgetDishCount = excludedBudget,
+            MealProteinTargetG = targets.ProteinG,
+            CuisinePreferences = cuisinePreferences,
+            Dishes = dishes,
+            Notes = notes,
+            OsmAttribution = "© OpenStreetMap contributors",
+            OsmAttributionUrl = "https://www.openstreetmap.org/copyright",
+        });
+    }
+
+    // FR-034 / FR-036. Vegetarian / Vegan / Pescatarian preferences the menu can prove.
+    private static async Task<IReadOnlyList<string>> LoadDietPreferencesAsync(
+        ApplicationDbContext db,
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        var names = await (
+            from link in db.UserDietaryPreferences.AsNoTracking()
+            join preference in db.DietaryPreferences.AsNoTracking()
+                on link.DietaryPreferenceID equals preference.DietaryPreferenceID
+            where link.UserID == userId
+            select preference.Name).ToListAsync(cancellationToken);
+        return RestaurantDietFilter.FilterablePreferences(names);
+    }
+
+    // FR-034 / FR-035: three suitable dishes per meal.
+    public const int DishesPerMeal = 3;
+
+    // FR-028. Only an exact currency match is compared; nothing is converted or assumed.
+    private static decimal? SameCurrencyPrice(RestaurantCatalogDishEntry dish, string? budgetCurrency) =>
+        dish.Price is decimal price
+            && budgetCurrency is not null
+            && string.Equals(dish.Currency?.Trim(), budgetCurrency, StringComparison.OrdinalIgnoreCase)
+            ? price
+            : null;
+
+    private static bool ExceedsBudget(RestaurantCatalogDishEntry dish, decimal? dailyBudget, string? budgetCurrency) =>
+        dailyBudget is decimal budget && SameCurrencyPrice(dish, budgetCurrency) is decimal price && price > budget;
 
     private static bool ConflictsWithUserAllergens(
         RestaurantCatalogDishEntry dish,

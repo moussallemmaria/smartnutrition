@@ -13,6 +13,8 @@ import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
 import {
   countConfirmedHomeMeals,
   describeListState,
+  describeOutdatedList,
+  formatUsedIn,
   formatCost,
   formatGrams,
   premiumOptimizedPrompt,
@@ -208,6 +210,7 @@ export default function GroceryScreen() {
     noPlan: state.noPlan,
   });
   const upgradeHint = premiumOptimizedPrompt(state.access);
+  const outdated = describeOutdatedList(state.list);
   const needsConfirm = view === 'empty' && (state.confirmedMeals ?? 0) < 1;
 
   if (view === 'loading') {
@@ -285,6 +288,14 @@ export default function GroceryScreen() {
 
       {view === 'ready' && state.list ? (
         <>
+          {outdated ? (
+            <View style={styles.outdated} accessibilityRole="alert">
+              <Text style={styles.outdatedTitle}>{outdated.title}</Text>
+              <Text style={styles.outdatedBody}>{outdated.body}</Text>
+              <PrimaryButton title="Regenerate now" onPress={generate} loading={busy} showArrow={false} />
+            </View>
+          ) : null}
+
           <View style={styles.summary}>
             <View style={styles.summaryItem}>
               <Text style={styles.summaryLabel}>Items</Text>
@@ -329,6 +340,7 @@ export default function GroceryScreen() {
                     ? ` · ${formatCost(item.estimatedCost, item.currency)}`
                     : ''}
                 </Text>
+                {formatUsedIn(item) ? <Text style={styles.usedIn}>{formatUsedIn(item)}</Text> : null}
               </View>
             </Pressable>
           ))}
@@ -339,7 +351,9 @@ export default function GroceryScreen() {
             </Text>
           ))}
 
-          <PrimaryButton title="Regenerate list" onPress={generate} loading={busy} showArrow={false} />
+          {outdated ? null : (
+            <PrimaryButton title="Regenerate list" onPress={generate} loading={busy} showArrow={false} />
+          )}
           <GhostButton title="Edit meal choices" onPress={() => router.push('/plan')} />
         </>
       ) : null}
@@ -453,6 +467,28 @@ const styles = StyleSheet.create({
     color: colors.white,
     fontWeight: '800',
     fontSize: 14,
+  },
+  outdated: {
+    backgroundColor: colors.yellow,
+    borderRadius: radius.card,
+    padding: 16,
+    gap: 8,
+  },
+  outdatedTitle: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: colors.warning,
+  },
+  outdatedBody: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: colors.text,
+  },
+  usedIn: {
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.muted,
+    fontStyle: 'italic',
   },
   footnote: {
     fontSize: 12,

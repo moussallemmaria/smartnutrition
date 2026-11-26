@@ -30,6 +30,14 @@ function pickItem(raw) {
     mealCount: Number(raw.mealCount ?? 0),
     estimatedCost: raw.estimatedCost == null ? null : Number(raw.estimatedCost),
     currency: raw.currency ?? null,
+    servings: Number(raw.servings ?? 0),
+    usedIn: (Array.isArray(raw.usedIn) ? raw.usedIn : [])
+      .map((meal) => ({
+        mealId: meal?.mealId ?? '',
+        mealName: (meal?.mealName ?? '').trim(),
+        servings: Number(meal?.servings ?? 0),
+      }))
+      .filter((meal) => meal.mealName),
   };
 }
 
@@ -48,6 +56,37 @@ function pickList(raw) {
     estimatedTotalCost: raw.estimatedTotalCost == null ? null : Number(raw.estimatedTotalCost),
     currency: raw.currency ?? null,
     access: pickAccess(raw.access),
+    isOutdated: raw.isOutdated === true,
+    addedItemCount: Number(raw.addedItemCount ?? 0),
+    removedItemCount: Number(raw.removedItemCount ?? 0),
+    changedItemCount: Number(raw.changedItemCount ?? 0),
+  };
+}
+
+// FR-033. "Used in: Porridge × 3, Oat cookies" — the selected recipes that need this item.
+function formatUsedIn(item) {
+  const meals = item?.usedIn ?? [];
+  if (!meals.length) return null;
+  const parts = meals.map((meal) => (meal.servings > 1 ? `${meal.mealName} × ${meal.servings}` : meal.mealName));
+  return `Used in: ${parts.join(', ')}`;
+}
+
+function plural(count, word) {
+  return `${count} ${word}${count === 1 ? '' : 's'}`;
+}
+
+// FR-033. Shown when confirmed meal choices changed after the list was made.
+function describeOutdatedList(list) {
+  if (!list?.isOutdated) return null;
+  const parts = [];
+  if (list.changedItemCount > 0) parts.push(`${plural(list.changedItemCount, 'item')} changed amount`);
+  if (list.addedItemCount > 0) parts.push(`${plural(list.addedItemCount, 'new item')}`);
+  if (list.removedItemCount > 0) parts.push(`${plural(list.removedItemCount, 'item')} no longer needed`);
+  return {
+    title: 'Your meal choices changed',
+    body: parts.length
+      ? `Regenerate to match your plan: ${parts.join(', ')}.`
+      : 'Regenerate to match your plan.',
   };
 }
 
@@ -101,6 +140,8 @@ function countConfirmedHomeMeals(plan) {
 }
 
 module.exports = {
+  formatUsedIn,
+  describeOutdatedList,
   pickAccess,
   pickItem,
   pickList,

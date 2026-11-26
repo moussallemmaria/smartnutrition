@@ -28,6 +28,50 @@ public class AiAssistantServiceTests
     }
 
     [Fact]
+    public async Task Assistant_is_told_the_users_restrictions_without_condition_names()
+    {
+        var database = await TestDatabase.CreateAsync();
+        await using (var db = database.CreateContext())
+        {
+            var peanuts = await db.Allergens.SingleAsync(item => item.Name == "Peanuts");
+            var vegan = await db.DietaryPreferences.SingleAsync(item => item.Name == "Vegan");
+            db.UserAllergies.Add(new UserAllergy { UserID = database.UserId, AllergenID = peanuts.AllergenID });
+            db.UserDietaryPreferences.Add(new UserDietaryPreference { UserID = database.UserId, DietaryPreferenceID = vegan.DietaryPreferenceID });
+            db.UserFoodDislikes.Add(new UserFoodDislike { DislikeID = Guid.NewGuid(), UserID = database.UserId, CustomName = "mushrooms" });
+            db.MedicalConditions.Add(new MedicalCondition
+            {
+                ConditionID = Guid.NewGuid(),
+                UserID = database.UserId,
+                ConditionName = "Type 2 diabetes",
+                ReviewStatus = "Pending",
+                AutomaticPlanningAllowed = false,
+                RecordedAt = DateTime.UtcNow
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var provider = new FakeProvider();
+        var result = await database.CreateService(provider).AskAsync(database.UserId, null, "Snack ideas with protein?", CancellationToken.None);
+
+        Assert.Equal(AssistantOutcome.Success, result.Outcome);
+        var context = provider.LastRequest!.UserContext!;
+        Assert.Equal(["Peanuts"], context.Allergies);
+        Assert.Equal(["Vegan"], context.DietaryPreferences);
+        Assert.Equal(["mushrooms"], context.Dislikes);
+        Assert.True(context.RequiresDietitianReview);
+        var prompt = context.ToPromptText();
+        Assert.Contains("Peanuts", prompt);
+        Assert.Contains("dietitian", prompt);
+        Assert.DoesNotContain("diabetes", prompt, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Prompt_text_is_empty_without_restrictions()
+    {
+        Assert.Equal(string.Empty, new NutritionAssistantUserContext([], [], [], false).ToPromptText());
+    }
+
+    [Fact]
     public async Task Free_user_can_ask_while_usage_limit_allows()
     {
         var database = await TestDatabase.CreateAsync();
@@ -295,6 +339,7 @@ public class AiAssistantServiceTests
     {
         public int Calls { get; private set; }
         public bool Fail { get; set; }
+        public NutritionAssistantRequest? LastRequest { get; private set; }
         public bool IsConfigured => true;
 
         public Task<NutritionAssistantResult> CompleteAsync(
@@ -302,6 +347,7 @@ public class AiAssistantServiceTests
             CancellationToken cancellationToken)
         {
             Calls++;
+            LastRequest = request;
             if (Fail)
             {
                 throw new NutritionAssistantUnavailableException("Provider failed for tests.");

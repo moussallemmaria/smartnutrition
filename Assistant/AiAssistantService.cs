@@ -197,6 +197,35 @@ public sealed class AiAssistantService
         });
     }
 
+    // FR-038 / FR-039 / FR-040. Restrictions the assistant must respect.
+    private static async Task<NutritionAssistantUserContext> LoadUserContextAsync(
+        ApplicationDbContext db,
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        var allergies = await (
+            from link in db.UserAllergies.AsNoTracking()
+            join allergen in db.Allergens.AsNoTracking() on link.AllergenID equals allergen.AllergenID
+            where link.UserID == userId
+            orderby allergen.Name
+            select allergen.Name).ToListAsync(cancellationToken);
+        var preferences = await (
+            from link in db.UserDietaryPreferences.AsNoTracking()
+            join preference in db.DietaryPreferences.AsNoTracking()
+                on link.DietaryPreferenceID equals preference.DietaryPreferenceID
+            where link.UserID == userId
+            orderby preference.Name
+            select preference.Name).ToListAsync(cancellationToken);
+        var dislikes = await db.UserFoodDislikes.AsNoTracking()
+            .Where(item => item.UserID == userId && item.CustomName != null)
+            .Select(item => item.CustomName!)
+            .OrderBy(name => name)
+            .ToListAsync(cancellationToken);
+        var pendingReview = await db.MedicalConditions.AsNoTracking()
+            .AnyAsync(item => item.UserID == userId && !item.AutomaticPlanningAllowed, cancellationToken);
+        return new NutritionAssistantUserContext(allergies, preferences, dislikes, pendingReview);
+    }
+
     public async Task<AssistantResult<AssistantAskResponse>> AskAsync(
         Guid userId,
         Guid? conversationId,
@@ -316,7 +345,8 @@ public sealed class AiAssistantService
                         userId,
                         conversation.ConversationID,
                         text,
-                        history),
+                        history,
+                        await LoadUserContextAsync(scope.Db, userId, cancellationToken)),
                     cancellationToken);
                 assistantBody = completion.Body.Trim();
                 if (assistantBody.Length == 0)

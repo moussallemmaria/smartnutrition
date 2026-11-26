@@ -5,6 +5,7 @@ using Npgsql;
 using SmartNutrition.Auth;
 using SmartNutrition.Data;
 using SmartNutrition.Models.Profile;
+using SmartNutrition.Planning;
 using SmartNutrition.Profiles;
 
 namespace SmartNutrition.Controllers;
@@ -20,11 +21,13 @@ namespace SmartNutrition.Controllers;
 public sealed class ProfileController : ControllerBase
 {
     private readonly ProfileService _profiles;
+    private readonly MealPlanService _plans;
     private readonly ILogger<ProfileController> _logger;
 
-    public ProfileController(ProfileService profiles, ILogger<ProfileController> logger)
+    public ProfileController(ProfileService profiles, MealPlanService plans, ILogger<ProfileController> logger)
     {
         _profiles = profiles;
+        _plans = plans;
         _logger = logger;
     }
 
@@ -51,7 +54,39 @@ public sealed class ProfileController : ControllerBase
     public Task<IActionResult> Save([FromBody] ProfileRequest request, CancellationToken cancellationToken)
     {
         var email = User.FindFirst(SupabaseAccessTokenValidator.EmailClaimType)?.Value;
-        return RunAsync(userId => _profiles.SaveAsync(userId, email, request, cancellationToken));
+        return RunAsync(async userId =>
+        {
+            var result = await _profiles.SaveAsync(userId, email, request, cancellationToken);
+            if (result.Outcome == ProfileOutcome.Success)
+            {
+                await ApplyPlanRestrictionsAsync(userId, cancellationToken);
+            }
+
+            return result;
+        });
+    }
+
+    // FR-038 / FR-039. The saved profile is the source of truth; a plan update that fails
+    // is logged and retried on the next save, and never undoes the profile save.
+    private async Task ApplyPlanRestrictionsAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var update = await _plans.ApplyProfileRestrictionsAsync(userId, cancellationToken);
+            if (update.Changed)
+            {
+                _logger.LogInformation(
+                    "Profile restrictions updated the current plan: {Replaced} options replaced, {Cleared} choices cleared.",
+                    update.OptionsReplaced,
+                    update.SelectionsCleared);
+            }
+        }
+        catch (Exception exception) when (exception is not OperationCanceledException)
+        {
+            _logger.LogWarning(
+                "The current plan could not be updated for new profile restrictions: {Reason}",
+                DatabaseMigrationRunner.DescribeFailure(exception));
+        }
     }
 
     private async Task<IActionResult> RunAsync<T>(Func<Guid, Task<ProfileResult<T>>> action)

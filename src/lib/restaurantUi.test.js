@@ -232,3 +232,85 @@ test('pickDish dedupes ingredient vs dish-level allergen warning strings', () =>
     'Eggs (AI estimate, confidence medium)',
   ]);
 });
+
+// FR-034: dishes for one meal set to ordering.
+const fr034Restaurant = require('./restaurantUi');
+
+test('slot dishes are mapped with counts and dish fields', () => {
+  const result = fr034Restaurant.pickSlotDishes({
+    slotId: 's1',
+    slotType: 'Lunch',
+    mode: 'Advanced',
+    mealCalorieTarget: 520,
+    catalogDishCount: 76,
+    excludedAllergenDishCount: 2,
+    excludedDislikeDishCount: 1,
+    excludedDietDishCount: 0,
+    dishes: [{ dishId: 'd1', dishName: 'Grilled Chicken', restaurantName: 'Barbar', estimatedCalories: 510 }],
+    notes: ['Estimates only.', ''],
+  });
+  assert.equal(result.mode, 'Advanced');
+  assert.equal(result.mealCalorieTarget, 520);
+  assert.equal(result.dishes.length, 1);
+  assert.equal(result.dishes[0].dishName, 'Grilled Chicken');
+  assert.deepEqual(result.notes, ['Estimates only.']);
+  assert.equal(fr034Restaurant.pickSlotDishes(null), null);
+});
+
+test('budget exclusions and cuisine preferences are mapped and described', () => {
+  const result = fr034Restaurant.pickSlotDishes({ excludedBudgetDishCount: 3, cuisinePreferences: ['Lebanese', ''] });
+  assert.equal(result.excludedBudgetDishCount, 3);
+  assert.deepEqual(result.cuisinePreferences, ['Lebanese']);
+  assert.equal(fr034Restaurant.describeSlotExclusions(result), 'Left out: 3 dishes over your daily budget.');
+  assert.equal(fr034Restaurant.pickSlotDishes({}).excludedBudgetDishCount, 0);
+});
+
+test('exclusion line lists only the reasons that apply', () => {
+  assert.equal(
+    fr034Restaurant.describeSlotExclusions({ excludedAllergenDishCount: 2, excludedDislikeDishCount: 1, excludedDietDishCount: 0 }),
+    'Left out: 2 dishes with your allergens, 1 dish you dislike.',
+  );
+  assert.equal(
+    fr034Restaurant.describeSlotExclusions({ excludedAllergenDishCount: 0, excludedDislikeDishCount: 0, excludedDietDishCount: 0 }),
+    null,
+  );
+});
+
+test('dish calories prefer the AI range and say when it is an estimate', () => {
+  assert.equal(fr034Restaurant.dishCaloriesLabel({ caloriesRange: '450-550', estimatedCalories: 500 }), '450-550 kcal (estimate)');
+  assert.equal(fr034Restaurant.dishCaloriesLabel({ caloriesRange: null, estimatedCalories: 512.4 }), '≈ 512 kcal');
+  assert.equal(fr034Restaurant.dishCaloriesLabel({ caloriesRange: null, estimatedCalories: null }), null);
+});
+
+// FR-036: nutrition analysis of menu items.
+const fr036 = require('./restaurantUi');
+
+test('dish analysis is mapped with safe defaults', () => {
+  const dish = fr036.pickDish({
+    dishId: 'd1',
+    dishName: 'Plate',
+    analysis: { fit: 'GoodFit', summary: 'Fits.', caloriesNote: '520 kcal vs about 550 kcal for one meal', isEstimate: true, missingMacros: ['fat', ''] },
+  });
+  assert.equal(dish.analysis.fit, 'GoodFit');
+  assert.deepEqual(dish.analysis.missingMacros, ['fat']);
+  assert.equal(fr036.pickDish({ dishId: 'd2' }).analysis, null);
+  assert.equal(fr036.pickAnalysis({ fit: 'Weird' }).fit, 'Unknown');
+});
+
+test('fit chip and analysis line', () => {
+  assert.deepEqual(fr036.fitChip({ fit: 'GoodFit' }), { label: '✓ Good fit', kind: 'good' });
+  assert.deepEqual(fr036.fitChip({ fit: 'Heavy' }), { label: 'Heavy', kind: 'heavy' });
+  assert.equal(fr036.fitChip({ fit: 'Unknown' }), null);
+  assert.equal(fr036.fitChip(null), null);
+  assert.equal(
+    fr036.analysisLine({ caloriesNote: '620 kcal vs about 550 kcal for one meal', proteinNote: '30 g protein vs about 35 g for one meal', isEstimate: true }),
+    '620 kcal vs about 550 kcal for one meal · 30 g protein vs about 35 g for one meal · estimate',
+  );
+  assert.equal(fr036.analysisLine({ caloriesNote: null, proteinNote: null, isEstimate: true }), null);
+});
+
+test('recommend results count diet exclusions in the left-out line', () => {
+  const result = fr036.pickRecommend({ excludedAllergenDishCount: 1, excludedDietDishCount: 4 });
+  assert.equal(result.excludedDietDishCount, 4);
+  assert.equal(fr036.describeSlotExclusions(result), 'Left out: 1 dish with your allergens, 4 dishes outside your diet.');
+});

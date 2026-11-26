@@ -21,6 +21,19 @@ public sealed class GroceryListItemDto
     public required int MealCount { get; init; }
     public decimal? EstimatedCost { get; init; }
     public string? Currency { get; init; }
+
+    // FR-033. Planned servings across the selected recipes that need this item.
+    public int Servings { get; init; }
+
+    // FR-033. The selected recipes this item is for, from the current confirmed choices.
+    public IReadOnlyList<GroceryUsedInDto> UsedIn { get; init; } = Array.Empty<GroceryUsedInDto>();
+}
+
+public sealed class GroceryUsedInDto
+{
+    public required Guid MealId { get; init; }
+    public required string MealName { get; init; }
+    public required int Servings { get; init; }
 }
 
 public sealed class GroceryListResponse
@@ -37,6 +50,13 @@ public sealed class GroceryListResponse
     public decimal? EstimatedTotalCost { get; init; }
     public string? Currency { get; init; }
     public required GroceryAccessResponse Access { get; init; }
+
+    // FR-033. True when the confirmed home-cooking choices now produce a
+    // different list. Reading never rewrites the list; Regenerate does.
+    public bool IsOutdated { get; init; }
+    public int AddedItemCount { get; init; }
+    public int RemovedItemCount { get; init; }
+    public int ChangedItemCount { get; init; }
 }
 
 public sealed class SetGroceryItemCheckedRequest

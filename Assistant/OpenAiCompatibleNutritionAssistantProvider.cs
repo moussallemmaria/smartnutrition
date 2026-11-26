@@ -75,6 +75,7 @@ public sealed class OpenAiCompatibleNutritionAssistantProvider : INutritionAssis
                     + "dietary preferences, and the user's nutrition plan. Be concise and practical. "
                     + "Do not give medical diagnoses. If asked something unrelated, say you can only "
                     + "help with nutrition topics."
+                    + (request.UserContext?.ToPromptText() is { Length: > 0 } restrictions ? " " + restrictions : string.Empty)
             }
         };
         foreach (var item in request.History)

@@ -1,17 +1,28 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { getPlanningReviewStatus } from '../api/adaptivePlan';
 import { toggleFavorite } from '../api/favorites';
-import { generateMealPlan, getCurrentMealPlan, getMealPlanSettings, requestNewOptions, selectMeal } from '../api/mealPlan';
+import {
+  generateMealPlan,
+  getCurrentMealPlan,
+  getMealPlanSettings,
+  requestNewOptions,
+  selectMeal,
+  setPreparationMode,
+} from '../api/mealPlan';
+import { getSlotRestaurantDishes } from '../api/restaurants';
 import { ChoiceChips } from '../components/form';
 import { ScreenShell } from '../components/ScreenShell';
 import { GhostButton, MessageBox, PrimaryButton } from '../components/ui';
 import { shouldLockMainApp } from '../lib/adaptivePlanUi';
 import { favoriteHeartGlyph, favoriteHeartLabel } from '../lib/favoritesUi';
 import {
+  PREPARATION_MODES,
   canSwap,
+  dietitianNotice,
   dayRelation,
+  isRestaurantSlot,
   describeNewOptionsPrompt,
   isoDate,
   describeSwapStatus,
@@ -31,6 +42,9 @@ import {
   withPendingSelection,
 } from '../lib/mealSelectionUi';
 import { formatNumber } from '../lib/nutritionAssessmentUi';
+import { activePicks, restaurantSlotIds, toPickRecord } from '../lib/restaurantPicks';
+import { describeSlotExclusions, dishCaloriesLabel, dishPrimaryTitle, formatPrice } from '../lib/restaurantUi';
+import { clearRestaurantPick, loadRestaurantPicks, saveRestaurantPick } from '../restaurantPickStore';
 import { clearSession, loadSession } from '../session';
 import { colors, radius } from '../theme';
 
@@ -57,6 +71,13 @@ export default function PlanScreen() {
   const [confirmingSlotId, setConfirmingSlotId] = useState(null);
   // FR-015: the meal whose options the user asked to replace, waiting for confirmation.
   const [pendingSlot, setPendingSlot] = useState(null);
+  // FR-034: the meal being switched, and loaded restaurant dishes by slot.
+  const [modeSlotId, setModeSlotId] = useState(null);
+  const [dishesBySlotId, setDishesBySlotId] = useState({});
+  // FR-034: restaurant dish chosen per ordered meal, kept on this device only.
+  const [picksBySlotId, setPicksBySlotId] = useState({});
+  // Tapped dish per ordered meal, waiting for Confirm (same flow as home meals).
+  const [pendingDishBySlotId, setPendingDishBySlotId] = useState({});
 
   const expired = useCallback(async () => {
     await clearSession();
@@ -93,7 +114,10 @@ export default function PlanScreen() {
       : { supportedPeriods: [3, 7, 14], defaultPeriod: 7, optionsPerMeal: 3 };
     setPendingBySlotId({});
     setConfirmingSlotId(null);
+    setDishesBySlotId({});
+    setPendingDishBySlotId({});
     setState({ status: planResult.plan ? 'plan' : 'empty', plan: planResult.plan, settings });
+    setPicksBySlotId(planResult.plan ? await loadRestaurantPicks(restaurantSlotIds(planResult.plan)) : {});
     if (planResult.plan) setDayIndex(todayIndex(planResult.plan));
     else setDays(settings.defaultPeriod);
   }, [expired]);
@@ -243,6 +267,96 @@ export default function PlanScreen() {
     });
   };
 
+  const loadDishes = async (slotId) => {
+    // Marked loading before any await so a re-render cannot start a second request.
+    setDishesBySlotId((current) => ({ ...current, [slotId]: { status: 'loading' } }));
+    const session = await loadSession();
+    if (!session) {
+      await expired();
+      return;
+    }
+    const result = await getSlotRestaurantDishes(session.accessToken, slotId);
+    if (result.unauthorized) {
+      await expired();
+      return;
+    }
+    setDishesBySlotId((current) => ({
+      ...current,
+      [slotId]: result.ok ? { status: 'ready', result: result.result } : { status: 'error', message: result },
+    }));
+  };
+
+  // FR-034. Switching between cooking and ordering is free and keeps the home options.
+  const switchMode = async (slot, mode) => {
+    if (!mode || mode === slot.preparationMode || modeSlotId || busy || confirmingSlotId) return;
+    const session = await loadSession();
+    if (!session) {
+      await expired();
+      return;
+    }
+    setModeSlotId(slot.slotId);
+    setNotice(null);
+    const result = await setPreparationMode(session.accessToken, slot.slotId, mode);
+    setModeSlotId(null);
+    if (result.unauthorized) {
+      await expired();
+      return;
+    }
+    if (!result.ok) {
+      setNotice(result);
+      return;
+    }
+    setPendingBySlotId((current) => clearPendingSlot(current, slot.slotId));
+    setPendingDishBySlotId((current) => clearPendingSlot(current, slot.slotId));
+    applySlot(result);
+    if (mode === 'Restaurant') {
+      loadDishes(slot.slotId);
+    } else {
+      // Cooking at home again: the restaurant choice no longer applies.
+      await clearRestaurantPick(slot.slotId);
+      setPicksBySlotId((current) => {
+        const next = { ...current };
+        delete next[slot.slotId];
+        return next;
+      });
+    }
+  };
+
+  // FR-034. Tapping a dish only selects it; Confirm saves it on this device.
+  const tapDish = (slot, dish) => {
+    setPendingDishBySlotId((current) =>
+      withPendingSelection(current, slot.slotId, dish.dishId, picksBySlotId[slot.slotId]?.dishId ?? null),
+    );
+  };
+
+  const confirmDish = async (slot) => {
+    const dishId = pendingDishBySlotId[slot.slotId];
+    const dish = dishesBySlotId[slot.slotId]?.result?.dishes?.find((item) => item.dishId === dishId);
+    const record = toPickRecord(dish);
+    if (!record) return;
+    setPicksBySlotId((picks) => ({ ...picks, [slot.slotId]: record }));
+    setPendingDishBySlotId((current) => clearPendingSlot(current, slot.slotId));
+    const saved = await saveRestaurantPick(slot.slotId, record);
+    setNotice(
+      saved
+        ? { kind: 'success', title: `${record.name} saved as your ${slotLabel(slot.slotType).toLowerCase()} on this device.` }
+        : {
+            kind: 'warning',
+            title: 'Your dish is chosen for now, but this device could not remember it after you leave the plan.',
+          },
+    );
+  };
+
+  const clearDish = async (slot) => {
+    setPendingDishBySlotId((current) => clearPendingSlot(current, slot.slotId));
+    setPicksBySlotId((picks) => {
+      const next = { ...picks };
+      delete next[slot.slotId];
+      return next;
+    });
+    await clearRestaurantPick(slot.slotId);
+  };
+
   const back = () => (router.canGoBack() ? router.back() : router.replace('/home'));
 
   if (state.status === 'loading') {
@@ -291,7 +405,7 @@ export default function PlanScreen() {
 
   const { plan } = state;
   const day = plan.days[dayIndex] ?? plan.days[0];
-  const totals = dayTotalsWithPending(day, pendingBySlotId);
+  const totals = dayTotalsWithPending(day, pendingBySlotId, activePicks(plan, picksBySlotId));
   // Compare plan days with the server's idea of today (the profile time zone).
   const relation = dayRelation(day.date, plan.swapStatus.today ?? isoDate());
   const prompt = pendingSlot ? describeNewOptionsPrompt(plan.swapStatus, pendingSlot.slotType, relation) : null;
@@ -327,7 +441,7 @@ export default function PlanScreen() {
           </Text>
           <Text style={styles.footnote}>
             {totals.chosen} of {totals.slots} chosen · P {formatNumber(totals.proteinG, 0)} g · C {formatNumber(totals.carbsG, 0)} g · F{' '}
-            {formatNumber(totals.fatG, 0)} g
+            {formatNumber(totals.fatG, 0)} g{totals.ordering ? ` · ${totals.ordering} ordered out` : ''}
           </Text>
         </View>
         <View style={styles.waterPill}>
@@ -339,10 +453,17 @@ export default function PlanScreen() {
         <Text style={styles.swapText}>🔁 {describeSwapStatus(plan.swapStatus)}</Text>
       </View>
 
+      {dietitianNotice(plan) ? <MessageBox {...dietitianNotice(plan)} /> : null}
       {notice ? <MessageBox {...notice} /> : null}
 
       {day.slots.map((slot) => {
-        const presentation = selectionPresentation(slot, pendingBySlotId[slot.slotId]);
+        const restaurant = isRestaurantSlot(slot);
+        const presentation = restaurant
+          ? selectionPresentation(
+              { selectedMealId: picksBySlotId[slot.slotId]?.dishId ?? null },
+              pendingDishBySlotId[slot.slotId],
+            )
+          : selectionPresentation(slot, pendingBySlotId[slot.slotId]);
         const tag = statusTag(presentation);
         const confirming = confirmingSlotId === slot.slotId;
         const label = slotLabel(slot.slotType);
@@ -353,12 +474,51 @@ export default function PlanScreen() {
                 <Text style={styles.slotIconText}>{slotIcon(slot.slotType)}</Text>
               </View>
               <Text style={styles.cardTitle}>{label}</Text>
-              {tag ? (
+              {tag && !isRestaurantSlot(slot) ? (
                 <Text style={[styles.chosenTag, presentation.isPending && styles.pendingTag]}>{tag}</Text>
+              ) : null}
+              {restaurant ? (
+                <Text style={[styles.chosenTag, (!tag || presentation.isPending) && styles.pendingTag]}>
+                  {tag ? `Ordering · ${tag.toLowerCase()}` : 'Ordering'}
+                </Text>
               ) : null}
             </View>
 
-            {slot.options.map((option) => {
+            {relation === 'past' ? null : (
+              <ChoiceChips
+                options={PREPARATION_MODES}
+                value={slot.preparationMode}
+                onChange={(mode) => switchMode(slot, mode)}
+                disabled={busy || confirming || modeSlotId != null}
+                tint={SLOT_TINTS[slot.slotType] ?? colors.green}
+              />
+            )}
+
+            {isRestaurantSlot(slot) ? (
+              <RestaurantDishes
+                label={label}
+                entry={dishesBySlotId[slot.slotId]}
+                onLoad={() => loadDishes(slot.slotId)}
+                pick={picksBySlotId[slot.slotId]}
+                selectedDishId={presentation.displaySelectedId}
+                savedDishId={presentation.savedId}
+                onTap={(dish) => tapDish(slot, dish)}
+              />
+            ) : null}
+
+            {restaurant && dishesBySlotId[slot.slotId]?.result?.dishes?.length ? (
+              <PrimaryButton
+                title={confirmLabel(label, presentation, false)}
+                onPress={() => confirmDish(slot)}
+                disabled={!presentation.canConfirm || busy}
+                showArrow={false}
+              />
+            ) : null}
+            {restaurant && presentation.savedId && !presentation.isPending ? (
+              <GhostButton title={`Clear ${label.toLowerCase()} choice`} onPress={() => clearDish(slot)} />
+            ) : null}
+
+            {isRestaurantSlot(slot) ? null : slot.options.map((option) => {
               const isChosen = presentation.displaySelectedId === option.mealId;
               const isSaved = slot.selectedMealId === option.mealId && !presentation.isPending;
               const favoriteBusy = favoriteBusyMealId === option.mealId;
@@ -429,19 +589,21 @@ export default function PlanScreen() {
               );
             })}
 
-            <PrimaryButton
-              title={confirmLabel(label, presentation, confirming)}
-              onPress={() => confirmSlot(slot)}
-              disabled={!presentation.canConfirm || confirming || busy}
-              loading={confirming}
-              showArrow={false}
-            />
+            {isRestaurantSlot(slot) ? null : (
+              <PrimaryButton
+                title={confirmLabel(label, presentation, confirming)}
+                onPress={() => confirmSlot(slot)}
+                disabled={!presentation.canConfirm || confirming || busy}
+                loading={confirming}
+                showArrow={false}
+              />
+            )}
 
-            {relation === 'past' ? null : (
+            {relation === 'past' || isRestaurantSlot(slot) ? null : (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Show new ${label.toLowerCase()} options`}
-                disabled={busy || confirmingSlotId != null}
+                disabled={busy || confirmingSlotId != null || plan.requiresDietitianConsultation}
                 onPress={() => {
                   setNotice(null);
                   setPendingSlot(slot);
@@ -450,9 +612,11 @@ export default function PlanScreen() {
                 style={({ pressed }) => [styles.newOptions, pressed && { opacity: 0.7 }]}
               >
                 <Text style={styles.newOptionsText}>
-                  {relation === 'future' && !plan.swapStatus.canEditOtherDays
-                    ? '🔒 Show new options · Premium'
-                    : '🔄 Show new options'}
+                  {plan.requiresDietitianConsultation
+                    ? '🔒 New options after dietitian review'
+                    : relation === 'future' && !plan.swapStatus.canEditOtherDays
+                      ? '🔒 Show new options · Premium'
+                      : '🔄 Show new options'}
                 </Text>
               </Pressable>
             )}
@@ -491,7 +655,139 @@ export default function PlanScreen() {
   );
 }
 
+// FR-034. Up to three suitable restaurant dishes for a meal that is set to ordering.
+function RestaurantDishes({ label, entry, onLoad, pick, selectedDishId, savedDishId, onTap }) {
+  const status = entry?.status;
+  useEffect(() => {
+    if (!entry) onLoad();
+  }, [entry, onLoad]);
+
+  if (!entry || status === 'loading') {
+    return (
+      <View style={styles.dishLoading}>
+        <ActivityIndicator color={colors.buttonText} />
+        <Text style={styles.muted}>Finding restaurant dishes for your {label.toLowerCase()}…</Text>
+      </View>
+    );
+  }
+
+  if (status === 'error') {
+    return (
+      <View style={styles.dishLoading}>
+        <MessageBox {...entry.message} />
+        <GhostButton title="Try again" onPress={onLoad} />
+      </View>
+    );
+  }
+
+  const result = entry.result;
+  const exclusions = describeSlotExclusions(result);
+  // A dish chosen earlier stays visible even if it is no longer among the top three.
+  const pickShown = !pick || result.dishes.some((dish) => dish.dishId === pick.dishId);
+  return (
+    <View style={styles.dishList}>
+      {pick && !pickShown ? (
+        <View style={[styles.dishCard, styles.dishCardChosen]}>
+          <Text style={styles.chosenTag}>Your choice</Text>
+          <Text style={styles.optionName}>{pick.name}</Text>
+          <Text style={styles.optionMeta}>
+            {[pick.restaurantName, pick.calories != null ? `≈ ${Math.round(pick.calories)} kcal` : null]
+              .filter(Boolean)
+              .join(' · ')}
+          </Text>
+        </View>
+      ) : null}
+      {result.mealCalorieTarget != null ? (
+        <Text style={styles.footnote}>Target for this meal ≈ {formatNumber(result.mealCalorieTarget, 0)} kcal</Text>
+      ) : null}
+      {result.dishes.length === 0 ? (
+        <Text style={styles.muted}>No suitable restaurant dishes right now.</Text>
+      ) : (
+        result.dishes.map((dish) => {
+          const chosen = selectedDishId === dish.dishId;
+          const saved = chosen && savedDishId === dish.dishId;
+          return (
+          <Pressable
+            key={dish.dishId}
+            accessibilityRole="radio"
+            accessibilityState={{ selected: chosen }}
+            accessibilityLabel={`Select ${dishPrimaryTitle(dish)}`}
+            onPress={() => onTap(dish)}
+            style={({ pressed }) => [
+              styles.dishCard,
+              chosen && (saved ? styles.dishCardChosen : styles.optionPending),
+              pressed && { opacity: 0.85 },
+            ]}
+          >
+            <View style={styles.dishTitleRow}>
+              <Text style={[styles.optionName, styles.dishTitle]}>{dishPrimaryTitle(dish)}</Text>
+              <View style={[styles.radio, chosen && styles.radioChosen, saved && styles.radioConfirmed]}>
+                {chosen ? <Text style={styles.radioMark}>✓</Text> : null}
+              </View>
+            </View>
+            <Text style={styles.optionMeta}>
+              {[dish.restaurantName, dishCaloriesLabel(dish), formatPrice(dish.price, dish.currency, dish.priceRaw)]
+                .filter(Boolean)
+                .join(' · ')}
+            </Text>
+            {dish.reasons[0] ? <Text style={styles.footnote}>{dish.reasons[0]}</Text> : null}
+            {dish.allergenWarnings.length ? (
+              <Text style={styles.dishWarning}>⚠️ {dish.allergenWarnings.join(' ')}</Text>
+            ) : null}
+          </Pressable>
+          );
+        })
+      )}
+      {result.dishes.length ? (
+        <Text style={styles.footnote}>
+          Tap a dish to select it, then confirm. Your choice is saved on this device only.
+        </Text>
+      ) : null}
+      {exclusions ? <Text style={styles.footnote}>{exclusions}</Text> : null}
+      {result.notes.map((note) => (
+        <Text key={note} style={styles.footnote}>
+          {note}
+        </Text>
+      ))}
+      {result.osmAttribution ? <Text style={styles.footnote}>{result.osmAttribution}</Text> : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  dishLoading: {
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 12,
+  },
+  dishList: {
+    gap: 8,
+  },
+  dishCard: {
+    backgroundColor: colors.white,
+    borderColor: colors.border,
+    borderRadius: 18,
+    borderWidth: 1,
+    gap: 4,
+    padding: 12,
+  },
+  dishCardChosen: {
+    backgroundColor: colors.green,
+    borderColor: colors.focus,
+  },
+  dishTitleRow: {
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 10,
+  },
+  dishTitle: {
+    flex: 1,
+  },
+  dishWarning: {
+    color: colors.warning,
+    fontSize: 12,
+    lineHeight: 17,
+  },
   center: {
     paddingVertical: 80,
     alignItems: 'center',

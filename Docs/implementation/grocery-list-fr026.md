@@ -16,14 +16,39 @@ No invented ingredient quantities, recipes, or food prices. When ingredient rows
 
 1. Load the caller's Active `MealPlan`.
 2. Collect Home slots with a non-null `SelectedMealID` (confirmed choices only; pending UI picks are never sent).
-3. Load `MealIngredients` × `Foods` for those meal ids.
-4. Group by `FoodID`, sum `QuantityGrams`, count distinct meals.
+3. Load `MealIngredients` × `Foods` × `Meals` for those meal ids, then expand to **one row per confirmed slot** (planned serving). A meal confirmed on three days contributes its ingredients three times.
+4. Group by `FoodID`, sum `QuantityGrams`, count distinct meals, and record which recipes use the item and how many servings of each.
 5. Persist one `GroceryLists` row (`ListType` Basic or Optimized) and `GroceryListItems`.
 6. Regenerating deletes prior lists for the same user+plan in the same transaction, then writes the new list (no duplicate active lists).
 
 **Basic (Free):** alphabetical by food name.
 
 **Optimized (Premium):** order by meal usage count, then quantity, then name. Attach `EstimatedCost` / total only when a `FoodPrices` row exists for that food (latest `EffectiveOn`); otherwise leave cost null and explain in notes.
+
+## FR-033 review
+
+FR-033 asks for the ingredients and relevant quantities required by the selected home-cooking recipes. Three gaps were fixed (no migration):
+
+| Gap | Fix |
+|---|---|
+| A meal confirmed on several slots was counted once (ingredients loaded per distinct meal) | `GroceryListService.LoadSelectionAsync` expands ingredient rows per confirmed slot before aggregating |
+| A saved list did not notice later meal swaps or confirmations | `GET /current` recalculates from the current confirmed choices and compares (`GroceryListAggregator.Compare`). It never writes; Regenerate does |
+| Items did not say which recipes need them | Each item returns `servings` and `usedIn[]` (`mealId`, `mealName`, `servings`) from catalog meal names |
+
+New response fields:
+
+| Payload | Field | Meaning |
+|---|---|---|
+| Item | `servings` | Planned servings across the selected recipes that need it |
+| | `usedIn[]` | Selected recipes that need it, most servings first |
+| List | `isOutdated` | Current confirmed choices produce a different list |
+| | `addedItemCount` / `removedItemCount` / `changedItemCount` | What differs (catalog lines only; items without `FoodID` are ignored) |
+
+Regenerating keeps an item checked when the same food is still needed in the same or a smaller amount; a larger amount is unchecked because more must be bought. Lists generated before this fix show as outdated once, because their quantities were counted per distinct meal.
+
+`MealCount` stays the number of distinct recipes using an item (used for Optimized ordering). The per-item meal count previously ran one plan query per item; it now comes from the same in-memory aggregate.
+
+Mobile `/grocery` shows a "Your meal choices changed" banner with **Regenerate now**, and a "Used in: Porridge × 3, Oat cookies" line under each item.
 
 ## Endpoints
 

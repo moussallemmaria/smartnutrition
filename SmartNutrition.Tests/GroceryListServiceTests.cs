@@ -317,6 +317,209 @@ public class GroceryListServiceTests
         Assert.Equal("Apple", optimized[1].Name);
     }
 
+    // FR-033: quantities per planned serving, freshness, kept check marks, and source recipes.
+
+    [Fact]
+    public async Task Same_meal_on_three_slots_counts_its_ingredients_three_times()
+    {
+        var database = await TestDb.CreateAsync();
+        Assert.Equal(
+            MealPlanOutcome.Success,
+            (await database.CreateMealPlanService(Now).GenerateAsync(database.UserId, 3, CancellationToken.None)).Outcome);
+        var mealId = await SelectSameMealOnHomeSlotsAsync(database, count: 3);
+
+        var result = await database.CreateGroceryService(Now).GenerateAsync(database.UserId, CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.Success, result.Outcome);
+        Assert.Equal(3, result.Value!.SelectedMealCount);
+
+        await using var db = database.CreateContext();
+        var ingredients = await db.MealIngredients.Where(item => item.MealID == mealId && item.QuantityGrams > 0).ToListAsync();
+        Assert.NotEmpty(ingredients);
+        var mealName = await db.Meals.Where(item => item.MealID == mealId).Select(item => item.Name).SingleAsync();
+        foreach (var ingredient in ingredients)
+        {
+            var line = Assert.Single(result.Value.Items, item => item.FoodId == ingredient.FoodID);
+            Assert.Equal(ingredient.QuantityGrams * 3, line.QuantityGrams);
+            Assert.Equal(1, line.MealCount);
+            Assert.Equal(3, line.Servings);
+            var usedIn = Assert.Single(line.UsedIn);
+            Assert.Equal(mealId, usedIn.MealId);
+            Assert.Equal(mealName, usedIn.MealName);
+            Assert.Equal(3, usedIn.Servings);
+        }
+    }
+
+    [Fact]
+    public async Task Fresh_list_is_current_and_changed_choices_mark_it_outdated_without_writing()
+    {
+        var database = await TestDb.CreateAsync();
+        Assert.Equal(
+            MealPlanOutcome.Success,
+            (await database.CreateMealPlanService(Now).GenerateAsync(database.UserId, 3, CancellationToken.None)).Outcome);
+        await SelectHomeMealsAsync(database, count: 1);
+        var grocery = database.CreateGroceryService(Now);
+        var generated = await grocery.GenerateAsync(database.UserId, CancellationToken.None);
+        Assert.False(generated.Value!.IsOutdated);
+
+        var current = await grocery.GetCurrentAsync(database.UserId, CancellationToken.None);
+        Assert.False(current.Value!.IsOutdated);
+        Assert.Equal(0, current.Value.AddedItemCount + current.Value.RemovedItemCount + current.Value.ChangedItemCount);
+
+        // Confirm two more home meals after the list was made.
+        await SelectHomeMealsAsync(database, count: 3);
+
+        Dictionary<Guid, decimal> before;
+        await using (var db = database.CreateContext())
+        {
+            before = await db.GroceryListItems.Where(item => item.FoodID != null)
+                .ToDictionaryAsync(item => item.ItemID, item => item.QuantityGrams);
+        }
+
+        var outdated = await grocery.GetCurrentAsync(database.UserId, CancellationToken.None);
+        Assert.True(outdated.Value!.IsOutdated);
+        Assert.True(outdated.Value.AddedItemCount + outdated.Value.ChangedItemCount > 0);
+        Assert.Contains(outdated.Value.Notes, note => note.Contains("Regenerate", StringComparison.Ordinal));
+        Assert.Equal(generated.Value.GroceryListId, outdated.Value.GroceryListId);
+
+        await using (var db = database.CreateContext())
+        {
+            var after = await db.GroceryListItems.Where(item => item.FoodID != null)
+                .ToDictionaryAsync(item => item.ItemID, item => item.QuantityGrams);
+            Assert.Equal(before, after);
+            Assert.Equal(1, await db.GroceryLists.CountAsync(item => item.UserID == database.UserId));
+        }
+
+        var regenerated = await grocery.GenerateAsync(database.UserId, CancellationToken.None);
+        Assert.False(regenerated.Value!.IsOutdated);
+        Assert.False((await grocery.GetCurrentAsync(database.UserId, CancellationToken.None)).Value!.IsOutdated);
+    }
+
+    [Fact]
+    public async Task Clearing_every_choice_marks_the_list_outdated()
+    {
+        var database = await TestDb.CreateAsync();
+        Assert.Equal(
+            MealPlanOutcome.Success,
+            (await database.CreateMealPlanService(Now).GenerateAsync(database.UserId, 3, CancellationToken.None)).Outcome);
+        await SelectHomeMealsAsync(database, count: 1);
+        var grocery = database.CreateGroceryService(Now);
+        var generated = await grocery.GenerateAsync(database.UserId, CancellationToken.None);
+
+        await using (var db = database.CreateContext())
+        {
+            foreach (var slot in await db.MealSlots.Where(item => item.SelectedMealID != null).ToListAsync())
+            {
+                slot.SelectedMealID = null;
+            }
+
+            await db.SaveChangesAsync();
+        }
+
+        var current = await grocery.GetCurrentAsync(database.UserId, CancellationToken.None);
+        Assert.True(current.Value!.IsOutdated);
+        Assert.Equal(generated.Value!.Items.Count, current.Value.RemovedItemCount);
+        Assert.All(current.Value.Items, item => Assert.Empty(item.UsedIn));
+    }
+
+    [Fact]
+    public async Task Regenerate_keeps_check_marks_unless_more_is_needed()
+    {
+        var database = await TestDb.CreateAsync();
+        Assert.Equal(
+            MealPlanOutcome.Success,
+            (await database.CreateMealPlanService(Now).GenerateAsync(database.UserId, 3, CancellationToken.None)).Outcome);
+        await SelectSameMealOnHomeSlotsAsync(database, count: 1);
+        var grocery = database.CreateGroceryService(Now);
+        var first = await grocery.GenerateAsync(database.UserId, CancellationToken.None);
+        foreach (var item in first.Value!.Items)
+        {
+            await grocery.SetCheckedAsync(database.UserId, item.ItemId, true, CancellationToken.None);
+        }
+
+        // Same choices: every bought item stays checked.
+        var same = await grocery.GenerateAsync(database.UserId, CancellationToken.None);
+        Assert.All(same.Value!.Items, item => Assert.True(item.IsChecked));
+
+        // The same meal on a second slot doubles every amount, so each needs buying again.
+        await SelectSameMealOnHomeSlotsAsync(database, count: 2);
+        var doubled = await grocery.GenerateAsync(database.UserId, CancellationToken.None);
+        Assert.All(doubled.Value!.Items, item => Assert.False(item.IsChecked));
+    }
+
+    [Fact]
+    public async Task Checked_toggle_response_includes_source_recipes()
+    {
+        var database = await TestDb.CreateAsync();
+        Assert.Equal(
+            MealPlanOutcome.Success,
+            (await database.CreateMealPlanService(Now).GenerateAsync(database.UserId, 3, CancellationToken.None)).Outcome);
+        var mealId = await SelectSameMealOnHomeSlotsAsync(database, count: 2);
+        var grocery = database.CreateGroceryService(Now);
+        var generated = await grocery.GenerateAsync(database.UserId, CancellationToken.None);
+
+        var toggled = await grocery.SetCheckedAsync(database.UserId, generated.Value!.Items[0].ItemId, true, CancellationToken.None);
+        Assert.Equal(2, toggled.Value!.Servings);
+        Assert.Equal(mealId, Assert.Single(toggled.Value.UsedIn).MealId);
+    }
+
+    [Fact]
+    public void Aggregator_tracks_servings_per_recipe_and_compare_detects_each_change()
+    {
+        var oats = Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa");
+        var milk = Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb");
+        var porridge = Guid.Parse("11111111-1111-1111-1111-111111111111");
+        var cookies = Guid.Parse("22222222-2222-2222-2222-222222222222");
+        var rows = new[]
+        {
+            new GroceryListAggregator.IngredientRow(porridge, oats, "Oats", 40m, "Porridge"),
+            new GroceryListAggregator.IngredientRow(porridge, oats, "Oats", 40m, "Porridge"),
+            new GroceryListAggregator.IngredientRow(cookies, oats, "Oats", 30m, "Oat cookies"),
+            new GroceryListAggregator.IngredientRow(porridge, milk, "Milk", 200m, "Porridge"),
+        };
+
+        var lines = GroceryListAggregator.Aggregate(rows, optimized: false);
+        var oatsLine = lines.Single(item => item.FoodId == oats);
+        Assert.Equal(110m, oatsLine.QuantityGrams);
+        Assert.Equal(2, oatsLine.MealCount);
+        Assert.Equal(
+            [("Porridge", 2), ("Oat cookies", 1)],
+            oatsLine.UsedIn!.Select(meal => (meal.MealName, meal.Servings)).ToArray());
+
+        Assert.False(GroceryListAggregator.Compare([(oats, 110m), (milk, 200m)], lines).IsOutdated);
+        Assert.Equal(new GroceryListAggregator.Freshness(0, 0, 1), GroceryListAggregator.Compare([(oats, 80m), (milk, 200m)], lines));
+        Assert.Equal(new GroceryListAggregator.Freshness(1, 0, 0), GroceryListAggregator.Compare([(oats, 110m)], lines));
+        Assert.Equal(new GroceryListAggregator.Freshness(0, 1, 0), GroceryListAggregator.Compare([(oats, 110m), (milk, 200m), (Guid.NewGuid(), 5m)], lines));
+        // Custom lines without a FoodID are not catalog-derived and never make a list outdated.
+        Assert.False(GroceryListAggregator.Compare([(oats, 110m), (milk, 200m), (null, 50m)], lines).IsOutdated);
+    }
+
+    // Confirms the first home slot's top option on the first `count` home slots.
+    private static async Task<Guid> SelectSameMealOnHomeSlotsAsync(TestDb database, int count)
+    {
+        await using var db = database.CreateContext();
+        var slots = await (
+            from slot in db.MealSlots
+            join day in db.PlanDays on slot.PlanDayID equals day.PlanDayID
+            join plan in db.MealPlans on day.PlanID equals plan.PlanID
+            where plan.UserID == database.UserId && slot.PreparationMode == "Home"
+            orderby day.PlanDate, slot.SlotType
+            select slot).Take(count).ToListAsync();
+        Assert.Equal(count, slots.Count);
+
+        var mealId = await db.MealOptions
+            .Where(option => option.SlotID == slots[0].SlotID)
+            .OrderBy(option => option.OptionRank)
+            .Select(option => option.MealID)
+            .FirstAsync();
+        foreach (var slot in slots)
+        {
+            slot.SelectedMealID = mealId;
+        }
+
+        await db.SaveChangesAsync();
+        return mealId;
+    }
+
     private static async Task SelectHomeMealsAsync(TestDb database, int count)
     {
         await using var db = database.CreateContext();

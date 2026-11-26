@@ -277,6 +277,14 @@ public sealed class MealPlanService
             return MealPlanResult<SelectMealResponse>.Fail(access.Value, NotFoundMessage(access.Value));
         }
 
+        if (IsRestaurantMode(slot!))
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<SelectMealResponse>.Fail(
+                MealPlanOutcome.InvalidRequest,
+                "This meal is set to order from a restaurant. Switch it back to cooking at home to choose a home meal.");
+        }
+
         var isOption = await db.MealOptions.AsNoTracking()
             .AnyAsync(option => option.SlotID == slotId && option.MealID == mealId, cancellationToken);
         if (!isOption)
@@ -290,6 +298,69 @@ public sealed class MealPlanService
         if (slot!.SelectedMealID != mealId)
         {
             slot.SelectedMealID = mealId;
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        var response = await SlotResultAsync(db, userId, slot, cancellationToken);
+        await scope.CommitAsync(cancellationToken);
+        return MealPlanResult<SelectMealResponse>.Ok(response);
+    }
+
+    /// <summary>
+    /// FR-034. Switches one meal between cooking at home and ordering from a restaurant.
+    /// This is not a meal change (FR-015/016): the home options stay as they are, so
+    /// switching back offers the same options and cannot be used to get new ones.
+    /// The chosen restaurant dish is not stored (menus are not in the database), and the
+    /// home choice is cleared because the database allows only one kind of selection.
+    /// Past days stay read-only.
+    /// </summary>
+    public async Task<MealPlanResult<SelectMealResponse>> SetPreparationModeAsync(
+        Guid userId,
+        Guid slotId,
+        string? mode,
+        CancellationToken cancellationToken)
+    {
+        var normalized = DomainRules.PreparationModes.All
+            .FirstOrDefault(item => string.Equals(item, mode?.Trim(), StringComparison.OrdinalIgnoreCase));
+        if (normalized is null)
+        {
+            return MealPlanResult<SelectMealResponse>.Fail(
+                MealPlanOutcome.InvalidRequest,
+                "Choose Home or Restaurant.");
+        }
+
+        await using var scope = await _database.BeginAsync(userId, cancellationToken);
+        var db = scope.Db;
+
+        var (access, slot, _) = await FindOwnedSlotAsync(db, userId, slotId, cancellationToken);
+        if (access is not null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<SelectMealResponse>.Fail(access.Value, NotFoundMessage(access.Value));
+        }
+
+        var timeZone = await db.UserProfiles.AsNoTracking()
+            .Where(item => item.UserID == userId)
+            .Select(item => item.TimeZone)
+            .SingleOrDefaultAsync(cancellationToken);
+        var planDate = await db.PlanDays.AsNoTracking()
+            .Where(day => day.PlanDayID == slot!.PlanDayID)
+            .Select(day => day.PlanDate)
+            .SingleAsync(cancellationToken);
+        if (planDate < Today(timeZone))
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<SelectMealResponse>.Fail(
+                MealPlanOutcome.InvalidRequest,
+                "Meals on past days can't be changed.");
+        }
+
+        if (!string.Equals(slot!.PreparationMode, normalized, StringComparison.Ordinal))
+        {
+            slot.PreparationMode = normalized;
+            // CK_MealSlots_PreparationMode: Home has no dish, Restaurant has no home meal.
+            slot.SelectedMealID = null;
+            slot.SelectedDishID = null;
             await db.SaveChangesAsync(cancellationToken);
         }
 
@@ -338,6 +409,24 @@ public sealed class MealPlanService
         {
             await scope.CommitAsync(cancellationToken);
             return MealPlanResult<SelectMealResponse>.Fail(access.Value, NotFoundMessage(access.Value));
+        }
+
+        // FR-034. New home options would use a meal change for a meal being ordered.
+        if (IsRestaurantMode(slot!))
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<SelectMealResponse>.Fail(
+                MealPlanOutcome.InvalidRequest,
+                "This meal is set to order from a restaurant. Switch it back to cooking at home before asking for new home options.");
+        }
+
+        // FR-040 / BR-004. New automatic suggestions wait for a dietitian's clearance.
+        if (await RequiresDietitianConsultationAsync(db, userId, cancellationToken))
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<SelectMealResponse>.Fail(
+                MealPlanOutcome.InvalidRequest,
+                "A dietitian needs to review your medical conditions before SmartNutrition suggests new meals automatically. You can still choose among the options already shown.");
         }
 
         var profile = await db.UserProfiles.AsNoTracking()
@@ -456,6 +545,125 @@ public sealed class MealPlanService
         await scope.CommitAsync(cancellationToken);
         return MealPlanResult<SelectMealResponse>.Ok(response);
     }
+
+    /// <summary>
+    /// FR-038 / FR-039. After the profile's allergies, dietary preferences, or dislikes change,
+    /// today's and upcoming home meals of the active plan must follow them too. Options that
+    /// no longer pass <see cref="MealPlanGenerator.IsAllowed"/> are replaced with allowed ones and a
+    /// confirmed choice that is no longer allowed is cleared. This is a correction, not a meal
+    /// change: no MealChanges row, no swap quota. Past days and restaurant meals are untouched.
+    /// </summary>
+    public async Task<PlanRestrictionsUpdate> ApplyProfileRestrictionsAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        await using var scope = await _database.BeginAsync(userId, cancellationToken);
+        var db = scope.Db;
+
+        var profile = await db.UserProfiles.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.UserID == userId, cancellationToken);
+        var today = Today(profile?.TimeZone);
+        var plan = await db.MealPlans.AsNoTracking()
+            .Where(item => item.UserID == userId && item.Status == "Active" && item.EndDate >= today)
+            .OrderByDescending(item => item.StartDate)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (plan is null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return new PlanRestrictionsUpdate();
+        }
+
+        var assessment = await db.NutritionAssessments.AsNoTracking()
+            .SingleAsync(item => item.AssessmentID == plan.AssessmentID, cancellationToken);
+        var plannerProfile = await BuildPlannerProfileAsync(
+            db,
+            userId,
+            assessment.CalorieTarget,
+            assessment.ProteinTargetG,
+            assessment.WaterTargetMl,
+            profile?.PreferredMealsPerDay,
+            cancellationToken);
+        var catalog = await LoadCatalogAsync(db, cancellationToken);
+        var mealsById = catalog.ToDictionary(meal => meal.MealId);
+        bool Allowed(Guid mealId) => mealsById.TryGetValue(mealId, out var meal) && MealPlanGenerator.IsAllowed(meal, plannerProfile);
+
+        var days = await db.PlanDays.AsNoTracking()
+            .Where(day => day.PlanID == plan.PlanID && day.PlanDate >= today)
+            .Select(day => day.PlanDayID)
+            .ToListAsync(cancellationToken);
+        var slots = await db.MealSlots
+            .Where(slot => days.Contains(slot.PlanDayID) && slot.PreparationMode == "Home")
+            .ToListAsync(cancellationToken);
+        var slotIds = slots.Select(slot => slot.SlotID).ToList();
+        var options = await db.MealOptions
+            .Where(option => slotIds.Contains(option.SlotID))
+            .ToListAsync(cancellationToken);
+        var optionsBySlot = options.ToLookup(option => option.SlotID);
+        var optionsByDay = slots.ToDictionary(
+            slot => slot.SlotID,
+            slot => slots.Where(other => other.PlanDayID == slot.PlanDayID).SelectMany(other => optionsBySlot[other.SlotID]));
+
+        var replaced = 0;
+        var cleared = 0;
+        var empty = 0;
+        foreach (var slot in slots)
+        {
+            var current = optionsBySlot[slot.SlotID].OrderBy(option => option.OptionRank).ToList();
+            var keep = current.Where(option => Allowed(option.MealID)).ToList();
+            if (slot.SelectedMealID is Guid selected && !Allowed(selected))
+            {
+                slot.SelectedMealID = null;
+                cleared++;
+            }
+
+            if (keep.Count == current.Count)
+            {
+                continue;
+            }
+
+            var exclude = optionsByDay[slot.SlotID].Select(option => option.MealID).ToHashSet();
+            var additions = MealPlanGenerator.SuggestReplacements(
+                    plannerProfile,
+                    catalog,
+                    slot.SlotType,
+                    exclude,
+                    seed: HashCode.Combine(userId, slot.SlotID))
+                .Take(Math.Max(0, MealPlanRules.OptionsPerSlot - keep.Count))
+                .ToList();
+
+            db.MealOptions.RemoveRange(current.Except(keep));
+            replaced += current.Count - keep.Count;
+            var mealIds = keep.Select(option => option.MealID).Concat(additions).ToList();
+            foreach (var option in keep)
+            {
+                db.MealOptions.Remove(option);
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+            for (var rank = 0; rank < mealIds.Count; rank++)
+            {
+                db.MealOptions.Add(new MealOption { SlotID = slot.SlotID, MealID = mealIds[rank], OptionRank = (short)(rank + 1) });
+            }
+
+            if (mealIds.Count == 0)
+            {
+                empty++;
+            }
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        await scope.CommitAsync(cancellationToken);
+        return new PlanRestrictionsUpdate { OptionsReplaced = replaced, SelectionsCleared = cleared, SlotsWithoutOptions = empty };
+    }
+
+    // FR-040 / BR-004. Any recorded condition not yet cleared by a dietitian.
+    private static Task<bool> RequiresDietitianConsultationAsync(
+        ApplicationDbContext db,
+        Guid userId,
+        CancellationToken cancellationToken) =>
+        db.MedicalConditions.AsNoTracking()
+            .AnyAsync(item => item.UserID == userId && !item.AutomaticPlanningAllowed, cancellationToken);
+
+    private static bool IsRestaurantMode(MealSlot slot) =>
+        string.Equals(slot.PreparationMode, "Restaurant", StringComparison.Ordinal);
 
     private static string SlotLabel(string slotType) => slotType switch
     {
@@ -718,6 +926,7 @@ public sealed class MealPlanService
             recipeMealIds: null,
             cancellationToken);
         var slotsByDay = slots.ToLookup(slot => slot.PlanDayID);
+        var requiresDietitian = await RequiresDietitianConsultationAsync(db, plan.UserID, cancellationToken);
 
         return new MealPlanResponse
         {
@@ -745,7 +954,8 @@ public sealed class MealPlanService
                     .Select(slot => ToSlotResponse(slot, options))
                     .ToList()
             }).ToList(),
-            SwapStatus = swapStatus
+            SwapStatus = swapStatus,
+            RequiresDietitianConsultation = requiresDietitian
         };
     }
 
@@ -800,7 +1010,8 @@ public sealed class MealPlanService
         SlotType = slot.SlotType,
         Status = slot.Status,
         SelectedMealId = slot.SelectedMealID,
-        Options = options.GetValueOrDefault(slot.SlotID) ?? []
+        Options = options.GetValueOrDefault(slot.SlotID) ?? [],
+        PreparationMode = slot.PreparationMode
     };
 
     private static int SlotOrder(string slotType) => slotType switch

@@ -54,10 +54,22 @@ function statusTag(presentation) {
 }
 
 // Day totals use pending picks when present so the summary updates immediately.
-function dayTotalsWithPending(day, pendingBySlotId) {
-  const totals = { calories: 0, proteinG: 0, carbsG: 0, fatG: 0, chosen: 0, slots: 0 };
+function dayTotalsWithPending(day, pendingBySlotId, restaurantPicksBySlotId = {}) {
+  const totals = { calories: 0, proteinG: 0, carbsG: 0, fatG: 0, chosen: 0, slots: 0, ordering: 0 };
   for (const slot of day?.slots ?? []) {
     totals.slots += 1;
+    // FR-034. An ordered meal counts once its restaurant dish is chosen on this device.
+    if (slot?.preparationMode === 'Restaurant') {
+      totals.ordering += 1;
+      const pick = restaurantPicksBySlotId?.[slot.slotId];
+      if (!pick) continue;
+      totals.chosen += 1;
+      totals.calories += pick.calories ?? 0;
+      totals.proteinG += pick.proteinG ?? 0;
+      totals.carbsG += pick.carbsG ?? 0;
+      totals.fatG += pick.fatG ?? 0;
+      continue;
+    }
     const pending = pendingBySlotId?.[slot.slotId];
     const mealId =
       pending !== undefined ? pending : slot.selectedMealId ?? null;

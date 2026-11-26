@@ -14,6 +14,12 @@ public sealed class SelectMealRequest
     public Guid MealId { get; init; }
 }
 
+// FR-034. "Home" (cook it) or "Restaurant" (order it) for one meal.
+public sealed class SetPreparationModeRequest
+{
+    public string? Mode { get; init; }
+}
+
 public sealed class MealPlanSettingsResponse
 {
     public required IReadOnlyList<int> SupportedPeriods { get; init; }
@@ -31,6 +37,19 @@ public sealed class MealPlanResponse
     public required MealPlanTargets Targets { get; init; }
     public required IReadOnlyList<PlanDayResponse> Days { get; init; }
     public required MealSwapStatus SwapStatus { get; init; }
+
+    // FR-040 / BR-004. A recorded medical condition still awaits a dietitian's clearance,
+    // so no new automatic meal suggestions are generated for this plan.
+    public bool RequiresDietitianConsultation { get; init; }
+}
+
+// FR-038 / FR-039. What changed in the current plan after the profile's restrictions changed.
+public sealed class PlanRestrictionsUpdate
+{
+    public int OptionsReplaced { get; init; }
+    public int SelectionsCleared { get; init; }
+    public int SlotsWithoutOptions { get; init; }
+    public bool Changed => OptionsReplaced + SelectionsCleared > 0;
 }
 
 // FR-016 / BR-009 / BR-010. Today's meal-change allowance in the user's time zone.
@@ -82,6 +101,10 @@ public sealed class MealSlotResponse
     public required string Status { get; init; }
     public Guid? SelectedMealId { get; init; }
     public required IReadOnlyList<MealOptionResponse> Options { get; init; }
+
+    // FR-034. "Home" or "Restaurant". Home options are kept while ordering, so
+    // switching back offers the same choices and is never a meal change.
+    public string PreparationMode { get; init; } = "Home";
 }
 
 public sealed class MealOptionResponse

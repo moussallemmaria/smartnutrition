@@ -73,6 +73,7 @@ public static class RestaurantCatalogMerger
                     GoogleMapsUrl = restaurant.GoogleMapsUrl,
                     Latitude = restaurant.Latitude,
                     Longitude = restaurant.Longitude,
+                    Cuisine = string.IsNullOrWhiteSpace(restaurant.Cuisine) ? null : restaurant.Cuisine.Trim(),
                     HasMenu = restaurant.Dishes.Count > 0,
                     MenuStatus = restaurant.Dishes.Count > 0 ? "available" : "unavailable",
                     Origin = snapshot.Provider,
@@ -210,6 +211,8 @@ public static class RestaurantCatalogMerger
         IReadOnlyDictionary<string, Guid>? allergenNameToId)
     {
         var estimates = dish.AllergenEstimates.ToList();
+        // FR-035 / FR-038. Allergens recorded only on an ingredient still exclude the dish.
+        estimates.AddRange(dish.Ingredients.SelectMany(ingredient => ingredient.Allergens));
         foreach (var name in dish.AllergenNames)
         {
             estimates.Add(new RestaurantCatalogAllergenDocument

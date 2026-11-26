@@ -68,6 +68,21 @@ export async function selectMeal(token, slotId, mealId) {
   return { ok: false, ...describeFailure(status, body, 'Your choice could not be saved.', ['mealId']) };
 }
 
+// FR-034. Cook a meal at home or order it from a restaurant. Not a meal change.
+export async function setPreparationMode(token, slotId, mode) {
+  const { status, body, networkError } = await request(
+    `/api/account/meal-plans/slots/${encodeURIComponent(slotId)}/preparation-mode`,
+    { method: 'PUT', body: { mode }, token },
+  );
+  if (networkError) return networkFailure(networkError);
+  if (status === 401) return unauthorized();
+  if (status === 200) {
+    invalidateUserData();
+    return { ok: true, ...pickSelection(body) };
+  }
+  return { ok: false, ...describeFailure(status, body, 'This meal could not be switched.', ['mode']) };
+}
+
 // FR-015. New options for one meal; counts toward the one free change per day.
 export async function requestNewOptions(token, slotId) {
   const { status, body, networkError } = await request(
