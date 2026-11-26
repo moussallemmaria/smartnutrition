@@ -32,6 +32,8 @@ function pickOption(raw) {
     fatG: toNumber(raw?.fatG),
     servingSize: raw?.servingSize ?? null,
     cuisines: raw?.cuisines ?? [],
+    // FR-031. Reflects server-owned favorite state for this catalog meal.
+    isFavorite: Boolean(raw?.isFavorite),
   };
 }
 

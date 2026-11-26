@@ -35,6 +35,8 @@ FR-029 Progress Analytics uses `ProgressAnalytics`: Free **Basic** / Premium **D
 
 FR-030 Weekly Nutrition Report uses `WeeklyNutritionReport`: Free **Unavailable** / Premium **Included**. See [weekly-nutrition-report-fr030.md](weekly-nutrition-report-fr030.md).
 
+FR-031 Favorite Meals has **no** Free/Premium split in the SRS: both tiers can save, view, and remove favorites. Favorites are a soft preference in future plan generation only. See [favorite-meals-fr031.md](favorite-meals-fr031.md).
+
 ## Payment / Premium activation (not in-app)
 
 The SRS does not define how a user buys Premium in the app. FR-070 covers payment methods for appointments only. **There is no purchase endpoint and no simulated payment success.**
@@ -127,6 +129,13 @@ Implemented. See `Docs/implementation/grocery-list-fr026.md`.
 - Entitlement: `GroceryList` — Free `Basic` / Premium `Optimized`
 - Entitlement: `RestaurantRecommendations` — Free `Limited` / Premium `Advanced` (see `restaurant-recommendations-fr027.md`)
 - Vehicle: FR-033 consolidation from confirmed home-cooking selections (`/api/account/grocery-lists`, `/grocery`)
+
+## FR-031 favorite meals
+
+Implemented. See `Docs/implementation/favorite-meals-fr031.md`.
+
+- No Free/Premium entitlement split in the SRS — both tiers use the same favorites API and UI.
+- Soft preference in `MealPlanGenerator` only; hard filters and FR-017 swap limits unchanged.
 
 ## Not covered yet
 

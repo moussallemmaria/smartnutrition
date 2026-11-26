@@ -58,13 +58,17 @@ test('invalidateUserData clears account-scoped keys without inventing data', () 
   setCached(cacheKey(['sync', 't']), { ok: true });
   setCached(cacheKey(['meal-plan', 'current', 't']), { ok: true });
   setCached(cacheKey(['budget-access', 't']), { ok: true });
+  setCached(cacheKey(['favorites', 't']), { ok: true });
+  setCached(cacheKey(['favorite-status', 't', 'm1']), { ok: true });
   setCached(cacheKey(['unrelated']), { ok: true });
-  assert.equal(size().entries, 4);
+  assert.equal(size().entries, 6);
 
   invalidateUserData();
   assert.equal(getCached(cacheKey(['sync', 't'])), undefined);
   assert.equal(getCached(cacheKey(['meal-plan', 'current', 't'])), undefined);
   assert.equal(getCached(cacheKey(['budget-access', 't'])), undefined);
+  assert.equal(getCached(cacheKey(['favorites', 't'])), undefined);
+  assert.equal(getCached(cacheKey(['favorite-status', 't', 'm1'])), undefined);
   assert.deepEqual(getCached(cacheKey(['unrelated'])), { ok: true });
 
   invalidate('unrelated');

@@ -424,6 +424,7 @@ export default function Profile() {
         </View>
       </View>
       <PrimaryButton title="Edit profile" onPress={() => router.push('/profile/edit')} showArrow={false} />
+      <PrimaryButton title="Favorites" onPress={() => router.push('/favorites')} showArrow={false} />
       <PrimaryButton title="Progress Analytics" onPress={() => router.push('/progress')} showArrow={false} />
       <PrimaryButton title="Weekly Nutrition Report" onPress={() => router.push('/weekly-report')} showArrow={false} />
       <Section icon="🔄" tint={colors.blue} title="On your account">

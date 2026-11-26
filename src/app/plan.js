@@ -2,11 +2,13 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { getPlanningReviewStatus } from '../api/adaptivePlan';
+import { toggleFavorite } from '../api/favorites';
 import { generateMealPlan, getCurrentMealPlan, getMealPlanSettings, requestNewOptions, selectMeal } from '../api/mealPlan';
 import { ChoiceChips } from '../components/form';
 import { ScreenShell } from '../components/ScreenShell';
 import { GhostButton, MessageBox, PrimaryButton } from '../components/ui';
 import { shouldLockMainApp } from '../lib/adaptivePlanUi';
+import { favoriteHeartGlyph, favoriteHeartLabel } from '../lib/favoritesUi';
 import {
   canSwap,
   dayRelation,
@@ -48,6 +50,7 @@ export default function PlanScreen() {
   const [days, setDays] = useState(7);
   const [dayIndex, setDayIndex] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [favoriteBusyMealId, setFavoriteBusyMealId] = useState(null);
   const [notice, setNotice] = useState(null);
   // FR-014: local picks until Confirm persists them (no API / no swap quota on tap).
   const [pendingBySlotId, setPendingBySlotId] = useState({});
@@ -136,6 +139,45 @@ export default function PlanScreen() {
     setPendingBySlotId((current) =>
       withPendingSelection(current, slot.slotId, option.mealId, slot.selectedMealId),
     );
+  };
+
+  // FR-031. Heart toggles favorites without selecting the meal.
+  const onToggleFavorite = async (option) => {
+    if (!option?.mealId || favoriteBusyMealId || confirmingSlotId || busy) return;
+    const session = await loadSession();
+    if (!session) {
+      await expired();
+      return;
+    }
+    setNotice(null);
+    setFavoriteBusyMealId(option.mealId);
+    const wasFavorite = Boolean(option.isFavorite);
+    try {
+      const result = await toggleFavorite(session.accessToken, option.mealId, wasFavorite);
+      if (result.unauthorized) {
+        await expired();
+        return;
+      }
+      if (!result.ok) {
+        setNotice(result);
+        return;
+      }
+      setState((current) => {
+        if (!current.plan) return current;
+        const days = current.plan.days.map((day) => ({
+          ...day,
+          slots: day.slots.map((slot) => ({
+            ...slot,
+            options: slot.options.map((row) =>
+              row.mealId === option.mealId ? { ...row, isFavorite: result.isFavorite } : row,
+            ),
+          })),
+        }));
+        return { ...current, plan: { ...current.plan, days } };
+      });
+    } finally {
+      setFavoriteBusyMealId(null);
+    }
   };
 
   const confirmSlot = async (slot) => {
@@ -319,6 +361,7 @@ export default function PlanScreen() {
             {slot.options.map((option) => {
               const isChosen = presentation.displaySelectedId === option.mealId;
               const isSaved = slot.selectedMealId === option.mealId && !presentation.isPending;
+              const favoriteBusy = favoriteBusyMealId === option.mealId;
               return (
                 <Pressable
                   key={option.mealId}
@@ -345,6 +388,26 @@ export default function PlanScreen() {
                       </Text>
                     ) : null}
                   </View>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={favoriteHeartLabel(option.isFavorite, option.name)}
+                    accessibilityState={{ selected: Boolean(option.isFavorite), busy: favoriteBusy }}
+                    disabled={favoriteBusy || confirming || busy || favoriteBusyMealId != null}
+                    onPress={(event) => {
+                      event?.stopPropagation?.();
+                      onToggleFavorite(option);
+                    }}
+                    hitSlop={8}
+                    style={({ pressed }) => [styles.favoriteHit, pressed && { opacity: 0.7 }]}
+                  >
+                    {favoriteBusy ? (
+                      <ActivityIndicator color={colors.danger} />
+                    ) : (
+                      <Text style={[styles.favoriteGlyph, option.isFavorite && styles.favoriteGlyphOn]}>
+                        {favoriteHeartGlyph(option.isFavorite)}
+                      </Text>
+                    )}
+                  </Pressable>
                   <View style={[styles.radio, isChosen && styles.radioChosen, isSaved && styles.radioConfirmed]}>
                     {isChosen ? <Text style={styles.radioMark}>✓</Text> : null}
                   </View>
@@ -621,6 +684,21 @@ const styles = StyleSheet.create({
   optionMeta: {
     fontSize: 13,
     color: colors.text,
+  },
+  favoriteHit: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: colors.pink,
+  },
+  favoriteGlyph: {
+    fontSize: 18,
+    color: colors.muted,
+  },
+  favoriteGlyphOn: {
+    color: colors.danger,
   },
   radio: {
     width: 26,

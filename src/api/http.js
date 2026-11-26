@@ -1,8 +1,13 @@
-import { API_BASE_URL } from '../config';
+import { API_BASE_URL, API_CONFIG_ERROR } from '../config';
+import {
+  describeConnectionFailure,
+  isAuthenticationFailureStatus,
+  isConnectionFailureResult,
+} from '../lib/apiConfig';
 
-// Localtunnel + Supabase round-trips can exceed 15s on a physical phone,
-// especially when Home/Grocery fire several authenticated calls at once.
-const REQUEST_TIMEOUT_MS = 45000;
+// Keep connection failures fast so sign-in does not hang on an unreachable host.
+const REQUEST_TIMEOUT_MS = 12000;
+const RETRY_DELAY_MS = 400;
 
 async function requestOnce(path, { method = 'GET', body, token } = {}) {
   const controller = new AbortController();
@@ -11,7 +16,7 @@ async function requestOnce(path, { method = 'GET', body, token } = {}) {
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
   // localtunnel.com interstitial bypass when using a *.loca.lt / *.localtunnel.me URL.
-  if (/loca\.lt|localtunnel\.me/i.test(API_BASE_URL)) {
+  if (API_BASE_URL && /loca\.lt|localtunnel\.me/i.test(API_BASE_URL)) {
     headers['bypass-tunnel-reminder'] = 'true';
   }
 
@@ -29,12 +34,16 @@ async function requestOnce(path, { method = 'GET', body, token } = {}) {
     } catch {
       parsed = null;
     }
-    return { status: response.status, body: parsed, networkError: null };
-  } catch {
+    return { status: response.status, body: parsed, networkError: null, timedOut: false };
+  } catch (error) {
+    const timedOut = error?.name === 'AbortError';
+    const described = describeConnectionFailure(API_BASE_URL, { timedOut });
     return {
       status: 0,
       body: null,
-      networkError: `Could not reach the server at ${API_BASE_URL}. Check that the backend is running and that your phone is on the same network.`,
+      networkError: `${described.title} ${described.hint}`,
+      timedOut,
+      failureKind: 'connection',
     };
   } finally {
     clearTimeout(timer);
@@ -50,14 +59,17 @@ export async function request(path, options = {}) {
     return {
       status: 0,
       body: null,
-      networkError: 'The server address is not configured. Set EXPO_PUBLIC_API_URL in your .env file.',
+      networkError:
+        API_CONFIG_ERROR ||
+        'The server address is not configured. Run Scripts/start-smartnutrition-dev.ps1 (or set EXPO_PUBLIC_API_URL).',
+      failureKind: 'connection',
+      timedOut: false,
     };
   }
 
   const first = await requestOnce(path, options);
   if (!shouldRetry(first)) return first;
-  // One quiet retry covers flaky localtunnel drops without spamming the API.
-  await new Promise((resolve) => setTimeout(resolve, 750));
+  await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
   return requestOnce(path, options);
 }
 
@@ -89,9 +101,23 @@ export function describeFailure(status, body, fallbackTitle, fields = []) {
     fieldErrors,
     errors,
     kind: status === 503 ? 'warning' : 'danger',
+    failureKind: isAuthenticationFailureStatus(status) ? 'auth' : 'http',
   };
 }
 
 export function networkFailure(networkError) {
-  return { ok: false, kind: 'danger', title: networkError, fieldErrors: {}, errors: [] };
+  return {
+    ok: false,
+    kind: 'danger',
+    title: networkError,
+    fieldErrors: {},
+    errors: [],
+    failureKind: 'connection',
+  };
+}
+
+export function classifyRequestFailure(result) {
+  if (isConnectionFailureResult(result)) return 'connection';
+  if (isAuthenticationFailureStatus(result?.status)) return 'auth';
+  return 'http';
 }

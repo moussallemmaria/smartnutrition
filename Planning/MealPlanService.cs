@@ -504,7 +504,8 @@ public sealed class MealPlanService
             .Where(item => item.UserID == userId)
             .Select(item => item.TimeZone)
             .SingleOrDefaultAsync(cancellationToken);
-        var options = await LoadOptionsAsync(db, [slot.SlotID], cancellationToken);
+        var favoriteIds = await FavoriteMealService.LoadFavoriteMealIdsAsync(db, userId, cancellationToken);
+        var options = await LoadOptionsAsync(db, [slot.SlotID], favoriteIds, cancellationToken);
         return new SelectMealResponse
         {
             Slot = ToSlotResponse(slot, options),
@@ -537,7 +538,8 @@ public sealed class MealPlanService
                 .Where(item => item.UserID == userId)
                 .Select(item => item.CuisineID)
                 .ToHashSetAsync(cancellationToken),
-            Dislikes: await LoadDislikesAsync(db, userId, cancellationToken));
+            Dislikes: await LoadDislikesAsync(db, userId, cancellationToken),
+            FavoriteMealIds: await FavoriteMealService.LoadFavoriteMealIdsAsync(db, userId, cancellationToken));
 
     private static bool IsFreeSwapLimit(DbUpdateException exception) =>
         exception.InnerException is Npgsql.PostgresException postgres
@@ -708,7 +710,12 @@ public sealed class MealPlanService
         var slots = await db.MealSlots.AsNoTracking()
             .Where(slot => dayIds.Contains(slot.PlanDayID))
             .ToListAsync(cancellationToken);
-        var options = await LoadOptionsAsync(db, slots.Select(slot => slot.SlotID).ToList(), cancellationToken);
+        var favoriteIds = await FavoriteMealService.LoadFavoriteMealIdsAsync(db, plan.UserID, cancellationToken);
+        var options = await LoadOptionsAsync(
+            db,
+            slots.Select(slot => slot.SlotID).ToList(),
+            favoriteIds,
+            cancellationToken);
         var slotsByDay = slots.ToLookup(slot => slot.PlanDayID);
 
         return new MealPlanResponse
@@ -744,6 +751,7 @@ public sealed class MealPlanService
     private static async Task<Dictionary<Guid, List<MealOptionResponse>>> LoadOptionsAsync(
         ApplicationDbContext db,
         IReadOnlyCollection<Guid> slotIds,
+        IReadOnlySet<Guid> favoriteMealIds,
         CancellationToken cancellationToken)
     {
         var rows = await (
@@ -775,7 +783,8 @@ public sealed class MealPlanService
                         CarbsG = row.Meal.CarbsG,
                         FatG = row.Meal.FatG,
                         ServingSize = row.Meal.ServingSize,
-                        Cuisines = cuisinesByMeal[row.Meal.MealID].OrderBy(name => name).ToList()
+                        Cuisines = cuisinesByMeal[row.Meal.MealID].OrderBy(name => name).ToList(),
+                        IsFavorite = favoriteMealIds.Contains(row.Meal.MealID)
                     })
                     .ToList());
     }

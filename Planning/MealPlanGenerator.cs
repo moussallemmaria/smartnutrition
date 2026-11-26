@@ -56,7 +56,9 @@ public sealed record PlannerProfile(
     IReadOnlySet<Guid> AllergenIds,
     IReadOnlySet<Guid> DietaryPreferenceIds,
     IReadOnlySet<Guid> CuisineIds,
-    IReadOnlyList<string> Dislikes);
+    IReadOnlyList<string> Dislikes,
+    // FR-031. Soft ranking preference only; never bypasses IsAllowed.
+    IReadOnlySet<Guid> FavoriteMealIds);
 
 /// <summary>
 /// FR-025 / FR-052 soft adaptation hints. Hard allergen/preference rules stay on
@@ -101,12 +103,15 @@ public sealed class MealPlanGeneration
 ///   BR-003  the meal is listed as suitable for every recorded dietary preference,
 ///           and neither its name nor an ingredient matches a recorded dislike
 /// Soft rules (ranking only): closeness to the slot's calorie share, protein,
-/// preferred cuisines, and variety across days.
+/// preferred cuisines, FR-031 favorite meals, and variety across days.
+/// Favorites never override allergens, dislikes, dietary preferences, or macros.
 /// </summary>
 public static class MealPlanGenerator
 {
     private const decimal CuisineBonus = 0.15m;
     private const decimal AdvancedCuisineBonus = 0.22m;
+    // FR-031. Mild preference so a suitable favorite ranks ahead of a near-equal non-favorite.
+    private const decimal FavoriteBonus = 0.18m;
     private const decimal YesterdayPenalty = 0.6m;
     private const decimal TwoDaysAgoPenalty = 0.3m;
     private const decimal RepeatPenalty = 0.08m;
@@ -321,6 +326,12 @@ public static class MealPlanGenerator
         if (meal.CuisineIds.Overlaps(profile.CuisineIds))
         {
             score -= adaptation?.EmphasizeCuisineMatch == true ? AdvancedCuisineBonus : CuisineBonus;
+        }
+
+        // FR-031. Soft preference after hard IsAllowed filtering and calorie/protein scoring.
+        if (profile.FavoriteMealIds.Contains(meal.MealId))
+        {
+            score -= FavoriteBonus;
         }
 
         if (dayIndex >= 1 && Offered(history[dayIndex - 1], slotType, meal.MealId))

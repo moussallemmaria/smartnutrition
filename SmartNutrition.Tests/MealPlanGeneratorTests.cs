@@ -255,11 +255,80 @@ public class MealPlanGeneratorTests
         Assert.True(LebaneseTopChoices(Profile(cuisines: new HashSet<Guid> { lebanese })) > LebaneseTopChoices(Profile()));
     }
 
+    // FR-031. Favorites soft-rank higher when already allowed; they never bypass hard filters.
+    [Fact]
+    public async Task Favorite_meals_rank_higher_when_suitable()
+    {
+        var (catalog, _) = await LoadAsync();
+        var allowed = catalog.Where(meal => MealPlanGenerator.IsAllowed(meal, Profile())).ToList();
+        var favorite = allowed.First(meal => meal.MealType == "Lunch");
+
+        int FavoriteTopChoices(PlannerProfile profile) =>
+            MealPlanGenerator.Generate(profile, catalog, Start, 7, seed: 11).Days!
+                .SelectMany(day => day.Slots)
+                .Count(slot => slot.OptionMealIds[0] == favorite.MealId);
+
+        Assert.True(
+            FavoriteTopChoices(Profile(favorites: new HashSet<Guid> { favorite.MealId }))
+            > FavoriteTopChoices(Profile()));
+    }
+
+    [Fact]
+    public async Task Favorite_conflicting_with_allergen_is_excluded()
+    {
+        var (catalog, lookups) = await LoadAsync();
+        var allergen = lookups.Allergens.Single(item => item.Name == "Eggs");
+        var eggMeal = catalog.First(meal => meal.AllergenIds.Contains(allergen.AllergenID));
+        var profile = Profile(
+            allergens: new HashSet<Guid> { allergen.AllergenID },
+            favorites: new HashSet<Guid> { eggMeal.MealId });
+
+        Assert.False(MealPlanGenerator.IsAllowed(eggMeal, profile));
+        var plan = MealPlanGenerator.Generate(profile, catalog, Start, 3, seed: 3);
+        Assert.True(plan.Succeeded);
+        Assert.DoesNotContain(
+            eggMeal.MealId,
+            plan.Days!.SelectMany(day => day.Slots).SelectMany(slot => slot.OptionMealIds));
+    }
+
+    [Fact]
+    public async Task Favorite_conflicting_with_dislike_is_excluded()
+    {
+        var (catalog, _) = await LoadAsync();
+        var banana = catalog.First(meal =>
+            meal.IngredientNames.Any(name => name.Contains("Banana", StringComparison.OrdinalIgnoreCase))
+            || meal.Name.Contains("Banana", StringComparison.OrdinalIgnoreCase));
+        var profile = Profile(dislikes: ["banana"], favorites: new HashSet<Guid> { banana.MealId });
+
+        Assert.False(MealPlanGenerator.IsAllowed(banana, profile));
+        var plan = MealPlanGenerator.Generate(profile, catalog, Start, 3, seed: 5);
+        Assert.True(plan.Succeeded);
+        Assert.DoesNotContain(
+            banana.MealId,
+            plan.Days!.SelectMany(day => day.Slots).SelectMany(slot => slot.OptionMealIds));
+    }
+
+    [Fact]
+    public async Task Incompatible_favorites_do_not_block_normal_generation()
+    {
+        var (catalog, lookups) = await LoadAsync();
+        var allergen = lookups.Allergens.Single(item => item.Name == "Milk");
+        var milkMeal = catalog.First(meal => meal.AllergenIds.Contains(allergen.AllergenID));
+        var profile = Profile(
+            allergens: new HashSet<Guid> { allergen.AllergenID },
+            favorites: new HashSet<Guid> { milkMeal.MealId });
+
+        var plan = MealPlanGenerator.Generate(profile, catalog, Start, 7, seed: 7);
+        Assert.True(plan.Succeeded);
+        Assert.Equal(7, plan.Days!.Count);
+    }
+
     private static PlannerProfile Profile(
         IReadOnlySet<Guid>? allergens = null,
         IReadOnlySet<Guid>? preferences = null,
         IReadOnlySet<Guid>? cuisines = null,
         IReadOnlyList<string>? dislikes = null,
+        IReadOnlySet<Guid>? favorites = null,
         int? mealsPerDay = 3) =>
         new(
             CalorieTarget: 1850m,
@@ -269,7 +338,8 @@ public class MealPlanGeneratorTests
             AllergenIds: allergens ?? new HashSet<Guid>(),
             DietaryPreferenceIds: preferences ?? new HashSet<Guid>(),
             CuisineIds: cuisines ?? new HashSet<Guid>(),
-            Dislikes: dislikes ?? []);
+            Dislikes: dislikes ?? [],
+            FavoriteMealIds: favorites ?? new HashSet<Guid>());
 
     private static PlannerMeal Meal(string name, params string[] ingredients) =>
         new(Guid.NewGuid(), name, "Dinner", 500m, 20m, new HashSet<Guid>(), new HashSet<Guid>(), new HashSet<Guid>(), ingredients);

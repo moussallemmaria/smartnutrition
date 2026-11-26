@@ -45,7 +45,26 @@ test('plan is shaped with numeric values and defaults', () => {
   assert.equal(plan.targets.calorieTarget, 1639);
   assert.equal(plan.days[0].slots[0].options[1].calories, 350);
   assert.deepEqual(plan.days[0].slots[0].options[1].cuisines, []);
+  assert.equal(plan.days[0].slots[0].options[0].isFavorite, false);
   assert.equal(pickPlan(null), null);
+});
+
+test('FR-031 pickOption reflects isFavorite from the server', () => {
+  const plan = pickPlan({
+    ...raw,
+    days: [
+      {
+        ...raw.days[0],
+        slots: [
+          {
+            ...raw.days[0].slots[0],
+            options: [{ mealId: 'm1', rank: 1, name: 'Foul', calories: 400, isFavorite: true, cuisines: [] }],
+          },
+        ],
+      },
+    ],
+  });
+  assert.equal(plan.days[0].slots[0].options[0].isFavorite, true);
 });
 
 test('totals count only chosen meals', () => {

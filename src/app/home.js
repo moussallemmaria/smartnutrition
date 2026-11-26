@@ -183,6 +183,15 @@ export default function Home() {
       </View>
 
       <View style={styles.card}>
+        <Text style={styles.cardTitle}>Favorite meals</Text>
+        <Text style={styles.footnote}>
+          Save meals you love from your plan. View them anytime, and future plans can prefer them when they still fit
+          your nutrition and restrictions.
+        </Text>
+        <PrimaryButton title="Open Favorites" onPress={() => router.push('/favorites')} showArrow />
+      </View>
+
+      <View style={styles.card}>
         <Text style={styles.cardTitle}>Progress Analytics</Text>
         <Text style={styles.footnote}>
           Review weight, meal adherence, and tracking totals. Premium adds detailed nutrition, water, activity, and goal

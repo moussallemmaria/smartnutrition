@@ -95,6 +95,8 @@ public sealed class MealOptionResponse
     public decimal? FatG { get; init; }
     public string? ServingSize { get; init; }
     public required IReadOnlyList<string> Cuisines { get; init; }
+    /// <summary>FR-031. True when the caller has saved this catalog meal as a favorite.</summary>
+    public bool IsFavorite { get; init; }
 }
 
 public sealed class MealPlanProblem

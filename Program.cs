@@ -111,6 +111,7 @@ namespace SmartNutrition
             builder.Services.AddScoped<BudgetOptimizationService>();
             builder.Services.AddScoped<ProgressAnalyticsService>();
             builder.Services.AddScoped<WeeklyNutritionReportService>();
+            builder.Services.AddScoped<FavoriteMealService>();
             builder.Services.Configure<RestaurantCatalogOptions>(
                 builder.Configuration.GetSection(RestaurantCatalogOptions.SectionName));
             builder.Services.Configure<ApifyOptions>(
@@ -190,6 +191,10 @@ namespace SmartNutrition
             app.UseAuthorization();
 
             app.MapStaticAssets();
+            // Lightweight liveness probe for the Node LAN proxy and startup scripts.
+            // No secrets, connection strings, or infrastructure details.
+            app.MapGet("/health", () => Results.Json(new { status = "ok", service = "SmartNutrition" }))
+                .AllowAnonymous();
             app.MapControllers();
             app.MapControllerRoute(
                 name: "default",
