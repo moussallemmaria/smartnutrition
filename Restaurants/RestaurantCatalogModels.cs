@@ -95,6 +95,9 @@ public sealed record RestaurantCatalogEntry
 {
     public required Guid RestaurantId { get; init; }
     public required string Name { get; init; }
+
+    // FR-035. OpenStreetMap cuisine tag(s), e.g. "lebanese;mediterranean". Null when unknown.
+    public string? Cuisine { get; init; }
     public string? Location { get; init; }
     public string? ExternalReference { get; init; }
     public string? SourceUrl { get; init; }

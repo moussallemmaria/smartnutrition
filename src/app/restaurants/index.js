@@ -5,10 +5,13 @@ import { getRestaurantAccess, recommendRestaurants } from '../../api/restaurants
 import { ScreenShell } from '../../components/ScreenShell';
 import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
 import {
+  analysisLine,
   buildGoogleMapsUrl,
   describeEmpty,
   describeMenuStatus,
+  describeSlotExclusions,
   dishPrimaryTitle,
+  fitChip,
   formatPrice,
   isArabicText,
 } from '../../lib/restaurantUi';
@@ -189,8 +192,12 @@ export default function RestaurantsScreen() {
           <Text style={styles.cardTitle}>
             {result.mode === 'Advanced' ? 'Ranked dishes' : 'Compatible dishes'}
           </Text>
+          {describeSlotExclusions(result) ? (
+            <Text style={styles.muted}>{describeSlotExclusions(result)}</Text>
+          ) : null}
           {result.dishes.map((dish) => (
             <View key={dish.dishId} style={styles.item}>
+              <FitAnalysis analysis={dish.analysis} />
               <Text
                 style={[styles.itemTitle, isArabicText(dishPrimaryTitle(dish)) ? styles.rtl : null]}
               >
@@ -316,6 +323,7 @@ export default function RestaurantsScreen() {
                 {dish.servingSizeRange ? ` · serving ${dish.servingSizeRange}` : ''}
               </Text>
               {dish.dietaryType ? <Text style={styles.muted}>Dietary: {dish.dietaryType}</Text> : null}
+              <FitAnalysis analysis={dish.analysis} />
             </View>
           ))}
         </View>
@@ -331,7 +339,51 @@ export default function RestaurantsScreen() {
   );
 }
 
+// FR-036. Fit chip and comparison line for one menu item.
+function FitAnalysis({ analysis }) {
+  const chip = fitChip(analysis);
+  const line = analysisLine(analysis);
+  if (!chip && !line) return null;
+  return (
+    <View style={styles.analysis}>
+      {chip ? (
+        <Text style={[styles.fitChip, styles[`fit_${chip.kind}`]]} accessibilityLabel={`Nutrition fit: ${chip.label}`}>
+          {chip.label}
+        </Text>
+      ) : null}
+      {line ? <Text style={styles.analysisLine}>{line}</Text> : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  analysis: {
+    alignItems: 'flex-start',
+    gap: 4,
+  },
+  fitChip: {
+    borderRadius: radius.pill,
+    color: colors.text,
+    fontSize: 12,
+    fontWeight: '700',
+    overflow: 'hidden',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  fit_good: {
+    backgroundColor: colors.green,
+  },
+  fit_light: {
+    backgroundColor: colors.blue,
+  },
+  fit_heavy: {
+    backgroundColor: colors.peach,
+  },
+  analysisLine: {
+    color: colors.muted,
+    fontSize: 12,
+    lineHeight: 17,
+  },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: 12, padding: 24 },
   title: { fontSize: 28, fontWeight: '700', color: colors.text, marginBottom: 8 },
   lede: { color: colors.muted, marginBottom: 16, lineHeight: 20 },

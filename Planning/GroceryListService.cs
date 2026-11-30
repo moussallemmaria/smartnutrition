@@ -113,24 +113,8 @@ public sealed class GroceryListService
         var optimized = string.Equals(feature.AccessMode, DomainRules.AccessModes.Optimized, StringComparison.Ordinal);
         var listType = optimized ? "Optimized" : "Basic";
 
-        var selected = await (
-            from slot in db.MealSlots.AsNoTracking()
-            join day in db.PlanDays.AsNoTracking() on slot.PlanDayID equals day.PlanDayID
-            where day.PlanID == plan.PlanID
-                && slot.PreparationMode == "Home"
-                && slot.SelectedMealID != null
-            select new { slot.SlotID, MealId = slot.SelectedMealID!.Value })
-            .ToListAsync(cancellationToken);
-
-        var homeSlots = await (
-            from slot in db.MealSlots.AsNoTracking()
-            join day in db.PlanDays.AsNoTracking() on slot.PlanDayID equals day.PlanDayID
-            where day.PlanID == plan.PlanID && slot.PreparationMode == "Home"
-            select slot.SlotID)
-            .CountAsync(cancellationToken);
-
-        var unselectedHomeSlots = Math.Max(0, homeSlots - selected.Count);
-        if (selected.Count == 0)
+        var selection = await LoadSelectionAsync(db, plan.PlanID, cancellationToken);
+        if (selection.SelectedSlotCount == 0)
         {
             await scope.CommitAsync(cancellationToken);
             return MealPlanResult<GroceryListResponse>.Fail(
@@ -138,21 +122,7 @@ public sealed class GroceryListService
                 "Confirm at least one home-cooking meal on your plan before generating a grocery list.");
         }
 
-        var mealIds = selected.Select(item => item.MealId).Distinct().ToList();
-        var ingredientRows = await (
-            from ingredient in db.MealIngredients.AsNoTracking()
-            join food in db.Foods.AsNoTracking() on ingredient.FoodID equals food.FoodID
-            where mealIds.Contains(ingredient.MealID) && ingredient.QuantityGrams > 0
-            select new GroceryListAggregator.IngredientRow(
-                ingredient.MealID,
-                ingredient.FoodID,
-                food.Name,
-                ingredient.QuantityGrams))
-            .ToListAsync(cancellationToken);
-
-        var mealsWithIngredients = ingredientRows.Select(row => row.MealId).Distinct().Count();
-        var mealsMissingIngredients = mealIds.Count - mealsWithIngredients;
-        var aggregated = GroceryListAggregator.Aggregate(ingredientRows, optimized);
+        var aggregated = GroceryListAggregator.Aggregate(selection.Rows, optimized);
 
         var prices = optimized
             ? await LatestPricesAsync(db, aggregated.Select(item => item.FoodId).ToList(), cancellationToken)
@@ -162,12 +132,18 @@ public sealed class GroceryListService
         var previous = await db.GroceryLists
             .Where(item => item.UserID == userId && item.PlanID == plan.PlanID)
             .ToListAsync(cancellationToken);
+        var previouslyChecked = new Dictionary<Guid, decimal>();
         if (previous.Count > 0)
         {
             var previousIds = previous.Select(item => item.GroceryListID).ToList();
             var oldItems = await db.GroceryListItems
                 .Where(item => previousIds.Contains(item.GroceryListID))
                 .ToListAsync(cancellationToken);
+            foreach (var old in oldItems.Where(item => item.IsChecked && item.FoodID is not null))
+            {
+                previouslyChecked[old.FoodID!.Value] = old.QuantityGrams;
+            }
+
             db.GroceryListItems.RemoveRange(oldItems);
             db.GroceryLists.RemoveRange(previous);
             await db.SaveChangesAsync(cancellationToken);
@@ -187,14 +163,16 @@ public sealed class GroceryListService
         var itemEntities = new List<GroceryListItem>();
         foreach (var line in aggregated)
         {
+            var quantity = GroceryListAggregator.StoredQuantity(line.QuantityGrams);
             itemEntities.Add(new GroceryListItem
             {
                 ItemID = Guid.NewGuid(),
                 GroceryListID = listId,
                 FoodID = line.FoodId,
                 Name = Truncate(line.Name, 160),
-                QuantityGrams = decimal.Round(line.QuantityGrams, 2, MidpointRounding.AwayFromZero),
-                IsChecked = false
+                QuantityGrams = quantity,
+                // Already bought enough of it; a larger amount needs buying again.
+                IsChecked = previouslyChecked.TryGetValue(line.FoodId, out var bought) && quantity <= bought
             });
         }
 
@@ -215,11 +193,10 @@ public sealed class GroceryListService
             userId,
             list,
             itemEntities,
-            mealCountByFood: aggregated.ToDictionary(item => item.FoodId, item => item.MealCount),
+            aggregated,
             prices,
-            selected.Count,
-            mealsMissingIngredients,
-            unselectedHomeSlots,
+            selection,
+            new GroceryListAggregator.Freshness(0, 0, 0),
             cancellationToken);
 
         await scope.CommitAsync(cancellationToken);
@@ -246,7 +223,7 @@ public sealed class GroceryListService
             from item in db.GroceryListItems
             join list in db.GroceryLists on item.GroceryListID equals list.GroceryListID
             where item.ItemID == itemId && list.UserID == userId
-            select new { Item = item, list.ListType })
+            select new { Item = item, list.ListType, list.PlanID })
             .FirstOrDefaultAsync(cancellationToken);
 
         if (owned is null)
@@ -260,10 +237,12 @@ public sealed class GroceryListService
         owned.Item.IsChecked = isChecked;
         await db.SaveChangesAsync(cancellationToken);
 
-        var mealCount = 0;
+        GroceryListAggregator.AggregatedItem? usage = null;
         if (owned.Item.FoodID is Guid foodId)
         {
-            mealCount = await MealCountForFoodAsync(db, userId, foodId, cancellationToken);
+            var selection = await LoadSelectionAsync(db, owned.PlanID, cancellationToken);
+            usage = GroceryListAggregator.Aggregate(selection.Rows, optimized: false)
+                .FirstOrDefault(line => line.FoodId == foodId);
         }
 
         decimal? estimatedCost = null;
@@ -286,9 +265,11 @@ public sealed class GroceryListService
             Name = owned.Item.Name,
             QuantityGrams = owned.Item.QuantityGrams,
             IsChecked = owned.Item.IsChecked,
-            MealCount = mealCount,
+            MealCount = usage?.MealCount ?? 0,
             EstimatedCost = estimatedCost,
-            Currency = currency
+            Currency = currency,
+            Servings = usage?.UsedIn?.Sum(meal => meal.Servings) ?? 0,
+            UsedIn = ToUsedIn(usage)
         });
     }
 
@@ -302,39 +283,26 @@ public sealed class GroceryListService
             .Where(item => item.GroceryListID == list.GroceryListID)
             .ToListAsync(cancellationToken);
 
-        var mealCounts = new Dictionary<Guid, int>();
-        foreach (var foodId in items.Where(item => item.FoodID is not null).Select(item => item.FoodID!.Value).Distinct())
-        {
-            mealCounts[foodId] = await MealCountForFoodAsync(db, userId, foodId, cancellationToken);
-        }
-
         var optimized = string.Equals(list.ListType, "Optimized", StringComparison.Ordinal);
         var prices = optimized
             ? await LatestPricesAsync(db, items.Where(item => item.FoodID is not null).Select(item => item.FoodID!.Value).Distinct().ToList(), cancellationToken)
             : new Dictionary<Guid, (decimal PricePer100g, string Currency)>();
 
-        var selectedCount = await (
-            from slot in db.MealSlots.AsNoTracking()
-            join day in db.PlanDays.AsNoTracking() on slot.PlanDayID equals day.PlanDayID
-            where day.PlanID == list.PlanID && slot.PreparationMode == "Home" && slot.SelectedMealID != null
-            select slot.SlotID).CountAsync(cancellationToken);
-
-        var homeSlots = await (
-            from slot in db.MealSlots.AsNoTracking()
-            join day in db.PlanDays.AsNoTracking() on slot.PlanDayID equals day.PlanDayID
-            where day.PlanID == list.PlanID && slot.PreparationMode == "Home"
-            select slot.SlotID).CountAsync(cancellationToken);
+        var selection = await LoadSelectionAsync(db, list.PlanID, cancellationToken);
+        var current = GroceryListAggregator.Aggregate(selection.Rows, optimized);
+        var freshness = GroceryListAggregator.Compare(
+            items.Select(item => (item.FoodID, item.QuantityGrams)),
+            current);
 
         return await MapResponseAsync(
             db,
             userId,
             list,
             items,
-            mealCounts,
+            current,
             prices,
-            selectedCount,
-            mealsMissingIngredients: 0,
-            unselectedHomeSlots: Math.Max(0, homeSlots - selectedCount),
+            selection,
+            freshness,
             cancellationToken);
     }
 
@@ -343,14 +311,18 @@ public sealed class GroceryListService
         Guid userId,
         GroceryList list,
         IReadOnlyList<GroceryListItem> items,
-        IReadOnlyDictionary<Guid, int> mealCountByFood,
+        IReadOnlyList<GroceryListAggregator.AggregatedItem> current,
         IReadOnlyDictionary<Guid, (decimal PricePer100g, string Currency)> prices,
-        int selectedMealCount,
-        int mealsMissingIngredients,
-        int unselectedHomeSlots,
+        GrocerySelection selection,
+        GroceryListAggregator.Freshness freshness,
         CancellationToken cancellationToken)
     {
         var optimized = string.Equals(list.ListType, "Optimized", StringComparison.Ordinal);
+        var usageByFood = current.ToDictionary(item => item.FoodId);
+        var mealCountByFood = current.ToDictionary(item => item.FoodId, item => item.MealCount);
+        var selectedMealCount = selection.SelectedSlotCount;
+        var mealsMissingIngredients = selection.MealsMissingIngredients;
+        var unselectedHomeSlots = Math.Max(0, selection.HomeSlotCount - selection.SelectedSlotCount);
         var dtos = new List<GroceryListItemDto>(items.Count);
         decimal? total = null;
         string? currency = null;
@@ -383,11 +355,17 @@ public sealed class GroceryListService
                 IsChecked = item.IsChecked,
                 MealCount = item.FoodID is Guid id && mealCountByFood.TryGetValue(id, out var count) ? count : 0,
                 EstimatedCost = cost,
-                Currency = itemCurrency
+                Currency = itemCurrency,
+                Servings = Usage(item)?.UsedIn?.Sum(meal => meal.Servings) ?? 0,
+                UsedIn = ToUsedIn(Usage(item))
             });
         }
 
         var notes = BuildNotes(optimized, selectedMealCount, mealsMissingIngredients, unselectedHomeSlots, prices.Count, dtos.Count);
+        if (freshness.IsOutdated)
+        {
+            notes.Insert(0, "Your confirmed meal choices changed since this list was made. Regenerate it to match your plan.");
+        }
         var access = await BuildAccessAsync(db, userId, cancellationToken);
 
         return new GroceryListResponse
@@ -403,11 +381,76 @@ public sealed class GroceryListService
             Notes = notes,
             EstimatedTotalCost = total is null ? null : decimal.Round(total.Value, 2, MidpointRounding.AwayFromZero),
             Currency = currency,
-            Access = access
+            Access = access,
+            IsOutdated = freshness.IsOutdated,
+            AddedItemCount = freshness.Added,
+            RemovedItemCount = freshness.Removed,
+            ChangedItemCount = freshness.Changed
         };
+
+        GroceryListAggregator.AggregatedItem? Usage(GroceryListItem item) =>
+            item.FoodID is Guid id && usageByFood.TryGetValue(id, out var usage) ? usage : null;
     }
 
-    private static IReadOnlyList<string> BuildNotes(
+    private static IReadOnlyList<GroceryUsedInDto> ToUsedIn(GroceryListAggregator.AggregatedItem? usage) =>
+        usage?.UsedIn?
+            .Select(meal => new GroceryUsedInDto { MealId = meal.MealId, MealName = meal.MealName, Servings = meal.Servings })
+            .ToList()
+        ?? (IReadOnlyList<GroceryUsedInDto>)Array.Empty<GroceryUsedInDto>();
+
+    private sealed record GrocerySelection(
+        int SelectedSlotCount,
+        int HomeSlotCount,
+        int MealsMissingIngredients,
+        IReadOnlyList<GroceryListAggregator.IngredientRow> Rows);
+
+    /// <summary>
+    /// FR-033. Confirmed home-cooking choices for a plan, expanded to one row per
+    /// planned serving: a meal confirmed on three days yields its ingredients three times.
+    /// </summary>
+    private static async Task<GrocerySelection> LoadSelectionAsync(
+        ApplicationDbContext db,
+        Guid planId,
+        CancellationToken cancellationToken)
+    {
+        var selectedMealIds = await (
+            from slot in db.MealSlots.AsNoTracking()
+            join day in db.PlanDays.AsNoTracking() on slot.PlanDayID equals day.PlanDayID
+            where day.PlanID == planId && slot.PreparationMode == "Home" && slot.SelectedMealID != null
+            select slot.SelectedMealID!.Value)
+            .ToListAsync(cancellationToken);
+
+        var homeSlots = await (
+            from slot in db.MealSlots.AsNoTracking()
+            join day in db.PlanDays.AsNoTracking() on slot.PlanDayID equals day.PlanDayID
+            where day.PlanID == planId && slot.PreparationMode == "Home"
+            select slot.SlotID)
+            .CountAsync(cancellationToken);
+
+        var mealIds = selectedMealIds.Distinct().ToList();
+        var ingredients = mealIds.Count == 0
+            ? new List<GroceryListAggregator.IngredientRow>()
+            : await (
+                from ingredient in db.MealIngredients.AsNoTracking()
+                join food in db.Foods.AsNoTracking() on ingredient.FoodID equals food.FoodID
+                join meal in db.Meals.AsNoTracking() on ingredient.MealID equals meal.MealID
+                where mealIds.Contains(ingredient.MealID) && ingredient.QuantityGrams > 0
+                select new GroceryListAggregator.IngredientRow(
+                    ingredient.MealID,
+                    ingredient.FoodID,
+                    food.Name,
+                    ingredient.QuantityGrams,
+                    meal.Name))
+                .ToListAsync(cancellationToken);
+
+        var byMeal = ingredients.ToLookup(row => row.MealId);
+        var rows = selectedMealIds.SelectMany(mealId => byMeal[mealId]).ToList();
+        var mealsMissing = mealIds.Count(mealId => !byMeal.Contains(mealId));
+
+        return new GrocerySelection(selectedMealIds.Count, homeSlots, mealsMissing, rows);
+    }
+
+    private static List<string> BuildNotes(
         bool optimized,
         int selectedMealCount,
         int mealsMissingIngredients,
@@ -435,7 +478,7 @@ public sealed class GroceryListService
         }
         else
         {
-            notes.Add("Repeated ingredients were combined into one line with total grams.");
+            notes.Add("Repeated ingredients were combined into one line with total grams across every planned serving.");
         }
 
         if (optimized)
@@ -510,38 +553,6 @@ public sealed class GroceryListService
                     var latest = group.OrderByDescending(price => price.EffectiveOn).First();
                     return (latest.PricePer100g, latest.Currency);
                 });
-    }
-
-    private static async Task<int> MealCountForFoodAsync(
-        ApplicationDbContext db,
-        Guid userId,
-        Guid foodId,
-        CancellationToken cancellationToken)
-    {
-        var plan = await CurrentPlanAsync(db, userId, cancellationToken);
-        if (plan is null)
-        {
-            return 0;
-        }
-
-        var selectedMealIds = await (
-            from slot in db.MealSlots.AsNoTracking()
-            join day in db.PlanDays.AsNoTracking() on slot.PlanDayID equals day.PlanDayID
-            where day.PlanID == plan.PlanID && slot.SelectedMealID != null && slot.PreparationMode == "Home"
-            select slot.SelectedMealID!.Value)
-            .Distinct()
-            .ToListAsync(cancellationToken);
-
-        if (selectedMealIds.Count == 0)
-        {
-            return 0;
-        }
-
-        return await db.MealIngredients.AsNoTracking()
-            .Where(ingredient => ingredient.FoodID == foodId && selectedMealIds.Contains(ingredient.MealID))
-            .Select(ingredient => ingredient.MealID)
-            .Distinct()
-            .CountAsync(cancellationToken);
     }
 
     private async Task<DateOnly> TodayAsync(ApplicationDbContext db, Guid userId, CancellationToken cancellationToken)

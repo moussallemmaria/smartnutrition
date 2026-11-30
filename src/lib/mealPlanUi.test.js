@@ -185,3 +185,26 @@ test('422 problems separate blockers from unfilled meal types', () => {
   assert.equal(unfilled.blocked, false);
   assert.deepEqual(unfilled.unfilledSlotTypes, ['Breakfast']);
 });
+
+// FR-034: cook at home or order out.
+const fr034 = require('./mealPlanUi');
+
+test('slot preparation mode defaults to Home and recognises Restaurant', () => {
+  assert.equal(fr034.pickSlot({ slotId: 's' }).preparationMode, 'Home');
+  assert.equal(fr034.pickSlot({ slotId: 's', preparationMode: 'Restaurant' }).preparationMode, 'Restaurant');
+  assert.equal(fr034.pickSlot({ slotId: 's', preparationMode: 'Delivery' }).preparationMode, 'Home');
+  assert.equal(fr034.isRestaurantSlot({ preparationMode: 'Restaurant' }), true);
+  assert.equal(fr034.isRestaurantSlot({ preparationMode: 'Home' }), false);
+  assert.deepEqual(fr034.PREPARATION_MODES.map((mode) => mode.value), ['Home', 'Restaurant']);
+});
+
+// FR-040: dietitian review pending.
+test('dietitian banner appears only while a review is pending', () => {
+  const pending = fr034.pickPlan({ planId: 'p', requiresDietitianConsultation: true, days: [] });
+  assert.equal(pending.requiresDietitianConsultation, true);
+  const notice = fr034.dietitianNotice(pending);
+  assert.equal(notice.kind, 'warning');
+  assert.match(notice.errors[0], /won't suggest new meals/);
+  assert.equal(fr034.dietitianNotice(fr034.pickPlan({ planId: 'p', days: [] })), null);
+  assert.equal(fr034.dietitianNotice(null), null);
+});

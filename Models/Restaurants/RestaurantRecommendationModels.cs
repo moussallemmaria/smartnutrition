@@ -53,6 +53,22 @@ public sealed class RecommendedDishDto
     public IReadOnlyList<string> MenuPhotoUrls { get; init; } = [];
     public required IReadOnlyList<string> Reasons { get; init; }
     public required IReadOnlyList<string> MissingDataNotes { get; init; }
+
+    // FR-036. Nutrition analysis against one meal of the user's plan, for Free and Premium.
+    public DishAnalysisDto? Analysis { get; set; }
+}
+
+// FR-036. "GoodFit" (within 25% of one meal's calories), "Light", "Heavy", or "Unknown".
+public sealed class DishAnalysisDto
+{
+    public required string Fit { get; init; }
+    public required string Summary { get; init; }
+    public decimal? MealCalorieTarget { get; init; }
+    public decimal? MealProteinTargetG { get; init; }
+    public string? CaloriesNote { get; init; }
+    public string? ProteinNote { get; init; }
+    public required bool IsEstimate { get; init; }
+    public IReadOnlyList<string> MissingMacros { get; init; } = [];
 }
 
 public sealed class RecommendedRestaurantDto
@@ -82,6 +98,31 @@ public sealed class RestaurantDetailResponse
     public required string OsmAttributionUrl { get; init; }
 }
 
+// FR-034. Restaurant dishes for one meal of the caller's plan that is set to ordering.
+public sealed class SlotRestaurantDishesResponse
+{
+    public required Guid SlotId { get; init; }
+    public required string SlotType { get; init; }
+    public required string PreparationMode { get; init; }
+    public required string Mode { get; init; }
+
+    // The plan assessment's calorie target split across that day's meals.
+    public decimal? MealCalorieTarget { get; init; }
+    public required int CatalogDishCount { get; init; }
+    public required int ExcludedAllergenDishCount { get; init; }
+    public required int ExcludedDislikeDishCount { get; init; }
+    public required int ExcludedDietDishCount { get; init; }
+
+    // FR-035 / FR-028. Recorded price above the daily budget in the same currency.
+    public int ExcludedBudgetDishCount { get; init; }
+    public decimal? MealProteinTargetG { get; init; }
+    public IReadOnlyList<string> CuisinePreferences { get; init; } = [];
+    public required IReadOnlyList<RecommendedDishDto> Dishes { get; init; }
+    public required IReadOnlyList<string> Notes { get; init; }
+    public required string OsmAttribution { get; init; }
+    public required string OsmAttributionUrl { get; init; }
+}
+
 public sealed class RestaurantRecommendResponse
 {
     public required RestaurantAccessResponse Access { get; init; }
@@ -96,6 +137,9 @@ public sealed class RestaurantRecommendResponse
     public required int CatalogDishCount { get; init; }
     public required int ExcludedAllergenDishCount { get; init; }
     public required int ExcludedDislikeDishCount { get; init; }
+
+    // FR-036. Dishes whose menu dietary type conflicts with Vegetarian/Vegan/Pescatarian.
+    public int ExcludedDietDishCount { get; init; }
     public required IReadOnlyList<RecommendedRestaurantDto> Restaurants { get; init; }
     public required IReadOnlyList<RecommendedDishDto> Dishes { get; init; }
     public required IReadOnlyList<string> Notes { get; init; }

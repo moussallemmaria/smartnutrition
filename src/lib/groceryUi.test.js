@@ -89,3 +89,59 @@ test('confirmed home meals ignore empty selections', () => {
   );
   assert.equal(countConfirmedHomeMeals(null), 0);
 });
+
+// FR-033: source recipes and outdated lists.
+const { describeOutdatedList, formatUsedIn } = require('./groceryUi.js');
+const { pickList: pickListFr033 } = require('./groceryUi.js');
+
+test('maps servings, usedIn and freshness from the API', () => {
+  const list = pickListFr033({
+    items: [{
+      itemId: 'i1',
+      name: 'Oats',
+      quantityGrams: 120,
+      servings: 3,
+      usedIn: [{ mealId: 'm1', mealName: ' Porridge ', servings: 3 }, { mealId: 'm2', mealName: '', servings: 1 }],
+    }],
+    isOutdated: true,
+    addedItemCount: 1,
+    changedItemCount: 2,
+  });
+  assert.equal(list.items[0].servings, 3);
+  assert.deepEqual(list.items[0].usedIn, [{ mealId: 'm1', mealName: 'Porridge', servings: 3 }]);
+  assert.equal(list.isOutdated, true);
+  assert.equal(list.addedItemCount, 1);
+  assert.equal(list.removedItemCount, 0);
+  assert.equal(list.changedItemCount, 2);
+});
+
+test('older responses without FR-033 fields stay current with no sources', () => {
+  const list = pickListFr033({ items: [{ itemId: 'i1', name: 'Rice', quantityGrams: 100 }] });
+  assert.equal(list.isOutdated, false);
+  assert.deepEqual(list.items[0].usedIn, []);
+  assert.equal(formatUsedIn(list.items[0]), null);
+  assert.equal(describeOutdatedList(list), null);
+});
+
+test('formats the recipes an item is used in', () => {
+  assert.equal(
+    formatUsedIn({ usedIn: [{ mealName: 'Porridge', servings: 3 }, { mealName: 'Oat cookies', servings: 1 }] }),
+    'Used in: Porridge × 3, Oat cookies',
+  );
+  assert.equal(formatUsedIn(null), null);
+});
+
+test('outdated banner explains what changed', () => {
+  assert.deepEqual(
+    describeOutdatedList({ isOutdated: true, changedItemCount: 2, addedItemCount: 1, removedItemCount: 1 }),
+    {
+      title: 'Your meal choices changed',
+      body: 'Regenerate to match your plan: 2 items changed amount, 1 new item, 1 item no longer needed.',
+    },
+  );
+  assert.equal(
+    describeOutdatedList({ isOutdated: true, changedItemCount: 0, addedItemCount: 0, removedItemCount: 0 }).body,
+    'Regenerate to match your plan.',
+  );
+  assert.equal(describeOutdatedList({ isOutdated: false }), null);
+});

@@ -131,3 +131,35 @@ test('unconfirmed pending pick never equals a persisted selection needing swap q
   const again = withPendingSelection(pending, 'slot-b', 'm1', null);
   assert.deepEqual(again, { 'slot-b': 'm1' });
 });
+
+// FR-034: ordered meals are counted separately, not as unchosen home meals.
+const { dayTotalsWithPending: totalsFr034 } = require('./mealSelectionUi');
+
+test('day totals count ordered meals separately', () => {
+  const totals = totalsFr034({
+    slots: [
+      { slotId: 'a', preparationMode: 'Home', selectedMealId: 'm1', options: [{ mealId: 'm1', calories: 400, proteinG: 20, carbsG: 40, fatG: 10 }] },
+      { slotId: 'b', preparationMode: 'Restaurant', selectedMealId: null, options: [{ mealId: 'm2', calories: 600 }] },
+      { slotId: 'c', preparationMode: 'Home', selectedMealId: null, options: [] },
+    ],
+  }, {});
+  assert.equal(totals.slots, 3);
+  assert.equal(totals.chosen, 1);
+  assert.equal(totals.ordering, 1);
+  assert.equal(totals.calories, 400);
+});
+
+test('a chosen restaurant dish counts as chosen with its calories', () => {
+  const day = {
+    slots: [
+      { slotId: 'a', preparationMode: 'Home', selectedMealId: 'm1', options: [{ mealId: 'm1', calories: 400, proteinG: 20 }] },
+      { slotId: 'b', preparationMode: 'Restaurant', selectedMealId: null, options: [] },
+    ],
+  };
+  const totals = totalsFr034(day, {}, { b: { dishId: 'd1', calories: 550, proteinG: 30, carbsG: null, fatG: 12 } });
+  assert.equal(totals.chosen, 2);
+  assert.equal(totals.calories, 950);
+  assert.equal(totals.proteinG, 50);
+  assert.equal(totals.fatG, 12);
+  assert.equal(totals.ordering, 1);
+});

@@ -56,6 +56,18 @@ public sealed class MealPlanController : ControllerBase
     public Task<IActionResult> Select(Guid slotId, [FromBody] SelectMealRequest request, CancellationToken cancellationToken) =>
         RunAsync(userId => _plans.SelectAsync(userId, slotId, request.MealId, cancellationToken), field: "mealId");
 
+    // FR-034. Cook this meal at home, or order it from a restaurant. Not a meal change.
+    [HttpPut("slots/{slotId:guid}/preparation-mode")]
+    [ProducesResponseType<SelectMealResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
+    public Task<IActionResult> SetPreparationMode(
+        Guid slotId,
+        [FromBody] SetPreparationModeRequest request,
+        CancellationToken cancellationToken) =>
+        RunAsync(userId => _plans.SetPreparationModeAsync(userId, slotId, request.Mode, cancellationToken), field: "mode");
+
     // FR-015 / FR-016 / FR-017. New options for one meal: the change that counts
     // toward the one free change per day.
     [HttpPost("slots/{slotId:guid}/new-options")]

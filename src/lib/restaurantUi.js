@@ -94,7 +94,40 @@ function pickDish(raw) {
     menuPhotoUrls: Array.isArray(raw.menuPhotoUrls) ? raw.menuPhotoUrls.filter(Boolean) : [],
     reasons: Array.isArray(raw.reasons) ? raw.reasons.filter(Boolean) : [],
     missingDataNotes: Array.isArray(raw.missingDataNotes) ? raw.missingDataNotes.filter(Boolean) : [],
+    analysis: pickAnalysis(raw.analysis),
   };
+}
+
+// FR-036. Nutrition analysis of a menu item against one meal of the user's plan.
+function pickAnalysis(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  return {
+    fit: ['GoodFit', 'Light', 'Heavy'].includes(raw.fit) ? raw.fit : 'Unknown',
+    summary: raw.summary ?? '',
+    caloriesNote: raw.caloriesNote ?? null,
+    proteinNote: raw.proteinNote ?? null,
+    isEstimate: raw.isEstimate === true,
+    missingMacros: Array.isArray(raw.missingMacros) ? raw.missingMacros.filter(Boolean) : [],
+  };
+}
+
+const FIT_CHIPS = Object.freeze({
+  GoodFit: { label: '✓ Good fit', kind: 'good' },
+  Light: { label: 'Light', kind: 'light' },
+  Heavy: { label: 'Heavy', kind: 'heavy' },
+});
+
+// Chip for a dish card, or null when calories can't be judged.
+function fitChip(analysis) {
+  return analysis ? FIT_CHIPS[analysis.fit] ?? null : null;
+}
+
+// One line under the chip, e.g. "620 kcal vs about 550 kcal for one meal · 30 g protein vs about 35 g for one meal".
+function analysisLine(analysis) {
+  if (!analysis) return null;
+  const parts = [analysis.caloriesNote, analysis.proteinNote].filter(Boolean);
+  if (analysis.isEstimate && parts.length) parts.push('estimate');
+  return parts.length ? parts.join(' · ') : null;
 }
 
 function pickRestaurant(raw) {
@@ -132,6 +165,7 @@ function pickRecommend(raw) {
     catalogDishCount: Number(raw.catalogDishCount ?? 0),
     excludedAllergenDishCount: Number(raw.excludedAllergenDishCount ?? 0),
     excludedDislikeDishCount: Number(raw.excludedDislikeDishCount ?? 0),
+    excludedDietDishCount: Number(raw.excludedDietDishCount ?? 0),
     restaurants: (raw.restaurants ?? []).map(pickRestaurant).filter(Boolean),
     dishes: (raw.dishes ?? []).map(pickDish).filter(Boolean),
     notes: Array.isArray(raw.notes) ? raw.notes.filter(Boolean) : [],
@@ -200,6 +234,50 @@ function buildGoogleMapsUrl(restaurant) {
   return null;
 }
 
+// FR-034. Dishes for one meal that is set to ordering.
+function pickSlotDishes(raw) {
+  if (!raw) return null;
+  return {
+    slotId: raw.slotId ?? '',
+    slotType: raw.slotType ?? '',
+    mode: raw.mode ?? 'Limited',
+    mealCalorieTarget: raw.mealCalorieTarget == null ? null : Number(raw.mealCalorieTarget),
+    catalogDishCount: Number(raw.catalogDishCount ?? 0),
+    excludedAllergenDishCount: Number(raw.excludedAllergenDishCount ?? 0),
+    excludedDislikeDishCount: Number(raw.excludedDislikeDishCount ?? 0),
+    excludedDietDishCount: Number(raw.excludedDietDishCount ?? 0),
+    excludedBudgetDishCount: Number(raw.excludedBudgetDishCount ?? 0),
+    cuisinePreferences: Array.isArray(raw.cuisinePreferences) ? raw.cuisinePreferences.filter(Boolean) : [],
+    dishes: (Array.isArray(raw.dishes) ? raw.dishes : []).map(pickDish).filter(Boolean),
+    notes: Array.isArray(raw.notes) ? raw.notes.filter(Boolean) : [],
+    osmAttribution: raw.osmAttribution ?? null,
+  };
+}
+
+function plural(count, word) {
+  if (count === 1) return `${count} ${word}`;
+  return `${count} ${/(s|sh|ch|x)$/.test(word) ? `${word}es` : `${word}s`}`;
+}
+
+// FR-034. One line explaining why dishes were left out, or null when none were.
+function describeSlotExclusions(result) {
+  if (!result) return null;
+  const parts = [];
+  if (result.excludedAllergenDishCount > 0) parts.push(`${plural(result.excludedAllergenDishCount, 'dish')} with your allergens`);
+  if (result.excludedDislikeDishCount > 0) parts.push(`${plural(result.excludedDislikeDishCount, 'dish')} you dislike`);
+  if (result.excludedBudgetDishCount > 0) parts.push(`${plural(result.excludedBudgetDishCount, 'dish')} over your daily budget`);
+  if (result.excludedDietDishCount > 0) parts.push(`${plural(result.excludedDietDishCount, 'dish')} outside your diet`);
+  return parts.length ? `Left out: ${parts.join(', ')}.` : null;
+}
+
+// "≈ 520 kcal" or the AI range, or null when the menu has no calories.
+function dishCaloriesLabel(dish) {
+  if (!dish) return null;
+  if (dish.caloriesRange) return `${dish.caloriesRange} kcal (estimate)`;
+  if (dish.estimatedCalories != null) return `≈ ${Math.round(dish.estimatedCalories)} kcal`;
+  return null;
+}
+
 function isArabicText(value) {
   return typeof value === 'string' && /[\u0600-\u06FF]/.test(value);
 }
@@ -210,6 +288,12 @@ function dishPrimaryTitle(dish) {
 }
 
 module.exports = {
+  pickAnalysis,
+  fitChip,
+  analysisLine,
+  pickSlotDishes,
+  describeSlotExclusions,
+  dishCaloriesLabel,
   pickAccess,
   pickDish,
   pickRestaurant,

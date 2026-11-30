@@ -49,6 +49,11 @@ public sealed class RestaurantRecommendationController : ControllerBase
         CancellationToken cancellationToken) =>
         RunAsync(userId => _restaurants.GetRestaurantAsync(userId, restaurantId, cancellationToken));
 
+    // FR-034. Suitable dishes for one meal of the caller's plan that is set to ordering.
+    [HttpGet("slots/{slotId:guid}")]
+    public Task<IActionResult> GetSlotDishes(Guid slotId, CancellationToken cancellationToken) =>
+        RunAsync(userId => _restaurants.RecommendForSlotAsync(userId, slotId, cancellationToken));
+
     private async Task<IActionResult> RunAsync<T>(Func<Guid, Task<MealPlanResult<T>>> action)
         where T : class
     {

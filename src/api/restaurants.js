@@ -1,5 +1,5 @@
 import { describeFailure, networkFailure, request } from './http';
-import { pickAccess, pickRecommend, pickRestaurant, pickDish } from '../lib/restaurantUi';
+import { pickAccess, pickRecommend, pickRestaurant, pickDish, pickSlotDishes } from '../lib/restaurantUi';
 
 function unauthorized() {
   return {
@@ -10,6 +10,18 @@ function unauthorized() {
     fieldErrors: {},
     errors: [],
   };
+}
+
+// FR-034. Suitable dishes for one meal of the plan that is set to ordering.
+export async function getSlotRestaurantDishes(token, slotId) {
+  const { status, body, networkError } = await request(
+    `/api/account/restaurant-recommendations/slots/${encodeURIComponent(slotId)}`,
+    { token },
+  );
+  if (networkError) return networkFailure(networkError);
+  if (status === 401) return unauthorized();
+  if (status === 200) return { ok: true, result: pickSlotDishes(body) };
+  return { ok: false, ...describeFailure(status, body, 'Restaurant dishes could not be loaded.') };
 }
 
 export async function getRestaurantAccess(token) {
