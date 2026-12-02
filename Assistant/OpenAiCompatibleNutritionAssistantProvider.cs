@@ -30,6 +30,9 @@ public sealed class OpenAiCompatibleNutritionAssistantProvider : INutritionAssis
     public const string ClientSafeProviderErrorMessage =
         "The AI nutrition assistant provider returned an error.";
 
+    public const string ClientSafeQuotaExhaustedMessage =
+        "The AI nutrition assistant cannot answer right now because the server's AI provider credit balance is exhausted. Try again after billing is restored.";
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
@@ -119,7 +122,7 @@ public sealed class OpenAiCompatibleNutritionAssistantProvider : INutritionAssis
                 upstream.StatusCode,
                 upstream.Type ?? "(none)",
                 upstream.Code ?? "(none)");
-            throw new NutritionAssistantUnavailableException(ClientSafeProviderErrorMessage, upstream);
+            throw new NutritionAssistantUnavailableException(ClientSafeMessage(upstream), upstream);
         }
 
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
@@ -135,6 +138,20 @@ public sealed class OpenAiCompatibleNutritionAssistantProvider : INutritionAssis
         }
 
         return new NutritionAssistantResult(text, IsLiveProvider: true, ProviderName: "OpenAICompatible");
+    }
+
+    public static string ClientSafeMessage(NutritionAssistantUpstreamError upstream) =>
+        IsQuotaExhausted(upstream) ? ClientSafeQuotaExhaustedMessage : ClientSafeProviderErrorMessage;
+
+    public static bool IsQuotaExhausted(NutritionAssistantUpstreamError upstream)
+    {
+        static bool Matches(string? value, string needle) =>
+            !string.IsNullOrWhiteSpace(value)
+            && value.Contains(needle, StringComparison.OrdinalIgnoreCase);
+
+        return Matches(upstream.Type, "insufficient_quota")
+            || Matches(upstream.Code, "insufficient_quota")
+            || Matches(upstream.Code, "credit_balance_exhausted");
     }
 
     private sealed class ChatCompletionRequest
