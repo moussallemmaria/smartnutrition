@@ -93,6 +93,114 @@ public class AiAssistantServiceTests
     }
 
     [Fact]
+    public async Task Free_seeded_monthly_limit_allows_exactly_five_questions()
+    {
+        var database = await TestDatabase.CreateAsync();
+        var provider = new FakeProvider();
+        var service = database.CreateService(provider);
+
+        for (var i = 0; i < 5; i++)
+        {
+            Assert.Equal(
+                AssistantOutcome.Success,
+                (await service.AskAsync(database.UserId, null, $"Protein tip number {i}?", CancellationToken.None)).Outcome);
+        }
+
+        Assert.Equal(
+            AssistantOutcome.SubscriptionRequired,
+            (await service.AskAsync(database.UserId, null, "Sixth question about water?", CancellationToken.None)).Outcome);
+        Assert.Equal(5, provider.Calls);
+
+        var access = await service.GetAccessAsync(database.UserId, CancellationToken.None);
+        Assert.Equal(5, access.Value!.UsageLimit);
+        Assert.Equal(5, access.Value.UsedCount);
+        Assert.Equal(0, access.Value.Remaining);
+        Assert.False(access.Value.CanAsk);
+    }
+
+    [Fact]
+    public async Task Free_monthly_allowance_resets_in_new_calendar_month()
+    {
+        var clock = new AdjustableTimeProvider(ClockNow);
+        var database = await TestDatabase.CreateAsync();
+        await database.SetAiUsageLimitAsync(1);
+        var provider = new FakeProvider();
+        var service = database.CreateService(provider, clock);
+
+        Assert.Equal(
+            AssistantOutcome.Success,
+            (await service.AskAsync(database.UserId, null, "Calories in rice?", CancellationToken.None)).Outcome);
+        Assert.Equal(
+            AssistantOutcome.SubscriptionRequired,
+            (await service.AskAsync(database.UserId, null, "Protein in eggs?", CancellationToken.None)).Outcome);
+
+        clock.SetUtcNow(new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero));
+        Assert.Equal(
+            AssistantOutcome.Success,
+            (await service.AskAsync(database.UserId, null, "Fiber in oats?", CancellationToken.None)).Outcome);
+
+        var access = await service.GetAccessAsync(database.UserId, CancellationToken.None);
+        Assert.Equal(1, access.Value!.UsedCount);
+        Assert.Equal(0, access.Value.Remaining);
+        Assert.False(access.Value.CanAsk);
+    }
+
+    [Fact]
+    public async Task Previous_month_user_questions_do_not_count_in_current_month()
+    {
+        var database = await TestDatabase.CreateAsync();
+        await database.SetAiUsageLimitAsync(1);
+        await database.SeedUserQuestionAsync(ClockNow.UtcDateTime.AddMonths(-1));
+        var service = database.CreateService(new FakeProvider());
+
+        var accessBefore = await service.GetAccessAsync(database.UserId, CancellationToken.None);
+        Assert.Equal(0, accessBefore.Value!.UsedCount);
+        Assert.True(accessBefore.Value.CanAsk);
+
+        Assert.Equal(
+            AssistantOutcome.Success,
+            (await service.AskAsync(database.UserId, null, "Hydration tips?", CancellationToken.None)).Outcome);
+    }
+
+    [Fact]
+    public async Task Assistant_replies_do_not_count_as_questions()
+    {
+        var database = await TestDatabase.CreateAsync();
+        await database.SetAiUsageLimitAsync(1);
+        var service = database.CreateService(new FakeProvider());
+
+        Assert.Equal(
+            AssistantOutcome.Success,
+            (await service.AskAsync(database.UserId, null, "Protein in yogurt?", CancellationToken.None)).Outcome);
+
+        var access = await service.GetAccessAsync(database.UserId, CancellationToken.None);
+        Assert.Equal(1, access.Value!.UsedCount);
+        await using var db = database.CreateContext();
+        Assert.Equal(2, await db.AiMessages.CountAsync());
+        Assert.Equal(1, await db.AiMessages.CountAsync(item => item.Sender == "Assistant"));
+    }
+
+    [Fact]
+    public async Task One_users_ai_usage_does_not_affect_another_user()
+    {
+        var first = await TestDatabase.CreateAsync();
+        await first.SetAiUsageLimitAsync(1);
+        var secondId = await first.AddUserAsync();
+        var provider = new FakeProvider();
+        var service = first.CreateService(provider);
+
+        Assert.Equal(
+            AssistantOutcome.Success,
+            (await service.AskAsync(first.UserId, null, "Calories in oats?", CancellationToken.None)).Outcome);
+        Assert.Equal(
+            AssistantOutcome.SubscriptionRequired,
+            (await service.AskAsync(first.UserId, null, "More oat tips?", CancellationToken.None)).Outcome);
+        Assert.Equal(
+            AssistantOutcome.Success,
+            (await service.AskAsync(secondId, null, "Protein in chicken?", CancellationToken.None)).Outcome);
+    }
+
+    [Fact]
     public async Task Premium_user_is_not_capped_by_free_usage_limit()
     {
         var database = await TestDatabase.CreateAsync();
@@ -365,6 +473,13 @@ public class AiAssistantServiceTests
         public override DateTimeOffset GetUtcNow() => now;
     }
 
+    private sealed class AdjustableTimeProvider(DateTimeOffset now) : TimeProvider
+    {
+        private DateTimeOffset _now = now;
+        public void SetUtcNow(DateTimeOffset value) => _now = value;
+        public override DateTimeOffset GetUtcNow() => _now;
+    }
+
     private sealed class TestDatabase : IUserDatabase
     {
         private readonly string _name = Guid.NewGuid().ToString("N");
@@ -391,7 +506,10 @@ public class AiAssistantServiceTests
         }
 
         public AiAssistantService CreateService(INutritionAssistantProvider provider) =>
-            new(this, provider, new FixedTimeProvider(ClockNow), PassthroughPlanAccessLoader.Instance);
+            CreateService(provider, new FixedTimeProvider(ClockNow));
+
+        public AiAssistantService CreateService(INutritionAssistantProvider provider, TimeProvider clock) =>
+            new(this, provider, clock, PassthroughPlanAccessLoader.Instance);
 
         public async Task AddSubscriptionAsync(string planCode)
         {
@@ -430,6 +548,37 @@ public class AiAssistantServiceTests
                 item.SubscriptionPlanID == free.SubscriptionPlanID
                 && item.FeatureCode == "AiAssistant");
             entitlement.UsageLimit = limit;
+            await db.SaveChangesAsync();
+        }
+
+        public async Task SeedUserQuestionAsync(DateTime createdAtUtc)
+        {
+            await using var db = CreateContext();
+            var conversationId = Guid.NewGuid();
+            db.AiConversations.Add(new AiConversation
+            {
+                ConversationID = conversationId,
+                UserID = UserId,
+                CreatedAt = createdAtUtc
+            });
+            db.AiMessages.Add(new AiMessage
+            {
+                MessageID = Guid.NewGuid(),
+                ConversationID = conversationId,
+                Sender = "User",
+                Outcome = "Answered",
+                Body = "Older protein question?",
+                CreatedAt = createdAtUtc
+            });
+            db.AiMessages.Add(new AiMessage
+            {
+                MessageID = Guid.NewGuid(),
+                ConversationID = conversationId,
+                Sender = "Assistant",
+                Outcome = "Answered",
+                Body = "Older assistant reply.",
+                CreatedAt = createdAtUtc.AddSeconds(1)
+            });
             await db.SaveChangesAsync();
         }
 

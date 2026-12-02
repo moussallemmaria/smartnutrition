@@ -4,16 +4,16 @@
 
 | ID | Rule |
 |---|---|
-| FR-024 | Free: **limited** food-photo analysis; Premium: **unlimited** supported analyses. No numeric Free cap is stated. |
+| FR-024 | Free: **limited** food-photo analysis; Premium: **unlimited**. Product decision: **3 analyses per calendar month**. |
 | FR-041 | Upload a food photograph; identify likely foods; estimate portions/nutrition; display results. |
 
 FR-042 (confirm into food log) and FR-043 (edit before confirm) remain separate follow-ons. Analyses are stored as `PendingConfirmation` without writing a `FoodLog` until those FRs are implemented.
 
 ## Entitlements
 
-`PlanEntitlements.FoodPhotoAnalysis`: Free `Limited` (`UsageLimit` null) / Premium `Included`.
+`PlanEntitlements.FoodPhotoAnalysis`: Free `Limited` (`UsageLimit = 3`) / Premium `Included`.
 
-Usage counts the caller’s own analyses with status `PendingConfirmation` or `Confirmed`. Failed validation, provider errors, and storage failures do **not** create rows and do **not** consume allowance.
+Usage counts the caller’s own analyses with status `PendingConfirmation` or `Confirmed` whose `CreatedAt` falls in the **current calendar month** (profile `TimeZone`, UTC fallback). Failed validation, provider errors, and storage failures do **not** create rows and do **not** consume allowance. Allowance resets at the next local month boundary.
 
 ## API (JWT subject ownership)
 
@@ -23,6 +23,8 @@ Usage counts the caller’s own analyses with status `PendingConfirmation` or `C
 | GET | `/api/account/food-photo-analyses` |
 | GET | `/api/account/food-photo-analyses/{id}` |
 | POST | `/api/account/food-photo-analyses` (multipart field `photo`) |
+
+HTTP 402 when Free monthly allowance is exhausted. Remaining copy: `X of 3 analyses remaining this month`.
 
 ## Provider
 
@@ -40,4 +42,4 @@ Reuses private `nutrition-photos` bucket via `IBodyPhotoStorage` / user JWT. `Me
 
 ## Database
 
-Uses existing `FoodPhotoAnalyses` / `FoodPhotoAnalysisItems` / `MediaFiles`. **No new EF migration** for FR-024. Shared production DB was not modified.
+Uses existing `FoodPhotoAnalyses` / `FoodPhotoAnalysisItems` / `MediaFiles`. Free `UsageLimit` is seeded via `PlanEntitlements` / migration `20261201170000_SetFreeMonthlyAiAndFoodPhotoLimits` and `Scripts/ApplyFreeMonthlyUsageLimits.sql`. **Do not apply to shared Supabase without approval.** `DatabaseMigrationRunner.TargetMigration` stays pinned earlier so `migrate-database` does not auto-apply this change.

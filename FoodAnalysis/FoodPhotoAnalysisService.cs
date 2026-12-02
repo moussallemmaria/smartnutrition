@@ -36,9 +36,10 @@ public sealed class FoodPhotoResult<T> where T : class
 
 /// <summary>
 /// FR-024 / FR-041. Food photo analysis owned by the JWT subject. Free Limited uses
-/// PlanEntitlements.UsageLimit when set; Premium Included is uncapped. Usage counts
-/// successful analyses (PendingConfirmation or Confirmed) for the caller only.
-/// Failed uploads/provider calls do not create analysis rows and do not consume allowance.
+/// PlanEntitlements.UsageLimit (seeded monthly cap); Premium Included is uncapped.
+/// Usage counts the caller's PendingConfirmation or Confirmed analyses in the current
+/// calendar month (profile timezone, UTC fallback). Failed provider/storage calls do
+/// not create analysis rows and do not consume allowance.
 /// </summary>
 public sealed class FoodPhotoAnalysisService
 {
@@ -189,7 +190,7 @@ public sealed class FoodPhotoAnalysisService
             return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(
                 FoodPhotoOutcome.SubscriptionRequired,
                 accessBefore.Message
-                ?? "You've used the Free plan's food photo analysis allowance. More analyses need Premium. Premium can't be bought in the app yet.");
+                ?? "You've used this month's Free food photo analysis allowance. More analyses need Premium. Premium can't be bought in the app yet.");
         }
 
         if (!_provider.IsConfigured)
@@ -228,6 +229,17 @@ public sealed class FoodPhotoAnalysisService
             return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(
                 FoodPhotoOutcome.ProviderUnavailable,
                 "Food photo analysis is temporarily unavailable. Try again in a moment.");
+        }
+
+        // Re-check after the provider so concurrent analyses cannot easily double-spend the monthly cap.
+        var accessAfter = await BuildAccessAsync(scope.Db, userId, cancellationToken);
+        if (!accessAfter.CanAnalyze)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(
+                FoodPhotoOutcome.SubscriptionRequired,
+                accessAfter.Message
+                ?? "You've used this month's Free food photo analysis allowance. More analyses need Premium. Premium can't be bought in the app yet.");
         }
 
         await using var uploadStream = new MemoryStream(content, writable: false);
@@ -379,9 +391,20 @@ public sealed class FoodPhotoAnalysisService
             .Where(item => item.UserID == userId)
             .Select(item => item.TimeZone)
             .SingleOrDefaultAsync(cancellationToken);
-        var plan = await _planAccess.LoadAsync(db, userId, Today(timeZone), cancellationToken);
+        var now = _clock.GetUtcNow();
+        var plan = await _planAccess.LoadAsync(
+            db,
+            userId,
+            UserLocalCalendar.Today(now, timeZone),
+            cancellationToken);
         var feature = plan.For(DomainRules.Features.FoodPhotoAnalysis);
-        var used = await CountSuccessfulAnalysesAsync(db, userId, cancellationToken);
+        var (monthStartUtc, monthEndUtcExclusive) = UserLocalCalendar.MonthUtcRange(now, timeZone);
+        var used = await CountSuccessfulAnalysesAsync(
+            db,
+            userId,
+            monthStartUtc,
+            monthEndUtcExclusive,
+            cancellationToken);
         var unlimited = string.Equals(feature.AccessMode, DomainRules.AccessModes.Included, StringComparison.Ordinal);
         var available = feature.IsAvailable;
         int? remaining = null;
@@ -404,15 +427,14 @@ public sealed class FoodPhotoAnalysisService
             if (!canAnalyze)
             {
                 message =
-                    "You've used the Free plan's food photo analysis allowance. More analyses need Premium. Premium can't be bought in the app yet.";
+                    "You've used this month's Free food photo analysis allowance. More analyses need Premium. Premium can't be bought in the app yet.";
             }
         }
         else
         {
-            // SRS FR-024 requires limited Free access but does not give a number.
             canAnalyze = true;
             message =
-                "Free food photo analysis is limited by your plan. A numeric Free allowance is not defined in the SRS yet, so no analysis cap is applied until PlanEntitlements.UsageLimit is set.";
+                "Free food photo analysis is limited by your plan. No numeric monthly allowance is configured yet.";
         }
 
         return new FoodPhotoAccessResponse
@@ -432,30 +454,16 @@ public sealed class FoodPhotoAnalysisService
     private static Task<int> CountSuccessfulAnalysesAsync(
         ApplicationDbContext db,
         Guid userId,
+        DateTime monthStartUtc,
+        DateTime monthEndUtcExclusive,
         CancellationToken cancellationToken) =>
         db.FoodPhotoAnalyses.AsNoTracking()
             .CountAsync(
                 item => item.UserID == userId
-                    && (item.Status == "PendingConfirmation" || item.Status == "Confirmed"),
+                    && (item.Status == "PendingConfirmation" || item.Status == "Confirmed")
+                    && item.CreatedAt >= monthStartUtc
+                    && item.CreatedAt < monthEndUtcExclusive,
                 cancellationToken);
-
-    private DateOnly Today(string? timeZoneId)
-    {
-        var now = _clock.GetUtcNow();
-        if (!string.IsNullOrWhiteSpace(timeZoneId))
-        {
-            try
-            {
-                var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
-                return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
-            }
-            catch (Exception exception) when (exception is TimeZoneNotFoundException or InvalidTimeZoneException)
-            {
-            }
-        }
-
-        return DateOnly.FromDateTime(now.UtcDateTime);
-    }
 
     private static async Task<FoodPhotoOutcome?> EnsureUserAsync(
         ApplicationDbContext db,

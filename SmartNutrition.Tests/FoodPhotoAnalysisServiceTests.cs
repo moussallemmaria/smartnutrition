@@ -60,6 +60,116 @@ public class FoodPhotoAnalysisServiceTests
     }
 
     [Fact]
+    public async Task Free_seeded_monthly_limit_allows_exactly_three_analyses()
+    {
+        var database = await TestDatabase.CreateAsync();
+        var provider = new FakeProvider();
+        var service = database.CreateService(provider);
+
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.Equal(
+                FoodPhotoOutcome.Success,
+                (await service.AnalyzeAsync(
+                    database.UserId,
+                    "token",
+                    "image/jpeg",
+                    $"meal-{i}.jpg",
+                    TinyJpeg,
+                    CancellationToken.None)).Outcome);
+        }
+
+        Assert.Equal(
+            FoodPhotoOutcome.SubscriptionRequired,
+            (await service.AnalyzeAsync(
+                database.UserId,
+                "token",
+                "image/jpeg",
+                "over.jpg",
+                TinyJpeg,
+                CancellationToken.None)).Outcome);
+        Assert.Equal(3, provider.Calls);
+
+        var access = await service.GetAccessAsync(database.UserId, CancellationToken.None);
+        Assert.Equal(3, access.Value!.UsageLimit);
+        Assert.Equal(3, access.Value.UsedCount);
+        Assert.Equal(0, access.Value.Remaining);
+        Assert.False(access.Value.CanAnalyze);
+    }
+
+    [Fact]
+    public async Task Free_monthly_food_allowance_resets_in_new_calendar_month()
+    {
+        var clock = new AdjustableTimeProvider(ClockNow);
+        var database = await TestDatabase.CreateAsync();
+        await database.SetFoodUsageLimitAsync(1);
+        var provider = new FakeProvider();
+        var service = database.CreateService(provider, clock);
+
+        Assert.Equal(
+            FoodPhotoOutcome.Success,
+            (await service.AnalyzeAsync(database.UserId, "token", "image/jpeg", "a.jpg", TinyJpeg, CancellationToken.None)).Outcome);
+        Assert.Equal(
+            FoodPhotoOutcome.SubscriptionRequired,
+            (await service.AnalyzeAsync(database.UserId, "token", "image/jpeg", "b.jpg", TinyJpeg, CancellationToken.None)).Outcome);
+
+        clock.SetUtcNow(new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero));
+        Assert.Equal(
+            FoodPhotoOutcome.Success,
+            (await service.AnalyzeAsync(database.UserId, "token", "image/jpeg", "c.jpg", TinyJpeg, CancellationToken.None)).Outcome);
+
+        var access = await service.GetAccessAsync(database.UserId, CancellationToken.None);
+        Assert.Equal(1, access.Value!.UsedCount);
+        Assert.False(access.Value.CanAnalyze);
+    }
+
+    [Fact]
+    public async Task Previous_month_analyses_do_not_count_in_current_month()
+    {
+        var database = await TestDatabase.CreateAsync();
+        await database.SetFoodUsageLimitAsync(1);
+        await database.SeedAnalysisAsync("PendingConfirmation", ClockNow.UtcDateTime.AddMonths(-1));
+        var service = database.CreateService(new FakeProvider());
+
+        var access = await service.GetAccessAsync(database.UserId, CancellationToken.None);
+        Assert.Equal(0, access.Value!.UsedCount);
+        Assert.True(access.Value.CanAnalyze);
+    }
+
+    [Fact]
+    public async Task Confirmed_and_pending_analyses_both_count_toward_usage()
+    {
+        var database = await TestDatabase.CreateAsync();
+        await database.SetFoodUsageLimitAsync(2);
+        await database.SeedAnalysisAsync("PendingConfirmation", ClockNow.UtcDateTime);
+        await database.SeedAnalysisAsync("Confirmed", ClockNow.UtcDateTime.AddMinutes(1));
+        var service = database.CreateService(new FakeProvider());
+
+        var access = await service.GetAccessAsync(database.UserId, CancellationToken.None);
+        Assert.Equal(2, access.Value!.UsedCount);
+        Assert.False(access.Value.CanAnalyze);
+    }
+
+    [Fact]
+    public async Task One_users_food_usage_does_not_affect_another_user()
+    {
+        var first = await TestDatabase.CreateAsync();
+        await first.SetFoodUsageLimitAsync(1);
+        var secondId = await first.AddUserAsync();
+        var service = first.CreateService(new FakeProvider());
+
+        Assert.Equal(
+            FoodPhotoOutcome.Success,
+            (await service.AnalyzeAsync(first.UserId, "token", "image/jpeg", "a.jpg", TinyJpeg, CancellationToken.None)).Outcome);
+        Assert.Equal(
+            FoodPhotoOutcome.SubscriptionRequired,
+            (await service.AnalyzeAsync(first.UserId, "token", "image/jpeg", "b.jpg", TinyJpeg, CancellationToken.None)).Outcome);
+        Assert.Equal(
+            FoodPhotoOutcome.Success,
+            (await service.AnalyzeAsync(secondId, "token", "image/jpeg", "c.jpg", TinyJpeg, CancellationToken.None)).Outcome);
+    }
+
+    [Fact]
     public async Task Premium_user_is_not_capped_by_free_usage_limit()
     {
         var database = await TestDatabase.CreateAsync();
@@ -236,6 +346,18 @@ public class FoodPhotoAnalysisServiceTests
         }
     }
 
+    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
+    private sealed class AdjustableTimeProvider(DateTimeOffset now) : TimeProvider
+    {
+        private DateTimeOffset _now = now;
+        public void SetUtcNow(DateTimeOffset value) => _now = value;
+        public override DateTimeOffset GetUtcNow() => _now;
+    }
+
     private sealed class RecordingStorage : IBodyPhotoStorage
     {
         public Task<BodyPhotoStorageResult> UploadAsync(
@@ -268,11 +390,6 @@ public class FoodPhotoAnalysisServiceTests
                 ExpiresAt: ClockNow.AddMinutes(15)));
     }
 
-    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
-    }
-
     private sealed class TestDatabase : IUserDatabase
     {
         private readonly string _name = Guid.NewGuid().ToString("N");
@@ -299,7 +416,10 @@ public class FoodPhotoAnalysisServiceTests
         }
 
         public FoodPhotoAnalysisService CreateService(IFoodPhotoAnalysisProvider provider) =>
-            new(this, new RecordingStorage(), provider, new FixedTimeProvider(ClockNow), PassthroughPlanAccessLoader.Instance);
+            CreateService(provider, new FixedTimeProvider(ClockNow));
+
+        public FoodPhotoAnalysisService CreateService(IFoodPhotoAnalysisProvider provider, TimeProvider clock) =>
+            new(this, new RecordingStorage(), provider, clock, PassthroughPlanAccessLoader.Instance);
 
         public async Task AddSubscriptionAsync(string planCode)
         {
@@ -338,6 +458,32 @@ public class FoodPhotoAnalysisServiceTests
                 item.SubscriptionPlanID == free.SubscriptionPlanID
                 && item.FeatureCode == "FoodPhotoAnalysis");
             entitlement.UsageLimit = limit;
+            await db.SaveChangesAsync();
+        }
+
+        public async Task SeedAnalysisAsync(string status, DateTime createdAtUtc)
+        {
+            await using var db = CreateContext();
+            var mediaId = Guid.NewGuid();
+            db.MediaFiles.Add(new MediaFile
+            {
+                MediaID = mediaId,
+                UserID = UserId,
+                StoragePath = $"{UserId:D}/seed-{mediaId:N}.jpg",
+                MediaType = "FoodPhoto",
+                BodyView = null,
+                CreatedAt = createdAtUtc
+            });
+            db.FoodPhotoAnalyses.Add(new FoodPhotoAnalysis
+            {
+                AnalysisID = Guid.NewGuid(),
+                UserID = UserId,
+                MediaID = mediaId,
+                CreatedAt = createdAtUtc,
+                Status = status
+            });
+            // Confirmed normally requires FoodLogID on PostgreSQL; InMemory skips that check,
+            // which is enough for monthly usage counting tests.
             await db.SaveChangesAsync();
         }
 

@@ -8464,14 +8464,16 @@ namespace SmartNutrition.Migrations
                             EntitlementID = new Guid("f0000001-0000-4000-8000-000000000006"),
                             AccessMode = "Limited",
                             FeatureCode = "AiAssistant",
-                            SubscriptionPlanID = new Guid("f0000001-0000-4000-8000-000000000000")
+                            SubscriptionPlanID = new Guid("f0000001-0000-4000-8000-000000000000"),
+                            UsageLimit = 5
                         },
                         new
                         {
                             EntitlementID = new Guid("f0000001-0000-4000-8000-000000000007"),
                             AccessMode = "Limited",
                             FeatureCode = "FoodPhotoAnalysis",
-                            SubscriptionPlanID = new Guid("f0000001-0000-4000-8000-000000000000")
+                            SubscriptionPlanID = new Guid("f0000001-0000-4000-8000-000000000000"),
+                            UsageLimit = 3
                         },
                         new
                         {

@@ -11,8 +11,9 @@ internal static class BillingModel
         (DomainRules.Features.DailyMealSwap, DomainRules.AccessModes.Limited, 1, DomainRules.AccessModes.Included, null),
         (DomainRules.Features.MultipleMealSwaps, DomainRules.AccessModes.Unavailable, null, DomainRules.AccessModes.Included, null),
         (DomainRules.Features.MultiDayPlanEditing, DomainRules.AccessModes.Unavailable, null, DomainRules.AccessModes.Included, null),
-        (DomainRules.Features.AiAssistant, DomainRules.AccessModes.Limited, null, DomainRules.AccessModes.Included, null),
-        (DomainRules.Features.FoodPhotoAnalysis, DomainRules.AccessModes.Limited, null, DomainRules.AccessModes.Included, null),
+        // FR-023 / FR-024: Free monthly caps (calendar month). Premium stays Included/unlimited.
+        (DomainRules.Features.AiAssistant, DomainRules.AccessModes.Limited, 5, DomainRules.AccessModes.Included, null),
+        (DomainRules.Features.FoodPhotoAnalysis, DomainRules.AccessModes.Limited, 3, DomainRules.AccessModes.Included, null),
         (DomainRules.Features.AdaptiveMealPlan, DomainRules.AccessModes.Basic, null, DomainRules.AccessModes.Advanced, null),
         (DomainRules.Features.GroceryList, DomainRules.AccessModes.Basic, null, DomainRules.AccessModes.Optimized, null),
         (DomainRules.Features.RestaurantRecommendations, DomainRules.AccessModes.Limited, null, DomainRules.AccessModes.Advanced, null),
