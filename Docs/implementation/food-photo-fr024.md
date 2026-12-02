@@ -42,4 +42,6 @@ Reuses private `nutrition-photos` bucket via `IBodyPhotoStorage` / user JWT. `Me
 
 ## Database
 
-Uses existing `FoodPhotoAnalyses` / `FoodPhotoAnalysisItems` / `MediaFiles`. Free `UsageLimit` is seeded via `PlanEntitlements` / migration `20261201170000_SetFreeMonthlyAiAndFoodPhotoLimits` and `Scripts/ApplyFreeMonthlyUsageLimits.sql`. **Do not apply to shared Supabase without approval.** `DatabaseMigrationRunner.TargetMigration` stays pinned earlier so `migrate-database` does not auto-apply this change.
+Uses existing `FoodPhotoAnalyses` / `FoodPhotoAnalysisItems` / `MediaFiles`. Free `UsageLimit` is seeded via `PlanEntitlements` / migration `20261201170000_SetFreeMonthlyAiAndFoodPhotoLimits` and `Scripts/ApplyFreeMonthlyUsageLimits.sql`. Shared Supabase Free `FoodPhotoAnalysis` `UsageLimit = 3` was verified by the team (Premium remains `Included` / NULL). Do not reset those rows without approval. `DatabaseMigrationRunner.TargetMigration` stays pinned earlier so `migrate-database` does not auto-apply the EF migration.
+
+Upstream provider credit exhaustion returns HTTP 503 with a client-safe billing message and does **not** consume the monthly Free allowance.

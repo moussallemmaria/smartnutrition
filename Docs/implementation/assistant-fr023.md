@@ -55,3 +55,11 @@ On open, the app lists the caller’s conversations and reloads the newest threa
 ## Configuration
 
 See `Docs/implementation/configuration.md` (`NutritionAssistant:*`). Set via User Secrets / host env only.
+
+## Production entitlement note
+
+Shared Supabase Free `AiAssistant` `UsageLimit = 5` was verified by the team (Premium remains `Included` / NULL). Do not reset those rows without approval.
+
+## Provider billing
+
+Upstream `insufficient_quota` / `credit_balance_exhausted` maps to HTTP 503 with a client-safe billing message. Those failures do **not** consume the monthly Free allowance.

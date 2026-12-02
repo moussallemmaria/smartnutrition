@@ -98,8 +98,23 @@ public class NutritionAssistantUpstreamErrorTests
         Assert.Equal("insufficient_quota", exception.Upstream.Value.Type);
         Assert.Equal("insufficient_quota", exception.Upstream.Value.Code);
         Assert.Equal(
-            OpenAiCompatibleNutritionAssistantProvider.ClientSafeProviderErrorMessage,
+            OpenAiCompatibleNutritionAssistantProvider.ClientSafeQuotaExhaustedMessage,
             exception.Message);
+        Assert.DoesNotContain("sk-", exception.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Quota_exhausted_codes_use_billing_message()
+    {
+        var exhausted = new NutritionAssistantUpstreamError(
+            429,
+            "insufficient_quota",
+            "credit_balance_exhausted");
+
+        Assert.True(OpenAiCompatibleNutritionAssistantProvider.IsQuotaExhausted(exhausted));
+        Assert.Equal(
+            OpenAiCompatibleNutritionAssistantProvider.ClientSafeQuotaExhaustedMessage,
+            OpenAiCompatibleNutritionAssistantProvider.ClientSafeMessage(exhausted));
     }
 
     private static OpenAiCompatibleNutritionAssistantProvider CreateProvider(

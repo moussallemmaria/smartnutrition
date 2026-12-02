@@ -22,6 +22,12 @@ This list is the outstanding integration work. It does not add product features.
 - The installed body of `auth.uid()` was not read. It must not be guessed.
 - The reported catalog totals of 154 indexes and 385 checks were not reconciled row by row with the model. The model has 95 foreign keys, which matched the reported foreign-key count, 127 named checks, and 90 secondary indexes plus 62 primary keys.
 
+## Product decisions since this doc was first written
+
+- **FR-023 / FR-024 Free monthly caps are defined:** AI Assistant = 5 questions / calendar month; Food Photo Analysis = 3 analyses / calendar month. Premium remains unlimited (`UsageLimit` NULL, `Included`). Code counts domain rows by calendar month (profile timezone, UTC fallback). See `assistant-fr023.md`, `food-photo-fr024.md`, and `Scripts/ApplyFreeMonthlyUsageLimits.sql`. Production Free entitlements were updated and verified by the team (do not reset them).
+- **FR-037** ingredient/delivery plan costing remains out of scope.
+- **FR-004** 30-day deletion wait remains; permanent processing stays off on shared hosts unless isolated lab setup is used.
+
 ## Outstanding tasks
 
 ### 1. Apply the security script
@@ -60,7 +66,7 @@ This list is the outstanding integration work. It does not add product features.
 
 These are not implementation tasks until the SRS states a value:
 
-- Numeric Free-tier limits for AI chat, food-photo analysis, and restaurant recommendations.
+- ~~Numeric Free-tier limits for AI chat and food-photo analysis~~ **Decided:** see Product decisions above. Restaurant recommendations intentionally have **no** numeric monthly Free cap.
 - A currency **conversion** rule (none exists; FR-028 restaurant menus, grocery `FoodPrices`, and restaurant recommendations compare exact ISO-3 codes only). FR-037 ingredient plan costing is out of scope.
 - What happens to the remaining half of a consultation fee, and to a deposit after cancellation or rescheduling.
 - The clinic platform-fee amount.
