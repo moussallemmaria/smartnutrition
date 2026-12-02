@@ -260,6 +260,8 @@ public sealed class MealPlanService
     /// <summary>
     /// FR-014. Choosing one of the meal's current options. Choosing again, or
     /// picking a different one of the same options, is free and is not a swap.
+    /// Confirming (this write) also upserts one Source=Plan FoodLog for the slot
+    /// so the meal's catalog nutrition is linked to the schedule and tracking record.
     /// </summary>
     public async Task<MealPlanResult<SelectMealResponse>> SelectAsync(
         Guid userId,
@@ -295,11 +297,58 @@ public sealed class MealPlanService
                 "Choose one of the suggested options for this meal.");
         }
 
+        var meal = await db.Meals.AsNoTracking()
+            .Where(item => item.MealID == mealId)
+            .Select(item => new { item.Calories, item.ProteinG, item.CarbsG, item.FatG })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (meal is null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<SelectMealResponse>.Fail(
+                MealPlanOutcome.InvalidRequest,
+                "Choose one of the suggested options for this meal.");
+        }
+
+        // Catalog macros are for one serving; ingredient grams define that serving.
+        var quantityGrams = await db.MealIngredients.AsNoTracking()
+            .Where(item => item.MealID == mealId)
+            .SumAsync(item => (decimal?)item.QuantityGrams, cancellationToken) ?? 0m;
+        if (quantityGrams <= 0m)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<SelectMealResponse>.Fail(
+                MealPlanOutcome.InvalidRequest,
+                "This meal has no serving quantity and cannot be logged yet.");
+        }
+
+        var planDate = await db.PlanDays.AsNoTracking()
+            .Where(day => day.PlanDayID == slot!.PlanDayID)
+            .Select(day => day.PlanDate)
+            .SingleAsync(cancellationToken);
+        var timeZone = await db.UserProfiles.AsNoTracking()
+            .Where(item => item.UserID == userId)
+            .Select(item => item.TimeZone)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        await UpsertPlanFoodLogAsync(
+            db,
+            userId,
+            slotId,
+            mealId,
+            quantityGrams,
+            meal.Calories,
+            meal.ProteinG,
+            meal.CarbsG,
+            meal.FatG,
+            ConsumedAtForPlanDay(planDate, timeZone),
+            cancellationToken);
+
         if (slot!.SelectedMealID != mealId)
         {
             slot.SelectedMealID = mealId;
-            await db.SaveChangesAsync(cancellationToken);
         }
+
+        await db.SaveChangesAsync(cancellationToken);
 
         var response = await SlotResultAsync(db, userId, slot, cancellationToken);
         await scope.CommitAsync(cancellationToken);
@@ -361,6 +410,7 @@ public sealed class MealPlanService
             // CK_MealSlots_PreparationMode: Home has no dish, Restaurant has no home meal.
             slot.SelectedMealID = null;
             slot.SelectedDishID = null;
+            await RemovePlanFoodLogsForSlotAsync(db, userId, slotId, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
         }
 
@@ -528,6 +578,7 @@ public sealed class MealPlanService
         }
 
         slot.SelectedMealID = null;
+        await RemovePlanFoodLogsForSlotAsync(db, userId, slotId, cancellationToken);
 
         try
         {
@@ -611,6 +662,7 @@ public sealed class MealPlanService
             if (slot.SelectedMealID is Guid selected && !Allowed(selected))
             {
                 slot.SelectedMealID = null;
+                await RemovePlanFoodLogsForSlotAsync(db, userId, slot.SlotID, cancellationToken);
                 cleared++;
             }
 
@@ -664,6 +716,105 @@ public sealed class MealPlanService
 
     private static bool IsRestaurantMode(MealSlot slot) =>
         string.Equals(slot.PreparationMode, "Restaurant", StringComparison.Ordinal);
+
+    /// <summary>
+    /// FR-014. One Plan food log per owned slot. Re-confirm updates the same row
+    /// (no duplicates). DishID stays null — restaurant confirms are not this path.
+    /// </summary>
+    private static async Task UpsertPlanFoodLogAsync(
+        ApplicationDbContext db,
+        Guid userId,
+        Guid slotId,
+        Guid mealId,
+        decimal quantityGrams,
+        decimal? calories,
+        decimal? proteinG,
+        decimal? carbsG,
+        decimal? fatG,
+        DateTime consumedAtUtc,
+        CancellationToken cancellationToken)
+    {
+        var existing = await db.FoodLogs
+            .Where(log => log.UserID == userId
+                && log.MealSlotID == slotId
+                && log.Source == DomainRules.FoodLogSources.Plan)
+            .OrderBy(log => log.FoodLogID)
+            .ToListAsync(cancellationToken);
+
+        FoodLog log;
+        if (existing.Count == 0)
+        {
+            log = new FoodLog
+            {
+                FoodLogID = Guid.NewGuid(),
+                UserID = userId,
+                MealSlotID = slotId,
+                Source = DomainRules.FoodLogSources.Plan,
+                ConfirmedByUser = true,
+                ConsumedAt = consumedAtUtc
+            };
+            db.FoodLogs.Add(log);
+        }
+        else
+        {
+            log = existing[0];
+            if (existing.Count > 1)
+            {
+                var extras = existing.Skip(1).ToList();
+                var extraIds = extras.Select(item => item.FoodLogID).ToList();
+                var orphanItems = await db.FoodLogItems
+                    .Where(item => extraIds.Contains(item.FoodLogID))
+                    .ToListAsync(cancellationToken);
+                db.FoodLogItems.RemoveRange(orphanItems);
+                db.FoodLogs.RemoveRange(extras);
+            }
+        }
+
+        log.MealID = mealId;
+        log.DishID = null;
+        log.QuantityGrams = decimal.Round(quantityGrams, 2, MidpointRounding.AwayFromZero);
+        log.EstimatedCalories = calories;
+        log.ProteinG = proteinG;
+        log.CarbsG = carbsG;
+        log.FatG = fatG;
+        log.Source = DomainRules.FoodLogSources.Plan;
+        log.ConfirmedByUser = true;
+        log.MealSlotID = slotId;
+        log.UserID = userId;
+    }
+
+    private static async Task RemovePlanFoodLogsForSlotAsync(
+        ApplicationDbContext db,
+        Guid userId,
+        Guid slotId,
+        CancellationToken cancellationToken)
+    {
+        var logs = await db.FoodLogs
+            .Where(log => log.UserID == userId
+                && log.MealSlotID == slotId
+                && log.Source == DomainRules.FoodLogSources.Plan)
+            .ToListAsync(cancellationToken);
+        if (logs.Count == 0)
+        {
+            return;
+        }
+
+        var logIds = logs.Select(log => log.FoodLogID).ToList();
+        var items = await db.FoodLogItems
+            .Where(item => logIds.Contains(item.FoodLogID))
+            .ToListAsync(cancellationToken);
+        db.FoodLogItems.RemoveRange(items);
+        db.FoodLogs.RemoveRange(logs);
+    }
+
+    // Schedule association uses the plan day (user local noon → UTC), not "now",
+    // so re-confirming later the same day still attributes intake to that day.
+    private static DateTime ConsumedAtForPlanDay(DateOnly planDate, string? timeZoneId)
+    {
+        var zone = FindZone(timeZoneId);
+        var localNoon = planDate.ToDateTime(new TimeOnly(12, 0));
+        return TimeZoneInfo.ConvertTimeToUtc(localNoon, zone);
+    }
 
     private static string SlotLabel(string slotType) => slotType switch
     {

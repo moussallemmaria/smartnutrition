@@ -10,7 +10,7 @@
 
 | Action | Rule |
 |---|---|
-| Switch a meal to Restaurant | `PreparationMode = 'Restaurant'`, home choice cleared (`CK_MealSlots_PreparationMode`), `SelectedDishID` stays null |
+| Switch a meal to Restaurant | `PreparationMode = 'Restaurant'`, home choice cleared (`CK_MealSlots_PreparationMode`), `SelectedDishID` stays null; any FR-014 Plan `FoodLog` for that slot is removed |
 | Switch back to Home | Same home options as before; the user confirms one again (FR-014, free) |
 | Swap quota | Switching is **not** a meal change: no `MealChanges` row. Home options are untouched, so switching cannot produce new options |
 | Past days | Read-only, same as other plan edits |

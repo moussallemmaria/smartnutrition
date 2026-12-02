@@ -261,6 +261,115 @@ public class MealPlanServiceTests
         await using var db = database.CreateContext();
         Assert.Equal(0, await db.MealChanges.CountAsync());
         Assert.Null((await db.MealSlots.SingleAsync(item => item.SlotID == otherSlot.SlotId)).SelectedMealID);
+
+        // FR-014: re-selecting keeps a single Plan FoodLog for the slot (no duplicates).
+        var logs = await db.FoodLogs
+            .Where(log => log.UserID == database.UserId && log.MealSlotID == slot.SlotId)
+            .ToListAsync();
+        Assert.Single(logs);
+        Assert.Equal("Plan", logs[0].Source);
+        Assert.Equal(slot.Options[2].MealId, logs[0].MealID);
+        Assert.Null(logs[0].DishID);
+        Assert.True(logs[0].ConfirmedByUser);
+        Assert.True(logs[0].QuantityGrams > 0);
+        Assert.Equal(slot.Options[2].Calories, logs[0].EstimatedCalories);
+        Assert.Equal(slot.Options[2].ProteinG, logs[0].ProteinG);
+        Assert.Equal(slot.Options[2].CarbsG, logs[0].CarbsG);
+        Assert.Equal(slot.Options[2].FatG, logs[0].FatG);
+        Assert.Equal(0, await db.FoodLogs.CountAsync(log => log.UserID == other));
+    }
+
+    [Fact]
+    public async Task Confirming_a_meal_creates_or_updates_one_plan_food_log()
+    {
+        var database = await TestDatabase.CreateAsync(withAssessment: true);
+        var service = database.CreateService();
+        var plan = (await service.GenerateAsync(database.UserId, 3, CancellationToken.None)).Value!;
+        var slot = plan.Days[0].Slots[0];
+        var firstMeal = slot.Options[0];
+        var secondMeal = slot.Options[1];
+
+        Assert.Equal(
+            MealPlanOutcome.Success,
+            (await service.SelectAsync(database.UserId, slot.SlotId, firstMeal.MealId, CancellationToken.None)).Outcome);
+
+        await using (var db = database.CreateContext())
+        {
+            var log = await db.FoodLogs.SingleAsync(item =>
+                item.UserID == database.UserId && item.MealSlotID == slot.SlotId);
+            Assert.Equal(firstMeal.MealId, log.MealID);
+            Assert.Equal("Plan", log.Source);
+            Assert.Null(log.DishID);
+            var expectedGrams = await db.MealIngredients
+                .Where(item => item.MealID == firstMeal.MealId)
+                .SumAsync(item => item.QuantityGrams);
+            Assert.Equal(expectedGrams, log.QuantityGrams);
+            Assert.Equal(firstMeal.Calories, log.EstimatedCalories);
+        }
+
+        // Same confirmation again is idempotent.
+        Assert.Equal(
+            MealPlanOutcome.Success,
+            (await service.SelectAsync(database.UserId, slot.SlotId, firstMeal.MealId, CancellationToken.None)).Outcome);
+
+        // Switching options updates the same log.
+        Assert.Equal(
+            MealPlanOutcome.Success,
+            (await service.SelectAsync(database.UserId, slot.SlotId, secondMeal.MealId, CancellationToken.None)).Outcome);
+
+        await using (var db = database.CreateContext())
+        {
+            var logs = await db.FoodLogs
+                .Where(item => item.UserID == database.UserId && item.MealSlotID == slot.SlotId)
+                .ToListAsync();
+            Assert.Single(logs);
+            Assert.Equal(secondMeal.MealId, logs[0].MealID);
+            Assert.Equal(secondMeal.Calories, logs[0].EstimatedCalories);
+            Assert.Equal(secondMeal.ProteinG, logs[0].ProteinG);
+            Assert.Null(logs[0].DishID);
+        }
+    }
+
+    [Fact]
+    public async Task Restaurant_mode_selection_does_not_write_a_meal_food_log()
+    {
+        var database = await TestDatabase.CreateAsync(withAssessment: true);
+        var service = database.CreateService();
+        var plan = (await service.GenerateAsync(database.UserId, 3, CancellationToken.None)).Value!;
+        var slot = plan.Days[0].Slots[0];
+        var mealId = slot.Options[0].MealId;
+
+        Assert.Equal(
+            MealPlanOutcome.Success,
+            (await service.SelectAsync(database.UserId, slot.SlotId, mealId, CancellationToken.None)).Outcome);
+        Assert.Equal(
+            MealPlanOutcome.Success,
+            (await service.SetPreparationModeAsync(database.UserId, slot.SlotId, "Restaurant", CancellationToken.None)).Outcome);
+
+        await using (var db = database.CreateContext())
+        {
+            Assert.Equal(
+                0,
+                await db.FoodLogs.CountAsync(item =>
+                    item.UserID == database.UserId && item.MealSlotID == slot.SlotId));
+            Assert.Null((await db.MealSlots.SingleAsync(item => item.SlotID == slot.SlotId)).SelectedMealID);
+        }
+
+        Assert.Equal(
+            MealPlanOutcome.InvalidRequest,
+            (await service.SelectAsync(database.UserId, slot.SlotId, mealId, CancellationToken.None)).Outcome);
+
+        await using (var db = database.CreateContext())
+        {
+            Assert.Equal(
+                0,
+                await db.FoodLogs.CountAsync(item =>
+                    item.UserID == database.UserId && item.MealSlotID == slot.SlotId));
+            Assert.Equal(
+                0,
+                await db.FoodLogs.CountAsync(item =>
+                    item.UserID == database.UserId && item.MealID == mealId));
+        }
     }
 
     [Fact]
@@ -272,6 +381,14 @@ public class MealPlanServiceTests
         var breakfast = plan.Days[0].Slots[0];
         var oldOptions = breakfast.Options.Select(option => option.MealId).ToList();
         await service.SelectAsync(database.UserId, breakfast.SlotId, oldOptions[0], CancellationToken.None);
+
+        await using (var before = database.CreateContext())
+        {
+            Assert.Equal(
+                1,
+                await before.FoodLogs.CountAsync(item =>
+                    item.UserID == database.UserId && item.MealSlotID == breakfast.SlotId));
+        }
 
         var result = await service.ReplaceOptionsAsync(database.UserId, breakfast.SlotId, CancellationToken.None);
 
@@ -297,10 +414,20 @@ public class MealPlanServiceTests
         Assert.Equal(breakfast.SlotId, change.SlotID);
         Assert.Equal(oldOptions[0], change.PreviousMealID);
         Assert.Equal(slot.Options[0].MealId, change.NewMealID);
+        // Cleared selection also removes the Plan FoodLog for that slot.
+        Assert.Equal(
+            0,
+            await db.FoodLogs.CountAsync(item =>
+                item.UserID == database.UserId && item.MealSlotID == breakfast.SlotId));
 
-        // Choosing one of the new options is free.
+        // Choosing one of the new options is free and writes a fresh Plan FoodLog.
         var chosen = await service.SelectAsync(database.UserId, breakfast.SlotId, slot.Options[1].MealId, CancellationToken.None);
         Assert.Equal(MealPlanOutcome.Success, chosen.Outcome);
+        await using var after = database.CreateContext();
+        Assert.Equal(
+            1,
+            await after.FoodLogs.CountAsync(item =>
+                item.UserID == database.UserId && item.MealSlotID == breakfast.SlotId));
     }
 
     [Fact]
