@@ -1,7 +1,9 @@
 import { cacheKey, dedupe, invalidate, tokenPart } from '../lib/apiCache';
 import { describeFailure, networkFailure, request } from './http';
 
-// FR-003. The server returns this account's current rows. No user id is sent.
+// FR-003. Server-truth bootstrap for the signed-in account. No user id is sent.
+// force: true bypasses the short-lived cache (used after sign-in and on Home/Profile focus).
+// Detailed meal plans, logs, grocery lists, and photos stay on their feature APIs.
 
 export async function getSync(token, { force = false } = {}) {
   const key = cacheKey(['sync', tokenPart(token)]);

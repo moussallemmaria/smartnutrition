@@ -5,6 +5,7 @@ import { invalidateAll } from './lib/apiCache';
 // On a phone this stays in the iOS Keychain / Android Keystore.
 // The browser has no secure store, so the same session lives in sessionStorage for this tab.
 // Only the access token is stored; when it expires the user signs in again.
+// FR-003: signing in clears cached account reads so the next sync is server-truth.
 const SESSION_KEY = 'smartnutrition.session';
 const EXPIRY_MARGIN_MS = 30 * 1000;
 
@@ -24,6 +25,7 @@ const store = Platform.OS === 'web' ? webStore : SecureStore;
 let memorySession = null;
 
 export async function saveSession(session) {
+  invalidateAll();
   const expiresAt = Date.now() + (Number(session.expiresIn) || 3600) * 1000;
   const stored = { accessToken: session.accessToken, expiresAt, user: session.user };
   memorySession = stored;

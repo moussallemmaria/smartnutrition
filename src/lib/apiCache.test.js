@@ -78,3 +78,32 @@ test('invalidateUserData clears account-scoped keys without inventing data', () 
   invalidate('unrelated');
   assert.equal(size().entries, 0);
 });
+
+test('older in-flight success does not overwrite cache after a newer force invalidate', async () => {
+  invalidateAll();
+  const key = cacheKey(['sync', 'force-token']);
+  let releaseOlder;
+  const olderReady = new Promise((resolve) => {
+    releaseOlder = resolve;
+  });
+
+  const older = dedupe(key, async () => {
+    await olderReady;
+    return { ok: true, sync: { generation: 'older' } };
+  });
+
+  // Mimic getSync({ force: true }): drop cache/inflight and bump generation.
+  invalidate(key);
+  assert.equal(getCached(key), undefined);
+  assert.equal(peekInflight(key), false);
+
+  const newer = await dedupe(key, async () => ({ ok: true, sync: { generation: 'newer' } }));
+  assert.equal(newer.sync.generation, 'newer');
+  assert.deepEqual(getCached(key).sync, { generation: 'newer' });
+
+  releaseOlder();
+  const olderResult = await older;
+  assert.equal(olderResult.sync.generation, 'older');
+  assert.deepEqual(getCached(key).sync, { generation: 'newer' });
+  assert.equal(peekInflight(key), false);
+});

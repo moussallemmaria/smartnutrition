@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { signIn } from '../../api/auth';
 import { cancelDeletion, requestDeletion } from '../../api/deletion';
@@ -16,6 +16,7 @@ import {
   formatDeletionWhen,
   toDeletionRequestView,
 } from '../../lib/deletionUi';
+import { shouldReloadProfileOnAppState } from '../../lib/profileRefresh';
 import { clearSession, loadSession, saveSession } from '../../session';
 import { colors, radius } from '../../theme';
 
@@ -157,6 +158,8 @@ export default function Profile() {
   const [deletionPassword, setDeletionPassword] = useState('');
   const [confirmingDeletion, setConfirmingDeletion] = useState(false);
   const [deletionNotice, setDeletionNotice] = useState(null);
+  const focusedRef = useRef(false);
+  const appStateRef = useRef(AppState.currentState);
 
   const signOut = useCallback(async (expired = false) => {
     await clearSession();
@@ -171,8 +174,9 @@ export default function Profile() {
     }
 
     setState((current) => (current.status === 'ready' || current.status === 'empty' ? current : { status: 'loading' }));
+    // FR-003: force-refresh sync whenever Profile gains focus (server is source of truth).
     const [syncResult, optionsResult, subscriptionResult] = await Promise.all([
-      getSync(session.accessToken),
+      getSync(session.accessToken, { force: true }),
       getProfileOptions(session.accessToken),
       getSubscription(session.accessToken),
     ]);
@@ -316,15 +320,27 @@ export default function Profile() {
     setConfirmingDeletion(true);
   }, []);
 
+  // Navigate to Profile → always force-refresh. Leaving clears the focused flag so
+  // AppState resume does not reload while another screen is showing.
   useFocusEffect(
     useCallback(() => {
+      focusedRef.current = true;
       load();
+      return () => {
+        focusedRef.current = false;
+      };
     }, [load]),
   );
 
+  // Resume from background/inactive while Profile is still focused → one refresh.
+  // Skip when already active (avoids duplicating the focus-effect load on mount).
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (next) => {
-      if (next === 'active') load();
+      const previous = appStateRef.current;
+      appStateRef.current = next;
+      if (shouldReloadProfileOnAppState(previous, next, focusedRef.current)) {
+        load();
+      }
     });
     return () => subscription.remove();
   }, [load]);

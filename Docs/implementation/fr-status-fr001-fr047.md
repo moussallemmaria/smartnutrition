@@ -1,7 +1,7 @@
 # FR-001 – FR-047 implementation status (canonical)
 
-**Baseline:** `master` @ `166e2b2` (merge of PR #3 — FR-014 FoodLog uniqueness).  
-**Branch that authored this reconciliation:** `docs/fr-status-fr001-fr047-reconciliation`.  
+**Baseline:** `master` @ `4142508` (merge of PR #4 — FR status docs).  
+**FR-003 implementation branch:** `feature/fr003-sync-server-truth-enrichment`.  
 **SRS source:** `Docs/requirements/Software_Requirements_Specification_Smart_Nutrition_Premium_Original_Title_Style.docx`.  
 **Related feature docs:** files under `Docs/implementation/` (linked per FR below).
 
@@ -36,7 +36,7 @@
 
 ### Complete
 
-FR-001, FR-005, FR-007, FR-008, FR-009, FR-011, FR-012, FR-013 (default three options / BR-007), FR-015 (restriction-safe swap), FR-016 (app free-swap rules), FR-017 (subscription gate for paid mods), FR-018, FR-019, FR-020, FR-022, FR-023, FR-024, FR-025, FR-026, FR-027, FR-028, FR-029, FR-030, FR-031, FR-032, FR-033, FR-034, FR-035, FR-036, FR-038, FR-039, FR-040, FR-041, FR-046.
+FR-001, FR-003, FR-005, FR-007, FR-008, FR-009, FR-011, FR-012, FR-013 (default three options / BR-007), FR-015 (restriction-safe swap), FR-016 (app free-swap rules), FR-017 (subscription gate for paid mods), FR-018, FR-019, FR-020, FR-022, FR-023, FR-024, FR-025, FR-026, FR-027, FR-028, FR-029, FR-030, FR-031, FR-032, FR-033, FR-034, FR-035, FR-036, FR-038, FR-039, FR-040, FR-041, FR-046.
 
 ### Merged (verified)
 
@@ -44,7 +44,7 @@ FR-014 — FoodLog on Home meal confirm + `UX_FoodLogs_PlanMealSlot` uniqueness 
 
 ### Partial
 
-FR-002 (ops: SeedProfileLookups / UserConnection on some hosts), FR-003 (thin sync snapshot), FR-004 (permanent processing intentionally off), FR-006 (simulated AI — approved), FR-010 (budget/`FoodPrices` not applied), FR-021 (multi-swap yes; budget filter no), FR-042/FR-043 (schema + PendingConfirmation only), FR-044 (Plan FoodLog via FR-014; MealSlot Completed/Skipped controls missing).
+FR-002 (ops: SeedProfileLookups / UserConnection on some hosts), FR-004 (permanent processing intentionally off), FR-006 (simulated AI — approved), FR-010 (budget/`FoodPrices` not applied), FR-021 (multi-swap yes; budget filter no), FR-042/FR-043 (schema + PendingConfirmation only), FR-044 (Plan FoodLog via FR-014; MealSlot Completed/Skipped controls missing).
 
 ### Missing
 
@@ -54,7 +54,6 @@ FR-045 (scheduled water completion / water logging APIs & UI), FR-047 (water rem
 
 FR-013 / **BR-008** custom option counts (supported counts undefined).  
 FR-010 / FR-021 **budget ranking** until real `FoodPrices` data and rules exist.  
-FR-003 **fuller sync / conflict policy** pending product decision.  
 FR-045 / FR-047 product decisions (occasion count, ml, reminder schedule).  
 In-app Premium **purchase** (SRS does not define store checkout; admin/dev Premium only).
 
@@ -89,11 +88,11 @@ FR-037 — Budget Planning (ingredient-level costing); superseded by FR-028 rest
 **Evidence:** `Controllers/ProfileController.cs`, `Profiles/ProfileService.cs`, `src/app/profile/index.js`, `src/app/profile/edit.js`, restriction re-apply on save (`MealPlanService.ApplyProfileRestrictionsAsync`). Tests: `ProfileRulesTests.cs`, plan restriction tests.  
 **Gap:** Live hosts still need `ConnectionStrings:UserConnection` and may need `SeedProfileLookups` applied so option lists are populated. Code path is Complete; ops Incomplete on some environments.
 
-### FR-003 — Data (synchronization) — **Partial** *(product decision pending)*
+### FR-003 — Data (synchronization) — **Complete**
 
 **SRS acceptance:** Changes on one authenticated device become available on another.  
-**Evidence:** `GET /api/sync` — `Controllers/SyncController.cs`, `Sync/SyncService.cs`. Snapshot includes account, profile (via ProfileService), current meal-plan **summary** (id/dates/status), latest progress summary, tracking **counts**, deletion status. Tests: `SyncRulesTests.cs`. Device sync also occurs by re-fetching authenticated feature APIs after login.  
-**Gap:** Snapshot is intentionally thin (no full plan days/slots/logs payload). SRS does **not** define conflict resolution or offline write-back. Expanding sync requires a product decision (server-truth refresh vs fuller snapshot). **Do not invent conflict policies.**
+**Evidence:** `GET /api/sync` — `Controllers/SyncController.cs`, `Sync/SyncService.cs`, `Models/Sync/SyncDtos.cs`. Server-truth bootstrap: account, full profile (restrictions/preferences), current meal-plan summary, latest progress, tracking counts, deletion status, and additive `nutrition` summary from `INutritionAssessmentService.GetReadinessAsync` (no duplicated calculator). Detail remains on feature APIs. Mobile: `getSync(..., { force: true })` on Home/Profile focus; `saveSession` clears caches; mutations keep `invalidateUserData()`. Docs: `sync-fr003.md`. Tests: `SyncServiceTests.cs`, `SyncRulesTests.cs`, `src/lib/syncUi.test.js`.  
+**Out of scope (approved):** offline conflict resolution, offline write queue, mega-sync of full plans/logs/photos.
 
 ### FR-004 — Deletion — **Partial** *(approved permanent-processing hold)*
 
@@ -337,11 +336,10 @@ No edit-portion-before-confirm API/UI for food photo analyses. Blocked only by s
 1. **FR-045:** Water occasions per day; ml per occasion; does complete create a `WaterLog`?; volume distribution rule.  
 2. **FR-047:** Reminder times/frequencies; preference defaults; push vs in-app only.  
 3. **BR-008:** Allowed option counts (e.g. 2/3/4) or lock to three forever.  
-4. **FR-003:** Is thin `GET /api/sync` + per-feature refetch enough, or must sync return full plan/tracking payloads? Conflict policy if any.  
-5. **FR-010/021 budget:** Leave blocked until real `FoodPrices`, or soft-rank only when prices exist (no invented prices).  
-6. **FR-016:** Approve applying durable swap trigger to shared Supabase?  
-7. **FR-014 follow-ups:** Ship 23505/photo hardenings now or defer?  
-8. **PR #2:** Rebase and keep, or supersede with newer docs (this file)?
+4. **FR-010/021 budget:** Leave blocked until real `FoodPrices`, or soft-rank only when prices exist (no invented prices).  
+5. **FR-016:** Approve applying durable swap trigger to shared Supabase?  
+6. **FR-014 follow-ups:** Ship 23505/photo hardenings now or defer?  
+7. **PR #2:** Rebase and keep, or supersede after FR status merge?
 
 ---
 
@@ -355,22 +353,21 @@ No edit-portion-before-confirm API/UI for food photo analyses. Blocked only by s
 | FR-015 vs budget | AC Complete; budget deferred with FR-010. |
 | FR-039 | Marked Complete against preference/dislike AC; no invented restaurant tags. |
 | FR-046 | Complete without duplicating FR-045. |
+| FR-003 | Complete via server-truth refresh + additive nutrition summary (Approach B). |
 | FR-004/006/023/024 | Approved decisions preserved. |
 | FR-037 | Out of Scope preserved. |
 | TargetMigration | Unchanged; documented as locked. |
-| Code/migrations | **Not modified** in this documentation workstream. |
 
 ---
 
-## Test baseline at reconciliation
+## Test baseline
 
-Recorded from post–PR #3 verification on `master` @ `166e2b2` (not re-run in this docs-only pass):
+Post–FR-003 implementation on `feature/fr003-sync-server-truth-enrichment` (from `master` @ `4142508`):
 
-- Backend: **601** passed.  
-- Frontend: **239** passed.  
-- Backend build: successful.
-
-This documentation pass does not change those results.
+- Backend: **607** passed.  
+- Frontend: **241** passed.  
+- Backend build: successful.  
+- TargetMigration: `20261114105432_AddMealCatalogSeed` (unchanged).
 
 ---
 

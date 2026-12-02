@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using SmartNutrition.Data;
 using SmartNutrition.Models.Profile;
 using SmartNutrition.Models.Sync;
+using SmartNutrition.Nutrition;
 using SmartNutrition.Profiles;
 
 namespace SmartNutrition.Sync;
@@ -28,16 +29,25 @@ public sealed class SyncResult
 }
 
 // FR-003. Reads only the caller's rows through the user-scoped session.
+// Server is the source of truth: this snapshot indexes account data; feature
+// APIs supply full meal plans, logs, grocery lists, and photos. No conflict
+// resolution and no offline write queue.
 public sealed class SyncService
 {
     private readonly IUserDatabase _database;
     private readonly ProfileService _profiles;
+    private readonly INutritionAssessmentService _assessments;
     private readonly TimeProvider _clock;
 
-    public SyncService(IUserDatabase database, ProfileService profiles, TimeProvider clock)
+    public SyncService(
+        IUserDatabase database,
+        ProfileService profiles,
+        INutritionAssessmentService assessments,
+        TimeProvider clock)
     {
         _database = database;
         _profiles = profiles;
+        _assessments = assessments;
         _clock = clock;
     }
 
@@ -93,6 +103,12 @@ public sealed class SyncService
             }
         }
 
+        var nutrition = await LoadNutritionSummaryAsync(userId, cancellationToken);
+        if (nutrition is null)
+        {
+            return SyncResult.NotRegularUser();
+        }
+
         var currentPlan = SyncRules.SelectCurrentPlan(plans, today);
         var latestProgress = SyncRules.SelectLatestProgress(progress);
 
@@ -133,7 +149,46 @@ public sealed class SyncService
                     RequestedAt = deletion.RequestedAt,
                     Status = deletion.Status,
                     ScheduledDeletionAt = deletion.ScheduledDeletionAt
-                }
+                },
+            Nutrition = nutrition
         });
+    }
+
+    private async Task<NutritionSync?> LoadNutritionSummaryAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        var readiness = await _assessments.GetReadinessAsync(userId, cancellationToken);
+        if (readiness.Outcome == NutritionAssessmentOutcome.NotRegularUser)
+        {
+            return null;
+        }
+
+        if (readiness.Outcome != NutritionAssessmentOutcome.Success || readiness.Value is null)
+        {
+            // Incomplete/other outcomes still yield an index so another device can see
+            // that nutrition is not ready; never invent assessment numbers.
+            return new NutritionSync
+            {
+                HasAssessment = false,
+                CanGeneratePlan = false,
+                RequiresDietitianConsultationBeforeMealPlanning = false,
+                IsReady = false
+            };
+        }
+
+        var value = readiness.Value;
+        var latest = value.LatestAssessment;
+        return new NutritionSync
+        {
+            HasAssessment = latest is not null,
+            AssessmentId = latest?.AssessmentId,
+            AssessedAt = latest?.AssessedAt,
+            CalorieTarget = latest?.CalorieTarget,
+            WaterTargetMl = latest?.WaterTargetMl,
+            IsOutdated = latest?.IsOutdated,
+            CanGeneratePlan = value.CanGeneratePlan,
+            RequiresDietitianConsultationBeforeMealPlanning =
+                value.RequiresDietitianConsultationBeforeMealPlanning,
+            IsReady = value.IsReady
+        };
     }
 }

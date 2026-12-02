@@ -32,8 +32,8 @@ export default function Home() {
     // Keep the last Home paint visible while cached/soft refreshes complete.
     const keepVisible = readyRef.current;
 
-    // Sync unlocks the greeting; other sections fill in without blocking first paint when cached.
-    const syncResult = await getSync(session.accessToken);
+    // FR-003: force-refresh sync whenever Home gains focus (server is source of truth).
+    const syncResult = await getSync(session.accessToken, { force: true });
     if (syncResult.unauthorized) {
       await clearSession();
       router.replace('/sign-in?expired=1');

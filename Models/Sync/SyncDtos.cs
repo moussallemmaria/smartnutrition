@@ -4,7 +4,8 @@ namespace SmartNutrition.Models.Sync;
 
 // FR-003. One signed-in device reads the same server rows as any other device.
 // The body never names a user. Meal plans, progress, and tracking stay empty
-// until those features write rows for this account.
+// until those features write rows for this account. Full plan days, logs,
+// grocery lists, and photos stay on their feature APIs (server-truth refresh).
 public sealed class SyncResponse
 {
     public required DateTimeOffset SyncedAt { get; init; }
@@ -14,6 +15,15 @@ public sealed class SyncResponse
     public ProgressSync? LatestProgress { get; init; }
     public required TrackingSync Tracking { get; init; }
     public DeletionRequestSync? DeletionRequest { get; init; }
+
+    /// <summary>
+    /// FR-003 additive nutrition index. Built from existing assessment/readiness
+    /// data — never recalculated here. Successful sync responses always set this
+    /// to a non-null summary (including HasAssessment = false when none exists).
+    /// Non-regular users never receive a SyncResponse (403), so Nutrition is not
+    /// returned for those callers.
+    /// </summary>
+    public NutritionSync? Nutrition { get; init; }
 }
 
 public sealed class AccountSync
@@ -54,4 +64,21 @@ public sealed class TrackingSync
     public int FoodLogCount { get; init; }
     public int WaterLogCount { get; init; }
     public int ActivityLogCount { get; init; }
+}
+
+/// <summary>
+/// Lightweight nutrition snapshot for cross-device bootstrap. Detail screens still
+/// call /api/account/nutrition-assessments/*.
+/// </summary>
+public sealed class NutritionSync
+{
+    public required bool HasAssessment { get; init; }
+    public Guid? AssessmentId { get; init; }
+    public DateTime? AssessedAt { get; init; }
+    public decimal? CalorieTarget { get; init; }
+    public int? WaterTargetMl { get; init; }
+    public bool? IsOutdated { get; init; }
+    public required bool CanGeneratePlan { get; init; }
+    public required bool RequiresDietitianConsultationBeforeMealPlanning { get; init; }
+    public required bool IsReady { get; init; }
 }
