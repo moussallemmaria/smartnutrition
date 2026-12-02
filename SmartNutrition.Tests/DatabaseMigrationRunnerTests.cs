@@ -1,3 +1,4 @@
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using SmartNutrition.Data;
 using Xunit;
@@ -10,6 +11,30 @@ public class DatabaseMigrationRunnerTests
     public void Current_model_matches_the_migration_snapshot()
     {
         Assert.Empty(ModelDifference.Describe());
+    }
+
+    [Fact]
+    public void Free_monthly_usage_limit_migration_is_discoverable_and_ordered()
+    {
+        // Offline discovery only — does not open a database connection.
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseNpgsql(
+                "Host=127.0.0.1;Port=1;Database=ef_design_time_offline;Username=ef;Password=offline",
+                npgsql => npgsql.SetPostgresVersion(14, 0))
+            .Options;
+
+        using var context = new ApplicationDbContext(options);
+        var migrations = context.Database.GetMigrations().ToList();
+
+        const string mealCatalog = "20261114105432_AddMealCatalogSeed";
+        const string freeMonthlyLimits = "20261201170000_SetFreeMonthlyAiAndFoodPhotoLimits";
+
+        Assert.Contains(mealCatalog, migrations);
+        Assert.Contains(freeMonthlyLimits, migrations);
+        Assert.True(
+            migrations.IndexOf(freeMonthlyLimits) > migrations.IndexOf(mealCatalog),
+            "SetFreeMonthlyAiAndFoodPhotoLimits must follow AddMealCatalogSeed.");
+        Assert.Equal(mealCatalog, DatabaseMigrationRunner.TargetMigration);
     }
 
     [Fact]

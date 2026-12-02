@@ -40,7 +40,19 @@ test('exhausted free food photo allowance shows Premium prompt', () => {
     message: 'Limit reached',
   });
   assert.equal(canAnalyze(access), false);
+  assert.match(describeAccess(access), /this month/);
   assert.match(subscriptionPrompt(access).body, /Limit reached|Premium/);
+});
+
+test('free remaining food photo usage uses monthly wording', () => {
+  const access = pickAccess({
+    planCode: 'Free',
+    canAnalyze: true,
+    usageLimit: 3,
+    usedCount: 1,
+    remaining: 2,
+  });
+  assert.equal(describeAccess(access), '2 of 3 analyses remaining this month');
 });
 
 test('analysis pick maps items without inventing food names', () => {

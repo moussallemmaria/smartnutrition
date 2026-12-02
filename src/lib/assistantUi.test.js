@@ -42,8 +42,19 @@ test('free exhausted allowance shows a Premium prompt', () => {
     message: 'Limit reached',
   });
   assert.equal(canSend(access), false);
-  assert.match(describeAccess(access), /Free/);
+  assert.match(describeAccess(access), /this month/);
   assert.match(subscriptionPrompt(access).body, /Limit reached|Premium/);
+});
+
+test('free remaining usage uses monthly wording', () => {
+  const access = pickAccess({
+    planCode: 'Free',
+    canAsk: true,
+    usageLimit: 5,
+    usedCount: 2,
+    remaining: 3,
+  });
+  assert.equal(describeAccess(access), '3 of 5 questions remaining this month');
 });
 
 test('ask result maps live provider flag without inventing text', () => {

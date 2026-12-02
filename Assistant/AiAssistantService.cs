@@ -29,9 +29,10 @@ public sealed class AssistantResult<T> where T : class
 
 /// <summary>
 /// FR-023 / FR-059 / FR-060. Nutrition assistant conversations owned by the JWT
-/// subject. Free Limited uses PlanEntitlements.UsageLimit when the SRS/seed
-/// provides a number; Premium Included has no Free-tier cap. Usage is counted
-/// from the caller's own User AiMessages (FeatureUsageEvents remain trusted-only).
+/// subject. Free Limited uses PlanEntitlements.UsageLimit (seeded monthly cap);
+/// Premium Included has no Free-tier cap. Usage counts the caller's own User
+/// AiMessages in the current calendar month (profile timezone, UTC fallback).
+/// Assistant replies do not count. Failed provider calls are not persisted.
 /// </summary>
 public sealed class AiAssistantService
 {
@@ -129,7 +130,11 @@ public sealed class AiAssistantService
             .Where(item => item.UserID == userId)
             .Select(item => item.TimeZone)
             .SingleOrDefaultAsync(cancellationToken);
-        var plan = await _planAccess.LoadAsync(scope.Db, userId, Today(timeZone), cancellationToken);
+        var plan = await _planAccess.LoadAsync(
+            scope.Db,
+            userId,
+            UserLocalCalendar.Today(_clock.GetUtcNow(), timeZone),
+            cancellationToken);
         if (!plan.Allows(DomainRules.Features.AiAssistant))
         {
             await scope.CommitAsync(cancellationToken);
@@ -262,7 +267,7 @@ public sealed class AiAssistantService
             return AssistantResult<AssistantAskResponse>.Fail(
                 AssistantOutcome.SubscriptionRequired,
                 accessBefore.Message
-                ?? "You've used the Free plan's AI nutrition assistant allowance. More questions need Premium. Premium can't be bought in the app yet.");
+                ?? "You've used this month's Free AI nutrition assistant allowance. More questions need Premium. Premium can't be bought in the app yet.");
         }
 
         AiConversation conversation;
@@ -300,18 +305,6 @@ public sealed class AiAssistantService
             .OrderBy(item => item.CreatedAt)
             .Select(item => new NutritionAssistantHistoryItem(item.Sender, item.Body))
             .ToListAsync(cancellationToken);
-
-        var now = _clock.GetUtcNow().UtcDateTime;
-        var userMessage = new AiMessage
-        {
-            MessageID = Guid.NewGuid(),
-            ConversationID = conversation.ConversationID,
-            Sender = "User",
-            Outcome = "Answered",
-            Body = text,
-            CreatedAt = now
-        };
-        scope.Db.AiMessages.Add(userMessage);
 
         string assistantBody;
         string assistantOutcome;
@@ -387,6 +380,28 @@ public sealed class AiAssistantService
             }
         }
 
+        // Re-check after the provider so concurrent asks cannot easily double-spend the monthly cap.
+        var accessAfter = await BuildAccessAsync(scope.Db, userId, cancellationToken);
+        if (!accessAfter.CanAsk)
+        {
+            scope.Db.ChangeTracker.Clear();
+            await scope.CommitAsync(cancellationToken);
+            return AssistantResult<AssistantAskResponse>.Fail(
+                AssistantOutcome.SubscriptionRequired,
+                accessAfter.Message
+                ?? "You've used this month's Free AI nutrition assistant allowance. More questions need Premium. Premium can't be bought in the app yet.");
+        }
+
+        var now = _clock.GetUtcNow().UtcDateTime;
+        var userMessage = new AiMessage
+        {
+            MessageID = Guid.NewGuid(),
+            ConversationID = conversation.ConversationID,
+            Sender = "User",
+            Outcome = "Answered",
+            Body = text,
+            CreatedAt = now
+        };
         var assistantMessage = new AiMessage
         {
             MessageID = Guid.NewGuid(),
@@ -396,6 +411,7 @@ public sealed class AiAssistantService
             Body = assistantBody,
             CreatedAt = _clock.GetUtcNow().UtcDateTime
         };
+        scope.Db.AiMessages.Add(userMessage);
         scope.Db.AiMessages.Add(assistantMessage);
         await scope.Db.SaveChangesAsync(cancellationToken);
 
@@ -420,10 +436,17 @@ public sealed class AiAssistantService
             .Where(item => item.UserID == userId)
             .Select(item => item.TimeZone)
             .SingleOrDefaultAsync(cancellationToken);
-        var today = Today(timeZone);
+        var now = _clock.GetUtcNow();
+        var today = UserLocalCalendar.Today(now, timeZone);
         var plan = await _planAccess.LoadAsync(db, userId, today, cancellationToken);
         var feature = plan.For(DomainRules.Features.AiAssistant);
-        var used = await CountUserMessagesAsync(db, userId, cancellationToken);
+        var (monthStartUtc, monthEndUtcExclusive) = UserLocalCalendar.MonthUtcRange(now, timeZone);
+        var used = await CountUserMessagesAsync(
+            db,
+            userId,
+            monthStartUtc,
+            monthEndUtcExclusive,
+            cancellationToken);
         var unlimited = string.Equals(feature.AccessMode, DomainRules.AccessModes.Included, StringComparison.Ordinal);
         var available = feature.IsAvailable;
         int? remaining = null;
@@ -446,17 +469,15 @@ public sealed class AiAssistantService
             if (!canAsk)
             {
                 message =
-                    "You've used the Free plan's AI nutrition assistant allowance. More questions need Premium. Premium can't be bought in the app yet.";
+                    "You've used this month's Free AI nutrition assistant allowance. More questions need Premium. Premium can't be bought in the app yet.";
             }
         }
         else
         {
-            // SRS FR-023 requires limited Free access but does not give a number.
-            // PlanEntitlements.UsageLimit stays null until that number is defined.
-            // Free users still receive Limited access (can ask) without inventing a cap.
+            // Limited without a numeric cap: treat as available (ops can set UsageLimit later).
             canAsk = true;
             message =
-                "Free AI nutrition assistant access is limited by your plan. A numeric Free allowance is not defined in the SRS yet, so no question cap is applied until PlanEntitlements.UsageLimit is set.";
+                "Free AI nutrition assistant access is limited by your plan. No numeric monthly allowance is configured yet.";
         }
 
         return new AssistantAccessResponse
@@ -476,12 +497,17 @@ public sealed class AiAssistantService
     private static Task<int> CountUserMessagesAsync(
         ApplicationDbContext db,
         Guid userId,
+        DateTime monthStartUtc,
+        DateTime monthEndUtcExclusive,
         CancellationToken cancellationToken) =>
         (
             from message in db.AiMessages.AsNoTracking()
             join conversation in db.AiConversations.AsNoTracking()
                 on message.ConversationID equals conversation.ConversationID
-            where conversation.UserID == userId && message.Sender == "User"
+            where conversation.UserID == userId
+                && message.Sender == "User"
+                && message.CreatedAt >= monthStartUtc
+                && message.CreatedAt < monthEndUtcExclusive
             select message.MessageID).CountAsync(cancellationToken);
 
     private static AssistantMessageResponse ToMessage(AiMessage message) =>
@@ -496,25 +522,6 @@ public sealed class AiAssistantService
 
     private static string? Truncate(string? value, int length) =>
         string.IsNullOrEmpty(value) || value.Length <= length ? value : value[..length] + "…";
-
-    private DateOnly Today(string? timeZoneId)
-    {
-        var now = _clock.GetUtcNow();
-        if (!string.IsNullOrWhiteSpace(timeZoneId))
-        {
-            try
-            {
-                var zone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId);
-                return DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime);
-            }
-            catch (Exception exception) when (exception is TimeZoneNotFoundException or InvalidTimeZoneException)
-            {
-                // Fall through to UTC.
-            }
-        }
-
-        return DateOnly.FromDateTime(now.UtcDateTime);
-    }
 
     private static async Task<AssistantOutcome?> EnsureUserAsync(
         ApplicationDbContext db,

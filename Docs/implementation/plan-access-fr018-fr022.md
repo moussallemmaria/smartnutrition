@@ -104,15 +104,15 @@ FR-022 multi-day editing remains enforced in `MealPlanService` (the trigger does
 
 Implemented. See `Docs/implementation/assistant-fr023.md`.
 
-- Entitlement: `AiAssistant` — Free `Limited` (`UsageLimit` null until the SRS defines a number) / Premium `Included`
-- Enforcement: `AiAssistantService` + `PlanAccess` for the JWT subject; HTTP 402 only when a Free `UsageLimit` is set and exhausted
+- Entitlement: `AiAssistant` — Free `Limited` (`UsageLimit = 5` per calendar month) / Premium `Included`
+- Enforcement: `AiAssistantService` + `PlanAccess` for the JWT subject; HTTP 402 when Free monthly allowance is exhausted
 - App: `/assistant`, Home and Profile entry points
 
 ## FR-024 food photo analysis access
 
 Implemented. See `Docs/implementation/food-photo-fr024.md`.
 
-- Entitlement: `FoodPhotoAnalysis` — Free `Limited` (`UsageLimit` null until the SRS defines a number) / Premium `Included`
+- Entitlement: `FoodPhotoAnalysis` — Free `Limited` (`UsageLimit = 3` per calendar month) / Premium `Included`
 - Feature analysis: FR-041 upload + detect + estimate (confirm-to-log is FR-042)
 
 ## FR-025 adaptive meal plans

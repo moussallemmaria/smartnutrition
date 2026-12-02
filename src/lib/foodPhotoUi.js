@@ -72,9 +72,9 @@ function describeAccess(access) {
   if (access.usageLimit != null) {
     const left = access.remaining ?? Math.max(0, access.usageLimit - access.usedCount);
     if (left <= 0) {
-      return "You've used the Free plan's food photo analyses. Premium removes the Free limit.";
+      return "You've used this month's Free food photo analyses. Premium removes the Free monthly limit.";
     }
-    return `${left} Free food photo analysis${left === 1 ? '' : 'es'} left on your plan.`;
+    return `${left} of ${access.usageLimit} analyses remaining this month`;
   }
   return 'Free food photo analysis is limited by your plan.';
 }
@@ -89,7 +89,7 @@ function subscriptionPrompt(access) {
     title: 'Premium feature',
     body:
       access?.message ||
-      "You've used the Free plan's food photo analysis allowance. More analyses need Premium. Premium can't be bought in the app yet.",
+      "You've used this month's Free food photo analysis allowance. More analyses need Premium. Premium can't be bought in the app yet.",
   };
 }
 
