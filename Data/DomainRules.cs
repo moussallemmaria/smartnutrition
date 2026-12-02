@@ -86,7 +86,11 @@ internal static class DomainRules
 
     public static class FoodLogSources
     {
-        public static readonly string[] All = ["Manual", "Plan", "AI"];
+        public const string Manual = "Manual";
+        public const string Plan = "Plan";
+        public const string AI = "AI";
+
+        public static readonly string[] All = [Manual, Plan, AI];
     }
 
     public static class PriceSources

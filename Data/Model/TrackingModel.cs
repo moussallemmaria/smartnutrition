@@ -118,6 +118,12 @@ internal static class TrackingModel
                 "\"Source\" <> 'AI' OR \"ConfirmedByUser\" = TRUE"));
             entity.HasIndex(log => new { log.UserID, log.ConsumedAt });
             entity.HasIndex(log => log.MealSlotID);
+            // FR-014. At most one Plan food log per scheduled slot. Manual/AI logs
+            // (and Plan rows without a slot) are excluded by the filter.
+            entity.HasIndex(log => log.MealSlotID)
+                .IsUnique()
+                .HasDatabaseName("UX_FoodLogs_PlanMealSlot")
+                .HasFilter("\"Source\" = 'Plan' AND \"MealSlotID\" IS NOT NULL");
             entity.HasIndex(log => log.DishID);
             entity.HasOne<User>().WithMany().HasForeignKey(log => log.UserID);
             entity.HasOne<Meal>().WithMany().HasForeignKey(log => log.MealID);

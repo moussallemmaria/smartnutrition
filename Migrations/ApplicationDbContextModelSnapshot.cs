@@ -1701,6 +1701,11 @@ namespace SmartNutrition.Migrations
 
                     b.HasIndex("MealSlotID");
 
+                    b.HasIndex("MealSlotID")
+                        .IsUnique()
+                        .HasDatabaseName("UX_FoodLogs_PlanMealSlot")
+                        .HasFilter("\"Source\" = 'Plan' AND \"MealSlotID\" IS NOT NULL");
+
                     b.HasIndex("UserID", "ConsumedAt");
 
                     b.ToTable("FoodLogs", "public", t =>
