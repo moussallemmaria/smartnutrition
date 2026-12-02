@@ -66,6 +66,9 @@ public sealed class MealPlanService
     // the meal_changes_enforce_swap trigger is the durable backstop when applied.
     private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> SwapGates = new();
 
+    // Serializes Home meal confirms per user in one process (with UX_FoodLogs_PlanMealSlot as DB backstop).
+    private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> SelectGates = new();
+
     private readonly IUserDatabase _database;
     private readonly INutritionAssessmentService _assessments;
     private readonly TimeProvider _clock;
@@ -269,6 +272,24 @@ public sealed class MealPlanService
         Guid mealId,
         CancellationToken cancellationToken)
     {
+        var gate = SelectGates.GetOrAdd(userId, static _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(cancellationToken);
+        try
+        {
+            return await SelectCoreAsync(userId, slotId, mealId, cancellationToken);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private async Task<MealPlanResult<SelectMealResponse>> SelectCoreAsync(
+        Guid userId,
+        Guid slotId,
+        Guid mealId,
+        CancellationToken cancellationToken)
+    {
         await using var scope = await _database.BeginAsync(userId, cancellationToken);
         var db = scope.Db;
 
@@ -285,6 +306,22 @@ public sealed class MealPlanService
             return MealPlanResult<SelectMealResponse>.Fail(
                 MealPlanOutcome.InvalidRequest,
                 "This meal is set to order from a restaurant. Switch it back to cooking at home to choose a home meal.");
+        }
+
+        var timeZone = await db.UserProfiles.AsNoTracking()
+            .Where(item => item.UserID == userId)
+            .Select(item => item.TimeZone)
+            .SingleOrDefaultAsync(cancellationToken);
+        var planDate = await db.PlanDays.AsNoTracking()
+            .Where(day => day.PlanDayID == slot!.PlanDayID)
+            .Select(day => day.PlanDate)
+            .SingleAsync(cancellationToken);
+        if (planDate < Today(timeZone))
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<SelectMealResponse>.Fail(
+                MealPlanOutcome.InvalidRequest,
+                "Meals on past days can't be changed.");
         }
 
         var isOption = await db.MealOptions.AsNoTracking()
@@ -321,15 +358,6 @@ public sealed class MealPlanService
                 "This meal has no serving quantity and cannot be logged yet.");
         }
 
-        var planDate = await db.PlanDays.AsNoTracking()
-            .Where(day => day.PlanDayID == slot!.PlanDayID)
-            .Select(day => day.PlanDate)
-            .SingleAsync(cancellationToken);
-        var timeZone = await db.UserProfiles.AsNoTracking()
-            .Where(item => item.UserID == userId)
-            .Select(item => item.TimeZone)
-            .SingleOrDefaultAsync(cancellationToken);
-
         await UpsertPlanFoodLogAsync(
             db,
             userId,
@@ -348,7 +376,35 @@ public sealed class MealPlanService
             slot.SelectedMealID = mealId;
         }
 
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (IsPlanFoodLogUniqueViolation(exception))
+        {
+            // Multi-instance race: another confirm won the unique index. Re-load and update that row.
+            foreach (var entry in db.ChangeTracker.Entries<FoodLog>()
+                .Where(item => item.State == EntityState.Added)
+                .ToList())
+            {
+                entry.State = EntityState.Detached;
+            }
+
+            await UpsertPlanFoodLogAsync(
+                db,
+                userId,
+                slotId,
+                mealId,
+                quantityGrams,
+                meal.Calories,
+                meal.ProteinG,
+                meal.CarbsG,
+                meal.FatG,
+                ConsumedAtForPlanDay(planDate, timeZone),
+                cancellationToken);
+            slot.SelectedMealID = mealId;
+            await db.SaveChangesAsync(cancellationToken);
+        }
 
         var response = await SlotResultAsync(db, userId, slot, cancellationToken);
         await scope.CommitAsync(cancellationToken);
@@ -903,6 +959,12 @@ public sealed class MealPlanService
     private static bool IsFreeSwapLimit(DbUpdateException exception) =>
         exception.InnerException is Npgsql.PostgresException postgres
         && postgres.MessageText.Contains("free_swap_limit", StringComparison.Ordinal);
+
+    private static bool IsPlanFoodLogUniqueViolation(DbUpdateException exception) =>
+        exception.InnerException is Npgsql.PostgresException postgres
+        && postgres.SqlState == "23505"
+        && (postgres.ConstraintName?.Contains("UX_FoodLogs_PlanMealSlot", StringComparison.Ordinal) == true
+            || postgres.MessageText.Contains("UX_FoodLogs_PlanMealSlot", StringComparison.Ordinal));
 
     /// <summary>
     /// Today's swaps in the user's time zone. Mirrors the database trigger: each

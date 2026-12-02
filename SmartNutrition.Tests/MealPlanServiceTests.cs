@@ -331,6 +331,159 @@ public class MealPlanServiceTests
     }
 
     [Fact]
+    public async Task Confirming_collapses_duplicate_plan_food_logs_for_the_slot()
+    {
+        var database = await TestDatabase.CreateAsync(withAssessment: true);
+        var service = database.CreateService();
+        var plan = (await service.GenerateAsync(database.UserId, 3, CancellationToken.None)).Value!;
+        var slot = plan.Days[0].Slots[0];
+        var mealId = slot.Options[0].MealId;
+        var otherMealId = slot.Options[1].MealId;
+
+        await using (var db = database.CreateContext())
+        {
+            db.FoodLogs.AddRange(
+                new FoodLog
+                {
+                    FoodLogID = Guid.Parse("aaaaaaaa-0000-4000-8000-000000000001"),
+                    UserID = database.UserId,
+                    MealSlotID = slot.SlotId,
+                    MealID = otherMealId,
+                    QuantityGrams = 100m,
+                    EstimatedCalories = 1m,
+                    Source = "Plan",
+                    ConfirmedByUser = true,
+                    ConsumedAt = ClockNow.UtcDateTime
+                },
+                new FoodLog
+                {
+                    FoodLogID = Guid.Parse("aaaaaaaa-0000-4000-8000-000000000002"),
+                    UserID = database.UserId,
+                    MealSlotID = slot.SlotId,
+                    MealID = otherMealId,
+                    QuantityGrams = 100m,
+                    EstimatedCalories = 2m,
+                    Source = "Plan",
+                    ConfirmedByUser = true,
+                    ConsumedAt = ClockNow.UtcDateTime
+                },
+                new FoodLog
+                {
+                    FoodLogID = Guid.Parse("bbbbbbbb-0000-4000-8000-000000000003"),
+                    UserID = database.UserId,
+                    MealSlotID = slot.SlotId,
+                    MealID = null,
+                    QuantityGrams = 50m,
+                    EstimatedCalories = 9m,
+                    Source = "Manual",
+                    ConfirmedByUser = true,
+                    ConsumedAt = ClockNow.UtcDateTime
+                });
+            await db.SaveChangesAsync();
+        }
+
+        Assert.Equal(
+            MealPlanOutcome.Success,
+            (await service.SelectAsync(database.UserId, slot.SlotId, mealId, CancellationToken.None)).Outcome);
+
+        await using (var db = database.CreateContext())
+        {
+            var planLogs = await db.FoodLogs
+                .Where(item => item.UserID == database.UserId && item.MealSlotID == slot.SlotId && item.Source == "Plan")
+                .ToListAsync();
+            Assert.Single(planLogs);
+            Assert.Equal(mealId, planLogs[0].MealID);
+            Assert.Equal(
+                1,
+                await db.FoodLogs.CountAsync(item =>
+                    item.UserID == database.UserId && item.MealSlotID == slot.SlotId && item.Source == "Manual"));
+        }
+    }
+
+    [Fact]
+    public async Task Concurrent_confirms_for_the_same_slot_leave_one_plan_food_log()
+    {
+        var database = await TestDatabase.CreateAsync(withAssessment: true);
+        var service = database.CreateService();
+        var plan = (await service.GenerateAsync(database.UserId, 3, CancellationToken.None)).Value!;
+        var slot = plan.Days[0].Slots[0];
+        var mealId = slot.Options[0].MealId;
+
+        var results = await Task.WhenAll(
+            service.SelectAsync(database.UserId, slot.SlotId, mealId, CancellationToken.None),
+            service.SelectAsync(database.UserId, slot.SlotId, mealId, CancellationToken.None),
+            service.SelectAsync(database.UserId, slot.SlotId, mealId, CancellationToken.None));
+
+        Assert.All(results, result => Assert.Equal(MealPlanOutcome.Success, result.Outcome));
+        await using var db = database.CreateContext();
+        Assert.Equal(
+            1,
+            await db.FoodLogs.CountAsync(item =>
+                item.UserID == database.UserId && item.MealSlotID == slot.SlotId && item.Source == "Plan"));
+        Assert.Equal(mealId, (await db.MealSlots.SingleAsync(item => item.SlotID == slot.SlotId)).SelectedMealID);
+    }
+
+    [Fact]
+    public async Task Past_day_confirmation_is_refused_while_today_and_future_remain_allowed()
+    {
+        var database = await TestDatabase.CreateAsync(withAssessment: true);
+        // ClockNow is 2026-11-14T22:30Z = Beirut 15 Nov; generate a 3-day plan starting today.
+        var plan = (await database.CreateService().GenerateAsync(database.UserId, 3, CancellationToken.None)).Value!;
+        var todaySlot = plan.Days[0].Slots[0];
+        var tomorrowSlot = plan.Days[1].Slots[0];
+
+        Assert.Equal(
+            MealPlanOutcome.Success,
+            (await database.CreateService().SelectAsync(
+                database.UserId, todaySlot.SlotId, todaySlot.Options[0].MealId, CancellationToken.None)).Outcome);
+        Assert.Equal(
+            MealPlanOutcome.Success,
+            (await database.CreateService().SelectAsync(
+                database.UserId, tomorrowSlot.SlotId, tomorrowSlot.Options[0].MealId, CancellationToken.None)).Outcome);
+
+        // Advance to the day after the plan's first day (Beirut 16 Nov) so day 0 is past.
+        var later = database.CreateService(ClockNow.AddDays(1));
+        var past = await later.SelectAsync(
+            database.UserId, todaySlot.SlotId, todaySlot.Options[1].MealId, CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.InvalidRequest, past.Outcome);
+        Assert.Equal("Meals on past days can't be changed.", past.Message);
+
+        // Same clock: tomorrow's slot (Beirut 16 Nov plan day / local today) stays confirmable.
+        Assert.Equal(
+            MealPlanOutcome.Success,
+            (await later.SelectAsync(
+                database.UserId, tomorrowSlot.SlotId, tomorrowSlot.Options[1].MealId, CancellationToken.None)).Outcome);
+
+        await using var db = database.CreateContext();
+        Assert.Equal(todaySlot.Options[0].MealId,
+            (await db.MealSlots.SingleAsync(item => item.SlotID == todaySlot.SlotId)).SelectedMealID);
+        Assert.Equal(tomorrowSlot.Options[1].MealId,
+            (await db.MealSlots.SingleAsync(item => item.SlotID == tomorrowSlot.SlotId)).SelectedMealID);
+    }
+
+    [Fact]
+    public async Task Confirmation_uses_profile_timezone_day_boundary()
+    {
+        var database = await TestDatabase.CreateAsync(withAssessment: true);
+        var plan = (await database.CreateService().GenerateAsync(database.UserId, 3, CancellationToken.None)).Value!;
+        var firstDaySlot = plan.Days[0].Slots[0];
+
+        // Beirut is UTC+2 in November: local midnight 16 Nov = 2026-11-15T22:00:00Z.
+        var afterBeirutMidnight = database.CreateService(DateTimeOffset.Parse("2026-11-15T22:01:00Z"));
+        var refused = await afterBeirutMidnight.SelectAsync(
+            database.UserId, firstDaySlot.SlotId, firstDaySlot.Options[0].MealId, CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.InvalidRequest, refused.Outcome);
+        Assert.Equal("Meals on past days can't be changed.", refused.Message);
+
+        // One minute before Beirut midnight is still local 15 Nov.
+        var beforeBeirutMidnight = database.CreateService(DateTimeOffset.Parse("2026-11-15T21:59:00Z"));
+        Assert.Equal(
+            MealPlanOutcome.Success,
+            (await beforeBeirutMidnight.SelectAsync(
+                database.UserId, firstDaySlot.SlotId, firstDaySlot.Options[0].MealId, CancellationToken.None)).Outcome);
+    }
+
+    [Fact]
     public async Task Restaurant_mode_selection_does_not_write_a_meal_food_log()
     {
         var database = await TestDatabase.CreateAsync(withAssessment: true);
