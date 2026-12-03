@@ -1,4 +1,4 @@
-// FR-023 / FR-059 / FR-060. Pure shaping for the AI nutrition assistant screens.
+// FR-023 / FR-058 / FR-059. Pure shaping for the AI nutrition assistant screens.
 
 function pickAccess(raw) {
   if (!raw) {

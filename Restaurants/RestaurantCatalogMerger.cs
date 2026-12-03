@@ -211,7 +211,7 @@ public static class RestaurantCatalogMerger
         IReadOnlyDictionary<string, Guid>? allergenNameToId)
     {
         var estimates = dish.AllergenEstimates.ToList();
-        // FR-035 / FR-038. Allergens recorded only on an ingredient still exclude the dish.
+        // FR-035 / FR-037. Allergens recorded only on an ingredient still exclude the dish.
         estimates.AddRange(dish.Ingredients.SelectMany(ingredient => ingredient.Allergens));
         foreach (var name in dish.AllergenNames)
         {

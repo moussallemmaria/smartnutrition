@@ -1,13 +1,13 @@
-# FR-024 / FR-041 — Food Photo Analysis Access
+# FR-024 / FR-040 — Food Photo Analysis Access
 
 ## SRS
 
 | ID | Rule |
 |---|---|
 | FR-024 | Free: **limited** food-photo analysis; Premium: **unlimited**. Product decision: **3 analyses per calendar month**. |
-| FR-041 | Upload a food photograph; identify likely foods; estimate portions/nutrition; display results. |
+| FR-040 | Upload a food photograph; identify likely foods; estimate portions/nutrition; display results. |
 
-FR-042 (confirm into food log) and FR-043 (edit before confirm) remain separate follow-ons. Analyses are stored as `PendingConfirmation` without writing a `FoodLog` until those FRs are implemented.
+FR-041 (confirm into food log) and FR-042 (edit before confirm) remain separate follow-ons. Analyses are stored as `PendingConfirmation` without writing a `FoodLog` until those FRs are implemented.
 
 ## Entitlements
 

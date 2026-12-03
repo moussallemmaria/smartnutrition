@@ -35,7 +35,7 @@ public sealed class FoodPhotoResult<T> where T : class
 }
 
 /// <summary>
-/// FR-024 / FR-041. Food photo analysis owned by the JWT subject. Free Limited uses
+/// FR-024 / FR-040. Food photo analysis owned by the JWT subject. Free Limited uses
 /// PlanEntitlements.UsageLimit (seeded monthly cap); Premium Included is uncapped.
 /// Usage counts the caller's PendingConfirmation or Confirmed analyses in the current
 /// calendar month (profile timezone, UTC fallback). Failed provider/storage calls do

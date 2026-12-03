@@ -15,7 +15,7 @@ public class Dietitian
     public string? Specialization { get; set; }
     public string VerificationStatus { get; set; } = "Pending";
 
-    // FR-068. One price and one currency cover both online and in-person visits.
+    // FR-067. One price and one currency cover both online and in-person visits.
     // No currency is assumed. The code is stored only when a price is stored.
     public decimal? ConsultationPrice { get; set; }
     public string? ConsultationCurrency { get; set; }

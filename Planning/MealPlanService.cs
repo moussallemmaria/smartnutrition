@@ -140,7 +140,7 @@ public sealed class MealPlanService
         var start = Today(profile.TimeZone);
         var end = start.AddDays(days - 1);
 
-        // One plan at a time. The next plan follows period completion (FR-053 to FR-055).
+        // One plan at a time. The next plan follows period completion (FR-052 to FR-054).
         var overlapping = await db.MealPlans.AsNoTracking()
             .AnyAsync(
                 plan => plan.UserID == userId
@@ -526,7 +526,7 @@ public sealed class MealPlanService
                 "This meal is set to order from a restaurant. Switch it back to cooking at home before asking for new home options.");
         }
 
-        // FR-040 / BR-004. New automatic suggestions wait for a dietitian's clearance.
+        // FR-039 / BR-004. New automatic suggestions wait for a dietitian's clearance.
         if (await RequiresDietitianConsultationAsync(db, userId, cancellationToken))
         {
             await scope.CommitAsync(cancellationToken);
@@ -654,7 +654,7 @@ public sealed class MealPlanService
     }
 
     /// <summary>
-    /// FR-038 / FR-039. After the profile's allergies, dietary preferences, or dislikes change,
+    /// FR-037 / FR-038. After the profile's allergies, dietary preferences, or dislikes change,
     /// today's and upcoming home meals of the active plan must follow them too. Options that
     /// no longer pass <see cref="MealPlanGenerator.IsAllowed"/> are replaced with allowed ones and a
     /// confirmed choice that is no longer allowed is cleared. This is a correction, not a meal
@@ -762,7 +762,7 @@ public sealed class MealPlanService
         return new PlanRestrictionsUpdate { OptionsReplaced = replaced, SelectionsCleared = cleared, SlotsWithoutOptions = empty };
     }
 
-    // FR-040 / BR-004. Any recorded condition not yet cleared by a dietitian.
+    // FR-039 / BR-004. Any recorded condition not yet cleared by a dietitian.
     private static Task<bool> RequiresDietitianConsultationAsync(
         ApplicationDbContext db,
         Guid userId,

@@ -39,7 +39,7 @@ FR-031 Favorite Meals has **no** Free/Premium split in the SRS: both tiers can s
 
 ## Payment / Premium activation (not in-app)
 
-The SRS does not define how a user buys Premium in the app. FR-070 covers payment methods for appointments only. **There is no purchase endpoint and no simulated payment success.**
+The SRS does not define how a user buys Premium in the app. FR-069 covers payment methods for appointments only. **There is no purchase endpoint and no simulated payment success.**
 
 Until a real payment integration exists:
 
@@ -113,14 +113,14 @@ Implemented. See `Docs/implementation/assistant-fr023.md`.
 Implemented. See `Docs/implementation/food-photo-fr024.md`.
 
 - Entitlement: `FoodPhotoAnalysis` — Free `Limited` (`UsageLimit = 3` per calendar month) / Premium `Included`
-- Feature analysis: FR-041 upload + detect + estimate (confirm-to-log is FR-042)
+- Feature analysis: FR-040 upload + detect + estimate (confirm-to-log is FR-041)
 
 ## FR-025 adaptive meal plans
 
 Implemented. See `Docs/implementation/adaptive-meal-plan-fr025.md`.
 
 - Entitlement: `AdaptiveMealPlan` — Free `Basic` / Premium `Advanced`
-- Vehicle: next-plan cycle FR-053–FR-056 (`/api/account/planning-review`, `/planning-review`)
+- Vehicle: next-plan cycle FR-052–FR-055 (`/api/account/planning-review`, `/planning-review`)
 
 ## FR-026 grocery lists
 
@@ -139,4 +139,4 @@ Implemented. See `Docs/implementation/favorite-meals-fr031.md`.
 
 ## Not covered yet
 
-- FR-021 "applicable budget" during meal swaps: still **not** auto-filtering replacements by price inside `ReplaceOptionsAsync`. FR-028 (revised) recommends restaurant dishes/combinations within `DailyBudget` using menu prices — see [budget-optimization-fr028.md](budget-optimization-fr028.md). FR-037 is out of scope. Grocery Optimized lists still attach estimates only when `FoodPrices` rows exist. No FX conversion.
+- FR-021 "applicable budget" during meal swaps: still **not** auto-filtering replacements by price inside `ReplaceOptionsAsync`. FR-028 (revised) recommends restaurant dishes/combinations within `DailyBudget` using menu prices — see [budget-optimization-fr028.md](budget-optimization-fr028.md). ingredient-level Budget Planning is out of scope (removed from detailed SRS tables). Grocery Optimized lists still attach estimates only when `FoodPrices` rows exist. No FX conversion.

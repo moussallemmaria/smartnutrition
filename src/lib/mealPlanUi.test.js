@@ -198,7 +198,7 @@ test('slot preparation mode defaults to Home and recognises Restaurant', () => {
   assert.deepEqual(fr034.PREPARATION_MODES.map((mode) => mode.value), ['Home', 'Restaurant']);
 });
 
-// FR-040: dietitian review pending.
+// FR-039: dietitian review pending.
 test('dietitian banner appears only while a review is pending', () => {
   const pending = fr034.pickPlan({ planId: 'p', requiresDietitianConsultation: true, days: [] });
   assert.equal(pending.requiresDietitianConsultation, true);

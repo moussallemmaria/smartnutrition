@@ -238,7 +238,7 @@ public sealed class ProfileService
             .Where(name => !existingDislikes.Any(item => SameText(item.CustomName!, name)))
             .Select(name => new UserFoodDislike { DislikeID = Guid.NewGuid(), UserID = userId, CustomName = name }));
 
-        // Existing conditions keep their review status. New ones start Pending with automatic planning off (FR-040).
+        // Existing conditions keep their review status. New ones start Pending with automatic planning off (FR-039).
         var conditions = ProfileRules.NormalizeTexts(request.MedicalConditions);
         var existingConditions = await db.MedicalConditions
             .Where(item => item.UserID == userId)

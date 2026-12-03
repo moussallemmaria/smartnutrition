@@ -116,7 +116,7 @@ public class FoodLog
     // Restaurant consumption. A log references a meal or a dish, not both.
     public Guid? DishID { get; set; }
 
-    // FR-014 and FR-044. Links this intake to the scheduled occasion.
+    // FR-014 and FR-043. Links this intake to the scheduled occasion.
     // The proposed SQL trigger requires the slot's plan owner to be this user.
     // EF cannot express that cross-table rule.
     public Guid? MealSlotID { get; set; }
@@ -124,13 +124,13 @@ public class FoodLog
     public decimal QuantityGrams { get; set; }
     public decimal? EstimatedCalories { get; set; }
 
-    // FR-050. Macronutrient intake. Absent when the record only has calories.
+    // FR-049. Macronutrient intake. Absent when the record only has calories.
     public decimal? ProteinG { get; set; }
     public decimal? CarbsG { get; set; }
     public decimal? FatG { get; set; }
     public string Source { get; set; } = "Manual";
 
-    // FR-042. Source AI can be stored only when the user has confirmed it.
+    // FR-041. Source AI can be stored only when the user has confirmed it.
     // Manual and plan logs are entered by the user. The analysis status is the photo confirmation.
     public bool ConfirmedByUser { get; set; }
 }
@@ -168,7 +168,7 @@ public class ActivityLog
     public DateOnly ActivityDate { get; set; }
     public string ActivityType { get; set; } = string.Empty;
 
-    // FR-048 and FR-049. Null when the originating device or manual entry was not stored.
+    // FR-047 and FR-048. Null when the originating device or manual entry was not stored.
     public string? Source { get; set; }
     public int? DurationMinutes { get; set; }
     public int? Steps { get; set; }
@@ -192,7 +192,7 @@ public class ProgressMeasurement
     public decimal ValueCm { get; set; }
 }
 
-// FR-041 through FR-043. An analysis may contain no detected items.
+// FR-040 through FR-042. An analysis may contain no detected items.
 // FoodLogID is set exactly when Status is Confirmed. That is CK_FoodPhotoAnalyses_Confirmed.
 // The linked food log must also satisfy CK_FoodLogs_AiConfirmed.
 // The proposed SQL trigger repeats those two rules for the link.

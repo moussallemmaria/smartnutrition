@@ -1,4 +1,4 @@
-// FR-025 / FR-053–FR-056. Pure shaping for adaptive next-plan screens.
+// FR-025 / FR-052–FR-055. Pure shaping for adaptive next-plan screens.
 
 function pickAccess(raw) {
   return {

@@ -7,7 +7,7 @@ using SmartNutrition.Models.Assistant;
 
 namespace SmartNutrition.Controllers;
 
-// FR-023 / FR-059 / FR-060. JWT subject owns every conversation. No client plan flag.
+// FR-023 / FR-058 / FR-059. JWT subject owns every conversation. No client plan flag.
 [ApiController]
 [Route("api/account/assistant")]
 [Produces("application/json")]

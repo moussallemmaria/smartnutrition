@@ -8,7 +8,7 @@ using TestDb = SmartNutrition.Tests.RestaurantRecommendationServiceTests.TestDb;
 
 namespace SmartNutrition.Tests;
 
-// FR-038 allergies, FR-039 preferences/dislikes, FR-040 medical consideration on an existing plan.
+// FR-037 allergies, FR-038 preferences/dislikes, FR-039 medical consideration on an existing plan.
 public class PlanRestrictionsFr038To040Tests
 {
     private static readonly DateTimeOffset Now = DateTimeOffset.Parse("2026-11-18T10:00:00Z");

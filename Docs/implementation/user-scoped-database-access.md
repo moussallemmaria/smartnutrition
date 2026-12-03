@@ -37,8 +37,8 @@ Only the server issues SQL on this connection, through EF Core with parameters, 
 - The first save creates the caller's `Users` row. `users_insert` and the `protect_user_role` trigger allow only the caller's own row with role `User`.
 - The request has no user id field. The profile key is always the token subject.
 - Required fields are the inputs the nutrition assessment needs: full name, date of birth (18+), gender, height, weight, activity level, and goal.
-- A goal change on an existing profile writes a `GoalChanges` row (FR-083).
-- New medical conditions are stored `Pending` with automatic planning off (FR-040). Existing conditions keep their review status. The response reports `requiresDietitianReview`.
+- A goal change on an existing profile writes a `GoalChanges` row (FR-082).
+- New medical conditions are stored `Pending` with automatic planning off (FR-039). Existing conditions keep their review status. The response reports `requiresDietitianReview`.
 - Food dislikes are stored as custom names until the food catalog is populated.
 - Accounts whose stored role is not `User` get 403.
 

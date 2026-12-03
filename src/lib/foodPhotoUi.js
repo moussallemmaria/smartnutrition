@@ -1,4 +1,4 @@
-// FR-024 / FR-041. Pure shaping for food photo analysis screens.
+// FR-024 / FR-040. Pure shaping for food photo analysis screens.
 
 function pickAccess(raw) {
   if (!raw) {

@@ -7,7 +7,7 @@ using SmartNutrition.Planning;
 
 namespace SmartNutrition.Controllers;
 
-// FR-025 / FR-053–FR-056. JWT subject owns every questionnaire and next plan.
+// FR-025 / FR-052–FR-055. JWT subject owns every questionnaire and next plan.
 [ApiController]
 [Route("api/account/planning-review")]
 [Produces("application/json")]

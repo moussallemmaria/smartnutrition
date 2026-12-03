@@ -137,7 +137,7 @@ function pickPlan(raw) {
     endDate: raw.endDate ?? null,
     status: raw.status ?? '',
     adaptationLevel: raw.adaptationLevel ?? 'Basic',
-    // FR-040. A medical condition awaits dietitian review: no new automatic suggestions.
+    // FR-039. A medical condition awaits dietitian review: no new automatic suggestions.
     requiresDietitianConsultation: raw.requiresDietitianConsultation === true,
     targets: {
       calorieTarget: toNumber(targets.calorieTarget),
@@ -247,7 +247,7 @@ function describePlanProblem(body) {
   };
 }
 
-// FR-040 / BR-004. Banner shown on the plan while a dietitian review is pending.
+// FR-039 / BR-004. Banner shown on the plan while a dietitian review is pending.
 function dietitianNotice(plan) {
   if (!plan?.requiresDietitianConsultation) return null;
   return {

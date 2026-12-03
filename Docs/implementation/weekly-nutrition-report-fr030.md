@@ -58,7 +58,7 @@ JWT subject only. Client `apiCache` keys are token-scoped and invalidated with o
 ## Integration
 
 - Reuses the same tracking sources as FR-029 Progress Analytics.
-- FR-044–FR-049 logging UIs remain separate; when those writes exist, `invalidateUserData()` already drops weekly-report cache keys.
+- FR-043–FR-048 logging UIs remain separate; when those writes exist, `invalidateUserData()` already drops weekly-report cache keys.
 
 ## Database
 
@@ -66,6 +66,6 @@ No migration. Existing `WeeklyNutritionReports` table is sufficient.
 
 ## Limitations
 
-- Logging screens FR-044–FR-049 may still be incomplete; empty weeks are valid when no rows exist.
+- Logging screens FR-043–FR-048 may still be incomplete; empty weeks are valid when no rows exist.
 - Physical-device (iPhone) verification is still required after this implementation.
 - Shared Supabase production was not modified.

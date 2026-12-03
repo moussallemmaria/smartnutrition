@@ -22,11 +22,11 @@ public class PlanDay
     public DateOnly PlanDate { get; set; }
     public bool IsFlexibleDay { get; set; }
 
-    // Snapshot of the day's water target so the schedule keeps FR-046's figure.
+    // Snapshot of the day's water target so the schedule keeps FR-045's figure.
     public int? WaterTargetMl { get; set; }
 }
 
-// A scheduled water occasion the user can mark complete. FR-045 and FR-046.
+// A scheduled water occasion the user can mark complete. FR-044 and FR-045.
 // The SRS does not say how many occasions a day contains or how many milliliters each one holds.
 // Schedule progress is the count of completed occasions. Volume progress is the sum of WaterLogs.
 // Those totals stay separate. Completing an occasion does not create a WaterLog.
@@ -88,7 +88,7 @@ public class RestaurantSlotOption
     public short OptionRank { get; set; } = 1;
 }
 
-// FR-054 through FR-056. Question text is not fixed by the SRS.
+// FR-053 through FR-055. Question text is not fixed by the SRS.
 // The future plan-generation service must require a completed questionnaire before the next plan
 // after a period ends. The first plan has no previous plan. Profile and settings stay available.
 // These indexes do not replace that service check.
@@ -112,7 +112,7 @@ public class PlanQuestionnaireAnswer
     public Guid QuestionnaireID { get; set; }
     public string QuestionCode { get; set; } = string.Empty;
 
-    // FR-054. Core, or selected for this plan. No question list is seeded.
+    // FR-053. Core, or selected for this plan. No question list is seeded.
     public string QuestionKind { get; set; } = string.Empty;
     public string AnswerText { get; set; } = string.Empty;
 }

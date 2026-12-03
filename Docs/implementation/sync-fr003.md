@@ -91,4 +91,4 @@ JWT subject only. User-scoped database. Regular User required (else 403). `UserC
 
 - Sync is an index/bootstrap, not a full offline replica.
 - Short-lived GET cache still exists for non-forced reads; Home/Profile always force.
-- Water occasion completion remains FR-045; counts reflect `WaterLogs` only when present.
+- Water occasion completion remains FR-044; counts reflect `WaterLogs` only when present.

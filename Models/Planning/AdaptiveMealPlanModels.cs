@@ -2,7 +2,7 @@ using SmartNutrition.Models.Nutrition;
 
 namespace SmartNutrition.Models.Planning;
 
-// FR-025 / FR-052–FR-056. DTOs for adaptive next-plan review.
+// FR-025 / FR-051–FR-055. DTOs for adaptive next-plan review.
 
 public sealed class AdaptiveAccessResponse
 {

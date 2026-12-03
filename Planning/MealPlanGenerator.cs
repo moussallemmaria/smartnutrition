@@ -61,7 +61,7 @@ public sealed record PlannerProfile(
     IReadOnlySet<Guid> FavoriteMealIds);
 
 /// <summary>
-/// FR-025 / FR-052 soft adaptation hints. Hard allergen/preference rules stay on
+/// FR-025 / FR-051 soft adaptation hints. Hard allergen/preference rules stay on
 /// <see cref="PlannerProfile"/>. Null hints mean first-plan generation (FR-010).
 /// </summary>
 public sealed record AdaptationHints(
@@ -346,7 +346,7 @@ public static class MealPlanGenerator
 
         score += RepeatPenalty * timesOffered.GetValueOrDefault(meal.MealId);
 
-        // FR-052: subsequent plans consider previous meal selections for variety.
+        // FR-051: subsequent plans consider previous meal selections for variety.
         if (adaptation?.PreviousSelectedMealIds.Contains(meal.MealId) == true)
         {
             score += adaptation.StrongerVariety ? StrongPriorPlanPenalty : PriorPlanPenalty;

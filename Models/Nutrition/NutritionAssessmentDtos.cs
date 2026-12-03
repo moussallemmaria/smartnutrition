@@ -26,7 +26,7 @@ public sealed class NutritionAssessmentResponse
     public required string Disclaimer { get; init; }
 
     /// <summary>
-    /// BR-004 / FR-040: automatic meal planning must not proceed until dietitian
+    /// BR-004 / FR-039: automatic meal planning must not proceed until dietitian
     /// consultation when medical conditions are recorded without planning clearance.
     /// </summary>
     public required bool RequiresDietitianConsultationBeforeMealPlanning { get; init; }

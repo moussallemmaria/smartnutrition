@@ -55,7 +55,7 @@ public sealed class ProfileResponse
     public required IReadOnlyList<string> FoodDislikes { get; init; }
     public required IReadOnlyList<MedicalConditionResponse> MedicalConditions { get; init; }
 
-    // FR-040: automatic plans pause until a dietitian reviews a recorded condition.
+    // FR-039: automatic plans pause until a dietitian reviews a recorded condition.
     public bool RequiresDietitianReview { get; init; }
 }
 

@@ -10,7 +10,7 @@ Every menu path now applies the same three filters before a dish is listed:
 
 | Restriction | Rule |
 |---|---|
-| Allergies | Excluded, including AI estimates and ingredient-only allergens (FR-035/FR-038) |
+| Allergies | Excluded, including AI estimates and ingredient-only allergens (FR-035/FR-037) |
 | Dislikes | Excluded when a dislike matches the dish or an ingredient |
 | Dietary preferences | **New on the restaurants list and detail:** Vegetarian / Vegan / Pescatarian must be proven by the menu's dietary type (`RestaurantDietFilter`) |
 

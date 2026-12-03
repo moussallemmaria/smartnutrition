@@ -38,12 +38,12 @@ public sealed class MealPlanResponse
     public required IReadOnlyList<PlanDayResponse> Days { get; init; }
     public required MealSwapStatus SwapStatus { get; init; }
 
-    // FR-040 / BR-004. A recorded medical condition still awaits a dietitian's clearance,
+    // FR-039 / BR-004. A recorded medical condition still awaits a dietitian's clearance,
     // so no new automatic meal suggestions are generated for this plan.
     public bool RequiresDietitianConsultation { get; init; }
 }
 
-// FR-038 / FR-039. What changed in the current plan after the profile's restrictions changed.
+// FR-037 / FR-038. What changed in the current plan after the profile's restrictions changed.
 public sealed class PlanRestrictionsUpdate
 {
     public int OptionsReplaced { get; init; }

@@ -1,7 +1,7 @@
 namespace SmartNutrition.Assistant;
 
 /// <summary>
-/// FR-059. External nutrition-assistant completion. Implementations must not
+/// FR-058. External nutrition-assistant completion. Implementations must not
 /// invent a live model response when credentials are missing.
 /// </summary>
 public sealed record NutritionAssistantRequest(
@@ -12,7 +12,7 @@ public sealed record NutritionAssistantRequest(
     NutritionAssistantUserContext? UserContext = null);
 
 /// <summary>
-/// FR-038 / FR-039 / FR-040. Recorded restrictions the answer must respect. Medical
+/// FR-037 / FR-038 / FR-039. Recorded restrictions the answer must respect. Medical
 /// condition names are not sent to the provider; only that a review is pending.
 /// </summary>
 public sealed record NutritionAssistantUserContext(

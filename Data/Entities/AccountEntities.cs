@@ -79,13 +79,13 @@ public class MedicalCondition
     public string ConditionName { get; set; } = string.Empty;
     public string ReviewStatus { get; set; } = "Pending";
 
-    // FR-040. Stays false until a dietitian consultation allows automatic planning.
+    // FR-039. Stays false until a dietitian consultation allows automatic planning.
     // The future plan-generation service is the gate. A row constraint cannot decide that workflow.
     public bool AutomaticPlanningAllowed { get; set; }
     public DateTime RecordedAt { get; set; }
 }
 
-// Keeps the previous goal when FR-083 changes the current profile goal.
+// Keeps the previous goal when FR-082 changes the current profile goal.
 public class GoalChange
 {
     public Guid GoalChangeID { get; set; }

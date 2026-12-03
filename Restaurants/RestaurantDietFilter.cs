@@ -1,7 +1,7 @@
 namespace SmartNutrition.Restaurants;
 
 /// <summary>
-/// FR-034 / FR-039. Matches a menu dish's dietary type against the user's recorded
+/// FR-034 / FR-038. Matches a menu dish's dietary type against the user's recorded
 /// dietary preferences. Only preferences that a menu dietary type can prove are
 /// applied (Vegetarian, Vegan, Pescatarian); other preferences are not filtered here.
 /// Conservative: when a filterable preference is recorded, a dish with an unknown

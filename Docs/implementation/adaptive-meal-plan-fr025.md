@@ -1,4 +1,4 @@
-# FR-025 Adaptive Meal Plans (with FR-053–FR-056)
+# FR-025 Adaptive Meal Plans (with FR-052–FR-055)
 
 Adaptive meal planning for the next planning period after a plan ends. Free users receive **basic** adaptation; Premium users receive **advanced** personalization. Entitlement comes from `PlanEntitlements.AdaptiveMealPlan` (`Basic` / `Advanced`) via `PlanAccess` for the JWT subject only.
 
@@ -7,11 +7,11 @@ Adaptive meal planning for the next planning period after a plan ends. Free user
 | Requirement | Behavior |
 |---|---|
 | FR-025 | Next-plan generation sets `MealPlans.AdaptationLevel` from Free Basic / Premium Advanced |
-| FR-052 | Subsequent plans use current profile, assessment, previous selections, and (Advanced) adherence, activity, water, and progress when present |
-| FR-053 | When an Active plan’s `EndDate` is before today (profile TZ), it becomes `Completed` and a pending questionnaire is opened |
-| FR-054 | Questionnaire: core questions always; dynamic questions only for Advanced when matching history exists |
-| FR-055 | `mainAppLocked` until questionnaire is completed and the next plan is generated; Profile remains available |
-| FR-056 | `POST .../generate` builds the next plan from questionnaire answers + available history |
+| FR-051 | Subsequent plans use current profile, assessment, previous selections, and (Advanced) adherence, activity, water, and progress when present |
+| FR-052 | When an Active plan’s `EndDate` is before today (profile TZ), it becomes `Completed` and a pending questionnaire is opened |
+| FR-053 | Questionnaire: core questions always; dynamic questions only for Advanced when matching history exists |
+| FR-054 | `mainAppLocked` until questionnaire is completed and the next plan is generated; Profile remains available |
+| FR-055 | `POST .../generate` builds the next plan from questionnaire answers + available history |
 
 Question text is not fixed by the SRS. Codes live in `Planning/AdaptiveMealPlanQuestions.cs`.
 
@@ -43,7 +43,7 @@ No invented food prices. No fake AI. Nutrition targets still come from the exist
 
 - `/planning-review` — one question at a time, finish, generate, show adaptation reasons
 - Home and Plan redirect here when `mainAppLocked`
-- Profile stays reachable (FR-055)
+- Profile stays reachable (FR-054)
 - Profile Premium extras list advanced adaptive meal plans once shipped
 
 ## Data
@@ -52,7 +52,7 @@ Uses existing `MealPlans`, `PlanQuestionnaires`, and `PlanQuestionnaireAnswers`.
 
 ## Not in this slice
 
-- FR-057 review/modify after generate (beyond existing plan selection/swap)
-- FR-058 flexible free days
+- FR-056 review/modify after generate (beyond existing plan selection/swap)
+- FR-057 flexible free days
 - Tracking UIs that mark slots Completed/Skipped (Advanced uses them when rows exist)
 - In-app Premium purchase

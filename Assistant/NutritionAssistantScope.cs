@@ -3,7 +3,7 @@ using System.Text.RegularExpressions;
 namespace SmartNutrition.Assistant;
 
 /// <summary>
-/// FR-060 / BR-006. Local scope gate before any provider call. Unrelated
+/// FR-059 / BR-006. Local scope gate before any provider call. Unrelated
 /// questions are refused without treating the assistant as general-purpose.
 /// </summary>
 public static class NutritionAssistantScope

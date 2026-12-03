@@ -7,7 +7,7 @@ Personalized restaurant recommendations for the authenticated JWT subject from c
 | Requirement | Behavior |
 |---|---|
 | FR-027 | Free → Limited restaurants; Premium → Advanced ranked dishes using nutritional requirements, restrictions, preferences, and budget when recorded |
-| FR-038 | Dishes with catalog allergen links **or** AI-estimated allergens mapped to the user’s allergens are excluded (conservative) |
+| FR-037 | Dishes with catalog allergen links **or** AI-estimated allergens mapped to the user’s allergens are excluded (conservative) |
 | BR-003 | Structured + note dislikes exclude matching **dish names and ingredient names** (olive vs olive oil preserved) |
 | BR Free/Premium | Active Premium → Advanced; expired/cancelled/inactive → Free Limited |
 

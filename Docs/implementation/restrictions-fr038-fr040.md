@@ -1,4 +1,6 @@
-# FR-038 Allergies, FR-039 Preferences and Filtering, FR-040 Medical Consideration
+# FR-037 Allergies, FR-038 Preferences and Filtering, FR-039 Medical Consideration
+
+> Filename `restrictions-fr038-fr040.md` is historical (old SRS IDs). Current IDs are **FR-037–FR-039**.
 
 No migration. Builds on FR-010 to FR-036.
 
@@ -6,9 +8,9 @@ No migration. Builds on FR-010 to FR-036.
 
 | FR | Acceptance |
 |---|---|
-| FR-038 | A recorded allergen does not appear in generated meal recommendations, recipes, or restaurant recommendations |
-| FR-039 | Generated recommendations comply with recorded dietary preferences and do not intentionally include recorded disliked foods |
-| FR-040 | A user who records a medical condition receives the required consultation prompt/restriction, and the system does not generate unrestricted automatic plans before the required consultation (BR-004) |
+| FR-037 | A recorded allergen does not appear in generated meal recommendations, recipes, or restaurant recommendations |
+| FR-038 | Generated recommendations comply with recorded dietary preferences and do not intentionally include recorded disliked foods |
+| FR-039 | A user who records a medical condition receives the required consultation prompt/restriction, and the system does not generate unrestricted automatic plans before the required consultation (BR-004) |
 
 ## Where each rule is enforced
 
@@ -29,7 +31,7 @@ Before, a plan made before the user recorded a new allergy, dietary preference, 
 - It is a correction, not a meal change: no `MealChanges` row and no swap quota.
 - A failure is logged and never undoes the profile save; the next save tries again.
 
-## FR-040: medical conditions
+## FR-039: medical conditions
 
 - Plan generation (first and next plans) was already blocked by the FR-009 `DietitianReviewRequired` blocker while any condition has `AutomaticPlanningAllowed = false`.
 - **New:** "Show new options" (`POST .../slots/{id}/new-options`) is refused with a dietitian message while a review is pending. Choosing among the options already shown still works.

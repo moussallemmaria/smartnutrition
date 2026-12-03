@@ -3,7 +3,7 @@ using SmartNutrition.Data;
 namespace SmartNutrition.Planning;
 
 /// <summary>
-/// FR-054. The SRS does not fix question text. These codes are the project's
+/// FR-053. The SRS does not fix question text. These codes are the project's
 /// fixed set for next-plan questionnaires. Core questions always appear.
 /// Dynamic questions are selected from available history (BR-016).
 /// </summary>

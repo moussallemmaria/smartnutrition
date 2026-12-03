@@ -52,7 +52,7 @@ No migration. Existing tracking/progress tables are sufficient.
 
 ## Limitations
 
-- FR-044–FR-049 logging UIs are separate; this feature only analyzes recorded data.
-- Body photos / AI assessment imagery are not rendered here (FR-081 remains separate).
+- FR-043–FR-048 logging UIs are separate; this feature only analyzes recorded data.
+- Body photos / AI assessment imagery are not rendered here (FR-080 remains separate).
 - Charts are compact bar lists, not a charting library.
 - Food/water day bucketing uses the profile time zone after a padded UTC query.

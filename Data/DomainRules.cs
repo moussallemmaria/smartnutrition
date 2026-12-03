@@ -45,7 +45,7 @@ internal static class DomainRules
         public static readonly string[] All = ["Front", "Side", "Back"];
     }
 
-    // FR-048 names the phone and a connected fitness service. FR-049 names manual entry.
+    // FR-047 names the phone and a connected fitness service. FR-048 names manual entry.
     public static class ActivitySources
     {
         public const string Phone = "Phone";
@@ -55,7 +55,7 @@ internal static class DomainRules
         public static readonly string[] All = [Phone, FitnessService, Manual];
     }
 
-    // FR-054. The question text itself is not fixed.
+    // FR-053. The question text itself is not fixed.
     public static class QuestionKinds
     {
         public const string Core = "Core";

@@ -1,13 +1,13 @@
 # FR-028 Budget-Based Restaurant Meal Recommendations (revised)
 
-**Project scope revision:** FR-028 no longer estimates home-cooking costs from `FoodPrices`. It recommends **restaurant dishes** from available menus (including Travel Eat overlays such as Barbar and Liza) that fit the user’s **daily budget** and plan restrictions. **FR-037 Budget Planning** is **removed from the current project scope** because ingredient-level costing needs extensive external price data that varies by location, supplier, and date. Supervisor approval is not claimed in this document.
+**Project scope revision:** FR-028 no longer estimates home-cooking costs from `FoodPrices`. It recommends **restaurant dishes** from available menus (including Travel Eat overlays such as Barbar and Liza) that fit the user’s **daily budget** and plan restrictions. Ingredient-level Budget Planning was removed from the detailed SRS tables (it is **not** current FR-037) because costing needs extensive external price data that varies by location, supplier, and date. Supervisor approval is not claimed in this document.
 
 ## SRS mapping
 
 | Requirement | Behavior |
 |---|---|
 | FR-028 (revised) | Free Basic / Premium Advanced restaurant one-meal and multiple-meal recommendations within daily budget using actual menu prices |
-| FR-037 | **Out of scope** for this prototype (scope revision note recorded in the SRS) |
+| Historical Budget Planning | **Out of scope** (removed from detailed SRS; not current FR-037) for this prototype (scope revision note recorded in the SRS) |
 
 ## Modes
 

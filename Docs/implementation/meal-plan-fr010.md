@@ -49,7 +49,7 @@ Ranking (soft): closeness to the slot's share of the daily calorie target, prote
 
 If any meal type has no suitable meal, nothing is saved and the response names those meal types.
 
-Start date is today in the profile's time zone. One plan at a time: a new plan cannot overlap a plan that is not `Completed`. The next plan after a period ends belongs to FR-053 to FR-055.
+Start date is today in the profile's time zone. One plan at a time: a new plan cannot overlap a plan that is not `Completed`. The next plan after a period ends belongs to FR-052 to FR-054.
 
 ## Data
 
@@ -62,7 +62,7 @@ Meal macros are computed from ingredient values per 100 g. Dietary-preference li
 
 Budget (`DailyBudget`) is not applied yet: `FoodPrices` is empty and no prices are seeded.
 
-Plan rows use the existing `MealPlans`, `PlanDays`, `MealSlots`, and `MealOptions` tables through the user-scoped session. `ScheduledWaterIntakes` are not created; FR-045/FR-046 decide how water occasions work.
+Plan rows use the existing `MealPlans`, `PlanDays`, `MealSlots`, and `MealOptions` tables through the user-scoped session. `ScheduledWaterIntakes` are not created; FR-044/FR-045 decide how water occasions work.
 
 ## Applying to Supabase (manual, after review)
 

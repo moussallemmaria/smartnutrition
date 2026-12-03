@@ -32,7 +32,7 @@ public class OwnerConnectionBoundaryTests
 
         Assert.Contains(typeof(IUserDatabase), serviceDependencies);
         Assert.DoesNotContain(typeof(ApplicationDbContext), serviceDependencies);
-        // FR-038 / FR-039: saving restrictions also updates the plan, through the same user-scoped session.
+        // FR-037 / FR-038: saving restrictions also updates the plan, through the same user-scoped session.
         Assert.Equal(
             [typeof(ProfileService), typeof(SmartNutrition.Planning.MealPlanService), typeof(Microsoft.Extensions.Logging.ILogger<ProfileController>)],
             ConstructorParameterTypes(typeof(ProfileController)));

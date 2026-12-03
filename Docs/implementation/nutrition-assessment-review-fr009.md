@@ -20,7 +20,7 @@ The user reviews their nutrition assessment, can return to the profile to edit i
 | `GET /readiness` | `canGeneratePlan` | True only when no blocker applies |
 | | `planBlockers[]` | `{ code, message }` |
 
-Blocker codes, in order: `ProfileIncomplete`, `NoAssessment`, `AssessmentOutdated` (only when an assessment exists), `DietitianReviewRequired` (BR-004 / FR-040). FR-010 should use this gate rather than repeat the rules.
+Blocker codes, in order: `ProfileIncomplete`, `NoAssessment`, `AssessmentOutdated` (only when an assessment exists), `DietitianReviewRequired` (BR-004 / FR-039). FR-010 should use this gate rather than repeat the rules.
 
 ## Mobile
 

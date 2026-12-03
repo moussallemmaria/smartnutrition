@@ -9,7 +9,7 @@ using SmartNutrition.Nutrition;
 namespace SmartNutrition.Planning;
 
 /// <summary>
-/// FR-025 adaptive meal plans with the FR-053–FR-056 next-plan cycle.
+/// FR-025 adaptive meal plans with the FR-052–FR-055 next-plan cycle.
 /// JWT subject owns every questionnaire and plan. AdaptationLevel comes from
 /// PlanEntitlements.AdaptiveMealPlan (Basic Free / Advanced Premium).
 /// </summary>
@@ -512,7 +512,7 @@ public sealed class AdaptiveMealPlanService
                         && item.ResultingPlanID != null,
                     cancellationToken))
             {
-                // Create one pending questionnaire for this completed period (FR-053 / FR-054).
+                // Create one pending questionnaire for this completed period (FR-052 / FR-053).
                 if (!await db.PlanQuestionnaires.AnyAsync(
                         item => item.UserID == userId
                             && item.PreviousPlanID == expired.PlanID,

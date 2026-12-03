@@ -23,7 +23,7 @@
 Up to **three** dishes (`RestaurantRecommendationService.DishesPerMeal`, matching FR-035):
 
 1. Catalog = database dishes merged with the snapshot/menu overlays (same source as FR-027).
-2. Excluded: recorded allergens (FR-038), food dislikes (BR-003), and dietary types that conflict with Vegetarian / Vegan / Pescatarian preferences (`RestaurantDietFilter`; a dish with no dietary type is excluded when such a preference is recorded). Other preferences are not filterable from menu data and are not applied.
+2. Excluded: recorded allergens (FR-037), food dislikes (BR-003), and dietary types that conflict with Vegetarian / Vegan / Pescatarian preferences (`RestaurantDietFilter`; a dish with no dietary type is excluded when such a preference is recorded). Other preferences are not filterable from menu data and are not applied.
 3. Ranked by closeness to that meal's calorie share: the plan assessment's calorie target divided by that day's meal count.
 4. Budget compatibility is flagged only for Premium (Advanced), as in FR-027. Free (Limited) gets the same nutrition ranking without budget flags.
 

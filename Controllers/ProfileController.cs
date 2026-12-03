@@ -66,7 +66,7 @@ public sealed class ProfileController : ControllerBase
         });
     }
 
-    // FR-038 / FR-039. The saved profile is the source of truth; a plan update that fails
+    // FR-037 / FR-038. The saved profile is the source of truth; a plan update that fails
     // is logged and retried on the next save, and never undoes the profile save.
     private async Task ApplyPlanRestrictionsAsync(Guid userId, CancellationToken cancellationToken)
     {

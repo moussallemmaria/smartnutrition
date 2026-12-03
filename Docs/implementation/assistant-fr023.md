@@ -1,12 +1,12 @@
-# FR-023 / FR-059 / FR-060 — AI Nutrition Assistant Access
+# FR-023 / FR-058 / FR-059 — AI Nutrition Assistant Access
 
 ## Requirements (SRS)
 
 | ID | Rule |
 |---|---|
 | FR-023 | Free users get **limited** AI nutrition assistant access; Premium users get **unlimited** access. Product decision: **5 questions per calendar month**. |
-| FR-059 | Users can ask nutrition questions and receive assistant replies through the product UI. |
-| FR-060 | The assistant stays in nutrition scope (food, calories, meals, water, plan, etc.); unrelated topics are refused. |
+| FR-058 | Users can ask nutrition questions and receive assistant replies through the product UI. |
+| FR-059 | The assistant stays in nutrition scope (food, calories, meals, water, plan, etc.); unrelated topics are refused. |
 | BR-006 | Aligns with nutrition-only guidance; medical diagnosis is out of scope. |
 
 Access is enforced by `PlanAccess` + `PlanEntitlements` (`AiAssistant`: Free `Limited` with `UsageLimit = 5`, Premium `Included`). No second subscription system.

@@ -28,7 +28,7 @@ public sealed class AssistantResult<T> where T : class
 }
 
 /// <summary>
-/// FR-023 / FR-059 / FR-060. Nutrition assistant conversations owned by the JWT
+/// FR-023 / FR-058 / FR-059. Nutrition assistant conversations owned by the JWT
 /// subject. Free Limited uses PlanEntitlements.UsageLimit (seeded monthly cap);
 /// Premium Included has no Free-tier cap. Usage counts the caller's own User
 /// AiMessages in the current calendar month (profile timezone, UTC fallback).
@@ -202,7 +202,7 @@ public sealed class AiAssistantService
         });
     }
 
-    // FR-038 / FR-039 / FR-040. Restrictions the assistant must respect.
+    // FR-037 / FR-038 / FR-039. Restrictions the assistant must respect.
     private static async Task<NutritionAssistantUserContext> LoadUserContextAsync(
         ApplicationDbContext db,
         Guid userId,

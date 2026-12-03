@@ -7,7 +7,7 @@ using SmartNutrition.Models.FoodAnalysis;
 
 namespace SmartNutrition.Controllers;
 
-// FR-024 / FR-041. JWT subject owns every analysis. No client plan flag.
+// FR-024 / FR-040. JWT subject owns every analysis. No client plan flag.
 [ApiController]
 [Route("api/account/food-photo-analyses")]
 [Produces("application/json")]

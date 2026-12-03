@@ -7,7 +7,7 @@ using Xunit;
 
 namespace SmartNutrition.Tests;
 
-// FR-025 with FR-053–FR-056 next-plan cycle against an in-memory database.
+// FR-025 with FR-052–FR-055 next-plan cycle against an in-memory database.
 public class AdaptiveMealPlanServiceTests
 {
     private static readonly DateTimeOffset MidPlan = DateTimeOffset.Parse("2026-11-14T22:30:00Z");
@@ -263,7 +263,7 @@ public class AdaptiveMealPlanServiceTests
         var status = await database.CreateAdaptiveService(AfterPlan).GetReviewStatusAsync(database.UserId, CancellationToken.None);
         Assert.True(status.Value!.MainAppLocked);
         Assert.True(status.Value.ReviewRequired);
-        // FR-055: API still returns review status so profile can route the user to the questionnaire.
+        // FR-054: API still returns review status so profile can route the user to the questionnaire.
         Assert.NotNull(status.Value.QuestionnaireId);
     }
 
