@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import { fetch as expoFetch } from 'expo/fetch';
 import { File } from 'expo-file-system';
 import { API_BASE_URL } from '../config';
+import { invalidateUserData } from '../lib/apiCache';
 import { pickAccess, pickAnalysis, pickSummaries } from '../lib/foodPhotoUi';
 import {
   ANALYZE_TIMEOUT_MS,
@@ -61,6 +62,36 @@ export async function getFoodPhotoAnalysis(token, analysisId) {
   }
   if (status === 200) return { ok: true, analysis: pickAnalysis(body) };
   return { ok: false, ...describeFailure(status, body, 'The analysis could not be loaded.') };
+}
+
+// FR-041. Confirm pending analysis into the caller's daily food log.
+export async function confirmFoodPhotoAnalysis(token, analysisId) {
+  const { status, body, networkError } = await request(
+    `/api/account/food-photo-analyses/${encodeURIComponent(analysisId)}/confirm`,
+    { method: 'POST', token },
+  );
+  if (networkError) return networkFailure(networkError);
+  if (status === 401) return unauthorized();
+  if (status === 404) {
+    return {
+      ok: false,
+      kind: 'warning',
+      title: 'That food photo analysis was not found.',
+      fieldErrors: {},
+      errors: [],
+    };
+  }
+  if (status === 400) {
+    return {
+      ok: false,
+      ...describeFailure(status, body, 'This analysis cannot be confirmed.', ['analysis']),
+    };
+  }
+  if (status === 200) {
+    invalidateUserData();
+    return { ok: true, analysis: pickAnalysis(body) };
+  }
+  return { ok: false, ...describeFailure(status, body, 'The analysis could not be confirmed.') };
 }
 
 function mapAnalyzeResponse(status, parsed) {

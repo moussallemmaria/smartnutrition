@@ -1,4 +1,4 @@
-// FR-024 / FR-040. Pure shaping for food photo analysis screens.
+// FR-024 / FR-040 / FR-041. Pure shaping for food photo analysis and confirmation screens.
 
 function pickAccess(raw) {
   if (!raw) {
@@ -38,6 +38,7 @@ function pickItem(raw) {
     fatG: raw?.fatG ?? null,
     isUserCorrected: raw?.isUserCorrected === true,
     sortOrder: Number.isFinite(raw?.sortOrder) ? raw.sortOrder : 0,
+    foodLogItemId: raw?.foodLogItemId ?? null,
   };
 }
 
@@ -47,6 +48,8 @@ function pickAnalysis(raw) {
     mediaId: raw?.mediaId ?? '',
     createdAt: raw?.createdAt ?? null,
     status: raw?.status ?? 'PendingConfirmation',
+    confirmedAt: raw?.confirmedAt ?? null,
+    foodLogId: raw?.foodLogId ?? null,
     previewUrl: raw?.previewUrl ?? null,
     previewExpiresAt: raw?.previewExpiresAt ?? null,
     items: Array.isArray(raw?.items) ? raw.items.map(pickItem) : [],
@@ -83,6 +86,29 @@ function canAnalyze(access) {
   return Boolean(access?.canAnalyze);
 }
 
+function canConfirm(analysis) {
+  return (
+    analysis?.status === 'PendingConfirmation' &&
+    Array.isArray(analysis.items) &&
+    analysis.items.length > 0
+  );
+}
+
+function describeConfirmState(analysis, busy) {
+  if (busy) return { title: 'Adding to your daily log…', disabled: true };
+  if (!analysis) return { title: 'Confirm into daily log', disabled: true };
+  if (analysis.status === 'Confirmed') {
+    return { title: 'Already in your daily log', disabled: true };
+  }
+  if (analysis.status === 'Discarded') {
+    return { title: 'Discarded — cannot confirm', disabled: true };
+  }
+  if (!canConfirm(analysis)) {
+    return { title: 'Nothing to confirm', disabled: true };
+  }
+  return { title: 'Confirm into daily log', disabled: false };
+}
+
 function subscriptionPrompt(access) {
   if (access?.canAnalyze) return null;
   return {
@@ -106,6 +132,8 @@ module.exports = {
   pickSummaries,
   describeAccess,
   canAnalyze,
+  canConfirm,
+  describeConfirmState,
   subscriptionPrompt,
   formatMacro,
 };

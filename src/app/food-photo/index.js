@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import {
   analyzeFoodPhoto,
+  confirmFoodPhotoAnalysis,
   getFoodPhotoAccess,
   getFoodPhotoAnalysis,
   listFoodPhotoAnalyses,
@@ -19,7 +20,9 @@ import { ScreenShell } from '../../components/ScreenShell';
 import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
 import {
   canAnalyze,
+  canConfirm,
   describeAccess,
+  describeConfirmState,
   formatMacro,
   subscriptionPrompt,
 } from '../../lib/foodPhotoUi';
@@ -36,6 +39,7 @@ function diagAnalyze(message, detail) {
 export default function FoodPhotoScreen() {
   const [state, setState] = useState({ status: 'loading' });
   const [busy, setBusy] = useState(false);
+  const [confirmBusy, setConfirmBusy] = useState(false);
   const [notice, setNotice] = useState(null);
   const [picked, setPicked] = useState(null);
 
@@ -197,6 +201,43 @@ export default function FoodPhotoScreen() {
     }));
   };
 
+  const confirm = async () => {
+    if (state.status !== 'ready' || busy || confirmBusy || !canConfirm(state.analysis)) {
+      return;
+    }
+    setConfirmBusy(true);
+    setNotice(null);
+    const result = await confirmFoodPhotoAnalysis(state.session.accessToken, state.analysis.analysisId);
+    setConfirmBusy(false);
+    if (result.unauthorized) {
+      await expired();
+      return;
+    }
+    if (!result.ok) {
+      setNotice(result);
+      return;
+    }
+    setNotice({
+      kind: 'success',
+      title: 'Added to your daily food log. Estimates are not medical measurements.',
+    });
+    setState((current) => ({
+      ...current,
+      access: result.analysis.access ?? current.access,
+      analysis: result.analysis,
+      history: current.history.map((item) =>
+        item.analysisId === result.analysis.analysisId
+          ? {
+              ...item,
+              status: result.analysis.status,
+              itemCount: result.analysis.items.length,
+              preview: result.analysis.items[0]?.description ?? item.preview,
+            }
+          : item,
+      ),
+    }));
+  };
+
   const back = () => (router.canGoBack() ? router.back() : router.replace('/home'));
 
   if (state.status === 'loading') {
@@ -223,7 +264,8 @@ export default function FoodPhotoScreen() {
   return (
     <ScreenShell title="Food photo analysis" onBack={back}>
       <Text style={styles.lede}>
-        Photograph a meal to get estimated foods and nutrition. Confirming into your daily log is a later step.
+        Photograph a meal to estimate foods and nutrition. Review the estimate, then confirm to add it to your
+        daily food log. Analyzing alone does not change your tracking.
       </Text>
       <Text style={styles.access}>{describeAccess(state.access)}</Text>
       {!state.access.providerConfigured ? (
@@ -245,11 +287,16 @@ export default function FoodPhotoScreen() {
 
       {picked ? <Image source={{ uri: picked.uri }} style={styles.preview} accessibilityLabel="Selected food photo" /> : null}
 
-      <PrimaryButton title="Choose food photo" onPress={pickPhoto} showArrow={false} disabled={busy} />
+      <PrimaryButton
+        title="Choose food photo"
+        onPress={pickPhoto}
+        showArrow={false}
+        disabled={busy || confirmBusy}
+      />
       <PrimaryButton
         title={busy ? 'Analyzing…' : 'Analyze photo'}
         onPress={analyze}
-        disabled={busy || !picked || !canAnalyze(state.access)}
+        disabled={busy || confirmBusy || !picked || !canAnalyze(state.access)}
         showArrow={false}
       />
 
@@ -257,6 +304,9 @@ export default function FoodPhotoScreen() {
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Latest analysis</Text>
           <Text style={styles.meta}>Status: {state.analysis.status}</Text>
+          {state.analysis.foodLogId ? (
+            <Text style={styles.meta}>In daily log · food log linked</Text>
+          ) : null}
           {state.analysis.previewUrl ? (
             <Image
               source={{ uri: state.analysis.previewUrl }}
@@ -278,6 +328,17 @@ export default function FoodPhotoScreen() {
               </View>
             ))
           )}
+          {(() => {
+            const confirmState = describeConfirmState(state.analysis, confirmBusy);
+            return (
+              <PrimaryButton
+                title={confirmState.title}
+                onPress={confirm}
+                disabled={busy || confirmState.disabled}
+                showArrow={false}
+              />
+            );
+          })()}
         </View>
       ) : null}
 

@@ -5,6 +5,8 @@ const {
   pickAnalysis,
   describeAccess,
   canAnalyze,
+  canConfirm,
+  describeConfirmState,
   subscriptionPrompt,
   formatMacro,
 } = require('./foodPhotoUi');
@@ -65,4 +67,50 @@ test('analysis pick maps items without inventing food names', () => {
   assert.equal(analysis.providerIsLive, true);
   assert.equal(analysis.items[0].description, 'Grilled chicken');
   assert.equal(formatMacro(220, 'kcal'), '220 kcal');
+});
+
+test('pending analysis with items can be confirmed', () => {
+  const analysis = pickAnalysis({
+    analysisId: 'a1',
+    status: 'PendingConfirmation',
+    items: [{ itemId: 'i1', description: 'Rice' }],
+  });
+  assert.equal(canConfirm(analysis), true);
+  assert.equal(describeConfirmState(analysis, false).disabled, false);
+  assert.match(describeConfirmState(analysis, false).title, /Confirm/);
+});
+
+test('confirmed discarded empty and busy analyses cannot confirm', () => {
+  assert.equal(
+    canConfirm(pickAnalysis({ status: 'Confirmed', items: [{ itemId: 'i1', description: 'x' }] })),
+    false,
+  );
+  assert.equal(
+    canConfirm(pickAnalysis({ status: 'Discarded', items: [{ itemId: 'i1', description: 'x' }] })),
+    false,
+  );
+  assert.equal(canConfirm(pickAnalysis({ status: 'PendingConfirmation', items: [] })), false);
+  assert.equal(
+    describeConfirmState(
+      pickAnalysis({ status: 'PendingConfirmation', items: [{ itemId: 'i1', description: 'x' }] }),
+      true,
+    ).disabled,
+    true,
+  );
+  assert.match(
+    describeConfirmState(pickAnalysis({ status: 'Confirmed', foodLogId: 'f1', items: [] }), false).title,
+    /Already/,
+  );
+});
+
+test('confirmed analysis maps food log link fields', () => {
+  const analysis = pickAnalysis({
+    analysisId: 'a1',
+    status: 'Confirmed',
+    foodLogId: 'flog',
+    confirmedAt: '2026-11-15T12:00:00Z',
+    items: [{ itemId: 'i1', description: 'Soup', foodLogItemId: 'fli1' }],
+  });
+  assert.equal(analysis.foodLogId, 'flog');
+  assert.equal(analysis.items[0].foodLogItemId, 'fli1');
 });

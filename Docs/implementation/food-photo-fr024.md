@@ -7,7 +7,7 @@
 | FR-024 | Free: **limited** food-photo analysis; Premium: **unlimited**. Product decision: **3 analyses per calendar month**. |
 | FR-040 | Upload a food photograph; identify likely foods; estimate portions/nutrition; display results. |
 
-FR-041 (confirm into food log) and FR-042 (edit before confirm) remain separate follow-ons. Analyses are stored as `PendingConfirmation` without writing a `FoodLog` until those FRs are implemented.
+FR-041 confirmation is implemented separately — see [`food-photo-confirm-fr041.md`](food-photo-confirm-fr041.md). Analyze alone still stores `PendingConfirmation` without a `FoodLog`. FR-042 (edit before confirm) remains a follow-on.
 
 ## Entitlements
 
@@ -23,6 +23,7 @@ Usage counts the caller’s own analyses with status `PendingConfirmation` or `C
 | GET | `/api/account/food-photo-analyses` |
 | GET | `/api/account/food-photo-analyses/{id}` |
 | POST | `/api/account/food-photo-analyses` (multipart field `photo`) |
+| POST | `/api/account/food-photo-analyses/{id}/confirm` | FR-041 — see `food-photo-confirm-fr041.md` |
 
 HTTP 402 when Free monthly allowance is exhausted. Remaining copy: `X of 3 analyses remaining this month`.
 

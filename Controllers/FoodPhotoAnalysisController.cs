@@ -7,7 +7,7 @@ using SmartNutrition.Models.FoodAnalysis;
 
 namespace SmartNutrition.Controllers;
 
-// FR-024 / FR-040. JWT subject owns every analysis. No client plan flag.
+// FR-024 / FR-040 / FR-041. JWT subject owns every analysis. No client plan flag.
 [ApiController]
 [Route("api/account/food-photo-analyses")]
 [Produces("application/json")]
@@ -97,6 +97,23 @@ public sealed class FoodPhotoAnalysisController : ControllerBase
         }
 
         return Map(result, created: true, field: "photo");
+    }
+
+    // FR-041. Confirm pending analysis into the caller's daily food log.
+    [HttpPost("{analysisId:guid}/confirm")]
+    [ProducesResponseType<FoodPhotoAnalysisResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public Task<IActionResult> Confirm(Guid analysisId, CancellationToken cancellationToken)
+    {
+        if (!TryReadAccessToken(out var accessToken))
+        {
+            return Task.FromResult<IActionResult>(Unauthorized());
+        }
+
+        return RunAsync(
+            userId => _analyses.ConfirmAsync(userId, analysisId, accessToken, cancellationToken),
+            field: "analysis");
     }
 
     private async Task<IActionResult> RunAsync<T>(

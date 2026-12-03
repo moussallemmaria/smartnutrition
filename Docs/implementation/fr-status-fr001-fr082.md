@@ -37,9 +37,9 @@
 
 ## Executive summary
 
-### Complete and verified (independently verified in FR-001–040)
+### Complete and verified (independently verified in FR-001–040; FR-041 implemented)
 
-FR-005, FR-007, FR-008, FR-009, FR-011, FR-013 (default three / BR-007), FR-014, FR-015, FR-016 (app), FR-017–FR-020, FR-022, FR-025–FR-040, FR-045.
+FR-005, FR-007, FR-008, FR-009, FR-011, FR-013 (default three / BR-007), FR-014, FR-015, FR-016 (app), FR-017–FR-020, FR-022, FR-025–FR-041, FR-045.
 
 ### Implemented but insufficiently tested (FR-001–040)
 
@@ -51,7 +51,7 @@ FR-002, FR-004, FR-006, FR-010, FR-021, FR-043, FR-049–FR-055, FR-058, FR-059,
 
 ### Missing
 
-FR-041 (Confirmation — next feature), FR-042, FR-044, FR-046–FR-048, FR-056, FR-057, FR-060–FR-080.
+FR-042, FR-044, FR-046–FR-048, FR-056, FR-057, FR-060–FR-080.
 
 ### Blocked / Pending Approval
 
@@ -160,8 +160,8 @@ Pending conditions block generate/new-options (`AutomaticPlanningAllowed`).
 ### FR-040 — Photo Analysis — **CV**
 Analyze-only API; items + nutrition; `PendingConfirmation`. **No FoodLog until FR-041.**
 
-### FR-041 — Confirmation — **M**
-No confirm API/UI. Next sequential feature.
+### FR-041 — Confirmation — **CV**
+Confirm API + UI writes AI `FoodLog`/`FoodLogItems`, sets `Confirmed`/`FoodLogID`/`ConfirmedAt`, links items. Idempotent; ownership enforced. Docs: `food-photo-confirm-fr041.md`. Tests: `FoodPhotoAnalysisServiceTests` confirm suite; `foodPhotoUi.test.js`. No new migration; `TargetMigration` unchanged.
 
 ### FR-042 — Food Correction — **M**
 ### FR-043 — Tracking — **P**
@@ -229,7 +229,7 @@ Not re-audited at the same depth as FR-001–040 in this pass. Prior inventory r
 | FR-001–040 | Independently verified; several demoted from Complete → IT/P |
 | FR-037 | Allergies (**CV**) |
 | FR-040 | Photo Analysis (**CV** analyze-only) |
-| FR-041 | Confirmation (**M**) — next feature |
+| FR-041 | Confirmation (**CV**) — confirm API/UI + FoodLog link |
 | FR-023/024 | **IT** until host UsageLimit proven |
 | Coverage | All 82 FRs listed |
 | TargetMigration / app behavior | Unchanged in docs/verification passes |

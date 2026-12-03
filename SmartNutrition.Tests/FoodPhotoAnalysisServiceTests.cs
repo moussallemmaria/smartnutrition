@@ -321,6 +321,173 @@ public class FoodPhotoAnalysisServiceTests
         Assert.Equal(FoodPhotoOutcome.ProviderUnavailable, result.Outcome);
     }
 
+    [Fact]
+    public async Task Confirm_creates_ai_food_log_and_links_items()
+    {
+        var database = await TestDatabase.CreateAsync();
+        var service = database.CreateService(new FakeProvider());
+        var created = await service.AnalyzeAsync(
+            database.UserId,
+            "token",
+            "image/jpeg",
+            "meal.jpg",
+            TinyJpeg,
+            CancellationToken.None);
+        Assert.Equal(FoodPhotoOutcome.Success, created.Outcome);
+        Assert.Equal("PendingConfirmation", created.Value!.Status);
+        Assert.Null(created.Value.FoodLogId);
+
+        var confirmed = await service.ConfirmAsync(
+            database.UserId,
+            created.Value.AnalysisId,
+            "token",
+            CancellationToken.None);
+
+        Assert.Equal(FoodPhotoOutcome.Success, confirmed.Outcome);
+        Assert.Equal("Confirmed", confirmed.Value!.Status);
+        Assert.NotNull(confirmed.Value.FoodLogId);
+        Assert.NotNull(confirmed.Value.ConfirmedAt);
+        Assert.All(confirmed.Value.Items, item => Assert.NotNull(item.FoodLogItemId));
+
+        await using var db = database.CreateContext();
+        var log = await db.FoodLogs.SingleAsync(item => item.FoodLogID == confirmed.Value.FoodLogId);
+        Assert.Equal(database.UserId, log.UserID);
+        Assert.Equal("AI", log.Source);
+        Assert.True(log.ConfirmedByUser);
+        Assert.Equal(120m, log.QuantityGrams);
+        Assert.Equal(200m, log.EstimatedCalories);
+        Assert.Equal(35m, log.ProteinG);
+
+        var logItems = await db.FoodLogItems
+            .Where(item => item.FoodLogID == log.FoodLogID)
+            .OrderBy(item => item.SortOrder)
+            .ToListAsync();
+        Assert.Equal("Test chicken breast", Assert.Single(logItems).Description);
+
+        var analysis = await db.FoodPhotoAnalyses.SingleAsync(item => item.AnalysisID == created.Value.AnalysisId);
+        Assert.Equal("Confirmed", analysis.Status);
+        Assert.Equal(log.FoodLogID, analysis.FoodLogID);
+        Assert.NotNull(analysis.ConfirmedAt);
+
+        var analysisItem = await db.FoodPhotoAnalysisItems.SingleAsync(item => item.AnalysisID == analysis.AnalysisID);
+        Assert.Equal(logItems[0].FoodLogItemID, analysisItem.FoodLogItemID);
+    }
+
+    [Fact]
+    public async Task Confirm_is_idempotent_and_does_not_duplicate_food_logs()
+    {
+        var database = await TestDatabase.CreateAsync();
+        var service = database.CreateService(new FakeProvider());
+        var created = await service.AnalyzeAsync(
+            database.UserId,
+            "token",
+            "image/jpeg",
+            "meal.jpg",
+            TinyJpeg,
+            CancellationToken.None);
+
+        var first = await service.ConfirmAsync(
+            database.UserId,
+            created.Value!.AnalysisId,
+            "token",
+            CancellationToken.None);
+        var second = await service.ConfirmAsync(
+            database.UserId,
+            created.Value.AnalysisId,
+            "token",
+            CancellationToken.None);
+
+        Assert.Equal(FoodPhotoOutcome.Success, first.Outcome);
+        Assert.Equal(FoodPhotoOutcome.Success, second.Outcome);
+        Assert.Equal(first.Value!.FoodLogId, second.Value!.FoodLogId);
+
+        await using var db = database.CreateContext();
+        Assert.Equal(1, await db.FoodLogs.CountAsync(item => item.UserID == database.UserId));
+        Assert.Equal(1, await db.FoodLogItems.CountAsync());
+    }
+
+    [Fact]
+    public async Task Confirm_rejects_another_users_analysis()
+    {
+        var owner = await TestDatabase.CreateAsync();
+        var other = await owner.AddUserAsync();
+        var service = owner.CreateService(new FakeProvider());
+        var created = await service.AnalyzeAsync(
+            owner.UserId,
+            "token",
+            "image/jpeg",
+            "meal.jpg",
+            TinyJpeg,
+            CancellationToken.None);
+
+        var result = await service.ConfirmAsync(
+            other,
+            created.Value!.AnalysisId,
+            "token",
+            CancellationToken.None);
+        Assert.Equal(FoodPhotoOutcome.NotFound, result.Outcome);
+
+        await using var db = owner.CreateContext();
+        Assert.Equal(0, await db.FoodLogs.CountAsync());
+        var analysis = await db.FoodPhotoAnalyses.SingleAsync(item => item.AnalysisID == created.Value.AnalysisId);
+        Assert.Equal("PendingConfirmation", analysis.Status);
+        Assert.Null(analysis.FoodLogID);
+    }
+
+    [Fact]
+    public async Task Confirm_rejects_missing_discarded_and_empty_analyses()
+    {
+        var database = await TestDatabase.CreateAsync();
+        var service = database.CreateService(new FakeProvider());
+
+        var missing = await service.ConfirmAsync(
+            database.UserId,
+            Guid.NewGuid(),
+            "token",
+            CancellationToken.None);
+        Assert.Equal(FoodPhotoOutcome.NotFound, missing.Outcome);
+
+        var discardedId = await database.SeedPendingOrDiscardedAsync("Discarded", withItems: true);
+        var discarded = await service.ConfirmAsync(
+            database.UserId,
+            discardedId,
+            "token",
+            CancellationToken.None);
+        Assert.Equal(FoodPhotoOutcome.InvalidRequest, discarded.Outcome);
+        Assert.Contains("discarded", discarded.Message, StringComparison.OrdinalIgnoreCase);
+
+        var emptyId = await database.SeedPendingOrDiscardedAsync("PendingConfirmation", withItems: false);
+        var empty = await service.ConfirmAsync(
+            database.UserId,
+            emptyId,
+            "token",
+            CancellationToken.None);
+        Assert.Equal(FoodPhotoOutcome.InvalidRequest, empty.Outcome);
+        Assert.Contains("no detected foods", empty.Message, StringComparison.OrdinalIgnoreCase);
+
+        await using var db = database.CreateContext();
+        Assert.Equal(0, await db.FoodLogs.CountAsync());
+    }
+
+    [Fact]
+    public async Task Analyze_alone_does_not_create_a_food_log()
+    {
+        var database = await TestDatabase.CreateAsync();
+        var service = database.CreateService(new FakeProvider());
+        var created = await service.AnalyzeAsync(
+            database.UserId,
+            "token",
+            "image/jpeg",
+            "meal.jpg",
+            TinyJpeg,
+            CancellationToken.None);
+
+        Assert.Equal(FoodPhotoOutcome.Success, created.Outcome);
+        await using var db = database.CreateContext();
+        Assert.Equal(0, await db.FoodLogs.CountAsync());
+        Assert.Equal("PendingConfirmation", created.Value!.Status);
+    }
+
     private sealed class FakeProvider : IFoodPhotoAnalysisProvider
     {
         public int Calls { get; private set; }
@@ -485,6 +652,49 @@ public class FoodPhotoAnalysisServiceTests
             // Confirmed normally requires FoodLogID on PostgreSQL; InMemory skips that check,
             // which is enough for monthly usage counting tests.
             await db.SaveChangesAsync();
+        }
+
+        public async Task<Guid> SeedPendingOrDiscardedAsync(string status, bool withItems)
+        {
+            await using var db = CreateContext();
+            var mediaId = Guid.NewGuid();
+            var analysisId = Guid.NewGuid();
+            db.MediaFiles.Add(new MediaFile
+            {
+                MediaID = mediaId,
+                UserID = UserId,
+                StoragePath = $"{UserId:D}/seed-{mediaId:N}.jpg",
+                MediaType = "FoodPhoto",
+                BodyView = null,
+                CreatedAt = ClockNow.UtcDateTime
+            });
+            db.FoodPhotoAnalyses.Add(new FoodPhotoAnalysis
+            {
+                AnalysisID = analysisId,
+                UserID = UserId,
+                MediaID = mediaId,
+                CreatedAt = ClockNow.UtcDateTime,
+                Status = status
+            });
+            if (withItems)
+            {
+                db.FoodPhotoAnalysisItems.Add(new FoodPhotoAnalysisItem
+                {
+                    ItemID = Guid.NewGuid(),
+                    AnalysisID = analysisId,
+                    Description = "Seeded item",
+                    QuantityGrams = 50m,
+                    EstimatedCalories = 80m,
+                    ProteinG = 10m,
+                    CarbsG = 2m,
+                    FatG = 1m,
+                    IsUserCorrected = false,
+                    SortOrder = 0
+                });
+            }
+
+            await db.SaveChangesAsync();
+            return analysisId;
         }
 
         public Task<UserDatabaseScope> BeginAsync(Guid userId, CancellationToken cancellationToken) =>

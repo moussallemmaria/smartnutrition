@@ -24,6 +24,8 @@ public sealed class FoodPhotoAnalysisItemResponse
     public decimal? FatG { get; init; }
     public required bool IsUserCorrected { get; init; }
     public required int SortOrder { get; init; }
+    // FR-041. Set after confirmation links the analysis item to a FoodLogItem.
+    public Guid? FoodLogItemId { get; init; }
 }
 
 public sealed class FoodPhotoAnalysisResponse
@@ -32,6 +34,8 @@ public sealed class FoodPhotoAnalysisResponse
     public required Guid MediaId { get; init; }
     public required DateTime CreatedAt { get; init; }
     public required string Status { get; init; }
+    public DateTime? ConfirmedAt { get; init; }
+    public Guid? FoodLogId { get; init; }
     public string? PreviewUrl { get; init; }
     public DateTimeOffset? PreviewExpiresAt { get; init; }
     public required IReadOnlyList<FoodPhotoAnalysisItemResponse> Items { get; init; }

@@ -35,11 +35,12 @@ public sealed class FoodPhotoResult<T> where T : class
 }
 
 /// <summary>
-/// FR-024 / FR-040. Food photo analysis owned by the JWT subject. Free Limited uses
+/// FR-024 / FR-040 / FR-041. Food photo analysis owned by the JWT subject. Free Limited uses
 /// PlanEntitlements.UsageLimit (seeded monthly cap); Premium Included is uncapped.
 /// Usage counts the caller's PendingConfirmation or Confirmed analyses in the current
 /// calendar month (profile timezone, UTC fallback). Failed provider/storage calls do
-/// not create analysis rows and do not consume allowance.
+/// not create analysis rows and do not consume allowance. Analyze alone never writes a
+/// FoodLog; ConfirmAsync creates the daily record atomically.
 /// </summary>
 public sealed class FoodPhotoAnalysisService
 {
@@ -322,6 +323,169 @@ public sealed class FoodPhotoAnalysisService
         return FoodPhotoResult<FoodPhotoAnalysisResponse>.Ok(response);
     }
 
+    /// <summary>
+    /// FR-041. Confirm a PendingConfirmation analysis into one AI FoodLog + FoodLogItems.
+    /// Idempotent when already Confirmed. Ownership is the JWT subject only.
+    /// </summary>
+    public async Task<FoodPhotoResult<FoodPhotoAnalysisResponse>> ConfirmAsync(
+        Guid userId,
+        Guid analysisId,
+        string accessToken,
+        CancellationToken cancellationToken)
+    {
+        await using var scope = await _database.BeginAsync(userId, cancellationToken);
+        var gate = await EnsureUserAsync(scope.Db, userId, cancellationToken);
+        if (gate is not null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(gate.Value);
+        }
+
+        var analysis = await scope.Db.FoodPhotoAnalyses
+            .SingleOrDefaultAsync(
+                item => item.AnalysisID == analysisId && item.UserID == userId,
+                cancellationToken);
+        if (analysis is null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(
+                FoodPhotoOutcome.NotFound,
+                "That food photo analysis was not found.");
+        }
+
+        if (string.Equals(analysis.Status, "Confirmed", StringComparison.Ordinal)
+            && analysis.FoodLogID is not null)
+        {
+            var existing = await BuildResponseAsync(
+                scope.Db,
+                userId,
+                analysis,
+                accessToken,
+                providerIsLive: false,
+                cancellationToken);
+            await scope.CommitAsync(cancellationToken);
+            return FoodPhotoResult<FoodPhotoAnalysisResponse>.Ok(existing);
+        }
+
+        if (string.Equals(analysis.Status, "Discarded", StringComparison.Ordinal))
+        {
+            await scope.CommitAsync(cancellationToken);
+            return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(
+                FoodPhotoOutcome.InvalidRequest,
+                "That analysis was discarded and cannot be confirmed.");
+        }
+
+        if (!string.Equals(analysis.Status, "PendingConfirmation", StringComparison.Ordinal)
+            || analysis.FoodLogID is not null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(
+                FoodPhotoOutcome.InvalidRequest,
+                "Only a pending food photo analysis can be confirmed.");
+        }
+
+        var analysisItems = await scope.Db.FoodPhotoAnalysisItems
+            .Where(item => item.AnalysisID == analysisId)
+            .OrderBy(item => item.SortOrder)
+            .ToListAsync(cancellationToken);
+        if (analysisItems.Count == 0)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(
+                FoodPhotoOutcome.InvalidRequest,
+                "This analysis has no detected foods to confirm.");
+        }
+
+        if (analysisItems.Any(item => item.FoodLogItemID is not null))
+        {
+            await scope.CommitAsync(cancellationToken);
+            return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(
+                FoodPhotoOutcome.InvalidRequest,
+                "That analysis is already linked to a food log and cannot be confirmed again.");
+        }
+
+        var now = _clock.GetUtcNow().UtcDateTime;
+        var foodLogId = Guid.NewGuid();
+        var logItems = new List<FoodLogItem>(analysisItems.Count);
+        decimal totalGrams = 0m;
+        decimal? totalCalories = null;
+        decimal? totalProtein = null;
+        decimal? totalCarbs = null;
+        decimal? totalFat = null;
+
+        foreach (var item in analysisItems)
+        {
+            var grams = NormalizePositiveGrams(item.QuantityGrams);
+            totalGrams += grams;
+            totalCalories = SumNullable(totalCalories, item.EstimatedCalories);
+            totalProtein = SumNullable(totalProtein, item.ProteinG);
+            totalCarbs = SumNullable(totalCarbs, item.CarbsG);
+            totalFat = SumNullable(totalFat, item.FatG);
+
+            var foodLogItemId = Guid.NewGuid();
+            logItems.Add(new FoodLogItem
+            {
+                FoodLogItemID = foodLogItemId,
+                FoodLogID = foodLogId,
+                FoodID = item.FoodID,
+                Description = TruncateRequired(item.Description, 160),
+                QuantityGrams = grams,
+                EstimatedCalories = item.EstimatedCalories,
+                ProteinG = item.ProteinG,
+                CarbsG = item.CarbsG,
+                FatG = item.FatG,
+                SortOrder = item.SortOrder
+            });
+            item.FoodLogItemID = foodLogItemId;
+        }
+
+        scope.Db.FoodLogs.Add(new FoodLog
+        {
+            FoodLogID = foodLogId,
+            UserID = userId,
+            MealID = null,
+            DishID = null,
+            MealSlotID = null,
+            ConsumedAt = DateTime.SpecifyKind(analysis.CreatedAt, DateTimeKind.Utc),
+            QuantityGrams = decimal.Round(totalGrams, 2, MidpointRounding.AwayFromZero),
+            EstimatedCalories = totalCalories,
+            ProteinG = totalProtein,
+            CarbsG = totalCarbs,
+            FatG = totalFat,
+            Source = DomainRules.FoodLogSources.AI,
+            ConfirmedByUser = true
+        });
+        scope.Db.FoodLogItems.AddRange(logItems);
+
+        analysis.Status = "Confirmed";
+        analysis.FoodLogID = foodLogId;
+        analysis.ConfirmedAt = now;
+
+        try
+        {
+            await scope.Db.SaveChangesAsync(cancellationToken);
+            await scope.CommitAsync(cancellationToken);
+        }
+        catch
+        {
+            // Scope dispose rolls back the user DB transaction; do not leave Confirmed without a log.
+            throw;
+        }
+
+        await using var readScope = await _database.BeginAsync(userId, cancellationToken);
+        var saved = await readScope.Db.FoodPhotoAnalyses.AsNoTracking()
+            .SingleAsync(item => item.AnalysisID == analysisId && item.UserID == userId, cancellationToken);
+        var response = await BuildResponseAsync(
+            readScope.Db,
+            userId,
+            saved,
+            accessToken,
+            providerIsLive: false,
+            cancellationToken);
+        await readScope.CommitAsync(cancellationToken);
+        return FoodPhotoResult<FoodPhotoAnalysisResponse>.Ok(response);
+    }
+
     private async Task<FoodPhotoAnalysisResponse> BuildResponseAsync(
         ApplicationDbContext db,
         Guid userId,
@@ -363,6 +527,10 @@ public sealed class FoodPhotoAnalysisService
             MediaId = analysis.MediaID,
             CreatedAt = DateTime.SpecifyKind(analysis.CreatedAt, DateTimeKind.Utc),
             Status = analysis.Status,
+            ConfirmedAt = analysis.ConfirmedAt is null
+                ? null
+                : DateTime.SpecifyKind(analysis.ConfirmedAt.Value, DateTimeKind.Utc),
+            FoodLogId = analysis.FoodLogID,
             PreviewUrl = previewUrl,
             PreviewExpiresAt = expiresAt,
             Items = items.Select(item => new FoodPhotoAnalysisItemResponse
@@ -375,11 +543,39 @@ public sealed class FoodPhotoAnalysisService
                 CarbsG = item.CarbsG,
                 FatG = item.FatG,
                 IsUserCorrected = item.IsUserCorrected,
-                SortOrder = item.SortOrder
+                SortOrder = item.SortOrder,
+                FoodLogItemId = item.FoodLogItemID
             }).ToList(),
             Access = access,
             ProviderIsLive = providerIsLive
         };
+    }
+
+    private static decimal NormalizePositiveGrams(decimal? quantityGrams)
+    {
+        if (quantityGrams is decimal value && value > 0m)
+        {
+            return decimal.Round(value, 2, MidpointRounding.AwayFromZero);
+        }
+
+        // FoodLogItems require a positive quantity; missing AI grams become 1 g.
+        return 1m;
+    }
+
+    private static decimal? SumNullable(decimal? current, decimal? add)
+    {
+        if (add is null)
+        {
+            return current;
+        }
+
+        return (current ?? 0m) + add.Value;
+    }
+
+    private static string TruncateRequired(string? value, int maxLength)
+    {
+        var text = string.IsNullOrWhiteSpace(value) ? "Food item" : value.Trim();
+        return text.Length <= maxLength ? text : text[..maxLength];
     }
 
     private async Task<FoodPhotoAccessResponse> BuildAccessAsync(
