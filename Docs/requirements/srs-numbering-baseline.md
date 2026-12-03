@@ -44,3 +44,7 @@ The Desktop document’s **Requirements Summary** and **traceability** tables st
 ## Canonical implementation status
 
 See [`Docs/implementation/fr-status-fr001-fr082.md`](../implementation/fr-status-fr001-fr082.md).
+
+## FR-001–FR-040 verification
+
+Independent AC verification (not numbering-only): [`Docs/implementation/fr-verification-fr001-fr040.md`](../implementation/fr-verification-fr001-fr040.md).

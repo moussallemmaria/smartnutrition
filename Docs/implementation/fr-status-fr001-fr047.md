@@ -6,6 +6,10 @@ This document used the **previous** SRS numbering through FR-047 (Photo Analysis
 
 → [`fr-status-fr001-fr082.md`](fr-status-fr001-fr082.md)
 
+**FR-001–040 independent verification matrix:**
+
+→ [`fr-verification-fr001-fr040.md`](fr-verification-fr001-fr040.md)
+
 **Numbering baseline:**
 
 → [`Docs/requirements/srs-numbering-baseline.md`](../requirements/srs-numbering-baseline.md)
