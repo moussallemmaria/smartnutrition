@@ -53,6 +53,8 @@ public sealed class SyncService
 
     public async Task<SyncResult> GetAsync(Guid userId, string? tokenEmail, CancellationToken cancellationToken)
     {
+        // One user-scoped session for the whole snapshot. Nested BeginAsync calls
+        // previously made Home sync exceed the mobile client timeout on cold pooler.
         await using var scope = await _database.BeginAsync(userId, cancellationToken);
         var db = scope.Db;
         var today = DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime);
@@ -61,6 +63,7 @@ public sealed class SyncService
             .SingleOrDefaultAsync(item => item.UserID == userId, cancellationToken);
         if (user is not null && !string.Equals(user.Role, DomainRules.Roles.User, StringComparison.Ordinal))
         {
+            await scope.CommitAsync(cancellationToken);
             return SyncResult.NotRegularUser();
         }
 
@@ -86,14 +89,13 @@ public sealed class SyncService
             .OrderBy(request => request.RequestedAt)
             .FirstOrDefaultAsync(cancellationToken);
 
-        await scope.CommitAsync(cancellationToken);
-
         ProfileResponse? profile = null;
         if (hasProfile)
         {
-            var profileResult = await _profiles.GetAsync(userId, cancellationToken);
+            var profileResult = await _profiles.GetAsync(db, userId, cancellationToken);
             if (profileResult.Outcome == ProfileOutcome.NotRegularUser)
             {
+                await scope.CommitAsync(cancellationToken);
                 return SyncResult.NotRegularUser();
             }
 
@@ -103,11 +105,14 @@ public sealed class SyncService
             }
         }
 
-        var nutrition = await LoadNutritionSummaryAsync(userId, cancellationToken);
+        var nutrition = await LoadNutritionSummaryAsync(db, userId, cancellationToken);
         if (nutrition is null)
         {
+            await scope.CommitAsync(cancellationToken);
             return SyncResult.NotRegularUser();
         }
+
+        await scope.CommitAsync(cancellationToken);
 
         var currentPlan = SyncRules.SelectCurrentPlan(plans, today);
         var latestProgress = SyncRules.SelectLatestProgress(progress);
@@ -154,9 +159,12 @@ public sealed class SyncService
         });
     }
 
-    private async Task<NutritionSync?> LoadNutritionSummaryAsync(Guid userId, CancellationToken cancellationToken)
+    private async Task<NutritionSync?> LoadNutritionSummaryAsync(
+        ApplicationDbContext db,
+        Guid userId,
+        CancellationToken cancellationToken)
     {
-        var readiness = await _assessments.GetReadinessAsync(userId, cancellationToken);
+        var readiness = await _assessments.GetReadinessAsync(db, userId, cancellationToken);
         if (readiness.Outcome == NutritionAssessmentOutcome.NotRegularUser)
         {
             return null;

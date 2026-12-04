@@ -1,6 +1,8 @@
 namespace SmartNutrition.Models.Planning;
 
-// FR-029 Progress Analytics. Free Basic / Premium Detailed via PlanAccess.ProgressAnalytics.
+// FR-029 Progress Analytics + FR-049 Progress Tracking.
+// Free Basic / Premium Detailed via PlanAccess.ProgressAnalytics.
+// Tracking history is available on both tiers; Detailed remains Premium-only.
 
 public sealed class ProgressAccessResponse
 {
@@ -18,12 +20,43 @@ public sealed class ProgressAnalyticsResponse
     public required DateOnly WindowStart { get; init; }
     public required DateOnly WindowEnd { get; init; }
     public required int WindowDays { get; init; }
+    public required IReadOnlyList<int> SupportedWindowDays { get; init; }
     public string? Goal { get; init; }
     public string? GoalLabel { get; init; }
     public required ProgressBasicSummary Basic { get; init; }
+    /// <summary>FR-049. Recorded progress history for the selected window (all entitled users).</summary>
+    public required ProgressTrackingHistory Tracking { get; init; }
     public ProgressDetailedAnalytics? Detailed { get; init; }
     public required IReadOnlyList<string> Notes { get; init; }
     public string? UpgradePrompt { get; init; }
+}
+
+/// <summary>FR-049 aggregated recorded progress. Missing categories stay empty — never fabricated.</summary>
+public sealed class ProgressTrackingHistory
+{
+    public required IReadOnlyList<ProgressWeightPoint> WeightHistory { get; init; }
+    public required IReadOnlyList<ProgressMeasurementPoint> Measurements { get; init; }
+    public required IReadOnlyList<ProgressNutritionAssessmentPoint> NutritionAssessments { get; init; }
+    public required IReadOnlyList<ProgressBodyAssessmentPoint> BodyAssessments { get; init; }
+    public required ProgressNutritionIntake Nutrition { get; init; }
+    /// <summary>FR-050. Daily countable nutrition totals (null macros when no recorded values that day).</summary>
+    public required IReadOnlyList<ProgressNutritionDay> NutritionByDay { get; init; }
+    public required ProgressWaterSummary Water { get; init; }
+    public required IReadOnlyList<ProgressWaterDay> WaterByDay { get; init; }
+    public required ProgressActivitySummary Activity { get; init; }
+    public required ProgressAdherenceSummary MealAdherence { get; init; }
+    public required IReadOnlyList<ProgressAdherenceDay> MealAdherenceByDay { get; init; }
+    public required IReadOnlyList<string> Notes { get; init; }
+}
+
+public sealed class ProgressNutritionDay
+{
+    public required DateOnly Date { get; init; }
+    public required int FoodLogCount { get; init; }
+    public decimal? Calories { get; init; }
+    public decimal? ProteinG { get; init; }
+    public decimal? CarbsG { get; init; }
+    public decimal? FatG { get; init; }
 }
 
 public sealed class ProgressBasicSummary
@@ -119,13 +152,26 @@ public sealed class ProgressWaterSummary
     public required int DaysWithLogs { get; init; }
     public int? AverageMl { get; init; }
     public int? WaterTargetMl { get; init; }
+    /// <summary>True when no WaterLogs exist in the window (distinct from a recorded 0 ml day).</summary>
+    public required bool IsEmpty { get; init; }
+}
+
+public sealed class ProgressWaterDay
+{
+    public required DateOnly Date { get; init; }
+    public required int ConsumedMl { get; init; }
+    public int? TargetMl { get; init; }
+    public int? RemainingMl { get; init; }
 }
 
 public sealed class ProgressActivitySummary
 {
     public required int ActivityDayCount { get; init; }
     public required int TotalSteps { get; init; }
+    public required int StepDayCount { get; init; }
     public required int WorkoutCount { get; init; }
+    public required IReadOnlyList<ProgressActivityPoint> RecentSteps { get; init; }
+    public required IReadOnlyList<ProgressActivityPoint> RecentWorkouts { get; init; }
     public required IReadOnlyList<ProgressActivityPoint> RecentActivities { get; init; }
 }
 
@@ -136,6 +182,26 @@ public sealed class ProgressActivityPoint
     public string? Source { get; init; }
     public int? DurationMinutes { get; init; }
     public int? Steps { get; init; }
+}
+
+public sealed class ProgressNutritionAssessmentPoint
+{
+    public required Guid AssessmentId { get; init; }
+    public required DateTime AssessedAt { get; init; }
+    public decimal? EstimatedBmi { get; init; }
+    public decimal? CalorieTarget { get; init; }
+    public string? NutritionalDirection { get; init; }
+}
+
+public sealed class ProgressBodyAssessmentPoint
+{
+    public required Guid BodyAssessmentId { get; init; }
+    public required DateTime CreatedAt { get; init; }
+    public string? EstimateSummary { get; init; }
+    public required bool IsSimulated { get; init; }
+    public required string PhotoRetentionStatus { get; init; }
+    public required bool HasBodyPhotos { get; init; }
+    public required int PhotoCount { get; init; }
 }
 
 public sealed class ProgressAdherenceDay

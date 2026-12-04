@@ -35,6 +35,8 @@ const publicApi = readPublicApiSettings();
 module.exports = {
   expo: {
     ...appJson.expo,
+    // Preserve app.json extra (including future extra.eas.projectId) and overlay local API settings only.
+    // Never hardcode a LAN IP or API URL here.
     extra: {
       ...(appJson.expo.extra ?? {}),
       apiUrl: publicApi.apiUrl,

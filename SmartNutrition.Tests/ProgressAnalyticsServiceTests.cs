@@ -7,7 +7,7 @@ using Xunit;
 
 namespace SmartNutrition.Tests;
 
-// FR-029 Progress Analytics: Free Basic / Premium Detailed from recorded tracking data.
+// FR-029 Progress Analytics + FR-049 Progress Tracking.
 public class ProgressAnalyticsServiceTests
 {
     private static readonly DateTimeOffset Now = DateTimeOffset.Parse("2026-11-20T10:00:00Z");
@@ -151,6 +151,108 @@ public class ProgressAnalyticsServiceTests
         var result = await database.CreateService(Now).GetAnalyticsAsync(database.UserId, 7, CancellationToken.None);
         Assert.True(result.Value!.Detailed!.Nutrition.HasIncompleteNutritionData);
         Assert.Null(result.Value.Detailed.Nutrition.TotalCalories);
+        Assert.True(result.Value.Tracking.Nutrition.HasIncompleteNutritionData);
+    }
+
+    [Fact]
+    public async Task FR049_Free_tracking_includes_weight_steps_workouts_without_Detailed()
+    {
+        var database = await TestDb.CreateAsync();
+        await database.AddProgressAsync(BeirutToday.AddDays(-2), 71m, ("Waist", 80m));
+        await database.AddActivityAsync(BeirutToday.AddDays(-1), "Steps", null, 4200, source: "Phone");
+        await database.AddActivityAsync(BeirutToday.AddDays(-1), "Cardio", 30, steps: null, source: "Manual");
+        await database.AddActivityAsync(BeirutToday.AddDays(-1), "Legs", null, steps: null, source: "Manual");
+
+        var result = await database.CreateService(Now).GetAnalyticsAsync(database.UserId, 7, CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.Success, result.Outcome);
+        Assert.Null(result.Value!.Detailed);
+        Assert.NotNull(result.Value.Tracking);
+        Assert.Single(result.Value.Tracking.WeightHistory);
+        Assert.Single(result.Value.Tracking.Measurements);
+        Assert.Equal(4200, result.Value.Tracking.Activity.TotalSteps);
+        Assert.Equal(1, result.Value.Tracking.Activity.StepDayCount);
+        Assert.Equal(2, result.Value.Tracking.Activity.WorkoutCount);
+        Assert.Equal(7, result.Value.WindowDays);
+        Assert.Contains(7, result.Value.SupportedWindowDays);
+        Assert.Contains(30, result.Value.SupportedWindowDays);
+        Assert.Contains(90, result.Value.SupportedWindowDays);
+    }
+
+    [Fact]
+    public async Task FR049_steps_are_not_counted_as_workouts_and_workout_steps_do_not_inflate_totals()
+    {
+        var database = await TestDb.CreateAsync();
+        await database.AddSubscriptionAsync("Premium");
+        await database.AddActivityAsync(BeirutToday, "Steps", null, 1000, source: "Phone");
+        await database.AddActivityAsync(BeirutToday, "Cardio", 20, steps: 9999, source: "Manual");
+
+        var result = await database.CreateService(Now).GetAnalyticsAsync(database.UserId, 7, CancellationToken.None);
+        Assert.Equal(1000, result.Value!.Tracking.Activity.TotalSteps);
+        Assert.Equal(1, result.Value.Tracking.Activity.WorkoutCount);
+        Assert.Single(result.Value.Tracking.Activity.RecentSteps);
+        Assert.Single(result.Value.Tracking.Activity.RecentWorkouts);
+    }
+
+    [Fact]
+    public async Task FR049_water_by_day_uses_plan_targets_and_empty_is_explicit()
+    {
+        var database = await TestDb.CreateAsync();
+        await database.AddSubscriptionAsync("Premium");
+        await database.AddPlanDayWithWaterTargetAsync(BeirutToday.AddDays(-1), 2500);
+        await database.AddWaterLogAsync(BeirutToday.AddDays(-1), 500);
+
+        var withData = await database.CreateService(Now).GetAnalyticsAsync(database.UserId, 7, CancellationToken.None);
+        Assert.False(withData.Value!.Tracking.Water.IsEmpty);
+        Assert.Equal(500, withData.Value.Tracking.Water.TotalMl);
+        var day = Assert.Single(withData.Value.Tracking.WaterByDay);
+        Assert.Equal(BeirutToday.AddDays(-1), day.Date);
+        Assert.Equal(500, day.ConsumedMl);
+        Assert.Equal(2500, day.TargetMl);
+        Assert.Equal(2000, day.RemainingMl);
+
+        var emptyDb = await TestDb.CreateAsync();
+        var empty = await emptyDb.CreateService(Now).GetAnalyticsAsync(emptyDb.UserId, 7, CancellationToken.None);
+        Assert.True(empty.Value!.Tracking.Water.IsEmpty);
+        Assert.Empty(empty.Value.Tracking.WaterByDay);
+    }
+
+    [Fact]
+    public async Task FR050_nutrition_by_day_uses_countable_logs_without_fabricating_missing_macros()
+    {
+        var database = await TestDb.CreateAsync();
+        await database.AddSubscriptionAsync("Premium");
+        await database.AddFoodLogAsync(BeirutToday.AddDays(-1), 355m, 20m, 40m, 10m);
+        await database.AddFoodLogAsync(BeirutToday, calories: null, protein: null, carbs: null, fat: null);
+
+        var result = await database.CreateService(Now).GetAnalyticsAsync(database.UserId, 7, CancellationToken.None);
+        Assert.Equal(2, result.Value!.Tracking.NutritionByDay.Count);
+        var earlier = Assert.Single(result.Value.Tracking.NutritionByDay, item => item.Date == BeirutToday.AddDays(-1));
+        Assert.Equal(355m, earlier.Calories);
+        Assert.Equal(20m, earlier.ProteinG);
+        var today = Assert.Single(result.Value.Tracking.NutritionByDay, item => item.Date == BeirutToday);
+        Assert.Null(today.Calories);
+        Assert.Null(today.ProteinG);
+        Assert.True(today.FoodLogCount >= 1);
+    }
+
+    [Fact]
+    public async Task FR049_isolates_users_and_supports_30_day_window()
+    {
+        var owner = await TestDb.CreateAsync();
+        var other = await TestDb.CreateAsync();
+        await owner.AddProgressAsync(BeirutToday.AddDays(-10), 69m);
+        await other.AddProgressAsync(BeirutToday.AddDays(-10), 99m);
+        await owner.AddActivityAsync(BeirutToday.AddDays(-10), "Steps", null, 111, source: "Phone");
+
+        var narrow = await owner.CreateService(Now).GetAnalyticsAsync(owner.UserId, 7, CancellationToken.None);
+        Assert.DoesNotContain(narrow.Value!.Tracking.WeightHistory, item => item.WeightKg == 99m);
+        Assert.Empty(narrow.Value.Tracking.Activity.RecentSteps);
+
+        var wide = await owner.CreateService(Now).GetAnalyticsAsync(owner.UserId, 30, CancellationToken.None);
+        Assert.Equal(30, wide.Value!.WindowDays);
+        Assert.Contains(wide.Value.Tracking.WeightHistory, item => item.WeightKg == 69m);
+        Assert.Equal(111, wide.Value.Tracking.Activity.TotalSteps);
+        Assert.DoesNotContain(wide.Value.Tracking.WeightHistory, item => item.WeightKg == 99m);
     }
 
     private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
@@ -290,7 +392,12 @@ public class ProgressAnalyticsServiceTests
             await db.SaveChangesAsync();
         }
 
-        public async Task AddActivityAsync(DateOnly day, string type, int minutes, int steps)
+        public async Task AddActivityAsync(
+            DateOnly day,
+            string type,
+            int? minutes,
+            int? steps,
+            string source = "Manual")
         {
             await using var db = CreateContext();
             db.ActivityLogs.Add(new ActivityLog
@@ -299,9 +406,36 @@ public class ProgressAnalyticsServiceTests
                 UserID = UserId,
                 ActivityDate = day,
                 ActivityType = type,
-                Source = "Manual",
+                Source = source,
                 DurationMinutes = minutes,
                 Steps = steps,
+            });
+            await db.SaveChangesAsync();
+        }
+
+        public async Task AddPlanDayWithWaterTargetAsync(DateOnly day, int waterTargetMl)
+        {
+            await using var db = CreateContext();
+            var assessmentId = await db.NutritionAssessments
+                .Where(item => item.UserID == UserId)
+                .Select(item => item.AssessmentID)
+                .SingleAsync();
+            var planId = Guid.NewGuid();
+            db.MealPlans.Add(new MealPlan
+            {
+                PlanID = planId,
+                UserID = UserId,
+                AssessmentID = assessmentId,
+                StartDate = day,
+                EndDate = day,
+                Status = "Active",
+            });
+            db.PlanDays.Add(new PlanDay
+            {
+                PlanDayID = Guid.NewGuid(),
+                PlanID = planId,
+                PlanDate = day,
+                WaterTargetMl = waterTargetMl,
             });
             await db.SaveChangesAsync();
         }

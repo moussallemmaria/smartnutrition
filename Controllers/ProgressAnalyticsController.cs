@@ -7,7 +7,7 @@ using SmartNutrition.Planning;
 
 namespace SmartNutrition.Controllers;
 
-// FR-029. Progress Analytics. JWT subject owns every call.
+// FR-029 Progress Analytics + FR-049 Progress Tracking. JWT subject owns every call.
 [ApiController]
 [Route("api/account/progress-analytics")]
 [Produces("application/json")]

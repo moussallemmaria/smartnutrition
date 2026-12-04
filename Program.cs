@@ -107,6 +107,8 @@ namespace SmartNutrition
             builder.Services.AddSingleton<NutritionCalculator>();
             builder.Services.AddScoped<INutritionAssessmentService, NutritionAssessmentService>();
             builder.Services.AddScoped<WaterReminderService>();
+            builder.Services.AddScoped<SmartNutrition.Tracking.ActivityTrackingService>();
+            builder.Services.AddScoped<SmartNutrition.Tracking.WorkoutTrackingService>();
             builder.Services.AddScoped<MealPlanService>();
             builder.Services.AddScoped<AdaptiveMealPlanService>();
             builder.Services.AddScoped<GroceryListService>();

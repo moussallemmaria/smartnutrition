@@ -5,8 +5,9 @@ import {
   isConnectionFailureResult,
 } from '../lib/apiConfig';
 
-// Keep connection failures fast so sign-in does not hang on an unreachable host.
-const REQUEST_TIMEOUT_MS = 12000;
+// Mobile LAN + Supabase pooler can need more than a few seconds on cold start.
+// Sign-in still fails fast enough; Home sync previously timed out at 12s × 2.
+const REQUEST_TIMEOUT_MS = 25000;
 const RETRY_DELAY_MS = 400;
 
 async function requestOnce(path, { method = 'GET', body, token } = {}) {

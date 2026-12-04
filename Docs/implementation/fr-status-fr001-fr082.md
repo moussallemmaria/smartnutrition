@@ -47,7 +47,7 @@ FR-001, FR-003, FR-012, FR-023, FR-024.
 
 ### Partial
 
-FR-002, FR-004, FR-006, FR-010, FR-021, FR-049–FR-055, FR-058, FR-059, FR-081, FR-082.
+FR-002, FR-004, FR-006, FR-010, FR-021, FR-051–FR-055, FR-058, FR-059, FR-081, FR-082.
 
 ### Missing
 
@@ -174,6 +174,12 @@ Weight × 35 ml/kg + documented activity extras; persisted on assessment + today
 Local water reminders via `expo-notifications`; prefs on `NotificationPreferences` + schedule payload; Profile → Water reminders. Docs: `water-reminders-fr046.md`. No migration; `TargetMigration` unchanged. Device OS banner not covered by unit tests alone.
 ### FR-047 — Activity Tracking — **CV**
 Phone step sync via `expo-sensors` Pedometer + `ActivityTrackingService` upsert into existing `ActivityLogs` (`ActivityType=Steps`); Profile/Progress → Activity tracking; contributes to existing progress analytics. Docs: `activity-tracking-fr047.md`. No migration; `TargetMigration` unchanged. **Manual iPhone / Expo Go verification 2026-12-04** (Asia/Beirut): real 636 steps saved as Phone/Steps, progress association, upsert without duplicates, disconnect + motion permission deny/restore. Android physical device and FitnessService/HealthKit **not** verified; client was Expo Go, not a custom iOS development build.
+### FR-048 — Workout Tracking — **CV**
+Manual workouts on existing `ActivityLogs` (`Source=Manual`, types Cardio/Legs/UpperBody/FullBody); create always inserts (multi same-day OK); Profile/Progress → Workout tracking; appears in workout history + progress activity; native date picker (`@react-native-community/datetimepicker`, Expo Go). Docs: `workout-tracking-fr048.md`. No migration; `TargetMigration` unchanged. Distinct from FR-047 Steps. **Manual iPhone / Expo Go verification 2026-12-04:** open screen, Cardio today, persistence, Legs past date, multi same-day, edit without duplicate, delete, progress integration, separation from phone steps, future-date rejection. **Native iOS date picker also physically verified:** day/month/year spinner opens, selection works, display correct, past dates OK, no timezone shift. Invalid workout type **not** manually tested (UI chips only); covered by automated backend tests.
+### FR-049 — Progress Tracking — **CV**
+Extends FR-029 progress analytics with a shared `tracking` history for Free + Premium (weight, measurements, body/nutrition assessments, steps vs workouts, meal adherence, nutrition intake, water + daily targets); 7/30/90 day windows; Progress screen sections + range chips. Docs: `progress-tracking-fr049.md`. No migration; `TargetMigration` unchanged. **Automated:** backend/frontend suites passed at implementation. **Manual iPhone / Expo Go verification 2026-12-04:** Progress opened; profile weight 50 kg; empty progress-weight/measurement history correct; November body-assessment history with private photos; 636 phone steps separate from 3 workouts; meal adherence; 355 kcal + macros; water 500/2000 ml with historical 1750 ml day targets; 7/30/90 ranges; navigation + refresh without duplicates. Acceptance criterion satisfied.
+### FR-050 — Visualization — **IT**
+View-based Expo Go charts on Progress Analytics (weight trend, per-measurement bars, steps, workouts, adherence stack, calories/macros, water vs daily targets); uses FR-049 `tracking` + `nutritionByDay`; no new native chart package. Docs: `visualization-fr050.md`. No migration; `TargetMigration` unchanged. **Automated tests pass.** Manual iPhone / Expo Go chart verification **pending** (not CV).
 
 ---
 
@@ -184,9 +190,9 @@ Not re-audited at the same depth as FR-001–040 in this pass. Prior inventory r
 | ID | Title | Status | Notes |
 |---|---|---|---|
 | FR-047 | Activity Tracking | CV | iPhone Expo Go manual pass 2026-12-04; Android + FitnessService untested (`activity-tracking-fr047.md`) |
-| FR-048 | Workout Tracking | M | |
-| FR-049 | Progress Tracking | P | Analytics reads; write UIs incomplete |
-| FR-050 | Visualization | P | |
+| FR-048 | Workout Tracking | CV | iPhone Expo Go manual pass 2026-12-04 incl. native date picker; invalid type UI N/A (`workout-tracking-fr048.md`) |
+| FR-049 | Progress Tracking | CV | iPhone Expo Go manual pass 2026-12-04; automated separate (`progress-tracking-fr049.md`) |
+| FR-050 | Visualization | IT | Implemented + automated; device chart pass pending (`visualization-fr050.md`) |
 | FR-051 | Future Planning | P | Overlaps FR-025 |
 | FR-052 | Period Completion | P | Adaptive stack |
 | FR-053 | Next-Plan | P | |

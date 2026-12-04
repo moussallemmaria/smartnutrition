@@ -1,4 +1,10 @@
-// FR-029 Progress Analytics UI helpers.
+// FR-029 Progress Analytics + FR-049 Progress Tracking UI helpers.
+
+const PROGRESS_WINDOW_OPTIONS = [
+  { value: 7, label: '7 days' },
+  { value: 30, label: '30 days' },
+  { value: 90, label: '90 days' },
+];
 
 function pickAccess(raw) {
   if (!raw) {
@@ -80,6 +86,142 @@ function pickBasic(raw) {
   };
 }
 
+function pickNutrition(raw) {
+  return {
+    daysWithLogs: Number(raw?.daysWithLogs ?? 0),
+    foodLogCount: Number(raw?.foodLogCount ?? 0),
+    totalCalories: raw?.totalCalories == null ? null : Number(raw.totalCalories),
+    averageCalories: raw?.averageCalories == null ? null : Number(raw.averageCalories),
+    totalProteinG: raw?.totalProteinG == null ? null : Number(raw.totalProteinG),
+    averageProteinG: raw?.averageProteinG == null ? null : Number(raw.averageProteinG),
+    totalCarbsG: raw?.totalCarbsG == null ? null : Number(raw.totalCarbsG),
+    averageCarbsG: raw?.averageCarbsG == null ? null : Number(raw.averageCarbsG),
+    totalFatG: raw?.totalFatG == null ? null : Number(raw.totalFatG),
+    averageFatG: raw?.averageFatG == null ? null : Number(raw.averageFatG),
+    calorieTarget: raw?.calorieTarget == null ? null : Number(raw.calorieTarget),
+    proteinTargetG: raw?.proteinTargetG == null ? null : Number(raw.proteinTargetG),
+    carbTargetG: raw?.carbTargetG == null ? null : Number(raw.carbTargetG),
+    fatTargetG: raw?.fatTargetG == null ? null : Number(raw.fatTargetG),
+    hasIncompleteNutritionData: raw?.hasIncompleteNutritionData === true,
+  };
+}
+
+function pickActivity(raw) {
+  const mapPoint = (item) => ({
+    activityDate: item.activityDate ?? '',
+    activityType: item.activityType ?? '',
+    source: item.source ?? null,
+    durationMinutes: item.durationMinutes == null ? null : Number(item.durationMinutes),
+    steps: item.steps == null ? null : Number(item.steps),
+  });
+  return {
+    activityDayCount: Number(raw?.activityDayCount ?? 0),
+    totalSteps: Number(raw?.totalSteps ?? 0),
+    stepDayCount: Number(raw?.stepDayCount ?? 0),
+    workoutCount: Number(raw?.workoutCount ?? 0),
+    recentSteps: (raw?.recentSteps ?? []).map(mapPoint),
+    recentWorkouts: (raw?.recentWorkouts ?? []).map(mapPoint),
+    recentActivities: (raw?.recentActivities ?? []).map(mapPoint),
+  };
+}
+
+function pickAdherence(raw) {
+  return {
+    completedSlots: Number(raw?.completedSlots ?? 0),
+    skippedSlots: Number(raw?.skippedSlots ?? 0),
+    plannedSlots: Number(raw?.plannedSlots ?? 0),
+    totalSlots: Number(raw?.totalSlots ?? 0),
+    completionRatePercent:
+      raw?.completionRatePercent == null ? null : Number(raw.completionRatePercent),
+  };
+}
+
+function pickTracking(raw) {
+  if (!raw) {
+    return {
+      weightHistory: [],
+      measurements: [],
+      nutritionAssessments: [],
+      bodyAssessments: [],
+      nutrition: pickNutrition(null),
+      nutritionByDay: [],
+      water: {
+        totalMl: 0,
+        daysWithLogs: 0,
+        averageMl: null,
+        waterTargetMl: null,
+        isEmpty: true,
+      },
+      waterByDay: [],
+      activity: pickActivity(null),
+      mealAdherence: pickAdherence(null),
+      mealAdherenceByDay: [],
+      notes: [],
+    };
+  }
+  return {
+    weightHistory: (raw.weightHistory ?? []).map((item) => ({
+      recordedOn: item.recordedOn ?? '',
+      weightKg: Number(item.weightKg ?? 0),
+    })),
+    measurements: (raw.measurements ?? []).map((item) => ({
+      recordedOn: item.recordedOn ?? '',
+      measurementName: item.measurementName ?? '',
+      valueCm: Number(item.valueCm ?? 0),
+    })),
+    nutritionAssessments: (raw.nutritionAssessments ?? []).map((item) => ({
+      assessmentId: item.assessmentId ?? '',
+      assessedAt: item.assessedAt ?? null,
+      estimatedBmi: item.estimatedBmi == null ? null : Number(item.estimatedBmi),
+      calorieTarget: item.calorieTarget == null ? null : Number(item.calorieTarget),
+      nutritionalDirection: item.nutritionalDirection ?? null,
+    })),
+    bodyAssessments: (raw.bodyAssessments ?? []).map((item) => ({
+      bodyAssessmentId: item.bodyAssessmentId ?? '',
+      createdAt: item.createdAt ?? null,
+      estimateSummary: item.estimateSummary ?? null,
+      isSimulated: item.isSimulated === true,
+      photoRetentionStatus: item.photoRetentionStatus ?? 'NotApplicable',
+      hasBodyPhotos: item.hasBodyPhotos === true,
+      photoCount: Number(item.photoCount ?? 0),
+    })),
+    nutrition: pickNutrition(raw.nutrition),
+    nutritionByDay: (raw.nutritionByDay ?? []).map((item) => ({
+      date: item.date ?? '',
+      foodLogCount: Number(item.foodLogCount ?? 0),
+      calories: item.calories == null ? null : Number(item.calories),
+      proteinG: item.proteinG == null ? null : Number(item.proteinG),
+      carbsG: item.carbsG == null ? null : Number(item.carbsG),
+      fatG: item.fatG == null ? null : Number(item.fatG),
+    })),
+    water: {
+      totalMl: Number(raw.water?.totalMl ?? 0),
+      daysWithLogs: Number(raw.water?.daysWithLogs ?? 0),
+      averageMl: raw.water?.averageMl == null ? null : Number(raw.water.averageMl),
+      waterTargetMl: raw.water?.waterTargetMl == null ? null : Number(raw.water.waterTargetMl),
+      isEmpty: raw.water?.isEmpty === true
+        || (raw.water?.isEmpty == null
+          && Number(raw.water?.daysWithLogs ?? 0) === 0
+          && Number(raw.water?.totalMl ?? 0) === 0),
+    },
+    waterByDay: (raw.waterByDay ?? []).map((item) => ({
+      date: item.date ?? '',
+      consumedMl: Number(item.consumedMl ?? 0),
+      targetMl: item.targetMl == null ? null : Number(item.targetMl),
+      remainingMl: item.remainingMl == null ? null : Number(item.remainingMl),
+    })),
+    activity: pickActivity(raw.activity),
+    mealAdherence: pickAdherence(raw.mealAdherence),
+    mealAdherenceByDay: (raw.mealAdherenceByDay ?? []).map((item) => ({
+      planDate: item.planDate ?? '',
+      completedSlots: Number(item.completedSlots ?? 0),
+      skippedSlots: Number(item.skippedSlots ?? 0),
+      plannedSlots: Number(item.plannedSlots ?? 0),
+    })),
+    notes: Array.isArray(raw.notes) ? raw.notes.filter(Boolean) : [],
+  };
+}
+
 function pickDetailed(raw) {
   if (!raw) return null;
   return {
@@ -92,51 +234,16 @@ function pickDetailed(raw) {
       measurementName: item.measurementName ?? '',
       valueCm: Number(item.valueCm ?? 0),
     })),
-    nutrition: {
-      daysWithLogs: Number(raw.nutrition?.daysWithLogs ?? 0),
-      foodLogCount: Number(raw.nutrition?.foodLogCount ?? 0),
-      totalCalories: raw.nutrition?.totalCalories == null ? null : Number(raw.nutrition.totalCalories),
-      averageCalories: raw.nutrition?.averageCalories == null ? null : Number(raw.nutrition.averageCalories),
-      totalProteinG: raw.nutrition?.totalProteinG == null ? null : Number(raw.nutrition.totalProteinG),
-      averageProteinG: raw.nutrition?.averageProteinG == null ? null : Number(raw.nutrition.averageProteinG),
-      totalCarbsG: raw.nutrition?.totalCarbsG == null ? null : Number(raw.nutrition.totalCarbsG),
-      averageCarbsG: raw.nutrition?.averageCarbsG == null ? null : Number(raw.nutrition.averageCarbsG),
-      totalFatG: raw.nutrition?.totalFatG == null ? null : Number(raw.nutrition.totalFatG),
-      averageFatG: raw.nutrition?.averageFatG == null ? null : Number(raw.nutrition.averageFatG),
-      calorieTarget: raw.nutrition?.calorieTarget == null ? null : Number(raw.nutrition.calorieTarget),
-      proteinTargetG: raw.nutrition?.proteinTargetG == null ? null : Number(raw.nutrition.proteinTargetG),
-      carbTargetG: raw.nutrition?.carbTargetG == null ? null : Number(raw.nutrition.carbTargetG),
-      fatTargetG: raw.nutrition?.fatTargetG == null ? null : Number(raw.nutrition.fatTargetG),
-      hasIncompleteNutritionData: raw.nutrition?.hasIncompleteNutritionData === true,
-    },
+    nutrition: pickNutrition(raw.nutrition),
     water: {
       totalMl: Number(raw.water?.totalMl ?? 0),
       daysWithLogs: Number(raw.water?.daysWithLogs ?? 0),
       averageMl: raw.water?.averageMl == null ? null : Number(raw.water.averageMl),
       waterTargetMl: raw.water?.waterTargetMl == null ? null : Number(raw.water.waterTargetMl),
+      isEmpty: raw.water?.isEmpty === true,
     },
-    activity: {
-      activityDayCount: Number(raw.activity?.activityDayCount ?? 0),
-      totalSteps: Number(raw.activity?.totalSteps ?? 0),
-      workoutCount: Number(raw.activity?.workoutCount ?? 0),
-      recentActivities: (raw.activity?.recentActivities ?? []).map((item) => ({
-        activityDate: item.activityDate ?? '',
-        activityType: item.activityType ?? '',
-        source: item.source ?? null,
-        durationMinutes: item.durationMinutes == null ? null : Number(item.durationMinutes),
-        steps: item.steps == null ? null : Number(item.steps),
-      })),
-    },
-    mealAdherence: {
-      completedSlots: Number(raw.mealAdherence?.completedSlots ?? 0),
-      skippedSlots: Number(raw.mealAdherence?.skippedSlots ?? 0),
-      plannedSlots: Number(raw.mealAdherence?.plannedSlots ?? 0),
-      totalSlots: Number(raw.mealAdherence?.totalSlots ?? 0),
-      completionRatePercent:
-        raw.mealAdherence?.completionRatePercent == null
-          ? null
-          : Number(raw.mealAdherence.completionRatePercent),
-    },
+    activity: pickActivity(raw.activity),
+    mealAdherence: pickAdherence(raw.mealAdherence),
     mealAdherenceByDay: (raw.mealAdherenceByDay ?? []).map((item) => ({
       planDate: item.planDate ?? '',
       completedSlots: Number(item.completedSlots ?? 0),
@@ -156,6 +263,25 @@ function pickDetailed(raw) {
 
 function pickAnalytics(raw) {
   if (!raw) return null;
+  const tracking = pickTracking(raw.tracking);
+  // Older payloads without Tracking still render Detailed history for Premium.
+  const detailed = pickDetailed(raw.detailed);
+  const resolvedTracking = raw.tracking
+    ? tracking
+    : detailed
+      ? {
+          ...pickTracking(null),
+          weightHistory: detailed.weightHistory,
+          measurements: detailed.measurements,
+          nutrition: detailed.nutrition,
+          water: detailed.water,
+          activity: detailed.activity,
+          mealAdherence: detailed.mealAdherence,
+          mealAdherenceByDay: detailed.mealAdherenceByDay,
+          notes: detailed.notes,
+        }
+      : tracking;
+
   return {
     access: pickAccess(raw.access),
     generatedAt: raw.generatedAt ?? null,
@@ -163,10 +289,14 @@ function pickAnalytics(raw) {
     windowStart: raw.windowStart ?? null,
     windowEnd: raw.windowEnd ?? null,
     windowDays: Number(raw.windowDays ?? 7),
+    supportedWindowDays: Array.isArray(raw.supportedWindowDays) && raw.supportedWindowDays.length
+      ? raw.supportedWindowDays.map((value) => Number(value)).filter((value) => Number.isFinite(value))
+      : PROGRESS_WINDOW_OPTIONS.map((item) => item.value),
     goal: raw.goal ?? null,
     goalLabel: raw.goalLabel ?? null,
     basic: pickBasic(raw.basic),
-    detailed: pickDetailed(raw.detailed),
+    tracking: resolvedTracking,
+    detailed,
     notes: Array.isArray(raw.notes) ? raw.notes.filter(Boolean) : [],
     upgradePrompt: raw.upgradePrompt ?? null,
   };
@@ -177,6 +307,7 @@ function describeProgressState({ loading, error, analytics }) {
   if (error) return 'error';
   if (!analytics) return 'empty';
   const basic = analytics.basic;
+  const tracking = analytics.tracking;
   const hasSignal =
     basic.latestWeightKg != null
     || basic.latestAssessment != null
@@ -184,7 +315,11 @@ function describeProgressState({ loading, error, analytics }) {
     || basic.trackingCounts.waterLogCount > 0
     || basic.trackingCounts.activityLogCount > 0
     || basic.trackingCounts.progressRecordCount > 0
-    || basic.mealAdherence.totalSlots > 0;
+    || basic.mealAdherence.totalSlots > 0
+    || (tracking?.weightHistory?.length ?? 0) > 0
+    || (tracking?.measurements?.length ?? 0) > 0
+    || (tracking?.bodyAssessments?.length ?? 0) > 0
+    || (tracking?.nutritionAssessments?.length ?? 0) > 0;
   if (!hasSignal) return 'empty';
   return analytics.access.isDetailed ? 'detailed' : 'basic';
 }
@@ -203,6 +338,21 @@ function formatPercent(value) {
 function formatMl(value) {
   if (value == null || !Number.isFinite(Number(value))) return null;
   return `${Math.round(Number(value))} ml`;
+}
+
+function formatShortDateTime(value) {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  try {
+    return date.toLocaleString(undefined, {
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+    });
+  } catch {
+    return String(value);
+  }
 }
 
 function isArabicText(value) {
@@ -228,15 +378,26 @@ function weightBarWidths(history) {
   });
 }
 
+function normalizeWindowDays(days) {
+  const value = Number(days);
+  if (!Number.isFinite(value) || value <= 0) return 7;
+  if (PROGRESS_WINDOW_OPTIONS.some((item) => item.value === value)) return value;
+  return Math.min(90, Math.max(1, Math.round(value)));
+}
+
 module.exports = {
+  PROGRESS_WINDOW_OPTIONS,
   pickAccess,
   pickBasic,
+  pickTracking,
   pickDetailed,
   pickAnalytics,
   describeProgressState,
   formatKg,
   formatPercent,
   formatMl,
+  formatShortDateTime,
   isArabicText,
   weightBarWidths,
+  normalizeWindowDays,
 };

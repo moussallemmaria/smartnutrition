@@ -6,8 +6,10 @@ using SmartNutrition.Models.Planning;
 namespace SmartNutrition.Planning;
 
 /// <summary>
-/// FR-029 Progress Analytics. Free Basic / Premium Detailed via PlanAccess.ProgressAnalytics.
-/// Uses real ProgressRecords, FoodLogs, WaterLogs, ActivityLogs, meal-slot status, and assessments.
+/// FR-029 Progress Analytics + FR-049 Progress Tracking + FR-050 daily nutrition series for visualization.
+/// Free Basic / Premium Detailed via PlanAccess.ProgressAnalytics.
+/// Tracking history (weight, measurements, assessments, steps, workouts, meals, nutrition, water)
+/// is returned for entitled users on both tiers. Detailed analytics remain Premium-only.
 /// Never invents measurements or fills gaps with fabricated values.
 /// </summary>
 public sealed class ProgressAnalyticsService
@@ -15,7 +17,9 @@ public sealed class ProgressAnalyticsService
     public const int DefaultWindowDays = 7;
     public const int MaxWindowDays = 90;
     public const int MaxWeightHistoryPoints = 60;
-    public const int MaxActivityPoints = 20;
+    public const int MaxActivityPoints = 30;
+    public const int MaxAssessmentPoints = 20;
+    public static readonly int[] SupportedWindowDays = [7, 30, 90];
 
     private readonly IUserDatabase _database;
     private readonly TimeProvider _clock;
@@ -95,10 +99,11 @@ public sealed class ProgressAnalyticsService
                 .Where(item => progressIds.Contains(item.ProgressID))
                 .ToListAsync(cancellationToken);
 
-        var assessment = await db.NutritionAssessments.AsNoTracking()
+        var assessments = await db.NutritionAssessments.AsNoTracking()
             .Where(item => item.UserID == userId)
             .OrderByDescending(item => item.AssessedAt)
-            .FirstOrDefaultAsync(cancellationToken);
+            .ToListAsync(cancellationToken);
+        var assessment = assessments.FirstOrDefault();
 
         // Pad the UTC query by one day, then keep rows whose local calendar date falls in the window.
         var zone = FindZone(timeZone);
@@ -117,11 +122,12 @@ public sealed class ProgressAnalyticsService
         var foodLogsInWindow = foodLogsRaw
             .Where(item =>
             {
-                var local = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(ToUtc(item.ConsumedAt), zone));
+                var local = LocalDate(item.ConsumedAt, zone);
                 return local >= windowStart && local <= windowEnd;
             })
             .ToList();
         // FR-043. Plan FoodLogs count only for Completed slots; Manual/AI always count.
+        // Unconfirmed food-photo analyses never create countable FoodLogs until confirm.
         var completedPlanSlots = await ConsumedFoodLogFilter.LoadCompletedPlanSlotIdsAsync(
             db,
             userId,
@@ -131,7 +137,7 @@ public sealed class ProgressAnalyticsService
         var waterLogs = waterLogsRaw
             .Where(item =>
             {
-                var local = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(ToUtc(item.ConsumedAt), zone));
+                var local = LocalDate(item.ConsumedAt, zone);
                 return local >= windowStart && local <= windowEnd;
             })
             .ToList();
@@ -140,18 +146,61 @@ public sealed class ProgressAnalyticsService
                 && item.ActivityDate >= windowStart
                 && item.ActivityDate <= windowEnd)
             .OrderByDescending(item => item.ActivityDate)
+            .ThenByDescending(item => item.ActivityID)
             .ToListAsync(cancellationToken);
 
-        var slotRows = await (
+        var planDayRows = await (
             from plan in db.MealPlans.AsNoTracking()
             join day in db.PlanDays.AsNoTracking() on plan.PlanID equals day.PlanID
-            join slot in db.MealSlots.AsNoTracking() on day.PlanDayID equals slot.PlanDayID
             where plan.UserID == userId
                 && day.PlanDate >= windowStart
                 && day.PlanDate <= windowEnd
                 && day.PlanDate <= today
-            select new { day.PlanDate, slot.Status }
+            select new { day.PlanDayID, day.PlanDate, day.WaterTargetMl }
         ).ToListAsync(cancellationToken);
+
+        var planDayIds = planDayRows.Select(item => item.PlanDayID).ToList();
+        var slotRows = planDayIds.Count == 0
+            ? []
+            : await db.MealSlots.AsNoTracking()
+                .Where(slot => planDayIds.Contains(slot.PlanDayID))
+                .Select(slot => new { slot.PlanDayID, slot.Status })
+                .ToListAsync(cancellationToken);
+        var planDateByDayId = planDayRows.ToDictionary(item => item.PlanDayID, item => item.PlanDate);
+        var adherenceRows = slotRows
+            .Where(slot => planDateByDayId.ContainsKey(slot.PlanDayID))
+            .Select(slot => (PlanDate: planDateByDayId[slot.PlanDayID], slot.Status))
+            .ToList();
+
+        var waterTargetByDate = planDayRows
+            .GroupBy(item => item.PlanDate)
+            .ToDictionary(
+                group => group.Key,
+                group => group.Select(item => item.WaterTargetMl).FirstOrDefault(value => value is not null));
+
+        var bodyAssessments = await db.BodyAssessments.AsNoTracking()
+            .Where(item => item.UserID == userId)
+            .OrderByDescending(item => item.CreatedAt)
+            .Take(MaxAssessmentPoints)
+            .ToListAsync(cancellationToken);
+        var bodyIds = bodyAssessments.Select(item => item.BodyAssessmentID).ToList();
+        var photoCounts = bodyIds.Count == 0
+            ? new Dictionary<Guid, int>()
+            : await db.MediaFiles.AsNoTracking()
+                .Where(item => item.BodyAssessmentID != null
+                    && bodyIds.Contains(item.BodyAssessmentID.Value)
+                    && item.MediaType == "BodyPhoto")
+                .GroupBy(item => item.BodyAssessmentID!.Value)
+                .Select(group => new { Id = group.Key, Count = group.Count() })
+                .ToDictionaryAsync(item => item.Id, item => item.Count, cancellationToken);
+        var pendingCleanupCounts = bodyIds.Count == 0
+            ? new Dictionary<Guid, int>()
+            : await db.BodyPhotoStorageCleanups.AsNoTracking()
+                .Where(item => bodyIds.Contains(item.BodyAssessmentID)
+                    && item.Status == BodyPhotoCleanupStatuses.Pending)
+                .GroupBy(item => item.BodyAssessmentID)
+                .Select(group => new { Id = group.Key, Count = group.Count() })
+                .ToDictionaryAsync(item => item.Id, item => item.Count, cancellationToken);
 
         var foodLogCountAll = await db.FoodLogs.CountAsync(item => item.UserID == userId, cancellationToken);
         var waterLogCountAll = await db.WaterLogs.CountAsync(item => item.UserID == userId, cancellationToken);
@@ -166,7 +215,7 @@ public sealed class ProgressAnalyticsService
             "Only recorded values are shown. Missing nutrition, activity, water, or progress data is never invented.",
         };
 
-        var basicAdherence = SummarizeAdherence(slotRows.Select(item => item.Status));
+        var basicAdherence = SummarizeAdherence(adherenceRows.Select(item => item.Status));
         var latestProgress = progressRecords.LastOrDefault(item => item.WeightKg is not null)
             ?? progressRecords.LastOrDefault();
         var baselineProgress = progressRecords.FirstOrDefault(item => item.WeightKg is not null);
@@ -234,25 +283,33 @@ public sealed class ProgressAnalyticsService
             Notes = basicNotes,
         };
 
+        var tracking = BuildTracking(
+            progressRecords,
+            measurements,
+            foodLogs,
+            waterLogs,
+            waterTargetByDate,
+            activityLogs,
+            adherenceRows,
+            assessments,
+            bodyAssessments,
+            photoCounts,
+            pendingCleanupCounts,
+            assessment,
+            zone,
+            windowStart,
+            windowEnd,
+            days);
+
         ProgressDetailedAnalytics? detailed = null;
         if (isDetailed)
         {
-            detailed = BuildDetailed(
-                progressRecords,
-                measurements,
-                foodLogs,
-                waterLogs,
-                activityLogs,
-                slotRows.Select(item => (item.PlanDate, item.Status)).ToList(),
-                assessment,
-                goal,
-                weightChange,
-                days);
-            notes.Add("Premium Detailed includes nutrition, water, activity, adherence, and goal-progress breakdowns for the window.");
+            detailed = BuildDetailed(tracking, goal, weightChange, days);
+            notes.Add("Premium Detailed includes goal-progress interpretation on top of FR-049 tracking history.");
         }
         else
         {
-            notes.Add("Free Basic shows a progress snapshot. Premium Detailed adds supported analytics for nutrition, activity, adherence, and goal progress.");
+            notes.Add("Free Basic includes FR-049 recorded progress history. Premium Detailed adds goal-progress interpretation.");
         }
 
         return MealPlanResult<ProgressAnalyticsResponse>.Ok(new ProgressAnalyticsResponse
@@ -263,30 +320,38 @@ public sealed class ProgressAnalyticsService
             WindowStart = windowStart,
             WindowEnd = windowEnd,
             WindowDays = days,
+            SupportedWindowDays = SupportedWindowDays,
             Goal = goal,
             GoalLabel = GoalLabel(goal),
             Basic = basic,
+            Tracking = tracking,
             Detailed = detailed,
             Notes = notes,
             UpgradePrompt = isDetailed
                 ? null
-                : "Upgrade to Premium for detailed progress analytics across nutrition intake, activity, meal adherence, and goal progress when that data exists.",
+                : "Upgrade to Premium for detailed goal-progress interpretation across recorded weight history.",
         });
     }
 
-    private static ProgressDetailedAnalytics BuildDetailed(
+    private static ProgressTrackingHistory BuildTracking(
         IReadOnlyList<ProgressRecord> progressRecords,
         IReadOnlyList<ProgressMeasurement> measurements,
         IReadOnlyList<FoodLog> foodLogs,
         IReadOnlyList<WaterLog> waterLogs,
+        IReadOnlyDictionary<DateOnly, int?> waterTargetByDate,
         IReadOnlyList<ActivityLog> activityLogs,
         IReadOnlyList<(DateOnly PlanDate, string Status)> slotRows,
-        NutritionAssessment? assessment,
-        string? goal,
-        decimal? weightChange,
+        IReadOnlyList<NutritionAssessment> assessments,
+        IReadOnlyList<BodyAssessment> bodyAssessments,
+        IReadOnlyDictionary<Guid, int> photoCounts,
+        IReadOnlyDictionary<Guid, int> pendingCleanupCounts,
+        NutritionAssessment? latestAssessment,
+        TimeZoneInfo zone,
+        DateOnly windowStart,
+        DateOnly windowEnd,
         int windowDays)
     {
-        var detailedNotes = new List<string>();
+        var trackingNotes = new List<string>();
         var weightHistory = progressRecords
             .Where(item => item.WeightKg is not null)
             .Select(item => new ProgressWeightPoint
@@ -298,7 +363,7 @@ public sealed class ProgressAnalyticsService
             .ToList();
         if (weightHistory.Count == 0)
         {
-            detailedNotes.Add("No recorded progress weights are available for charts.");
+            trackingNotes.Add("No recorded progress weights are available yet.");
         }
 
         var progressById = progressRecords.ToDictionary(item => item.ProgressID);
@@ -315,7 +380,57 @@ public sealed class ProgressAnalyticsService
             .ToList();
         if (measurementPoints.Count == 0)
         {
-            detailedNotes.Add("No body measurements are recorded yet.");
+            trackingNotes.Add("No body measurements are recorded yet.");
+        }
+
+        var nutritionAssessmentPoints = assessments
+            .Where(item =>
+            {
+                var local = LocalDate(item.AssessedAt, zone);
+                return local >= windowStart && local <= windowEnd;
+            })
+            .Take(MaxAssessmentPoints)
+            .Select(item => new ProgressNutritionAssessmentPoint
+            {
+                AssessmentId = item.AssessmentID,
+                AssessedAt = DateTime.SpecifyKind(item.AssessedAt, DateTimeKind.Utc),
+                EstimatedBmi = item.EstimatedBMI,
+                CalorieTarget = item.CalorieTarget,
+                NutritionalDirection = item.NutritionalDirection,
+            })
+            .ToList();
+        if (nutritionAssessmentPoints.Count == 0)
+        {
+            trackingNotes.Add("No nutrition assessments fall in this window.");
+        }
+
+        var bodyAssessmentPoints = bodyAssessments
+            .Where(item =>
+            {
+                var local = LocalDate(item.CreatedAt, zone);
+                return local >= windowStart && local <= windowEnd;
+            })
+            .Select(item =>
+            {
+                var photoCount = photoCounts.GetValueOrDefault(item.BodyAssessmentID);
+                var pending = pendingCleanupCounts.GetValueOrDefault(item.BodyAssessmentID);
+                var summary = string.IsNullOrWhiteSpace(item.EstimateSummary) ? null : item.EstimateSummary.Trim();
+                return new ProgressBodyAssessmentPoint
+                {
+                    BodyAssessmentId = item.BodyAssessmentID,
+                    CreatedAt = DateTime.SpecifyKind(item.CreatedAt, DateTimeKind.Utc),
+                    EstimateSummary = summary,
+                    IsSimulated = summary is not null
+                        && summary.Contains("SIMULATED", StringComparison.OrdinalIgnoreCase),
+                    PhotoRetentionStatus = BodyPhotoRetentionStatuses.Resolve(item, photoCount, pending),
+                    HasBodyPhotos = photoCount > 0,
+                    PhotoCount = photoCount,
+                };
+            })
+            .ToList();
+        if (bodyAssessmentPoints.Count == 0)
+        {
+            trackingNotes.Add("No body assessments fall in this window.");
         }
 
         var incompleteNutrition = foodLogs.Any(item =>
@@ -324,7 +439,7 @@ public sealed class ProgressAnalyticsService
             || item.CarbsG is null
             || item.FatG is null);
         var daysWithFood = foodLogs
-            .Select(item => DateOnly.FromDateTime(DateTime.SpecifyKind(item.ConsumedAt, DateTimeKind.Utc)))
+            .Select(item => LocalDate(item.ConsumedAt, zone))
             .Distinct()
             .Count();
         var nutrition = new ProgressNutritionIntake
@@ -339,61 +454,101 @@ public sealed class ProgressAnalyticsService
             AverageCarbsG = AvgOrNull(foodLogs.Select(item => item.CarbsG), daysWithFood),
             TotalFatG = SumOrNull(foodLogs.Select(item => item.FatG)),
             AverageFatG = AvgOrNull(foodLogs.Select(item => item.FatG), daysWithFood),
-            CalorieTarget = assessment?.CalorieTarget,
-            ProteinTargetG = assessment?.ProteinTargetG,
-            CarbTargetG = assessment?.CarbTargetG,
-            FatTargetG = assessment?.FatTargetG,
+            CalorieTarget = latestAssessment?.CalorieTarget,
+            ProteinTargetG = latestAssessment?.ProteinTargetG,
+            CarbTargetG = latestAssessment?.CarbTargetG,
+            FatTargetG = latestAssessment?.FatTargetG,
             HasIncompleteNutritionData = incompleteNutrition || foodLogs.Count == 0,
         };
         if (foodLogs.Count == 0)
         {
-            detailedNotes.Add("No food logs fall in this window, so nutrition intake analytics are empty.");
+            trackingNotes.Add("No countable food logs fall in this window, so nutrition intake is empty.");
         }
         else if (incompleteNutrition)
         {
-            detailedNotes.Add("Some food logs are missing calories or macronutrients; totals only include recorded values.");
+            trackingNotes.Add("Some food logs are missing calories or macronutrients; totals only include recorded values.");
         }
 
-        var waterDays = waterLogs
-            .Select(item => DateOnly.FromDateTime(item.ConsumedAt))
-            .Distinct()
-            .Count();
-        var waterTotal = waterLogs.Sum(item => item.AmountMl);
+        var nutritionByDay = foodLogs
+            .GroupBy(item => LocalDate(item.ConsumedAt, zone))
+            .OrderBy(group => group.Key)
+            .Select(group => new ProgressNutritionDay
+            {
+                Date = group.Key,
+                FoodLogCount = group.Count(),
+                Calories = SumOrNull(group.Select(item => item.EstimatedCalories)),
+                ProteinG = SumOrNull(group.Select(item => item.ProteinG)),
+                CarbsG = SumOrNull(group.Select(item => item.CarbsG)),
+                FatG = SumOrNull(group.Select(item => item.FatG)),
+            })
+            .ToList();
+
+        var waterByLocalDay = waterLogs
+            .GroupBy(item => LocalDate(item.ConsumedAt, zone))
+            .ToDictionary(group => group.Key, group => group.Sum(item => item.AmountMl));
+        var waterDays = waterByLocalDay.Count;
+        var waterTotal = waterByLocalDay.Values.Sum();
         var water = new ProgressWaterSummary
         {
             TotalMl = waterTotal,
             DaysWithLogs = waterDays,
             AverageMl = waterDays > 0 ? (int)Math.Round(waterTotal / (double)waterDays) : null,
-            WaterTargetMl = assessment?.WaterTargetMl,
+            WaterTargetMl = latestAssessment?.WaterTargetMl,
+            IsEmpty = waterLogs.Count == 0,
         };
-        if (waterLogs.Count == 0)
+        var waterByDay = waterByLocalDay.Keys
+            .Union(waterTargetByDate.Keys)
+            .Where(day => day >= windowStart && day <= windowEnd)
+            .OrderBy(day => day)
+            .Select(day =>
+            {
+                var consumed = waterByLocalDay.GetValueOrDefault(day);
+                waterTargetByDate.TryGetValue(day, out var target);
+                int? remaining = target is int targetMl
+                    ? Math.Max(0, targetMl - consumed)
+                    : null;
+                return new ProgressWaterDay
+                {
+                    Date = day,
+                    ConsumedMl = consumed,
+                    TargetMl = target,
+                    RemainingMl = remaining,
+                };
+            })
+            .Where(item => item.ConsumedMl > 0 || item.TargetMl is not null)
+            .ToList();
+        if (water.IsEmpty)
         {
-            detailedNotes.Add("No water logs fall in this window.");
+            trackingNotes.Add("No completed water intake falls in this window.");
         }
 
-        var workouts = activityLogs
-            .Where(item => !string.Equals(item.ActivityType, "Steps", StringComparison.OrdinalIgnoreCase))
+        var stepLogs = activityLogs
+            .Where(item => string.Equals(item.ActivityType, DomainRules.ActivityTypes.Steps, StringComparison.Ordinal))
             .ToList();
+        var workouts = activityLogs
+            .Where(item => !string.Equals(item.ActivityType, DomainRules.ActivityTypes.Steps, StringComparison.Ordinal))
+            .ToList();
+        static ProgressActivityPoint MapActivity(ActivityLog item) => new()
+        {
+            ActivityDate = item.ActivityDate,
+            ActivityType = item.ActivityType,
+            Source = item.Source,
+            DurationMinutes = item.DurationMinutes,
+            Steps = item.Steps,
+        };
         var activity = new ProgressActivitySummary
         {
             ActivityDayCount = activityLogs.Select(item => item.ActivityDate).Distinct().Count(),
-            TotalSteps = activityLogs.Where(item => item.Steps is not null).Sum(item => item.Steps!.Value),
+            TotalSteps = stepLogs.Where(item => item.Steps is not null).Sum(item => item.Steps!.Value),
+            StepDayCount = stepLogs.Select(item => item.ActivityDate).Distinct().Count(),
             WorkoutCount = workouts.Count,
-            RecentActivities = activityLogs
-                .Take(MaxActivityPoints)
-                .Select(item => new ProgressActivityPoint
-                {
-                    ActivityDate = item.ActivityDate,
-                    ActivityType = item.ActivityType,
-                    Source = item.Source,
-                    DurationMinutes = item.DurationMinutes,
-                    Steps = item.Steps,
-                })
-                .ToList(),
+            RecentSteps = stepLogs.Take(MaxActivityPoints).Select(MapActivity).ToList(),
+            RecentWorkouts = workouts.Take(MaxActivityPoints).Select(MapActivity).ToList(),
+            RecentActivities = activityLogs.Take(MaxActivityPoints).Select(MapActivity).ToList(),
         };
         if (activityLogs.Count == 0)
         {
-            detailedNotes.Add("No activity or workout logs fall in this window.");
+            trackingNotes.Add("No activity or workout logs fall in this window.");
         }
 
         var adherence = SummarizeAdherence(slotRows.Select(item => item.Status));
@@ -414,9 +569,36 @@ public sealed class ProgressAnalyticsService
             .ToList();
         if (adherence.TotalSlots == 0)
         {
-            detailedNotes.Add("No meal-plan slots in this window contribute to adherence analytics.");
+            trackingNotes.Add("No meal-plan slots in this window contribute to adherence.");
         }
 
+        trackingNotes.Add(
+            $"Tracking window is the last {windowDays} local day(s). Weight and measurement history may include earlier progress records when available. Body photographs stay private; open AI Assessment for secured photo access.");
+
+        return new ProgressTrackingHistory
+        {
+            WeightHistory = weightHistory,
+            Measurements = measurementPoints,
+            NutritionAssessments = nutritionAssessmentPoints,
+            BodyAssessments = bodyAssessmentPoints,
+            Nutrition = nutrition,
+            NutritionByDay = nutritionByDay,
+            Water = water,
+            WaterByDay = waterByDay,
+            Activity = activity,
+            MealAdherence = adherence,
+            MealAdherenceByDay = byDay,
+            Notes = trackingNotes,
+        };
+    }
+
+    private static ProgressDetailedAnalytics BuildDetailed(
+        ProgressTrackingHistory tracking,
+        string? goal,
+        decimal? weightChange,
+        int windowDays)
+    {
+        var detailedNotes = new List<string>(tracking.Notes);
         var goalInsight = BuildGoalInsight(goal, weightChange);
         if (!goalInsight.HasEnoughData)
         {
@@ -428,13 +610,13 @@ public sealed class ProgressAnalyticsService
 
         return new ProgressDetailedAnalytics
         {
-            WeightHistory = weightHistory,
-            Measurements = measurementPoints,
-            Nutrition = nutrition,
-            Water = water,
-            Activity = activity,
-            MealAdherence = adherence,
-            MealAdherenceByDay = byDay,
+            WeightHistory = tracking.WeightHistory,
+            Measurements = tracking.Measurements,
+            Nutrition = tracking.Nutrition,
+            Water = tracking.Water,
+            Activity = tracking.Activity,
+            MealAdherence = tracking.MealAdherence,
+            MealAdherenceByDay = tracking.MealAdherenceByDay,
             GoalProgress = goalInsight,
             Notes = detailedNotes,
         };
@@ -617,4 +799,7 @@ public sealed class ProgressAnalyticsService
             DateTimeKind.Local => value.ToUniversalTime(),
             _ => DateTime.SpecifyKind(value, DateTimeKind.Utc),
         };
+
+    private static DateOnly LocalDate(DateTime value, TimeZoneInfo zone) =>
+        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(ToUtc(value), zone));
 }

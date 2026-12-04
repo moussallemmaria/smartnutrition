@@ -1,6 +1,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
 const {
+  PROGRESS_WINDOW_OPTIONS,
   pickAccess,
   pickAnalytics,
   describeProgressState,
@@ -8,6 +11,7 @@ const {
   formatPercent,
   formatMl,
   isArabicText,
+  normalizeWindowDays,
   weightBarWidths,
 } = require('./progressUi');
 
@@ -125,4 +129,77 @@ test('empty loading and error states', () => {
   );
   assert.equal(formatKg(null), null);
   assert.equal(weightBarWidths([]).length, 0);
+});
+
+test('FR-049 tracking maps steps workouts water and window options', () => {
+  const analytics = pickAnalytics({
+    access: { planCode: 'Free', isPremium: false, accessMode: 'Basic', isDetailed: false },
+    windowDays: 30,
+    supportedWindowDays: [7, 30, 90],
+    basic: {
+      latestWeightKg: 70,
+      trackingCounts: { foodLogCount: 1, waterLogCount: 1, activityLogCount: 2, progressRecordCount: 1 },
+      mealAdherence: { completedSlots: 1, skippedSlots: 0, plannedSlots: 0, totalSlots: 1, completionRatePercent: 100 },
+      notes: [],
+    },
+    tracking: {
+      weightHistory: [{ recordedOn: '2026-12-01', weightKg: 70 }],
+      measurements: [{ recordedOn: '2026-12-01', measurementName: 'Waist', valueCm: 78 }],
+      nutritionAssessments: [{ assessmentId: 'a1', assessedAt: '2026-12-01T10:00:00Z', calorieTarget: 1800 }],
+      bodyAssessments: [{
+        bodyAssessmentId: 'b1',
+        createdAt: '2026-12-01T12:00:00Z',
+        estimateSummary: 'SIMULATED summary',
+        isSimulated: true,
+        photoRetentionStatus: 'Retained',
+        hasBodyPhotos: true,
+        photoCount: 2,
+      }],
+      nutrition: { foodLogCount: 1, daysWithLogs: 1, totalCalories: 500, hasIncompleteNutritionData: false },
+      nutritionByDay: [{ date: '2026-12-01', foodLogCount: 1, calories: 500, proteinG: 40, carbsG: 50, fatG: 12 }],
+      water: { totalMl: 750, daysWithLogs: 1, averageMl: 750, waterTargetMl: 2500, isEmpty: false },
+      waterByDay: [{ date: '2026-12-01', consumedMl: 750, targetMl: 2500, remainingMl: 1750 }],
+      activity: {
+        activityDayCount: 1,
+        totalSteps: 5000,
+        stepDayCount: 1,
+        workoutCount: 1,
+        recentSteps: [{ activityDate: '2026-12-01', activityType: 'Steps', source: 'Phone', steps: 5000 }],
+        recentWorkouts: [{ activityDate: '2026-12-01', activityType: 'Cardio', source: 'Manual' }],
+        recentActivities: [],
+      },
+      mealAdherence: { completedSlots: 1, skippedSlots: 0, plannedSlots: 0, totalSlots: 1, completionRatePercent: 100 },
+      mealAdherenceByDay: [{ planDate: '2026-12-01', completedSlots: 1, skippedSlots: 0, plannedSlots: 0 }],
+      notes: [],
+    },
+    detailed: null,
+    notes: [],
+  });
+
+  assert.equal(analytics.windowDays, 30);
+  assert.deepEqual(analytics.supportedWindowDays, [7, 30, 90]);
+  assert.equal(analytics.tracking.activity.totalSteps, 5000);
+  assert.equal(analytics.tracking.activity.workoutCount, 1);
+  assert.equal(analytics.tracking.water.isEmpty, false);
+  assert.equal(analytics.tracking.waterByDay[0].remainingMl, 1750);
+  assert.equal(analytics.tracking.nutritionByDay[0].calories, 500);
+  assert.equal(analytics.tracking.bodyAssessments[0].isSimulated, true);
+  assert.equal(normalizeWindowDays(30), 30);
+  assert.equal(normalizeWindowDays(999), 90);
+  assert.deepEqual(PROGRESS_WINDOW_OPTIONS.map((item) => item.value), [7, 30, 90]);
+  assert.equal(describeProgressState({ analytics }), 'basic');
+});
+
+test('FR-049 progress screen wires range chips and tracking sections', () => {
+  const screen = fs.readFileSync(path.join(__dirname, '../app/progress/index.js'), 'utf8');
+  assert.match(screen, /PROGRESS_WINDOW_OPTIONS/);
+  assert.match(screen, /tracking\.weightHistory|tracking\?\.weightHistory|Weight and body measurements/);
+  assert.match(screen, /Body assessment history/);
+  assert.match(screen, /Meal adherence/);
+  assert.match(screen, /Nutrition intake/);
+  assert.match(screen, /Water intake/);
+  assert.match(screen, /activity-tracking/);
+  assert.match(screen, /workout-tracking/);
+  assert.match(screen, /normalizeWindowDays/);
+  assert.doesNotMatch(screen, /fabricat|invent calories/i);
 });

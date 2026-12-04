@@ -441,6 +441,8 @@ export default function Profile() {
       </View>
       <PrimaryButton title="Edit profile" onPress={() => router.push('/profile/edit')} showArrow={false} />
       <PrimaryButton title="Water reminders" onPress={() => router.push('/water-reminders')} showArrow={false} />
+      <PrimaryButton title="Activity tracking" onPress={() => router.push('/activity-tracking')} showArrow={false} />
+      <PrimaryButton title="Workout tracking" onPress={() => router.push('/workout-tracking')} showArrow={false} />
       <PrimaryButton title="Favorites" onPress={() => router.push('/favorites')} showArrow={false} />
       <PrimaryButton title="Progress Analytics" onPress={() => router.push('/progress')} showArrow={false} />
       <PrimaryButton title="Weekly Nutrition Report" onPress={() => router.push('/weekly-report')} showArrow={false} />

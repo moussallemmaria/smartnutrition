@@ -76,8 +76,17 @@ public sealed class ProfileService
     public async Task<ProfileResult<ProfileResponse>> GetAsync(Guid userId, CancellationToken cancellationToken)
     {
         await using var scope = await _database.BeginAsync(userId, cancellationToken);
-        var db = scope.Db;
+        var result = await GetAsync(scope.Db, userId, cancellationToken);
+        await scope.CommitAsync(cancellationToken);
+        return result;
+    }
 
+    // Reuses an ambient user-scoped DbContext (FR-003 sync single-session path).
+    public async Task<ProfileResult<ProfileResponse>> GetAsync(
+        ApplicationDbContext db,
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
         var user = await db.Users.AsNoTracking()
             .SingleOrDefaultAsync(item => item.UserID == userId, cancellationToken);
         if (user is null)
@@ -98,7 +107,6 @@ public sealed class ProfileService
         }
 
         var response = await BuildResponseAsync(db, user, profile, cancellationToken);
-        await scope.CommitAsync(cancellationToken);
         return ProfileResult<ProfileResponse>.Success(response);
     }
 

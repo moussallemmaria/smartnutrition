@@ -32,15 +32,39 @@ export default function Home() {
     // Keep the last Home paint visible while cached/soft refreshes complete.
     const keepVisible = readyRef.current;
 
-    // FR-003: force-refresh sync whenever Home gains focus (server is source of truth).
-    const syncResult = await getSync(session.accessToken, { force: true });
+    // FR-003: warm cache for instant paint when possible, then one forced refresh.
+    // http.js already retries once on connection failures — avoid stacking 3× timeouts.
+    let syncResult = keepVisible
+      ? await getSync(session.accessToken, { force: false })
+      : { ok: false };
+    const fresh = await getSync(session.accessToken, { force: true });
+    if (fresh.unauthorized) {
+      await clearSession();
+      router.replace('/sign-in?expired=1');
+      return;
+    }
+    if (fresh.ok) {
+      syncResult = fresh;
+    } else if (!syncResult.ok) {
+      syncResult = fresh;
+    }
     if (syncResult.unauthorized) {
       await clearSession();
       router.replace('/sign-in?expired=1');
       return;
     }
     if (!syncResult.ok) {
-      if (!keepVisible) setState({ status: 'error', message: syncResult });
+      if (!keepVisible) {
+        setState({
+          status: 'error',
+          message: {
+            ...syncResult,
+            title:
+              syncResult.title ||
+              'Home could not load. Confirm the API proxy is running (port 5228), then try again.',
+          },
+        });
+      }
       timer.end({ sync: 'failed' });
       return;
     }

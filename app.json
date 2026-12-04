@@ -2,6 +2,7 @@
   "expo": {
     "name": "SmartNutrition",
     "slug": "smartnutrition",
+    "owner": "sarahhijazi",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
@@ -9,16 +10,22 @@
     "userInterfaceStyle": "light",
     "backgroundColor": "#FFFEFC",
     "ios": {
-      "supportsTablet": false
+      "supportsTablet": false,
+      "bundleIdentifier": "com.sarahhijazi.smartnutrition",
+      "infoPlist": {
+        "NSMotionUsageDescription": "SmartNutrition reads step counts from your phone so daily activity can appear in your progress tracking."
+      }
     },
     "android": {
+      "package": "com.sarahhijazi.smartnutrition",
       "permissions": [
         "CAMERA",
         "READ_MEDIA_IMAGES",
         "READ_EXTERNAL_STORAGE",
         "POST_NOTIFICATIONS",
         "RECEIVE_BOOT_COMPLETED",
-        "SCHEDULE_EXACT_ALARM"
+        "SCHEDULE_EXACT_ALARM",
+        "ACTIVITY_RECOGNITION"
       ]
     },
     "plugins": [
@@ -30,7 +37,8 @@
         "expo-image-picker",
         {
           "photosPermission": "Allow SmartNutrition to choose food or body photos from your library.",
-          "cameraPermission": "Allow SmartNutrition to take a food photo for analysis."
+          "cameraPermission": "Allow SmartNutrition to take a food photo for analysis.",
+          "microphonePermission": false
         }
       ],
       [
@@ -40,6 +48,11 @@
           "enableBackgroundRemoteNotifications": false
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "ed00dbf3-3351-4300-bb13-6044f9fc9222"
+      }
+    }
   }
 }

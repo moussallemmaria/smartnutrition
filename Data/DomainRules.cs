@@ -53,6 +53,36 @@ internal static class DomainRules
         public const string Manual = "Manual";
 
         public static readonly string[] All = [Phone, FitnessService, Manual];
+
+        /// <summary>FR-047 device/service sync sources (not FR-048 manual workouts).</summary>
+        public static readonly string[] DeviceOrService = [Phone, FitnessService];
+    }
+
+    /// <summary>FR-047 daily step rows use this ActivityType so progress analytics exclude them from workout counts.</summary>
+    public static class ActivityTypes
+    {
+        public const string Steps = "Steps";
+    }
+
+    /// <summary>
+    /// FR-048 manually recorded workout ActivityType values (not profile lifestyle WorkoutType).
+    /// Stored on ActivityLogs with Source = Manual. Distinct from FR-047 Steps.
+    /// </summary>
+    public static class WorkoutActivityTypes
+    {
+        public const string Cardio = "Cardio";
+        public const string Legs = "Legs";
+        public const string UpperBody = "UpperBody";
+        public const string FullBody = "FullBody";
+
+        public static readonly string[] All = [Cardio, Legs, UpperBody, FullBody];
+
+        public static string DisplayLabel(string value) => value switch
+        {
+            UpperBody => "Upper Body",
+            FullBody => "Full Body",
+            _ => value
+        };
     }
 
     // FR-053. The question text itself is not fixed.

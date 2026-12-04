@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { AppState, View } from 'react-native';
 import { BottomNav, BottomNavContext } from '../components/BottomNav';
 import { activeTabFor } from '../lib/bottomNav';
+import { refreshActivityTrackingForSession } from '../lib/activityTrackingBootstrap';
 import { refreshWaterReminderScheduleForSession } from '../lib/waterReminderBootstrap';
 import { loadSession } from '../session';
 import { colors } from '../theme';
@@ -11,7 +12,7 @@ import { colors } from '../theme';
 export default function RootLayout() {
   const showBottomNav = activeTabFor(usePathname()) !== null;
 
-  // FR-046. Keep local water reminder DATE triggers fresh beyond the settings screen.
+  // FR-046 / FR-047. Refresh water reminder schedules and connected activity step sync on resume.
   useEffect(() => {
     let active = true;
     const sync = async () => {
@@ -21,6 +22,11 @@ export default function RootLayout() {
         await refreshWaterReminderScheduleForSession(session);
       } catch {
         // Scheduling failures must not block navigation.
+      }
+      try {
+        await refreshActivityTrackingForSession(session);
+      } catch {
+        // Activity sync failures must not block navigation or invent data.
       }
     };
     sync();
