@@ -39,7 +39,7 @@
 
 ### Complete and verified (independently verified in FR-001–040; FR-041–FR-044 complete)
 
-FR-005, FR-007, FR-008, FR-009, FR-011, FR-013 (default three / BR-007), FR-014, FR-015, FR-016 (app), FR-017–FR-020, FR-022, FR-025–FR-045.
+FR-005, FR-007, FR-008, FR-009, FR-011, FR-013 (default three / BR-007), FR-014, FR-015, FR-016 (app), FR-017–FR-020, FR-022, FR-025–FR-046.
 
 ### Implemented but insufficiently tested (FR-001–040)
 
@@ -51,13 +51,12 @@ FR-002, FR-004, FR-006, FR-010, FR-021, FR-049–FR-055, FR-058, FR-059, FR-081,
 
 ### Missing
 
-FR-046–FR-048, FR-056, FR-057, FR-060–FR-080.
+FR-047–FR-048, FR-056, FR-057, FR-060–FR-080.
 
 ### Blocked / Pending Approval
 
 - BR-008 custom option counts (undefined).  
 - FR-010 / FR-021 home-plan budget ranking until real `FoodPrices`/rules.  
-- FR-046 water reminder product decisions.  
 - FR-016 durable swap trigger; FR-023/024 UsageLimit SQL on hosts; UserConnection / SeedProfileLookups.  
 - In-app Premium purchase unspecified.
 
@@ -171,7 +170,8 @@ Pending analysis item edit (name + grams) via `PUT …/items`; nutrition via cat
 Scheduled glasses seeded on plan generate + lazy backfill; `PUT …/days/{dayId}/water/{id}/status` completes/undos with linked `WaterLog`; plan UI Water today. Docs: `water-tracking-fr044.md`. No migration; `TargetMigration` unchanged.
 ### FR-045 — Target — **CV**
 Weight × 35 ml/kg + documented activity extras; persisted on assessment + today/future `PlanDay.WaterTargetMl`; schedule reconcile with FR-044. Docs: `water-target-fr045.md`. No migration; `TargetMigration` unchanged.
-### FR-046 — Reminders — **M** / **B**
+### FR-046 — Reminders — **CV**
+Local water reminders via `expo-notifications`; prefs on `NotificationPreferences` + schedule payload; Profile → Water reminders. Docs: `water-reminders-fr046.md`. No migration; `TargetMigration` unchanged. Device OS banner not covered by unit tests alone.
 
 ---
 
@@ -216,7 +216,7 @@ Not re-audited at the same depth as FR-001–040 in this pass. Prior inventory r
 
 ## Product decisions still required
 
-1. FR-046 reminder schedule / push vs in-app.
+1. FR-047 activity tracking product surface.
 3. BR-008 option counts.  
 4. FR-010/021 home budget ranking vs FR-028-only.  
 5. FR-006: keep simulated forever or require real composition AI.  

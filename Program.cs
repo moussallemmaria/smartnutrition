@@ -6,6 +6,7 @@ using SmartNutrition.Auth;
 using SmartNutrition.Data;
 using SmartNutrition.Deletion;
 using SmartNutrition.FoodAnalysis;
+using SmartNutrition.Notifications;
 using SmartNutrition.Nutrition;
 using SmartNutrition.Planning;
 using SmartNutrition.Profiles;
@@ -105,6 +106,7 @@ namespace SmartNutrition
             builder.Services.AddScoped<BodyAssessmentService>();
             builder.Services.AddSingleton<NutritionCalculator>();
             builder.Services.AddScoped<INutritionAssessmentService, NutritionAssessmentService>();
+            builder.Services.AddScoped<WaterReminderService>();
             builder.Services.AddScoped<MealPlanService>();
             builder.Services.AddScoped<AdaptiveMealPlanService>();
             builder.Services.AddScoped<GroceryListService>();

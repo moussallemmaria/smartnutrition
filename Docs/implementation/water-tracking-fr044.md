@@ -61,7 +61,7 @@ Ownership: JWT subject must own the plan day. Foreign / missing → 404. Invalid
 ## Integration for later FRs
 
 - **FR-045:** Recalculation updates today/future `PlanDay.WaterTargetMl` and reconciles Planned glass counts without deleting Completed intakes or WaterLogs. See `water-target-fr045.md`.
-- **FR-046:** No reminders/notifications in this pass.
+- **FR-046:** Local water reminders are separate; they never create WaterLogs. See `water-reminders-fr046.md`.
 
 ## Tests
 

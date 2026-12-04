@@ -4,7 +4,7 @@
   "description": "",
   "main": "expo-router/entry",
   "scripts": {
-    "test": "node --test Scripts/api-env.test.js Scripts/dev-api-proxy.test.js src/lib/apiConfig.test.js src/lib/assessmentStateGate.test.js src/lib/nativePickMime.test.js src/lib/uploadErrorDiag.test.js src/lib/bodyPhotoUpload.test.js src/lib/foodPhotoUpload.test.js src/lib/foodPhotoPick.test.js src/lib/deletionUi.test.js src/lib/comparisonUi.test.js src/lib/nutritionAssessmentUi.test.js src/lib/bodyPhotoRetentionUi.test.js src/lib/profileReturn.test.js src/lib/bottomNav.test.js src/lib/homeToday.test.js src/lib/mealPlanUi.test.js src/lib/mealSelectionUi.test.js src/lib/mealTrackingUi.test.js src/lib/waterTrackingUi.test.js src/lib/subscriptionUi.test.js src/lib/assistantUi.test.js src/lib/screenShellLayout.test.js src/lib/foodPhotoUi.test.js src/lib/adaptivePlanUi.test.js src/lib/groceryUi.test.js src/lib/restaurantUi.test.js src/lib/budgetUi.test.js src/lib/apiCache.test.js src/lib/syncUi.test.js src/lib/profileRefresh.test.js src/lib/keyboardUi.test.js src/lib/progressUi.test.js src/lib/weeklyReportUi.test.js src/lib/favoritesUi.test.js src/lib/welcomeUi.test.js src/lib/authUi.test.js src/lib/homeCookingUi.test.js src/lib/introSplashUi.test.js src/lib/onboardingTheme.test.js src/lib/restaurantPicks.test.js",
+    "test": "node --test Scripts/api-env.test.js Scripts/dev-api-proxy.test.js src/lib/apiConfig.test.js src/lib/assessmentStateGate.test.js src/lib/nativePickMime.test.js src/lib/uploadErrorDiag.test.js src/lib/bodyPhotoUpload.test.js src/lib/foodPhotoUpload.test.js src/lib/foodPhotoPick.test.js src/lib/deletionUi.test.js src/lib/comparisonUi.test.js src/lib/nutritionAssessmentUi.test.js src/lib/bodyPhotoRetentionUi.test.js src/lib/profileReturn.test.js src/lib/bottomNav.test.js src/lib/homeToday.test.js src/lib/mealPlanUi.test.js src/lib/mealSelectionUi.test.js src/lib/mealTrackingUi.test.js src/lib/waterTrackingUi.test.js src/lib/waterReminders.test.js src/lib/subscriptionUi.test.js src/lib/assistantUi.test.js src/lib/screenShellLayout.test.js src/lib/foodPhotoUi.test.js src/lib/adaptivePlanUi.test.js src/lib/groceryUi.test.js src/lib/restaurantUi.test.js src/lib/budgetUi.test.js src/lib/apiCache.test.js src/lib/syncUi.test.js src/lib/profileRefresh.test.js src/lib/keyboardUi.test.js src/lib/progressUi.test.js src/lib/weeklyReportUi.test.js src/lib/favoritesUi.test.js src/lib/welcomeUi.test.js src/lib/authUi.test.js src/lib/homeCookingUi.test.js src/lib/introSplashUi.test.js src/lib/onboardingTheme.test.js src/lib/restaurantPicks.test.js",
     "start": "powershell -ExecutionPolicy Bypass -File Scripts/start-smartnutrition-dev.ps1",
     "start:expo-only": "expo start",
     "dev:proxy": "node Scripts/dev-api-proxy.js",
@@ -33,6 +33,7 @@
     "expo-image-picker": "~58.0.10",
     "expo-linear-gradient": "~58.0.4",
     "expo-linking": "~58.0.17",
+    "expo-notifications": "~58.1.11",
     "expo-router": "~58.0.31",
     "expo-secure-store": "~58.0.3",
     "expo-status-bar": "~58.0.5",

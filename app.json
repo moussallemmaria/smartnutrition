@@ -15,7 +15,10 @@
       "permissions": [
         "CAMERA",
         "READ_MEDIA_IMAGES",
-        "READ_EXTERNAL_STORAGE"
+        "READ_EXTERNAL_STORAGE",
+        "POST_NOTIFICATIONS",
+        "RECEIVE_BOOT_COMPLETED",
+        "SCHEDULE_EXACT_ALARM"
       ]
     },
     "plugins": [
@@ -28,6 +31,13 @@
         {
           "photosPermission": "Allow SmartNutrition to choose food or body photos from your library.",
           "cameraPermission": "Allow SmartNutrition to take a food photo for analysis."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "sounds": [],
+          "enableBackgroundRemoteNotifications": false
         }
       ]
     ]
