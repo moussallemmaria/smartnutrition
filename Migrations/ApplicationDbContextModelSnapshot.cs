@@ -1817,7 +1817,10 @@ namespace SmartNutrition.Migrations
 
                     b.HasKey("AnalysisID");
 
-                    b.HasIndex("FoodLogID");
+                    b.HasIndex("FoodLogID")
+                        .IsUnique()
+                        .HasDatabaseName("UX_FoodPhotoAnalyses_FoodLog")
+                        .HasFilter("\"FoodLogID\" IS NOT NULL");
 
                     b.HasIndex("MediaID");
 

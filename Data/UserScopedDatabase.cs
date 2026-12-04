@@ -42,6 +42,13 @@ public sealed class UserDatabaseScope : IAsyncDisposable
         Func<CancellationToken, Task>? commit = null) =>
         new(db, commit);
 
+    // Integration tests that need a real Npgsql transaction (concurrency / FOR UPDATE).
+    public static UserDatabaseScope ForNpgsql(
+        NpgsqlConnection connection,
+        NpgsqlTransaction transaction,
+        ApplicationDbContext db) =>
+        new(connection, transaction, db);
+
     private UserDatabaseScope(ApplicationDbContext db, Func<CancellationToken, Task>? commit)
     {
         Db = db;

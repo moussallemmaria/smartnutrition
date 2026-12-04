@@ -232,6 +232,11 @@ internal static class TrackingModel
                 OR ("Status" <> 'Confirmed' AND "FoodLogID" IS NULL)
                 """));
             entity.HasIndex(analysis => new { analysis.UserID, analysis.CreatedAt });
+            // FR-041. At most one analysis may claim a given FoodLog (confirmed rows only).
+            entity.HasIndex(analysis => analysis.FoodLogID)
+                .IsUnique()
+                .HasFilter("\"FoodLogID\" IS NOT NULL")
+                .HasDatabaseName("UX_FoodPhotoAnalyses_FoodLog");
             entity.HasOne<User>().WithMany().HasForeignKey(analysis => analysis.UserID);
             entity.HasOne<MediaFile>().WithMany().HasForeignKey(analysis => analysis.MediaID);
             entity.HasOne<FoodLog>().WithMany().HasForeignKey(analysis => analysis.FoodLogID);

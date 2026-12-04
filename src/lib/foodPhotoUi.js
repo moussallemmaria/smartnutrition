@@ -86,11 +86,22 @@ function canAnalyze(access) {
   return Boolean(access?.canAnalyze);
 }
 
+function hasValidConfirmableQuantities(analysis) {
+  if (!Array.isArray(analysis?.items) || analysis.items.length === 0) {
+    return false;
+  }
+  return analysis.items.every((item) => {
+    const grams = Number(item?.quantityGrams);
+    return Number.isFinite(grams) && grams > 0;
+  });
+}
+
 function canConfirm(analysis) {
   return (
     analysis?.status === 'PendingConfirmation' &&
     Array.isArray(analysis.items) &&
-    analysis.items.length > 0
+    analysis.items.length > 0 &&
+    hasValidConfirmableQuantities(analysis)
   );
 }
 
@@ -102,6 +113,19 @@ function describeConfirmState(analysis, busy) {
   }
   if (analysis.status === 'Discarded') {
     return { title: 'Discarded — cannot confirm', disabled: true };
+  }
+  if (
+    analysis.status === 'PendingConfirmation' &&
+    Array.isArray(analysis.items) &&
+    analysis.items.length > 0 &&
+    !hasValidConfirmableQuantities(analysis)
+  ) {
+    return {
+      title: 'Missing portion size — cannot confirm',
+      disabled: true,
+      hint:
+        'One or more foods have no valid portion in grams. Analyze again for a clearer estimate. Editing portions is not available yet.',
+    };
   }
   if (!canConfirm(analysis)) {
     return { title: 'Nothing to confirm', disabled: true };
@@ -133,6 +157,7 @@ module.exports = {
   describeAccess,
   canAnalyze,
   canConfirm,
+  hasValidConfirmableQuantities,
   describeConfirmState,
   subscriptionPrompt,
   formatMacro,

@@ -73,7 +73,7 @@ test('pending analysis with items can be confirmed', () => {
   const analysis = pickAnalysis({
     analysisId: 'a1',
     status: 'PendingConfirmation',
-    items: [{ itemId: 'i1', description: 'Rice' }],
+    items: [{ itemId: 'i1', description: 'Rice', quantityGrams: 120 }],
   });
   assert.equal(canConfirm(analysis), true);
   assert.equal(describeConfirmState(analysis, false).disabled, false);
@@ -82,17 +82,30 @@ test('pending analysis with items can be confirmed', () => {
 
 test('confirmed discarded empty and busy analyses cannot confirm', () => {
   assert.equal(
-    canConfirm(pickAnalysis({ status: 'Confirmed', items: [{ itemId: 'i1', description: 'x' }] })),
+    canConfirm(
+      pickAnalysis({
+        status: 'Confirmed',
+        items: [{ itemId: 'i1', description: 'x', quantityGrams: 50 }],
+      }),
+    ),
     false,
   );
   assert.equal(
-    canConfirm(pickAnalysis({ status: 'Discarded', items: [{ itemId: 'i1', description: 'x' }] })),
+    canConfirm(
+      pickAnalysis({
+        status: 'Discarded',
+        items: [{ itemId: 'i1', description: 'x', quantityGrams: 50 }],
+      }),
+    ),
     false,
   );
   assert.equal(canConfirm(pickAnalysis({ status: 'PendingConfirmation', items: [] })), false);
   assert.equal(
     describeConfirmState(
-      pickAnalysis({ status: 'PendingConfirmation', items: [{ itemId: 'i1', description: 'x' }] }),
+      pickAnalysis({
+        status: 'PendingConfirmation',
+        items: [{ itemId: 'i1', description: 'x', quantityGrams: 40 }],
+      }),
       true,
     ).disabled,
     true,
@@ -100,6 +113,28 @@ test('confirmed discarded empty and busy analyses cannot confirm', () => {
   assert.match(
     describeConfirmState(pickAnalysis({ status: 'Confirmed', foodLogId: 'f1', items: [] }), false).title,
     /Already/,
+  );
+});
+
+test('pending analysis with missing or invalid grams cannot confirm', () => {
+  const missing = pickAnalysis({
+    status: 'PendingConfirmation',
+    items: [{ itemId: 'i1', description: 'Rice', quantityGrams: null }],
+  });
+  assert.equal(canConfirm(missing), false);
+  const state = describeConfirmState(missing, false);
+  assert.equal(state.disabled, true);
+  assert.match(state.title, /Missing portion/);
+  assert.match(state.hint || '', /portion/);
+
+  assert.equal(
+    canConfirm(
+      pickAnalysis({
+        status: 'PendingConfirmation',
+        items: [{ itemId: 'i1', description: 'Rice', quantityGrams: 0 }],
+      }),
+    ),
+    false,
   );
 });
 

@@ -331,12 +331,15 @@ export default function FoodPhotoScreen() {
           {(() => {
             const confirmState = describeConfirmState(state.analysis, confirmBusy);
             return (
-              <PrimaryButton
-                title={confirmState.title}
-                onPress={confirm}
-                disabled={busy || confirmState.disabled}
-                showArrow={false}
-              />
+              <>
+                {confirmState.hint ? <Text style={styles.empty}>{confirmState.hint}</Text> : null}
+                <PrimaryButton
+                  title={confirmState.title}
+                  onPress={confirm}
+                  disabled={busy || confirmState.disabled}
+                  showArrow={false}
+                />
+              </>
             );
           })()}
         </View>

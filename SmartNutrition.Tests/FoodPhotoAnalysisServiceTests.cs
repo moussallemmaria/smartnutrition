@@ -488,8 +488,162 @@ public class FoodPhotoAnalysisServiceTests
         Assert.Equal("PendingConfirmation", created.Value!.Status);
     }
 
+    [Fact]
+    public async Task Confirm_rejects_missing_zero_and_negative_grams_without_creating_logs()
+    {
+        var database = await TestDatabase.CreateAsync();
+        var service = database.CreateService(new FakeProvider());
+
+        foreach (var grams in new decimal?[] { null, 0m, -5m })
+        {
+            var analysisId = await database.SeedPendingWithQuantityAsync(grams);
+            var result = await service.ConfirmAsync(
+                database.UserId,
+                analysisId,
+                "token",
+                CancellationToken.None);
+
+            Assert.Equal(FoodPhotoOutcome.InvalidRequest, result.Outcome);
+            Assert.Contains("portion size", result.Message, StringComparison.OrdinalIgnoreCase);
+
+            await using var db = database.CreateContext();
+            var analysis = await db.FoodPhotoAnalyses.SingleAsync(item => item.AnalysisID == analysisId);
+            Assert.Equal("PendingConfirmation", analysis.Status);
+            Assert.Null(analysis.FoodLogID);
+        }
+
+        await using (var db = database.CreateContext())
+        {
+            Assert.Equal(0, await db.FoodLogs.CountAsync());
+            Assert.Equal(0, await db.FoodLogItems.CountAsync());
+        }
+    }
+
+    [Fact]
+    public async Task Confirm_preserves_valid_positive_ai_grams()
+    {
+        var database = await TestDatabase.CreateAsync();
+        var service = database.CreateService(new FakeProvider(quantityGrams: 87.5m, calories: 150m));
+        var created = await service.AnalyzeAsync(
+            database.UserId,
+            "token",
+            "image/jpeg",
+            "meal.jpg",
+            TinyJpeg,
+            CancellationToken.None);
+        var confirmed = await service.ConfirmAsync(
+            database.UserId,
+            created.Value!.AnalysisId,
+            "token",
+            CancellationToken.None);
+
+        Assert.Equal(FoodPhotoOutcome.Success, confirmed.Outcome);
+        await using var db = database.CreateContext();
+        var log = await db.FoodLogs.SingleAsync();
+        Assert.Equal(87.5m, log.QuantityGrams);
+        Assert.Equal(150m, log.EstimatedCalories);
+        Assert.Equal(87.5m, await db.FoodLogItems.Select(item => item.QuantityGrams).SingleAsync());
+    }
+
+    [Fact]
+    public async Task Analyze_preserves_null_ai_grams_without_inventing_one()
+    {
+        var database = await TestDatabase.CreateAsync();
+        var service = database.CreateService(new FakeProvider(quantityGrams: null, calories: 90m));
+        var created = await service.AnalyzeAsync(
+            database.UserId,
+            "token",
+            "image/jpeg",
+            "meal.jpg",
+            TinyJpeg,
+            CancellationToken.None);
+
+        Assert.Equal(FoodPhotoOutcome.Success, created.Outcome);
+        Assert.Null(created.Value!.Items[0].QuantityGrams);
+        Assert.Equal("PendingConfirmation", created.Value.Status);
+
+        await using var db = database.CreateContext();
+        var stored = await db.FoodPhotoAnalysisItems.SingleAsync();
+        Assert.Null(stored.QuantityGrams);
+        Assert.Equal(0, await db.FoodLogs.CountAsync());
+    }
+
+    [Fact]
+    public async Task Concurrent_confirm_on_inmemory_provider_stays_idempotent_when_serialized()
+    {
+        // InMemory skips FOR UPDATE; sequential confirm still proves the idempotent path.
+        var database = await TestDatabase.CreateAsync();
+        var service = database.CreateService(new FakeProvider());
+        var created = await service.AnalyzeAsync(
+            database.UserId,
+            "token",
+            "image/jpeg",
+            "meal.jpg",
+            TinyJpeg,
+            CancellationToken.None);
+
+        var first = await service.ConfirmAsync(
+            database.UserId,
+            created.Value!.AnalysisId,
+            "token",
+            CancellationToken.None);
+        var secondTask = service.ConfirmAsync(
+            database.UserId,
+            created.Value.AnalysisId,
+            "token",
+            CancellationToken.None);
+        var thirdTask = service.ConfirmAsync(
+            database.UserId,
+            created.Value.AnalysisId,
+            "token",
+            CancellationToken.None);
+        var rest = await Task.WhenAll(secondTask, thirdTask);
+
+        Assert.Equal(FoodPhotoOutcome.Success, first.Outcome);
+        Assert.All(rest, result => Assert.Equal(FoodPhotoOutcome.Success, result.Outcome));
+        Assert.All(rest, result => Assert.Equal(first.Value!.FoodLogId, result.Value!.FoodLogId));
+
+        await using var db = database.CreateContext();
+        Assert.Equal(1, await db.FoodLogs.CountAsync());
+        Assert.Equal(1, await db.FoodLogItems.CountAsync());
+    }
+
+    [Fact]
+    public void Quantity_validation_rejects_invalid_grams_without_inventing_one()
+    {
+        Assert.False(FoodPhotoAnalysisService.IsValidPositiveGrams(null));
+        Assert.False(FoodPhotoAnalysisService.IsValidPositiveGrams(0m));
+        Assert.False(FoodPhotoAnalysisService.IsValidPositiveGrams(-1m));
+        Assert.True(FoodPhotoAnalysisService.IsValidPositiveGrams(1m));
+        Assert.True(FoodPhotoAnalysisService.IsValidPositiveGrams(120.25m));
+
+        var items = new List<FoodPhotoAnalysisItem>
+        {
+            new()
+            {
+                ItemID = Guid.NewGuid(),
+                AnalysisID = Guid.NewGuid(),
+                Description = "Rice",
+                QuantityGrams = null,
+                SortOrder = 0
+            }
+        };
+        Assert.False(FoodPhotoAnalysisService.TryValidateConfirmableQuantities(items, out var message));
+        Assert.Contains("portion size", message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("1 g", message, StringComparison.OrdinalIgnoreCase);
+    }
+
     private sealed class FakeProvider : IFoodPhotoAnalysisProvider
     {
+        private readonly decimal? _quantityGrams;
+        private readonly decimal? _calories;
+
+        public FakeProvider(decimal? quantityGrams = 120m, decimal? calories = 200m)
+        {
+            _quantityGrams = quantityGrams;
+            _calories = calories;
+        }
+
         public int Calls { get; private set; }
         public bool Fail { get; set; }
         public bool IsConfigured => true;
@@ -506,7 +660,7 @@ public class FoodPhotoAnalysisServiceTests
 
             return Task.FromResult(new FoodPhotoAnalysisProviderResult(
                 [
-                    new FoodPhotoDetectedItem("Test chicken breast", 120m, 200m, 35m, 0m, 5m)
+                    new FoodPhotoDetectedItem("Test chicken breast", _quantityGrams, _calories, 35m, 0m, 5m)
                 ],
                 IsLiveProvider: true,
                 ProviderName: "Fake"));
@@ -693,6 +847,45 @@ public class FoodPhotoAnalysisServiceTests
                 });
             }
 
+            await db.SaveChangesAsync();
+            return analysisId;
+        }
+
+        public async Task<Guid> SeedPendingWithQuantityAsync(decimal? quantityGrams)
+        {
+            await using var db = CreateContext();
+            var mediaId = Guid.NewGuid();
+            var analysisId = Guid.NewGuid();
+            db.MediaFiles.Add(new MediaFile
+            {
+                MediaID = mediaId,
+                UserID = UserId,
+                StoragePath = $"{UserId:D}/qty-{mediaId:N}.jpg",
+                MediaType = "FoodPhoto",
+                BodyView = null,
+                CreatedAt = ClockNow.UtcDateTime
+            });
+            db.FoodPhotoAnalyses.Add(new FoodPhotoAnalysis
+            {
+                AnalysisID = analysisId,
+                UserID = UserId,
+                MediaID = mediaId,
+                CreatedAt = ClockNow.UtcDateTime,
+                Status = "PendingConfirmation"
+            });
+            db.FoodPhotoAnalysisItems.Add(new FoodPhotoAnalysisItem
+            {
+                ItemID = Guid.NewGuid(),
+                AnalysisID = analysisId,
+                Description = "Quantity probe",
+                QuantityGrams = quantityGrams,
+                EstimatedCalories = 90m,
+                ProteinG = 8m,
+                CarbsG = 4m,
+                FatG = 2m,
+                IsUserCorrected = false,
+                SortOrder = 0
+            });
             await db.SaveChangesAsync();
             return analysisId;
         }
