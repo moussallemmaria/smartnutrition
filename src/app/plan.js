@@ -9,6 +9,7 @@ import {
   getMealPlanSettings,
   requestNewOptions,
   selectMeal,
+  setMealSlotStatus,
   setPreparationMode,
 } from '../api/mealPlan';
 import { getSlotRestaurantDishes } from '../api/restaurants';
@@ -41,6 +42,14 @@ import {
   statusTag,
   withPendingSelection,
 } from '../lib/mealSelectionUi';
+import {
+  canMarkCompleted,
+  canUndoCompletion,
+  completionLabel,
+  completionTag,
+  dayCompletedTotals,
+  isSlotCompleted,
+} from '../lib/mealTrackingUi';
 import { formatNumber } from '../lib/nutritionAssessmentUi';
 import { activePicks, restaurantSlotIds, toPickRecord } from '../lib/restaurantPicks';
 import { describeSlotExclusions, dishCaloriesLabel, dishPrimaryTitle, formatPrice } from '../lib/restaurantUi';
@@ -69,6 +78,8 @@ export default function PlanScreen() {
   // FR-014: local picks until Confirm persists them (no API / no swap quota on tap).
   const [pendingBySlotId, setPendingBySlotId] = useState({});
   const [confirmingSlotId, setConfirmingSlotId] = useState(null);
+  // FR-043: slot currently marking completed / undoing completion.
+  const [trackingSlotId, setTrackingSlotId] = useState(null);
   // FR-015: the meal whose options the user asked to replace, waiting for confirmation.
   const [pendingSlot, setPendingSlot] = useState(null);
   // FR-034: the meal being switched, and loaded restaurant dishes by slot.
@@ -204,9 +215,34 @@ export default function PlanScreen() {
     }
   };
 
+  const setSlotCompletion = async (slot, status) => {
+    if (trackingSlotId || confirmingSlotId || busy) return;
+    const session = await loadSession();
+    if (!session) {
+      await expired();
+      return;
+    }
+    setTrackingSlotId(slot.slotId);
+    setNotice(null);
+    const result = await setMealSlotStatus(session.accessToken, slot.slotId, status);
+    setTrackingSlotId(null);
+    if (result.unauthorized) {
+      await expired();
+      return;
+    }
+    if (!result.ok) {
+      setNotice({
+        ...result,
+        title: result.title || `Your ${slotLabel(slot.slotType).toLowerCase()} could not be updated.`,
+      });
+      return;
+    }
+    applySlot(result);
+  };
+
   const confirmSlot = async (slot) => {
     const presentation = selectionPresentation(slot, pendingBySlotId[slot.slotId]);
-    if (!presentation.canConfirm || confirmingSlotId || busy) return;
+    if (!presentation.canConfirm || confirmingSlotId || trackingSlotId || busy) return;
     const session = await loadSession();
     if (!session) {
       await expired();
@@ -406,6 +442,7 @@ export default function PlanScreen() {
   const { plan } = state;
   const day = plan.days[dayIndex] ?? plan.days[0];
   const totals = dayTotalsWithPending(day, pendingBySlotId, activePicks(plan, picksBySlotId));
+  const completedTotals = dayCompletedTotals(day);
   // Compare plan days with the server's idea of today (the profile time zone).
   const relation = dayRelation(day.date, plan.swapStatus.today ?? isoDate());
   const prompt = pendingSlot ? describeNewOptionsPrompt(plan.swapStatus, pendingSlot.slotType, relation) : null;
@@ -443,6 +480,10 @@ export default function PlanScreen() {
             {totals.chosen} of {totals.slots} chosen · P {formatNumber(totals.proteinG, 0)} g · C {formatNumber(totals.carbsG, 0)} g · F{' '}
             {formatNumber(totals.fatG, 0)} g{totals.ordering ? ` · ${totals.ordering} ordered out` : ''}
           </Text>
+          <Text style={[styles.footnote, { marginTop: 6 }]}>
+            Completed {completedTotals.completed} of {completedTotals.slots} · {formatNumber(completedTotals.calories, 0)} kcal counted in
+            tracking
+          </Text>
         </View>
         <View style={styles.waterPill}>
           <Text style={styles.waterText}>💧 {formatNumber((day.waterTargetMl ?? plan.targets.waterTargetMl) / 1000, 1)} L</Text>
@@ -465,7 +506,9 @@ export default function PlanScreen() {
             )
           : selectionPresentation(slot, pendingBySlotId[slot.slotId]);
         const tag = statusTag(presentation);
+        const trackingTag = completionTag(slot);
         const confirming = confirmingSlotId === slot.slotId;
+        const tracking = trackingSlotId === slot.slotId;
         const label = slotLabel(slot.slotType);
         return (
           <View key={slot.slotId} style={styles.card}>
@@ -474,7 +517,9 @@ export default function PlanScreen() {
                 <Text style={styles.slotIconText}>{slotIcon(slot.slotType)}</Text>
               </View>
               <Text style={styles.cardTitle}>{label}</Text>
-              {tag && !isRestaurantSlot(slot) ? (
+              {trackingTag ? (
+                <Text style={[styles.chosenTag, isSlotCompleted(slot) && styles.completedTag]}>{trackingTag}</Text>
+              ) : tag && !isRestaurantSlot(slot) ? (
                 <Text style={[styles.chosenTag, presentation.isPending && styles.pendingTag]}>{tag}</Text>
               ) : null}
               {restaurant ? (
@@ -489,7 +534,7 @@ export default function PlanScreen() {
                 options={PREPARATION_MODES}
                 value={slot.preparationMode}
                 onChange={(mode) => switchMode(slot, mode)}
-                disabled={busy || confirming || modeSlotId != null}
+                disabled={busy || confirming || tracking || modeSlotId != null}
                 tint={SLOT_TINTS[slot.slotType] ?? colors.green}
               />
             )}
@@ -593,17 +638,34 @@ export default function PlanScreen() {
               <PrimaryButton
                 title={confirmLabel(label, presentation, confirming)}
                 onPress={() => confirmSlot(slot)}
-                disabled={!presentation.canConfirm || confirming || busy}
+                disabled={!presentation.canConfirm || confirming || tracking || busy}
                 loading={confirming}
                 showArrow={false}
               />
             )}
 
+            {isRestaurantSlot(slot) ? null : canMarkCompleted(slot) ? (
+              <PrimaryButton
+                title={completionLabel(slot, tracking)}
+                onPress={() => setSlotCompletion(slot, 'Completed')}
+                disabled={tracking || confirming || busy}
+                loading={tracking}
+                showArrow={false}
+              />
+            ) : null}
+            {isRestaurantSlot(slot) ? null : canUndoCompletion(slot) ? (
+              <GhostButton
+                title={tracking ? 'Updating…' : 'Undo completion'}
+                onPress={() => setSlotCompletion(slot, 'Planned')}
+                disabled={tracking || confirming || busy}
+              />
+            ) : null}
+
             {relation === 'past' || isRestaurantSlot(slot) ? null : (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Show new ${label.toLowerCase()} options`}
-                disabled={busy || confirmingSlotId != null || plan.requiresDietitianConsultation}
+                disabled={busy || confirmingSlotId != null || trackingSlotId != null || plan.requiresDietitianConsultation}
                 onPress={() => {
                   setNotice(null);
                   setPendingSlot(slot);
@@ -629,9 +691,10 @@ export default function PlanScreen() {
 
       <Text style={styles.footnote}>
         Estimates for general wellness planning. Tap an option to select it, then confirm that meal. Confirming a choice
-        among the options shown is free and unlimited. Asking for new options for today's meals uses your one free meal
-        change for the day. More changes, and changes on other days, need Premium. The grocery list and budget estimate
-        use confirmed meals only.
+        among the options shown is free and unlimited and is not the same as marking the meal completed. After you eat,
+        mark the meal completed so its nutrition counts in tracking. Asking for new options for today's meals uses your
+        one free meal change for the day. More changes, and changes on other days, need Premium. The grocery list and
+        budget estimate use confirmed meals only.
       </Text>
 
       <Modal visible={Boolean(prompt)} transparent animationType="fade" onRequestClose={() => setPendingSlot(null)}>
@@ -915,6 +978,10 @@ const styles = StyleSheet.create({
   pendingTag: {
     color: colors.text,
     backgroundColor: colors.yellow,
+  },
+  completedTag: {
+    color: colors.white,
+    backgroundColor: colors.buttonText,
   },
   option: {
     flexDirection: 'row',

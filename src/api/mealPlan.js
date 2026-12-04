@@ -83,6 +83,21 @@ export async function setPreparationMode(token, slotId, mode) {
   return { ok: false, ...describeFailure(status, body, 'This meal could not be switched.', ['mode']) };
 }
 
+// FR-043. Mark a scheduled meal Completed / Planned / Skipped (separate from FR-014 selection).
+export async function setMealSlotStatus(token, slotId, status) {
+  const { status: httpStatus, body, networkError } = await request(
+    `/api/account/meal-plans/slots/${encodeURIComponent(slotId)}/status`,
+    { method: 'PUT', body: { status }, token },
+  );
+  if (networkError) return networkFailure(networkError);
+  if (httpStatus === 401) return unauthorized();
+  if (httpStatus === 200) {
+    invalidateUserData();
+    return { ok: true, ...pickSelection(body) };
+  }
+  return { ok: false, ...describeFailure(httpStatus, body, 'This meal could not be updated.', ['status']) };
+}
+
 // FR-015. New options for one meal; counts toward the one free change per day.
 export async function requestNewOptions(token, slotId) {
   const { status, body, networkError } = await request(

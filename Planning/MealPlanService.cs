@@ -374,6 +374,11 @@ public sealed class MealPlanService
         if (slot!.SelectedMealID != mealId)
         {
             slot.SelectedMealID = mealId;
+            // FR-043. A new selection is not yet eaten — clear completion/skip.
+            if (slot.Status is "Completed" or "Skipped")
+            {
+                slot.Status = "Planned";
+            }
         }
 
         try
@@ -402,7 +407,236 @@ public sealed class MealPlanService
                 meal.FatG,
                 ConsumedAtForPlanDay(planDate, timeZone),
                 cancellationToken);
-            slot.SelectedMealID = mealId;
+            if (slot.SelectedMealID != mealId)
+            {
+                slot.SelectedMealID = mealId;
+                if (slot.Status is "Completed" or "Skipped")
+                {
+                    slot.Status = "Planned";
+                }
+            }
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        var response = await SlotResultAsync(db, userId, slot, cancellationToken);
+        await scope.CommitAsync(cancellationToken);
+        return MealPlanResult<SelectMealResponse>.Ok(response);
+    }
+
+    /// <summary>
+    /// FR-043. Mark a scheduled meal Completed, return it to Planned, or mark Skipped.
+    /// Selection (FR-014) stays separate. Completing does not create a second FoodLog —
+    /// it reuses the Plan FoodLog and sets MealSlot.Status so nutrition tracking counts it once.
+    /// </summary>
+    public async Task<MealPlanResult<SelectMealResponse>> SetSlotStatusAsync(
+        Guid userId,
+        Guid slotId,
+        string? status,
+        CancellationToken cancellationToken)
+    {
+        var gate = SelectGates.GetOrAdd(userId, static _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(cancellationToken);
+        try
+        {
+            return await SetSlotStatusCoreAsync(userId, slotId, status, cancellationToken);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private async Task<MealPlanResult<SelectMealResponse>> SetSlotStatusCoreAsync(
+        Guid userId,
+        Guid slotId,
+        string? status,
+        CancellationToken cancellationToken)
+    {
+        var normalized = (status ?? string.Empty).Trim();
+        if (!DomainRules.SlotStatuses.All.Contains(normalized, StringComparer.Ordinal))
+        {
+            return MealPlanResult<SelectMealResponse>.Fail(
+                MealPlanOutcome.InvalidRequest,
+                "Choose Completed, Planned, or Skipped for this meal.");
+        }
+
+        await using var scope = await _database.BeginAsync(userId, cancellationToken);
+        var db = scope.Db;
+
+        var (access, slot, _) = await FindOwnedSlotAsync(db, userId, slotId, cancellationToken);
+        if (access is not null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<SelectMealResponse>.Fail(access.Value, NotFoundMessage(access.Value));
+        }
+
+        if (string.Equals(slot!.Status, normalized, StringComparison.Ordinal))
+        {
+            var unchanged = await SlotResultAsync(db, userId, slot, cancellationToken);
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<SelectMealResponse>.Ok(unchanged);
+        }
+
+        if (normalized == "Completed")
+        {
+            if (IsRestaurantMode(slot))
+            {
+                await scope.CommitAsync(cancellationToken);
+                return MealPlanResult<SelectMealResponse>.Fail(
+                    MealPlanOutcome.InvalidRequest,
+                    "Mark restaurant meals after switching back to cooking at home with a confirmed meal choice.");
+            }
+
+            if (slot.SelectedMealID is not Guid mealId)
+            {
+                await scope.CommitAsync(cancellationToken);
+                return MealPlanResult<SelectMealResponse>.Fail(
+                    MealPlanOutcome.InvalidRequest,
+                    "Confirm a meal choice for this slot before marking it completed.");
+            }
+
+            var meal = await db.Meals.AsNoTracking()
+                .Where(item => item.MealID == mealId)
+                .Select(item => new { item.Calories, item.ProteinG, item.CarbsG, item.FatG })
+                .SingleOrDefaultAsync(cancellationToken);
+            if (meal is null)
+            {
+                await scope.CommitAsync(cancellationToken);
+                return MealPlanResult<SelectMealResponse>.Fail(
+                    MealPlanOutcome.InvalidRequest,
+                    "This meal is no longer available and cannot be marked completed.");
+            }
+
+            var quantityGrams = await db.MealIngredients.AsNoTracking()
+                .Where(item => item.MealID == mealId)
+                .SumAsync(item => (decimal?)item.QuantityGrams, cancellationToken) ?? 0m;
+            if (quantityGrams <= 0m)
+            {
+                await scope.CommitAsync(cancellationToken);
+                return MealPlanResult<SelectMealResponse>.Fail(
+                    MealPlanOutcome.InvalidRequest,
+                    "This meal has no serving quantity and cannot contribute nutrition yet.");
+            }
+
+            var timeZone = await db.UserProfiles.AsNoTracking()
+                .Where(item => item.UserID == userId)
+                .Select(item => item.TimeZone)
+                .SingleOrDefaultAsync(cancellationToken);
+            var planDate = await db.PlanDays.AsNoTracking()
+                .Where(day => day.PlanDayID == slot.PlanDayID)
+                .Select(day => day.PlanDate)
+                .SingleAsync(cancellationToken);
+
+            // Ensure the FR-014 Plan FoodLog exists/matches; do not insert a second log.
+            await UpsertPlanFoodLogAsync(
+                db,
+                userId,
+                slotId,
+                mealId,
+                quantityGrams,
+                meal.Calories,
+                meal.ProteinG,
+                meal.CarbsG,
+                meal.FatG,
+                ConsumedAtForPlanDay(planDate, timeZone),
+                cancellationToken);
+
+            slot.Status = "Completed";
+        }
+        else if (normalized == "Skipped")
+        {
+            slot.Status = "Skipped";
+            // Skipped meals must not inflate consumed totals.
+            await RemovePlanFoodLogsForSlotAsync(db, userId, slotId, cancellationToken);
+        }
+        else
+        {
+            // Planned — undo completion/skip. Keep selection and Plan FoodLog if present;
+            // ConsumedFoodLogFilter excludes Plan logs until Status is Completed again.
+            slot.Status = "Planned";
+            if (slot.SelectedMealID is Guid mealId && !IsRestaurantMode(slot))
+            {
+                var meal = await db.Meals.AsNoTracking()
+                    .Where(item => item.MealID == mealId)
+                    .Select(item => new { item.Calories, item.ProteinG, item.CarbsG, item.FatG })
+                    .SingleOrDefaultAsync(cancellationToken);
+                var quantityGrams = meal is null
+                    ? 0m
+                    : await db.MealIngredients.AsNoTracking()
+                        .Where(item => item.MealID == mealId)
+                        .SumAsync(item => (decimal?)item.QuantityGrams, cancellationToken) ?? 0m;
+                if (meal is not null && quantityGrams > 0m)
+                {
+                    var timeZone = await db.UserProfiles.AsNoTracking()
+                        .Where(item => item.UserID == userId)
+                        .Select(item => item.TimeZone)
+                        .SingleOrDefaultAsync(cancellationToken);
+                    var planDate = await db.PlanDays.AsNoTracking()
+                        .Where(day => day.PlanDayID == slot.PlanDayID)
+                        .Select(day => day.PlanDate)
+                        .SingleAsync(cancellationToken);
+                    await UpsertPlanFoodLogAsync(
+                        db,
+                        userId,
+                        slotId,
+                        mealId,
+                        quantityGrams,
+                        meal.Calories,
+                        meal.ProteinG,
+                        meal.CarbsG,
+                        meal.FatG,
+                        ConsumedAtForPlanDay(planDate, timeZone),
+                        cancellationToken);
+                }
+            }
+        }
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException exception) when (IsPlanFoodLogUniqueViolation(exception))
+        {
+            foreach (var entry in db.ChangeTracker.Entries<FoodLog>()
+                .Where(item => item.State == EntityState.Added)
+                .ToList())
+            {
+                entry.State = EntityState.Detached;
+            }
+
+            // Winner already has the Plan log; re-apply status and refresh that row if completing.
+            if (normalized == "Completed" && slot.SelectedMealID is Guid raceMealId)
+            {
+                var meal = await db.Meals.AsNoTracking()
+                    .Where(item => item.MealID == raceMealId)
+                    .Select(item => new { item.Calories, item.ProteinG, item.CarbsG, item.FatG })
+                    .SingleAsync(cancellationToken);
+                var quantityGrams = await db.MealIngredients.AsNoTracking()
+                    .Where(item => item.MealID == raceMealId)
+                    .SumAsync(item => (decimal?)item.QuantityGrams, cancellationToken) ?? 0m;
+                var timeZone = await db.UserProfiles.AsNoTracking()
+                    .Where(item => item.UserID == userId)
+                    .Select(item => item.TimeZone)
+                    .SingleOrDefaultAsync(cancellationToken);
+                var planDate = await db.PlanDays.AsNoTracking()
+                    .Where(day => day.PlanDayID == slot.PlanDayID)
+                    .Select(day => day.PlanDate)
+                    .SingleAsync(cancellationToken);
+                await UpsertPlanFoodLogAsync(
+                    db,
+                    userId,
+                    slotId,
+                    raceMealId,
+                    quantityGrams,
+                    meal.Calories,
+                    meal.ProteinG,
+                    meal.CarbsG,
+                    meal.FatG,
+                    ConsumedAtForPlanDay(planDate, timeZone),
+                    cancellationToken);
+            }
+
+            slot.Status = normalized;
             await db.SaveChangesAsync(cancellationToken);
         }
 
@@ -466,6 +700,7 @@ public sealed class MealPlanService
             // CK_MealSlots_PreparationMode: Home has no dish, Restaurant has no home meal.
             slot.SelectedMealID = null;
             slot.SelectedDishID = null;
+            slot.Status = "Planned";
             await RemovePlanFoodLogsForSlotAsync(db, userId, slotId, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
         }
@@ -634,6 +869,7 @@ public sealed class MealPlanService
         }
 
         slot.SelectedMealID = null;
+        slot.Status = "Planned";
         await RemovePlanFoodLogsForSlotAsync(db, userId, slotId, cancellationToken);
 
         try
@@ -718,6 +954,7 @@ public sealed class MealPlanService
             if (slot.SelectedMealID is Guid selected && !Allowed(selected))
             {
                 slot.SelectedMealID = null;
+                slot.Status = "Planned";
                 await RemovePlanFoodLogsForSlotAsync(db, userId, slot.SlotID, cancellationToken);
                 cleared++;
             }

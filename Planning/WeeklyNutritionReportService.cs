@@ -155,9 +155,18 @@ public sealed class WeeklyNutritionReportService
                 && item.ConsumedAt < utcPadEnd)
             .ToListAsync(cancellationToken);
 
-        var foodLogs = foodLogsRaw
+        var foodLogsInWindow = foodLogsRaw
             .Select(item => (Log: item, LocalDate: LocalDate(item.ConsumedAt, zone)))
             .Where(item => item.LocalDate >= weekStartDate && item.LocalDate <= weekEndDate)
+            .ToList();
+        // FR-043. Plan FoodLogs count only for Completed slots; Manual/AI always count.
+        var completedPlanSlots = await ConsumedFoodLogFilter.LoadCompletedPlanSlotIdsAsync(
+            db,
+            userId,
+            foodLogsInWindow.Select(item => item.Log.MealSlotID),
+            cancellationToken);
+        var foodLogs = foodLogsInWindow
+            .Where(item => ConsumedFoodLogFilter.CountsTowardConsumed(item.Log, completedPlanSlots))
             .ToList();
         var waterLogs = waterLogsRaw
             .Select(item => (Log: item, LocalDate: LocalDate(item.ConsumedAt, zone)))

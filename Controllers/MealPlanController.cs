@@ -79,6 +79,20 @@ public sealed class MealPlanController : ControllerBase
     public Task<IActionResult> ReplaceOptions(Guid slotId, CancellationToken cancellationToken) =>
         RunAsync(userId => _plans.ReplaceOptionsAsync(userId, slotId, cancellationToken));
 
+    // FR-043. Mark a scheduled meal completed (or undo / skip). Selection (FR-014) is separate.
+    [HttpPut("slots/{slotId:guid}/status")]
+    [ProducesResponseType<SelectMealResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
+    public Task<IActionResult> SetStatus(
+        Guid slotId,
+        [FromBody] SetMealSlotStatusRequest request,
+        CancellationToken cancellationToken) =>
+        RunAsync(
+            userId => _plans.SetSlotStatusAsync(userId, slotId, request?.Status, cancellationToken),
+            field: "status");
+
     private async Task<IActionResult> RunAsync<T>(
         Func<Guid, Task<MealPlanResult<T>>> action,
         bool created = false,

@@ -114,13 +114,20 @@ public sealed class ProgressAnalyticsService
                 && item.ConsumedAt >= utcPadStart
                 && item.ConsumedAt < utcPadEnd)
             .ToListAsync(cancellationToken);
-        var foodLogs = foodLogsRaw
+        var foodLogsInWindow = foodLogsRaw
             .Where(item =>
             {
                 var local = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(ToUtc(item.ConsumedAt), zone));
                 return local >= windowStart && local <= windowEnd;
             })
             .ToList();
+        // FR-043. Plan FoodLogs count only for Completed slots; Manual/AI always count.
+        var completedPlanSlots = await ConsumedFoodLogFilter.LoadCompletedPlanSlotIdsAsync(
+            db,
+            userId,
+            foodLogsInWindow.Select(item => item.MealSlotID),
+            cancellationToken);
+        var foodLogs = ConsumedFoodLogFilter.FilterCountable(foodLogsInWindow, completedPlanSlots).ToList();
         var waterLogs = waterLogsRaw
             .Where(item =>
             {

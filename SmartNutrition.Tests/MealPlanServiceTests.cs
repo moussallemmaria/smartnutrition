@@ -584,6 +584,175 @@ public class MealPlanServiceTests
     }
 
     [Fact]
+    public async Task Completing_a_selected_meal_persists_status_and_reuses_plan_food_log()
+    {
+        var database = await TestDatabase.CreateAsync(withAssessment: true);
+        var other = await database.AddUserAsync();
+        var service = database.CreateService();
+        var plan = (await service.GenerateAsync(database.UserId, 3, CancellationToken.None)).Value!;
+        var slot = plan.Days[0].Slots[0];
+        var meal = slot.Options[0];
+
+        Assert.Equal(
+            MealPlanOutcome.InvalidRequest,
+            (await service.SetSlotStatusAsync(database.UserId, slot.SlotId, "Completed", CancellationToken.None)).Outcome);
+
+        Assert.Equal(
+            MealPlanOutcome.Success,
+            (await service.SelectAsync(database.UserId, slot.SlotId, meal.MealId, CancellationToken.None)).Outcome);
+
+        await using (var before = database.CreateContext())
+        {
+            Assert.Equal("Planned", (await before.MealSlots.SingleAsync(item => item.SlotID == slot.SlotId)).Status);
+            Assert.Equal(1, await before.FoodLogs.CountAsync(item => item.MealSlotID == slot.SlotId && item.Source == "Plan"));
+        }
+
+        var completed = await service.SetSlotStatusAsync(
+            database.UserId,
+            slot.SlotId,
+            "Completed",
+            CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.Success, completed.Outcome);
+        Assert.Equal("Completed", completed.Value!.Slot.Status);
+        Assert.Equal(meal.MealId, completed.Value.Slot.SelectedMealId);
+
+        var again = await service.SetSlotStatusAsync(
+            database.UserId,
+            slot.SlotId,
+            "Completed",
+            CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.Success, again.Outcome);
+        Assert.Equal("Completed", again.Value!.Slot.Status);
+
+        await using (var db = database.CreateContext())
+        {
+            Assert.Equal("Completed", (await db.MealSlots.SingleAsync(item => item.SlotID == slot.SlotId)).Status);
+            Assert.Equal(1, await db.FoodLogs.CountAsync(item => item.MealSlotID == slot.SlotId && item.Source == "Plan"));
+            var log = await db.FoodLogs.SingleAsync(item => item.MealSlotID == slot.SlotId);
+            Assert.Equal(meal.Calories, log.EstimatedCalories);
+        }
+
+        var reloaded = await service.GetCurrentAsync(database.UserId, CancellationToken.None);
+        Assert.Equal(
+            "Completed",
+            reloaded.Value!.Days[0].Slots.Single(item => item.SlotId == slot.SlotId).Status);
+
+        Assert.Equal(
+            MealPlanOutcome.NotFound,
+            (await service.SetSlotStatusAsync(other, slot.SlotId, "Completed", CancellationToken.None)).Outcome);
+
+        var missing = await service.SetSlotStatusAsync(
+            database.UserId,
+            Guid.NewGuid(),
+            "Completed",
+            CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.NotFound, missing.Outcome);
+
+        Assert.Equal(
+            MealPlanOutcome.InvalidRequest,
+            (await service.SetSlotStatusAsync(database.UserId, slot.SlotId, "Eaten", CancellationToken.None)).Outcome);
+
+        var undone = await service.SetSlotStatusAsync(
+            database.UserId,
+            slot.SlotId,
+            "Planned",
+            CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.Success, undone.Outcome);
+        Assert.Equal("Planned", undone.Value!.Slot.Status);
+        await using (var db = database.CreateContext())
+        {
+            Assert.Equal(1, await db.FoodLogs.CountAsync(item => item.MealSlotID == slot.SlotId && item.Source == "Plan"));
+        }
+    }
+
+    [Fact]
+    public async Task Changing_selection_clears_completion_and_skip_removes_plan_food_log()
+    {
+        var database = await TestDatabase.CreateAsync(withAssessment: true);
+        var service = database.CreateService();
+        var plan = (await service.GenerateAsync(database.UserId, 3, CancellationToken.None)).Value!;
+        var slot = plan.Days[0].Slots[0];
+        var first = slot.Options[0];
+        var second = slot.Options[1];
+
+        await service.SelectAsync(database.UserId, slot.SlotId, first.MealId, CancellationToken.None);
+        await service.SetSlotStatusAsync(database.UserId, slot.SlotId, "Completed", CancellationToken.None);
+
+        var switched = await service.SelectAsync(database.UserId, slot.SlotId, second.MealId, CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.Success, switched.Outcome);
+        Assert.Equal("Planned", switched.Value!.Slot.Status);
+        Assert.Equal(second.MealId, switched.Value.Slot.SelectedMealId);
+
+        await service.SetSlotStatusAsync(database.UserId, slot.SlotId, "Completed", CancellationToken.None);
+        var skipped = await service.SetSlotStatusAsync(
+            database.UserId,
+            slot.SlotId,
+            "Skipped",
+            CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.Success, skipped.Outcome);
+        Assert.Equal("Skipped", skipped.Value!.Slot.Status);
+        await using var db = database.CreateContext();
+        Assert.Equal(0, await db.FoodLogs.CountAsync(item => item.MealSlotID == slot.SlotId && item.Source == "Plan"));
+    }
+
+    [Fact]
+    public async Task Concurrent_completion_requests_keep_one_plan_food_log_and_completed_status()
+    {
+        var database = await TestDatabase.CreateAsync(withAssessment: true);
+        var service = database.CreateService();
+        var plan = (await service.GenerateAsync(database.UserId, 3, CancellationToken.None)).Value!;
+        var slot = plan.Days[0].Slots[0];
+        await service.SelectAsync(database.UserId, slot.SlotId, slot.Options[0].MealId, CancellationToken.None);
+
+        var results = await Task.WhenAll(
+            service.SetSlotStatusAsync(database.UserId, slot.SlotId, "Completed", CancellationToken.None),
+            service.SetSlotStatusAsync(database.UserId, slot.SlotId, "Completed", CancellationToken.None),
+            service.SetSlotStatusAsync(database.UserId, slot.SlotId, "Completed", CancellationToken.None));
+
+        Assert.All(results, result => Assert.Equal(MealPlanOutcome.Success, result.Outcome));
+        await using var db = database.CreateContext();
+        Assert.Equal("Completed", (await db.MealSlots.SingleAsync(item => item.SlotID == slot.SlotId)).Status);
+        Assert.Equal(1, await db.FoodLogs.CountAsync(item => item.MealSlotID == slot.SlotId && item.Source == "Plan"));
+    }
+
+    [Fact]
+    public async Task Consumed_filter_counts_plan_logs_only_when_slot_is_completed()
+    {
+        var database = await TestDatabase.CreateAsync(withAssessment: true);
+        var service = database.CreateService();
+        var plan = (await service.GenerateAsync(database.UserId, 3, CancellationToken.None)).Value!;
+        var slot = plan.Days[0].Slots[0];
+        var meal = slot.Options[0];
+        await service.SelectAsync(database.UserId, slot.SlotId, meal.MealId, CancellationToken.None);
+
+        await using (var db = database.CreateContext())
+        {
+            var logs = await db.FoodLogs.AsNoTracking().Where(item => item.UserID == database.UserId).ToListAsync();
+            var completedIds = await ConsumedFoodLogFilter.LoadCompletedPlanSlotIdsAsync(
+                db,
+                database.UserId,
+                logs.Select(item => item.MealSlotID),
+                CancellationToken.None);
+            Assert.Empty(ConsumedFoodLogFilter.FilterCountable(logs, completedIds));
+        }
+
+        await service.SetSlotStatusAsync(database.UserId, slot.SlotId, "Completed", CancellationToken.None);
+
+        await using (var db = database.CreateContext())
+        {
+            var logs = await db.FoodLogs.AsNoTracking().Where(item => item.UserID == database.UserId).ToListAsync();
+            var completedIds = await ConsumedFoodLogFilter.LoadCompletedPlanSlotIdsAsync(
+                db,
+                database.UserId,
+                logs.Select(item => item.MealSlotID),
+                CancellationToken.None);
+            var counted = ConsumedFoodLogFilter.FilterCountable(logs, completedIds);
+            Assert.Single(counted);
+            Assert.Equal(meal.Calories, counted[0].EstimatedCalories);
+        }
+    }
+
+    [Fact]
     public async Task Strict_restrictions_can_leave_fewer_than_three_new_options_but_never_break_one()
     {
         var database = await TestDatabase.CreateAsync(withAssessment: true, allergen: "Gluten");

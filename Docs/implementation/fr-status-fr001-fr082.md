@@ -37,9 +37,9 @@
 
 ## Executive summary
 
-### Complete and verified (independently verified in FR-001–040; FR-041/FR-042 complete)
+### Complete and verified (independently verified in FR-001–040; FR-041–FR-043 complete)
 
-FR-005, FR-007, FR-008, FR-009, FR-011, FR-013 (default three / BR-007), FR-014, FR-015, FR-016 (app), FR-017–FR-020, FR-022, FR-025–FR-042, FR-045.
+FR-005, FR-007, FR-008, FR-009, FR-011, FR-013 (default three / BR-007), FR-014, FR-015, FR-016 (app), FR-017–FR-020, FR-022, FR-025–FR-043, FR-045.
 
 ### Implemented but insufficiently tested (FR-001–040)
 
@@ -47,7 +47,7 @@ FR-001, FR-003, FR-012, FR-023, FR-024.
 
 ### Partial
 
-FR-002, FR-004, FR-006, FR-010, FR-021, FR-043, FR-049–FR-055, FR-058, FR-059, FR-081, FR-082.
+FR-002, FR-004, FR-006, FR-010, FR-021, FR-049–FR-055, FR-058, FR-059, FR-081, FR-082.
 
 ### Missing
 
@@ -165,8 +165,8 @@ Confirm API + UI writes AI `FoodLog`/`FoodLogItems`, sets `Confirmed`/`FoodLogID
 
 ### FR-042 — Food Correction — **CV**
 Pending analysis item edit (name + grams) via `PUT …/items`; nutrition via catalog per-100g or proportional AI-portion scale; confirm uses corrected rows. Docs: `food-photo-correct-fr042.md`. No schema migration; `TargetMigration` unchanged.
-### FR-043 — Tracking — **P**
-Plan FoodLog via FR-014; MealSlot Completed/Skipped controls missing.
+### FR-043 — Tracking — **CV**
+`PUT …/slots/{id}/status` sets `MealSlots.Status` Completed/Planned/Skipped; Plan FoodLog reused (no duplicate); consumed analytics count Plan logs only when Completed. Plan UI Mark as completed / Undo. Docs: `meal-tracking-fr043.md`. No migration; `TargetMigration` unchanged.
 ### FR-044 — Water Tracking — **M** / **B**
 ### FR-045 — Target — **CV**
 ### FR-046 — Reminders — **M** / **B**

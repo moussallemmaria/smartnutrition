@@ -20,6 +20,12 @@ public sealed class SetPreparationModeRequest
     public string? Mode { get; init; }
 }
 
+// FR-043. Mark a scheduled meal Completed, or return it to Planned / Skipped.
+public sealed class SetMealSlotStatusRequest
+{
+    public string? Status { get; init; }
+}
+
 public sealed class MealPlanSettingsResponse
 {
     public required IReadOnlyList<int> SupportedPeriods { get; init; }

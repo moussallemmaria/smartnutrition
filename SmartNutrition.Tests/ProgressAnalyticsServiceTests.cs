@@ -72,6 +72,37 @@ public class ProgressAnalyticsServiceTests
     }
 
     [Fact]
+    public async Task Plan_food_logs_count_in_nutrition_only_after_slot_is_completed()
+    {
+        var database = await TestDb.CreateAsync();
+        await database.AddSubscriptionAsync("Premium");
+        var slotId = await database.AddPlanSlotWithFoodLogAsync(
+            BeirutToday.AddDays(-1),
+            "Breakfast",
+            "Planned",
+            calories: 450m,
+            protein: 30m,
+            carbs: 40m,
+            fat: 12m);
+
+        var before = await database.CreateService(Now).GetAnalyticsAsync(database.UserId, 7, CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.Success, before.Outcome);
+        Assert.Null(before.Value!.Detailed!.Nutrition.TotalCalories);
+
+        await using (var db = database.CreateContext())
+        {
+            var slot = await db.MealSlots.SingleAsync(item => item.SlotID == slotId);
+            slot.Status = "Completed";
+            await db.SaveChangesAsync();
+        }
+
+        var after = await database.CreateService(Now).GetAnalyticsAsync(database.UserId, 7, CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.Success, after.Outcome);
+        Assert.Equal(450m, after.Value!.Detailed!.Nutrition.TotalCalories);
+        Assert.Equal(1, after.Value.Detailed.MealAdherence.CompletedSlots);
+    }
+
+    [Fact]
     public async Task Missing_tracking_data_returns_empty_notes_without_fabricating_values()
     {
         var database = await TestDb.CreateAsync();
@@ -311,6 +342,63 @@ public class ProgressAnalyticsServiceTests
             }
 
             await db.SaveChangesAsync();
+        }
+
+        public async Task<Guid> AddPlanSlotWithFoodLogAsync(
+            DateOnly day,
+            string slotType,
+            string status,
+            decimal calories,
+            decimal protein,
+            decimal carbs,
+            decimal fat)
+        {
+            await using var db = CreateContext();
+            var assessmentId = await db.NutritionAssessments
+                .Where(item => item.UserID == UserId)
+                .Select(item => item.AssessmentID)
+                .SingleAsync();
+            var planId = Guid.NewGuid();
+            var dayId = Guid.NewGuid();
+            var slotId = Guid.NewGuid();
+            db.MealPlans.Add(new MealPlan
+            {
+                PlanID = planId,
+                UserID = UserId,
+                AssessmentID = assessmentId,
+                StartDate = day,
+                EndDate = day,
+                Status = "Active",
+            });
+            db.PlanDays.Add(new PlanDay
+            {
+                PlanDayID = dayId,
+                PlanID = planId,
+                PlanDate = day,
+            });
+            db.MealSlots.Add(new MealSlot
+            {
+                SlotID = slotId,
+                PlanDayID = dayId,
+                SlotType = slotType,
+                Status = status,
+            });
+            db.FoodLogs.Add(new FoodLog
+            {
+                FoodLogID = Guid.NewGuid(),
+                UserID = UserId,
+                MealSlotID = slotId,
+                ConsumedAt = day.ToDateTime(new TimeOnly(12, 0), DateTimeKind.Utc),
+                QuantityGrams = 200m,
+                EstimatedCalories = calories,
+                ProteinG = protein,
+                CarbsG = carbs,
+                FatG = fat,
+                Source = "Plan",
+                ConfirmedByUser = true,
+            });
+            await db.SaveChangesAsync();
+            return slotId;
         }
 
         public Task<UserDatabaseScope> BeginAsync(Guid userId, CancellationToken cancellationToken) =>
