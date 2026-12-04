@@ -450,6 +450,12 @@ public sealed class AdaptiveMealPlanService
                     });
                 }
             }
+
+            // FR-044. Same water occasion seeding as basic plan generation.
+            MealPlanService.SeedWaterOccasions(
+                scope.Db,
+                planDay.PlanDayID,
+                WaterOccasionSchedule.ResolveTargetMl(planDay.WaterTargetMl, assessment.WaterTargetMl));
         }
 
         questionnaire.ResultingPlanID = plan.PlanID;

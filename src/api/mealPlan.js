@@ -1,6 +1,7 @@
 import { cacheKey, dedupe, invalidate, invalidateUserData, tokenPart } from '../lib/apiCache';
 import { describeFailure, networkFailure, request } from './http';
 import { describePlanProblem, pickPlan, pickSelection } from '../lib/mealPlanUi';
+import { pickDayWater } from '../lib/waterTrackingUi';
 
 // FR-010 to FR-014. Matches Controllers/MealPlanController.cs. No user id is ever sent.
 
@@ -81,6 +82,26 @@ export async function setPreparationMode(token, slotId, mode) {
     return { ok: true, ...pickSelection(body) };
   }
   return { ok: false, ...describeFailure(status, body, 'This meal could not be switched.', ['mode']) };
+}
+
+// FR-044. Mark a scheduled water intake Completed (or undo to Planned).
+export async function setWaterIntakeStatus(token, planDayId, scheduledWaterId, status) {
+  const { status: httpStatus, body, networkError } = await request(
+    `/api/account/meal-plans/days/${encodeURIComponent(planDayId)}/water/${encodeURIComponent(scheduledWaterId)}/status`,
+    { method: 'PUT', body: { status }, token },
+  );
+  if (networkError) return networkFailure(networkError);
+  if (httpStatus === 401) return unauthorized();
+  if (httpStatus === 200) {
+    invalidateUserData();
+    return {
+      ok: true,
+      planDayId: body?.planDayId ?? planDayId,
+      date: body?.date ?? null,
+      water: pickDayWater(body?.water),
+    };
+  }
+  return { ok: false, ...describeFailure(httpStatus, body, 'This water intake could not be updated.', ['status']) };
 }
 
 // FR-043. Mark a scheduled meal Completed / Planned / Skipped (separate from FR-014 selection).

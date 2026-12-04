@@ -26,11 +26,10 @@ public class PlanDay
     public int? WaterTargetMl { get; set; }
 }
 
-// A scheduled water occasion the user can mark complete. FR-044 and FR-045.
-// The SRS does not say how many occasions a day contains or how many milliliters each one holds.
-// Schedule progress is the count of completed occasions. Volume progress is the sum of WaterLogs.
-// Those totals stay separate. Completing an occasion does not create a WaterLog.
-// WaterLogID, when set, is the quantity the user logged for this same occasion.
+// A scheduled water occasion the user can mark complete. FR-044 (tracking) + FR-045 (target source).
+// Occasion count / ml per glass are product assumptions in WaterOccasionSchedule (not in the SRS).
+// Completing creates one linked WaterLog (AmountMl = that glass) so daily volume progress updates.
+// Undoing deletes that WaterLog. Schedule adherence = completed count; volume = sum of WaterLogs.
 public class ScheduledWaterIntake
 {
     public Guid ScheduledWaterID { get; set; }

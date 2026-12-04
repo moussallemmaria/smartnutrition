@@ -63,7 +63,7 @@ Meal macros are computed from ingredient values per 100 g. Dietary-preference li
 
 Budget (`DailyBudget`) is not applied yet: `FoodPrices` is empty and no prices are seeded.
 
-Plan rows use the existing `MealPlans`, `PlanDays`, `MealSlots`, and `MealOptions` tables through the user-scoped session. `ScheduledWaterIntakes` are not created; FR-044/FR-045 decide how water occasions work.
+Plan rows use the existing `MealPlans`, `PlanDays`, `MealSlots`, `MealOptions`, and (FR-044) `ScheduledWaterIntakes` tables through the user-scoped session. Water occasions are seeded per plan day; completion writes linked `WaterLogs` — see `water-tracking-fr044.md`. Target ml remains FR-045.
 
 ## Applying to Supabase (manual, after review)
 

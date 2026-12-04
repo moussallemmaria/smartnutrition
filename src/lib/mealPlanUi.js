@@ -129,6 +129,7 @@ function describeNewOptionsPrompt(status, slotType, relation = 'today') {
 
 function pickPlan(raw) {
   if (!raw) return null;
+  const { pickDayWater } = require('./waterTrackingUi');
   const targets = raw.targets ?? {};
   return {
     swapStatus: pickSwapStatus(raw.swapStatus),
@@ -151,6 +152,7 @@ function pickPlan(raw) {
       date: day.date ?? null,
       waterTargetMl: toNumber(day.waterTargetMl),
       slots: (day.slots ?? []).map(pickSlot),
+      water: pickDayWater(day.water),
     })),
   };
 }

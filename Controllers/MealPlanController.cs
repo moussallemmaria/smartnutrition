@@ -93,6 +93,26 @@ public sealed class MealPlanController : ControllerBase
             userId => _plans.SetSlotStatusAsync(userId, slotId, request?.Status, cancellationToken),
             field: "status");
 
+    // FR-044. Mark a scheduled water intake completed (creates WaterLog) or undo to Planned.
+    [HttpPut("days/{planDayId:guid}/water/{scheduledWaterId:guid}/status")]
+    [ProducesResponseType<WaterIntakeStatusResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
+    public Task<IActionResult> SetWaterStatus(
+        Guid planDayId,
+        Guid scheduledWaterId,
+        [FromBody] SetWaterIntakeStatusRequest request,
+        CancellationToken cancellationToken) =>
+        RunAsync(
+            userId => _plans.SetWaterIntakeStatusAsync(
+                userId,
+                planDayId,
+                scheduledWaterId,
+                request?.Status,
+                cancellationToken),
+            field: "status");
+
     private async Task<IActionResult> RunAsync<T>(
         Func<Guid, Task<MealPlanResult<T>>> action,
         bool created = false,

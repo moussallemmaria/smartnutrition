@@ -584,6 +584,129 @@ public class MealPlanServiceTests
     }
 
     [Fact]
+    public async Task Generating_a_plan_seeds_water_occasions_without_duplicates_on_reload()
+    {
+        var database = await TestDatabase.CreateAsync(withAssessment: true);
+        var service = database.CreateService();
+        var plan = (await service.GenerateAsync(database.UserId, 3, CancellationToken.None)).Value!;
+        Assert.All(plan.Days, day =>
+        {
+            Assert.NotNull(day.Water);
+            Assert.True(day.Water!.TotalCount >= 1);
+            Assert.Equal(0, day.Water.CompletedCount);
+            Assert.Equal(0, day.Water.ConsumedMl);
+            Assert.Equal(day.Water.TotalCount, day.Water.Intakes.Count);
+        });
+
+        var reloaded = (await service.GetCurrentAsync(database.UserId, CancellationToken.None)).Value!;
+        Assert.Equal(
+            plan.Days[0].Water!.TotalCount,
+            reloaded.Days[0].Water!.TotalCount);
+
+        await using var db = database.CreateContext();
+        var dayId = plan.Days[0].PlanDayId;
+        Assert.Equal(
+            plan.Days[0].Water!.TotalCount,
+            await db.ScheduledWaterIntakes.CountAsync(item => item.PlanDayID == dayId));
+    }
+
+    [Fact]
+    public async Task Completing_water_intake_creates_water_log_and_undo_removes_it()
+    {
+        var database = await TestDatabase.CreateAsync(withAssessment: true);
+        var other = await database.AddUserAsync();
+        var service = database.CreateService();
+        var plan = (await service.GenerateAsync(database.UserId, 3, CancellationToken.None)).Value!;
+        var day = plan.Days[0];
+        var glass = day.Water!.Intakes[0];
+
+        var completed = await service.SetWaterIntakeStatusAsync(
+            database.UserId,
+            day.PlanDayId,
+            glass.ScheduledWaterId,
+            "Completed",
+            CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.Success, completed.Outcome);
+        Assert.Equal(1, completed.Value!.Water.CompletedCount);
+        Assert.Equal(glass.AmountMl, completed.Value.Water.ConsumedMl);
+        Assert.Equal("Completed", completed.Value.Water.Intakes[0].Status);
+        Assert.NotNull(completed.Value.Water.Intakes[0].WaterLogId);
+
+        var again = await service.SetWaterIntakeStatusAsync(
+            database.UserId,
+            day.PlanDayId,
+            glass.ScheduledWaterId,
+            "Completed",
+            CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.Success, again.Outcome);
+        Assert.Equal(1, again.Value!.Water.CompletedCount);
+
+        await using (var db = database.CreateContext())
+        {
+            Assert.Equal(1, await db.WaterLogs.CountAsync(item => item.UserID == database.UserId));
+            Assert.Equal(glass.AmountMl, await db.WaterLogs.Select(item => item.AmountMl).SingleAsync());
+        }
+
+        Assert.Equal(
+            MealPlanOutcome.NotFound,
+            (await service.SetWaterIntakeStatusAsync(
+                other,
+                day.PlanDayId,
+                glass.ScheduledWaterId,
+                "Completed",
+                CancellationToken.None)).Outcome);
+
+        var undone = await service.SetWaterIntakeStatusAsync(
+            database.UserId,
+            day.PlanDayId,
+            glass.ScheduledWaterId,
+            "Planned",
+            CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.Success, undone.Outcome);
+        Assert.Equal(0, undone.Value!.Water.CompletedCount);
+        Assert.Equal(0, undone.Value.Water.ConsumedMl);
+
+        await using (var db = database.CreateContext())
+        {
+            Assert.Equal(0, await db.WaterLogs.CountAsync(item => item.UserID == database.UserId));
+            Assert.Equal(
+                "Planned",
+                (await db.ScheduledWaterIntakes.SingleAsync(item => item.ScheduledWaterID == glass.ScheduledWaterId)).Status);
+        }
+
+        var undoneAgain = await service.SetWaterIntakeStatusAsync(
+            database.UserId,
+            day.PlanDayId,
+            glass.ScheduledWaterId,
+            "Planned",
+            CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.Success, undoneAgain.Outcome);
+        Assert.Equal(0, undoneAgain.Value!.Water.ConsumedMl);
+    }
+
+    [Fact]
+    public async Task Concurrent_water_completion_keeps_one_water_log()
+    {
+        var database = await TestDatabase.CreateAsync(withAssessment: true);
+        var service = database.CreateService();
+        var plan = (await service.GenerateAsync(database.UserId, 3, CancellationToken.None)).Value!;
+        var day = plan.Days[0];
+        var glass = day.Water!.Intakes[0];
+
+        var results = await Task.WhenAll(
+            service.SetWaterIntakeStatusAsync(database.UserId, day.PlanDayId, glass.ScheduledWaterId, "Completed", CancellationToken.None),
+            service.SetWaterIntakeStatusAsync(database.UserId, day.PlanDayId, glass.ScheduledWaterId, "Completed", CancellationToken.None),
+            service.SetWaterIntakeStatusAsync(database.UserId, day.PlanDayId, glass.ScheduledWaterId, "Completed", CancellationToken.None));
+
+        Assert.All(results, result => Assert.Equal(MealPlanOutcome.Success, result.Outcome));
+        await using var db = database.CreateContext();
+        Assert.Equal(1, await db.WaterLogs.CountAsync(item => item.UserID == database.UserId));
+        Assert.Equal(
+            "Completed",
+            (await db.ScheduledWaterIntakes.SingleAsync(item => item.ScheduledWaterID == glass.ScheduledWaterId)).Status);
+    }
+
+    [Fact]
     public async Task Completing_a_selected_meal_persists_status_and_reuses_plan_food_log()
     {
         var database = await TestDatabase.CreateAsync(withAssessment: true);

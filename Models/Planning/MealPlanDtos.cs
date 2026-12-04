@@ -26,6 +26,12 @@ public sealed class SetMealSlotStatusRequest
     public string? Status { get; init; }
 }
 
+// FR-044. Mark a scheduled water intake Completed or return it to Planned.
+public sealed class SetWaterIntakeStatusRequest
+{
+    public string? Status { get; init; }
+}
+
 public sealed class MealPlanSettingsResponse
 {
     public required IReadOnlyList<int> SupportedPeriods { get; init; }
@@ -98,6 +104,36 @@ public sealed class PlanDayResponse
     public required DateOnly Date { get; init; }
     public int? WaterTargetMl { get; init; }
     public required IReadOnlyList<MealSlotResponse> Slots { get; init; }
+
+    // FR-044. Scheduled glasses + consumed progress for this plan day.
+    public DayWaterProgressResponse? Water { get; init; }
+}
+
+public sealed class DayWaterProgressResponse
+{
+    public required int TargetMl { get; init; }
+    public required int ConsumedMl { get; init; }
+    public required int RemainingMl { get; init; }
+    public required int CompletedCount { get; init; }
+    public required int TotalCount { get; init; }
+    public required IReadOnlyList<ScheduledWaterIntakeResponse> Intakes { get; init; }
+}
+
+public sealed class ScheduledWaterIntakeResponse
+{
+    public required Guid ScheduledWaterId { get; init; }
+    public required int SortOrder { get; init; }
+    public required string Status { get; init; }
+    public DateTime? CompletedAt { get; init; }
+    public required int AmountMl { get; init; }
+    public Guid? WaterLogId { get; init; }
+}
+
+public sealed class WaterIntakeStatusResponse
+{
+    public required Guid PlanDayId { get; init; }
+    public required DateOnly Date { get; init; }
+    public required DayWaterProgressResponse Water { get; init; }
 }
 
 public sealed class MealSlotResponse

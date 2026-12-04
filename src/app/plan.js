@@ -11,6 +11,7 @@ import {
   selectMeal,
   setMealSlotStatus,
   setPreparationMode,
+  setWaterIntakeStatus,
 } from '../api/mealPlan';
 import { getSlotRestaurantDishes } from '../api/restaurants';
 import { ChoiceChips } from '../components/form';
@@ -50,6 +51,15 @@ import {
   dayCompletedTotals,
   isSlotCompleted,
 } from '../lib/mealTrackingUi';
+import {
+  canCompleteWater,
+  canUndoWater,
+  formatGlassAmount,
+  isWaterCompleted,
+  waterPercent,
+  waterProgressLabel,
+  withDayWater,
+} from '../lib/waterTrackingUi';
 import { formatNumber } from '../lib/nutritionAssessmentUi';
 import { activePicks, restaurantSlotIds, toPickRecord } from '../lib/restaurantPicks';
 import { describeSlotExclusions, dishCaloriesLabel, dishPrimaryTitle, formatPrice } from '../lib/restaurantUi';
@@ -80,6 +90,8 @@ export default function PlanScreen() {
   const [confirmingSlotId, setConfirmingSlotId] = useState(null);
   // FR-043: slot currently marking completed / undoing completion.
   const [trackingSlotId, setTrackingSlotId] = useState(null);
+  // FR-044: water glass currently completing / undoing.
+  const [waterBusyId, setWaterBusyId] = useState(null);
   // FR-015: the meal whose options the user asked to replace, waiting for confirmation.
   const [pendingSlot, setPendingSlot] = useState(null);
   // FR-034: the meal being switched, and loaded restaurant dishes by slot.
@@ -215,8 +227,41 @@ export default function PlanScreen() {
     }
   };
 
+  const setWaterGlass = async (planDayId, intake, status) => {
+    if (!planDayId || waterBusyId || busy) return;
+    const session = await loadSession();
+    if (!session) {
+      await expired();
+      return;
+    }
+    setWaterBusyId(intake.scheduledWaterId);
+    setNotice(null);
+    const result = await setWaterIntakeStatus(
+      session.accessToken,
+      planDayId,
+      intake.scheduledWaterId,
+      status,
+    );
+    setWaterBusyId(null);
+    if (result.unauthorized) {
+      await expired();
+      return;
+    }
+    if (!result.ok) {
+      setNotice({
+        ...result,
+        title: result.title || 'This water glass could not be updated.',
+      });
+      return;
+    }
+    setState((current) => ({
+      ...current,
+      plan: withDayWater(current.plan, result.planDayId, result.water),
+    }));
+  };
+
   const setSlotCompletion = async (slot, status) => {
-    if (trackingSlotId || confirmingSlotId || busy) return;
+    if (trackingSlotId || confirmingSlotId || busy || waterBusyId) return;
     const session = await loadSession();
     if (!session) {
       await expired();
@@ -486,9 +531,59 @@ export default function PlanScreen() {
           </Text>
         </View>
         <View style={styles.waterPill}>
-          <Text style={styles.waterText}>💧 {formatNumber((day.waterTargetMl ?? plan.targets.waterTargetMl) / 1000, 1)} L</Text>
+          <Text style={styles.waterText}>
+            💧{' '}
+            {formatNumber(
+              ((day.water?.consumedMl ?? 0) || 0) / 1000,
+              1,
+            )}
+            /
+            {formatNumber(
+              (day.water?.targetMl ?? day.waterTargetMl ?? plan.targets.waterTargetMl) / 1000,
+              1,
+            )}{' '}
+            L
+          </Text>
         </View>
       </View>
+
+      {day.water?.totalCount ? (
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Water today</Text>
+          <Text style={styles.muted}>{waterProgressLabel(day.water)}</Text>
+          <Text style={styles.footnote}>{waterPercent(day.water)}% of target · remaining {day.water.remainingMl} ml</Text>
+          {day.water.intakes.map((intake) => {
+            const glassBusy = waterBusyId === intake.scheduledWaterId;
+            return (
+              <View key={intake.scheduledWaterId} style={styles.waterRow}>
+                <View style={styles.waterRowText}>
+                  <Text style={styles.optionName}>
+                    Glass {intake.sortOrder}
+                    {isWaterCompleted(intake) ? ' · Done' : ''}
+                  </Text>
+                  <Text style={styles.optionMeta}>{formatGlassAmount(intake.amountMl)}</Text>
+                </View>
+                {canCompleteWater(intake, Boolean(waterBusyId) || busy) ? (
+                  <PrimaryButton
+                    title={glassBusy ? 'Saving…' : 'Mark glass completed'}
+                    onPress={() => setWaterGlass(day.planDayId, intake, 'Completed')}
+                    disabled={glassBusy || busy || trackingSlotId != null}
+                    loading={glassBusy}
+                    showArrow={false}
+                  />
+                ) : null}
+                {canUndoWater(intake, Boolean(waterBusyId) || busy) ? (
+                  <GhostButton
+                    title={glassBusy ? 'Updating…' : 'Undo glass'}
+                    onPress={() => setWaterGlass(day.planDayId, intake, 'Planned')}
+                    disabled={glassBusy || busy || trackingSlotId != null}
+                  />
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
 
       <View style={[styles.swapPill, !canSwap(plan.swapStatus) && styles.swapPillUsed]}>
         <Text style={styles.swapText}>🔁 {describeSwapStatus(plan.swapStatus)}</Text>
@@ -944,6 +1039,13 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     paddingHorizontal: 12,
     paddingVertical: 8,
+  },
+  waterRow: {
+    marginTop: 10,
+    gap: 8,
+  },
+  waterRowText: {
+    gap: 2,
   },
   waterText: {
     fontSize: 13,

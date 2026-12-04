@@ -217,6 +217,12 @@ public sealed class MealPlanService
                     });
                 }
             }
+
+            // FR-044. Seed scheduled water occasions for the day (idempotent unique PlanDayID+SortOrder).
+            SeedWaterOccasions(
+                db,
+                planDay.PlanDayID,
+                WaterOccasionSchedule.ResolveTargetMl(planDay.WaterTargetMl, assessment.WaterTargetMl));
         }
 
         await db.SaveChangesAsync(cancellationToken);
@@ -242,7 +248,7 @@ public sealed class MealPlanService
             .SingleOrDefaultAsync(cancellationToken);
         var today = Today(timeZone);
 
-        var plan = await db.MealPlans.AsNoTracking()
+        var plan = await db.MealPlans
             .Where(item => item.UserID == userId
                 && item.Status == "Active"
                 && item.StartDate <= today
@@ -255,9 +261,180 @@ public sealed class MealPlanService
             return MealPlanResult<MealPlanResponse>.Fail(MealPlanOutcome.NotFound, "You don't have a meal plan yet.");
         }
 
+        // FR-044. Backfill occasions for plans created before water seeding existed.
+        var assessmentWater = await db.NutritionAssessments.AsNoTracking()
+            .Where(item => item.AssessmentID == plan.AssessmentID)
+            .Select(item => item.WaterTargetMl)
+            .SingleAsync(cancellationToken);
+        await EnsureWaterOccasionsForPlanAsync(db, plan.PlanID, assessmentWater, cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+
         var response = await BuildResponseAsync(db, plan, timeZone, cancellationToken);
         await scope.CommitAsync(cancellationToken);
         return MealPlanResult<MealPlanResponse>.Ok(response);
+    }
+
+    /// <summary>
+    /// FR-044. Mark a scheduled water intake Completed (creates linked WaterLog) or Planned (undo).
+    /// </summary>
+    public async Task<MealPlanResult<WaterIntakeStatusResponse>> SetWaterIntakeStatusAsync(
+        Guid userId,
+        Guid planDayId,
+        Guid scheduledWaterId,
+        string? status,
+        CancellationToken cancellationToken)
+    {
+        var gate = SelectGates.GetOrAdd(userId, static _ => new SemaphoreSlim(1, 1));
+        await gate.WaitAsync(cancellationToken);
+        try
+        {
+            return await SetWaterIntakeStatusCoreAsync(
+                userId,
+                planDayId,
+                scheduledWaterId,
+                status,
+                cancellationToken);
+        }
+        finally
+        {
+            gate.Release();
+        }
+    }
+
+    private async Task<MealPlanResult<WaterIntakeStatusResponse>> SetWaterIntakeStatusCoreAsync(
+        Guid userId,
+        Guid planDayId,
+        Guid scheduledWaterId,
+        string? status,
+        CancellationToken cancellationToken)
+    {
+        var normalized = (status ?? string.Empty).Trim();
+        if (!DomainRules.WaterScheduleStatuses.All.Contains(normalized, StringComparer.Ordinal))
+        {
+            return MealPlanResult<WaterIntakeStatusResponse>.Fail(
+                MealPlanOutcome.InvalidRequest,
+                "Choose Completed or Planned for this water intake.");
+        }
+
+        await using var scope = await _database.BeginAsync(userId, cancellationToken);
+        var db = scope.Db;
+
+        var access = await EnsureUserAsync(db, userId, cancellationToken);
+        if (access is not null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<WaterIntakeStatusResponse>.Fail(access.Value);
+        }
+
+        var owned = await (
+            from row in db.ScheduledWaterIntakes
+            join planDay in db.PlanDays on row.PlanDayID equals planDay.PlanDayID
+            join mealPlan in db.MealPlans on planDay.PlanID equals mealPlan.PlanID
+            where row.ScheduledWaterID == scheduledWaterId
+                && planDay.PlanDayID == planDayId
+                && mealPlan.UserID == userId
+            select new { Intake = row, Day = planDay, Plan = mealPlan }).SingleOrDefaultAsync(cancellationToken);
+        if (owned is null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<WaterIntakeStatusResponse>.Fail(
+                MealPlanOutcome.NotFound,
+                "That water intake was not found in your plan.");
+        }
+
+        var intake = owned.Intake;
+        var day = owned.Day;
+        var assessmentWater = await db.NutritionAssessments.AsNoTracking()
+            .Where(item => item.AssessmentID == owned.Plan.AssessmentID)
+            .Select(item => item.WaterTargetMl)
+            .SingleAsync(cancellationToken);
+        var targetMl = WaterOccasionSchedule.ResolveTargetMl(day.WaterTargetMl, assessmentWater);
+        var amountMl = WaterOccasionSchedule.AmountForSortOrder(targetMl, intake.SortOrder);
+        if (amountMl <= 0)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<WaterIntakeStatusResponse>.Fail(
+                MealPlanOutcome.InvalidRequest,
+                "This water intake has no valid amount.");
+        }
+
+        var timeZone = await db.UserProfiles.AsNoTracking()
+            .Where(item => item.UserID == userId)
+            .Select(item => item.TimeZone)
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (string.Equals(intake.Status, normalized, StringComparison.Ordinal)
+            && (normalized != "Completed" || intake.WaterLogID is not null))
+        {
+            var unchanged = await BuildDayWaterAsync(db, day, assessmentWater, cancellationToken);
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<WaterIntakeStatusResponse>.Ok(unchanged);
+        }
+
+        if (normalized == "Completed")
+        {
+            if (intake.WaterLogID is Guid existingLogId)
+            {
+                var existingLog = await db.WaterLogs.SingleOrDefaultAsync(
+                    item => item.WaterLogID == existingLogId && item.UserID == userId,
+                    cancellationToken);
+                if (existingLog is not null)
+                {
+                    existingLog.AmountMl = amountMl;
+                    existingLog.ConsumedAt = ConsumedAtForPlanDay(day.PlanDate, timeZone);
+                }
+                else
+                {
+                    var logId = Guid.NewGuid();
+                    db.WaterLogs.Add(new WaterLog
+                    {
+                        WaterLogID = logId,
+                        UserID = userId,
+                        ConsumedAt = ConsumedAtForPlanDay(day.PlanDate, timeZone),
+                        AmountMl = amountMl
+                    });
+                    intake.WaterLogID = logId;
+                }
+            }
+            else
+            {
+                var logId = Guid.NewGuid();
+                db.WaterLogs.Add(new WaterLog
+                {
+                    WaterLogID = logId,
+                    UserID = userId,
+                    ConsumedAt = ConsumedAtForPlanDay(day.PlanDate, timeZone),
+                    AmountMl = amountMl
+                });
+                intake.WaterLogID = logId;
+            }
+
+            intake.Status = "Completed";
+            intake.CompletedAt = _clock.GetUtcNow().UtcDateTime;
+        }
+        else
+        {
+            // Planned — undo. Remove the linked WaterLog so volume is not double-kept.
+            if (intake.WaterLogID is Guid logId)
+            {
+                var log = await db.WaterLogs.SingleOrDefaultAsync(
+                    item => item.WaterLogID == logId && item.UserID == userId,
+                    cancellationToken);
+                intake.WaterLogID = null;
+                if (log is not null)
+                {
+                    db.WaterLogs.Remove(log);
+                }
+            }
+
+            intake.Status = "Planned";
+            intake.CompletedAt = null;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        var response = await BuildDayWaterAsync(db, day, assessmentWater, cancellationToken);
+        await scope.CommitAsync(cancellationToken);
+        return MealPlanResult<WaterIntakeStatusResponse>.Ok(response);
     }
 
     /// <summary>
@@ -1368,6 +1545,18 @@ public sealed class MealPlanService
         var slots = await db.MealSlots.AsNoTracking()
             .Where(slot => dayIds.Contains(slot.PlanDayID))
             .ToListAsync(cancellationToken);
+        var waterIntakes = await db.ScheduledWaterIntakes.AsNoTracking()
+            .Where(item => dayIds.Contains(item.PlanDayID))
+            .ToListAsync(cancellationToken);
+        var waterLogIds = waterIntakes
+            .Where(item => item.WaterLogID is not null)
+            .Select(item => item.WaterLogID!.Value)
+            .ToList();
+        var waterLogs = waterLogIds.Count == 0
+            ? new Dictionary<Guid, WaterLog>()
+            : await db.WaterLogs.AsNoTracking()
+                .Where(item => waterLogIds.Contains(item.WaterLogID) && item.UserID == plan.UserID)
+                .ToDictionaryAsync(item => item.WaterLogID, cancellationToken);
         var favoriteIds = await FavoriteMealService.LoadFavoriteMealIdsAsync(db, plan.UserID, cancellationToken);
         var options = await LoadOptionsAsync(
             db,
@@ -1376,6 +1565,7 @@ public sealed class MealPlanService
             recipeMealIds: null,
             cancellationToken);
         var slotsByDay = slots.ToLookup(slot => slot.PlanDayID);
+        var waterByDay = waterIntakes.ToLookup(item => item.PlanDayID);
         var requiresDietitian = await RequiresDietitianConsultationAsync(db, plan.UserID, cancellationToken);
 
         return new MealPlanResponse
@@ -1393,19 +1583,140 @@ public sealed class MealPlanService
                 FatTargetG = assessment.FatTargetG,
                 WaterTargetMl = assessment.WaterTargetMl
             },
-            Days = days.Select(day => new PlanDayResponse
+            Days = days.Select(day =>
             {
-                PlanDayId = day.PlanDayID,
-                Date = day.PlanDate,
-                WaterTargetMl = day.WaterTargetMl,
-                Slots = slotsByDay[day.PlanDayID]
-                    .OrderBy(slot => SlotOrder(slot.SlotType))
-                    .ThenBy(slot => options.GetValueOrDefault(slot.SlotID)?.FirstOrDefault()?.Name)
-                    .Select(slot => ToSlotResponse(slot, options))
-                    .ToList()
+                var targetMl = WaterOccasionSchedule.ResolveTargetMl(day.WaterTargetMl, assessment.WaterTargetMl);
+                return new PlanDayResponse
+                {
+                    PlanDayId = day.PlanDayID,
+                    Date = day.PlanDate,
+                    WaterTargetMl = day.WaterTargetMl,
+                    Slots = slotsByDay[day.PlanDayID]
+                        .OrderBy(slot => SlotOrder(slot.SlotType))
+                        .ThenBy(slot => options.GetValueOrDefault(slot.SlotID)?.FirstOrDefault()?.Name)
+                        .Select(slot => ToSlotResponse(slot, options))
+                        .ToList(),
+                    Water = BuildWaterProgress(
+                        targetMl,
+                        waterByDay[day.PlanDayID].OrderBy(item => item.SortOrder).ToList(),
+                        waterLogs)
+                };
             }).ToList(),
             SwapStatus = swapStatus,
             RequiresDietitianConsultation = requiresDietitian
+        };
+    }
+
+    internal static void SeedWaterOccasions(ApplicationDbContext db, Guid planDayId, int targetMl)
+    {
+        var amounts = WaterOccasionSchedule.PortionAmountsMl(targetMl);
+        for (short order = 1; order <= amounts.Length; order++)
+        {
+            db.ScheduledWaterIntakes.Add(new ScheduledWaterIntake
+            {
+                ScheduledWaterID = Guid.NewGuid(),
+                PlanDayID = planDayId,
+                SortOrder = order,
+                Status = "Planned"
+            });
+        }
+    }
+
+    private static async Task EnsureWaterOccasionsForPlanAsync(
+        ApplicationDbContext db,
+        Guid planId,
+        int assessmentWaterTargetMl,
+        CancellationToken cancellationToken)
+    {
+        var days = await db.PlanDays
+            .Where(day => day.PlanID == planId)
+            .ToListAsync(cancellationToken);
+        if (days.Count == 0)
+        {
+            return;
+        }
+
+        var dayIds = days.Select(day => day.PlanDayID).ToList();
+        var existing = await db.ScheduledWaterIntakes
+            .Where(item => dayIds.Contains(item.PlanDayID))
+            .Select(item => item.PlanDayID)
+            .Distinct()
+            .ToListAsync(cancellationToken);
+        var withIntakes = existing.ToHashSet();
+        foreach (var day in days)
+        {
+            if (withIntakes.Contains(day.PlanDayID))
+            {
+                continue;
+            }
+
+            SeedWaterOccasions(
+                db,
+                day.PlanDayID,
+                WaterOccasionSchedule.ResolveTargetMl(day.WaterTargetMl, assessmentWaterTargetMl));
+        }
+    }
+
+    private async Task<WaterIntakeStatusResponse> BuildDayWaterAsync(
+        ApplicationDbContext db,
+        PlanDay day,
+        int assessmentWaterTargetMl,
+        CancellationToken cancellationToken)
+    {
+        var targetMl = WaterOccasionSchedule.ResolveTargetMl(day.WaterTargetMl, assessmentWaterTargetMl);
+        var intakes = await db.ScheduledWaterIntakes.AsNoTracking()
+            .Where(item => item.PlanDayID == day.PlanDayID)
+            .OrderBy(item => item.SortOrder)
+            .ToListAsync(cancellationToken);
+        var logIds = intakes.Where(item => item.WaterLogID is not null).Select(item => item.WaterLogID!.Value).ToList();
+        var logs = logIds.Count == 0
+            ? new Dictionary<Guid, WaterLog>()
+            : await db.WaterLogs.AsNoTracking()
+                .Where(item => logIds.Contains(item.WaterLogID))
+                .ToDictionaryAsync(item => item.WaterLogID, cancellationToken);
+
+        return new WaterIntakeStatusResponse
+        {
+            PlanDayId = day.PlanDayID,
+            Date = day.PlanDate,
+            Water = BuildWaterProgress(targetMl, intakes, logs)
+        };
+    }
+
+    private static DayWaterProgressResponse BuildWaterProgress(
+        int targetMl,
+        IReadOnlyList<ScheduledWaterIntake> intakes,
+        IReadOnlyDictionary<Guid, WaterLog> logs)
+    {
+        var rows = intakes.Select(item =>
+        {
+            var plannedAmount = WaterOccasionSchedule.AmountForSortOrder(targetMl, item.SortOrder);
+            var amount = item.WaterLogID is Guid logId && logs.TryGetValue(logId, out var log)
+                ? log.AmountMl
+                : plannedAmount;
+            return new ScheduledWaterIntakeResponse
+            {
+                ScheduledWaterId = item.ScheduledWaterID,
+                SortOrder = item.SortOrder,
+                Status = item.Status,
+                CompletedAt = item.CompletedAt,
+                AmountMl = amount,
+                WaterLogId = item.WaterLogID
+            };
+        }).ToList();
+
+        var consumed = rows
+            .Where(item => item.Status == "Completed")
+            .Sum(item => item.AmountMl);
+        var remaining = Math.Max(0, targetMl - consumed);
+        return new DayWaterProgressResponse
+        {
+            TargetMl = targetMl,
+            ConsumedMl = consumed,
+            RemainingMl = remaining,
+            CompletedCount = rows.Count(item => item.Status == "Completed"),
+            TotalCount = rows.Count,
+            Intakes = rows
         };
     }
 
