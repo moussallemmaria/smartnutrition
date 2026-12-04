@@ -2,7 +2,9 @@ import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import {
+  ActionSheetIOS,
   ActivityIndicator,
+  Alert,
   Image,
   Platform,
   StyleSheet,
@@ -18,6 +20,18 @@ import {
 } from '../../api/foodPhoto';
 import { ScreenShell } from '../../components/ScreenShell';
 import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
+import {
+  IMAGE_SOURCES,
+  IMAGE_SOURCE_LABELS,
+  IMAGE_SOURCE_OPTIONS,
+  analyzeEnabled,
+  choosePhotoButtonTitle,
+  mapImagePickerResult,
+  normalizeImageSourceChoice,
+  permissionDeniedMessage,
+  pickerFailedMessage,
+  resolvePickedAsset,
+} from '../../lib/foodPhotoPick';
 import {
   canAnalyze,
   canConfirm,
@@ -97,32 +111,104 @@ export default function FoodPhotoScreen() {
     }, [load]),
   );
 
-  const pickPhoto = async () => {
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      setNotice({ kind: 'warning', title: 'Allow photo library access to analyze a food photo.' });
+  const applyPickedAsset = (asset) => {
+    const resolved = resolvePickedAsset(asset, {
+      platformOS: Platform.OS,
+      normalizeMime: normalizeNativePickMime,
+    });
+    if (!resolved.ok) {
+      setNotice({ kind: 'warning', title: resolved.title });
       return;
     }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      quality: 0.85,
-      preferredAssetRepresentationMode:
-        ImagePicker.UIImagePickerPreferredAssetRepresentationMode?.Compatible ?? undefined,
-    });
-    if (result.canceled || !result.assets?.[0]) return;
-    const asset = result.assets[0];
-    const mime = normalizeNativePickMime(asset.mimeType, asset.fileName, asset.uri);
-    if (!mime.ok) {
-      setNotice({ kind: 'warning', title: 'Use a JPEG, PNG, or WebP food photo.' });
-      return;
-    }
-    setPicked({
-      uri: asset.uri,
-      name: asset.fileName || `food.${mime.mime === 'image/png' ? 'png' : mime.mime === 'image/webp' ? 'webp' : 'jpg'}`,
-      mimeType: mime.mime,
-      webFile: Platform.OS === 'web' ? asset.file : null,
-    });
+    setPicked(resolved.picked);
     setNotice(null);
+  };
+
+  const captureOrSelectPhoto = async (rawSource) => {
+    const source = normalizeImageSourceChoice(rawSource);
+    if (!source) return;
+
+    try {
+      if (source === IMAGE_SOURCES.camera) {
+        const permission = await ImagePicker.requestCameraPermissionsAsync();
+        if (!permission.granted) {
+          setNotice({ kind: 'warning', title: permissionDeniedMessage(IMAGE_SOURCES.camera) });
+          return;
+        }
+        const result = await ImagePicker.launchCameraAsync({
+          mediaTypes: ['images'],
+          quality: 0.85,
+          cameraType: ImagePicker.CameraType?.back ?? undefined,
+        });
+        const mapped = mapImagePickerResult(result, IMAGE_SOURCES.camera);
+        if (mapped.kind === 'canceled' || mapped.kind === 'empty') return;
+        if (mapped.kind === 'error') {
+          setNotice({ kind: 'warning', title: mapped.title });
+          return;
+        }
+        applyPickedAsset(mapped.asset);
+        return;
+      }
+
+      const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!permission.granted) {
+        setNotice({ kind: 'warning', title: permissionDeniedMessage(IMAGE_SOURCES.gallery) });
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        quality: 0.85,
+        preferredAssetRepresentationMode:
+          ImagePicker.UIImagePickerPreferredAssetRepresentationMode?.Compatible ?? undefined,
+      });
+      const mapped = mapImagePickerResult(result, IMAGE_SOURCES.gallery);
+      if (mapped.kind === 'canceled' || mapped.kind === 'empty') return;
+      if (mapped.kind === 'error') {
+        setNotice({ kind: 'warning', title: mapped.title });
+        return;
+      }
+      applyPickedAsset(mapped.asset);
+    } catch {
+      setNotice({ kind: 'warning', title: pickerFailedMessage(source) });
+    }
+  };
+
+  const pickPhoto = () => {
+    if (busy || confirmBusy) return;
+
+    if (Platform.OS === 'ios') {
+      ActionSheetIOS.showActionSheetWithOptions(
+        {
+          options: [
+            ...IMAGE_SOURCE_OPTIONS.map((item) => item.label),
+            IMAGE_SOURCE_LABELS.cancel,
+          ],
+          cancelButtonIndex: IMAGE_SOURCE_OPTIONS.length,
+          userInterfaceStyle: 'light',
+        },
+        (buttonIndex) => {
+          const choice = IMAGE_SOURCE_OPTIONS[buttonIndex]?.id;
+          if (choice) void captureOrSelectPhoto(choice);
+        },
+      );
+      return;
+    }
+
+    Alert.alert('Choose food photo', 'Take a new photo or pick one from your library.', [
+      {
+        text: IMAGE_SOURCE_LABELS.camera,
+        onPress: () => {
+          void captureOrSelectPhoto(IMAGE_SOURCES.camera);
+        },
+      },
+      {
+        text: IMAGE_SOURCE_LABELS.gallery,
+        onPress: () => {
+          void captureOrSelectPhoto(IMAGE_SOURCES.gallery);
+        },
+      },
+      { text: IMAGE_SOURCE_LABELS.cancel, style: 'cancel' },
+    ]);
   };
 
   const analyze = async () => {
@@ -288,7 +374,7 @@ export default function FoodPhotoScreen() {
       {picked ? <Image source={{ uri: picked.uri }} style={styles.preview} accessibilityLabel="Selected food photo" /> : null}
 
       <PrimaryButton
-        title="Choose food photo"
+        title={choosePhotoButtonTitle(Boolean(picked))}
         onPress={pickPhoto}
         showArrow={false}
         disabled={busy || confirmBusy}
@@ -296,7 +382,13 @@ export default function FoodPhotoScreen() {
       <PrimaryButton
         title={busy ? 'Analyzing…' : 'Analyze photo'}
         onPress={analyze}
-        disabled={busy || confirmBusy || !picked || !canAnalyze(state.access)}
+        disabled={
+          !analyzeEnabled({
+            picked,
+            canAnalyzeFeature: canAnalyze(state.access),
+            busy: busy || confirmBusy,
+          })
+        }
         showArrow={false}
       />
 
