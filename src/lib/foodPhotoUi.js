@@ -39,6 +39,8 @@ function pickItem(raw) {
     isUserCorrected: raw?.isUserCorrected === true,
     sortOrder: Number.isFinite(raw?.sortOrder) ? raw.sortOrder : 0,
     foodLogItemId: raw?.foodLogItemId ?? null,
+    nutritionSource: raw?.nutritionSource ?? null,
+    nutritionNote: raw?.nutritionNote ?? null,
   };
 }
 
@@ -105,7 +107,7 @@ function canConfirm(analysis) {
   );
 }
 
-function describeConfirmState(analysis, busy) {
+function describeConfirmState(analysis, busy, drafts) {
   if (busy) return { title: 'Adding to your daily log…', disabled: true };
   if (!analysis) return { title: 'Confirm into daily log', disabled: true };
   if (analysis.status === 'Confirmed') {
@@ -124,13 +126,90 @@ function describeConfirmState(analysis, busy) {
       title: 'Missing portion size — cannot confirm',
       disabled: true,
       hint:
-        'One or more foods have no valid portion in grams. Analyze again for a clearer estimate. Editing portions is not available yet.',
+        'One or more foods have no valid portion in grams. Enter a positive portion below, then save corrections before confirming.',
+    };
+  }
+  if (canCorrect(analysis) && drafts != null && correctionDraftsAreDirty(analysis, drafts)) {
+    return {
+      title: 'Save corrections before confirming',
+      disabled: true,
+      hint:
+        'You have unsaved food or portion edits. Save corrections so nutrition and the daily log use your latest values.',
     };
   }
   if (!canConfirm(analysis)) {
     return { title: 'Nothing to confirm', disabled: true };
   }
   return { title: 'Confirm into daily log', disabled: false };
+}
+
+function canCorrect(analysis) {
+  return analysis?.status === 'PendingConfirmation' && Array.isArray(analysis.items) && analysis.items.length > 0;
+}
+
+function draftsFromAnalysis(analysis) {
+  if (!Array.isArray(analysis?.items)) return [];
+  return analysis.items.map((item) => ({
+    itemId: item.itemId,
+    description: item.description ?? '',
+    quantityGrams:
+      item.quantityGrams == null || !Number.isFinite(Number(item.quantityGrams))
+        ? ''
+        : String(item.quantityGrams),
+  }));
+}
+
+function validateCorrectionDrafts(drafts) {
+  const errors = {};
+  if (!Array.isArray(drafts) || drafts.length === 0) {
+    return { ok: false, errors: { items: 'Nothing to correct.' }, payload: null };
+  }
+  const payload = [];
+  drafts.forEach((draft, index) => {
+    const description = String(draft?.description ?? '').trim();
+    const rawGrams = String(draft?.quantityGrams ?? '').trim();
+    const grams = Number(rawGrams);
+    if (!description) {
+      errors[`description-${index}`] = 'Enter a food name.';
+    }
+    if (!rawGrams || !Number.isFinite(grams) || grams <= 0) {
+      errors[`quantity-${index}`] = 'Enter a positive portion in grams.';
+    }
+    if (description && Number.isFinite(grams) && grams > 0) {
+      payload.push({
+        itemId: draft.itemId,
+        description,
+        quantityGrams: grams,
+      });
+    }
+  });
+  return {
+    ok: Object.keys(errors).length === 0 && payload.length === drafts.length,
+    errors,
+    payload,
+  };
+}
+
+function canSaveCorrections(analysis, drafts, busy) {
+  if (busy || !canCorrect(analysis)) return false;
+  return validateCorrectionDrafts(drafts).ok;
+}
+
+function normalizeDraftText(value) {
+  return String(value ?? '').trim();
+}
+
+function correctionDraftsAreDirty(analysis, drafts) {
+  if (!canCorrect(analysis)) return false;
+  const baseline = draftsFromAnalysis(analysis);
+  if (!Array.isArray(drafts) || drafts.length !== baseline.length) return true;
+  return drafts.some((draft, index) => {
+    const saved = baseline[index];
+    return (
+      normalizeDraftText(draft?.description) !== normalizeDraftText(saved.description) ||
+      normalizeDraftText(draft?.quantityGrams) !== normalizeDraftText(saved.quantityGrams)
+    );
+  });
 }
 
 function subscriptionPrompt(access) {
@@ -157,6 +236,11 @@ module.exports = {
   describeAccess,
   canAnalyze,
   canConfirm,
+  canCorrect,
+  canSaveCorrections,
+  correctionDraftsAreDirty,
+  draftsFromAnalysis,
+  validateCorrectionDrafts,
   hasValidConfirmableQuantities,
   describeConfirmState,
   subscriptionPrompt,

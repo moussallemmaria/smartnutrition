@@ -3,9 +3,15 @@ const assert = require('node:assert/strict');
 const {
   pickAccess,
   pickAnalysis,
+  pickItem,
   describeAccess,
   canAnalyze,
   canConfirm,
+  canCorrect,
+  canSaveCorrections,
+  correctionDraftsAreDirty,
+  draftsFromAnalysis,
+  validateCorrectionDrafts,
   describeConfirmState,
   subscriptionPrompt,
   formatMacro,
@@ -148,4 +154,61 @@ test('confirmed analysis maps food log link fields', () => {
   });
   assert.equal(analysis.foodLogId, 'flog');
   assert.equal(analysis.items[0].foodLogItemId, 'fli1');
+});
+
+test('FR-042 correction drafts validate food name and positive grams', () => {
+  const pending = pickAnalysis({
+    status: 'PendingConfirmation',
+    items: [
+      {
+        itemId: 'i1',
+        description: 'Rice',
+        quantityGrams: 120,
+        nutritionSource: 'AiEstimate',
+        nutritionNote: 'from AI',
+      },
+    ],
+  });
+  assert.equal(canCorrect(pending), true);
+  assert.equal(canCorrect(pickAnalysis({ status: 'Confirmed', items: pending.items })), false);
+
+  const drafts = draftsFromAnalysis(pending);
+  assert.equal(drafts[0].quantityGrams, '120');
+  assert.equal(validateCorrectionDrafts(drafts).ok, true);
+  assert.equal(canSaveCorrections(pending, drafts, false), true);
+
+  const bad = validateCorrectionDrafts([{ itemId: 'i1', description: '', quantityGrams: '0' }]);
+  assert.equal(bad.ok, false);
+  assert.ok(bad.errors['description-0']);
+  assert.ok(bad.errors['quantity-0']);
+
+  const item = pickItem({
+    itemId: 'x',
+    description: 'Soup',
+    isUserCorrected: true,
+    nutritionSource: 'ProportionalAiPortion',
+    nutritionNote: 'scaled',
+  });
+  assert.equal(item.isUserCorrected, true);
+  assert.equal(item.nutritionSource, 'ProportionalAiPortion');
+
+  assert.equal(correctionDraftsAreDirty(pending, drafts), false);
+  const dirtyDrafts = [{ itemId: 'i1', description: 'Rice', quantityGrams: '200' }];
+  assert.equal(correctionDraftsAreDirty(pending, dirtyDrafts), true);
+  const blocked = describeConfirmState(pending, false, dirtyDrafts);
+  assert.equal(blocked.disabled, true);
+  assert.match(blocked.title, /Save corrections/i);
+});
+
+test('food photo screen wires FR-042 correction save path', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.join(__dirname, '../app/food-photo/index.js'), 'utf8');
+  assert.match(source, /correctFoodPhotoItems/);
+  assert.match(source, /Save corrections/);
+  assert.match(source, /validateCorrectionDrafts/);
+  assert.match(source, /correctionDraftsAreDirty/);
+  const api = fs.readFileSync(path.join(__dirname, '../api/foodPhoto.js'), 'utf8');
+  assert.match(api, /\/items/);
+  assert.match(api, /method:\s*'PUT'/);
 });

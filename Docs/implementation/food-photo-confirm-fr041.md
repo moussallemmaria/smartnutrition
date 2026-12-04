@@ -3,7 +3,7 @@
 **SRS:** Desktop detailed tables — Confirmation (Must).  
 **AC:** An analyzed food is not added to the daily record until the user confirms it.  
 **Status:** Complete and verified (including concurrency + quantity hardening).  
-**Related:** FR-040 analyze-only creates `PendingConfirmation` without a `FoodLog`. FR-042 (edit before confirm) is separate and not implemented here.
+**Related:** FR-040 analyze-only creates `PendingConfirmation` without a `FoodLog`. FR-042 correction edits pending items before confirm — see `food-photo-correct-fr042.md`.
 
 ## Behavior
 
@@ -28,7 +28,7 @@
 
 - Valid positive AI grams are rounded to 2 dp and written to FoodLog / FoodLogItems unchanged in meaning.
 - Missing, zero, or negative grams are **not** coerced to `1 g`.
-- Confirmation refuses with a clear message asking the user to re-analyze; portion editing before confirm is FR-042 (not here).
+- Confirmation refuses with a clear message when grams are still missing; users can set grams via FR-042 correction before confirm.
 - UI disables confirm and shows a portion-size hint when any item lacks valid grams (`hasValidConfirmableQuantities`).
 
 ## API
@@ -84,6 +84,6 @@ In-process locks alone are not relied on; the guarantee holds across API instanc
 
 ## Limitations
 
-- Portion correction before confirm remains FR-042; users must re-analyze when grams are missing.
+- When grams are missing, use FR-042 correction (or re-analyze) before confirm.
 - SQLite/InMemory unit tests cannot reproduce `FOR UPDATE` races; concurrency coverage is the PostgreSQL suite.
 - Nutrition macros from the AI are stored as returned; they are not re-scaled when grams are present.

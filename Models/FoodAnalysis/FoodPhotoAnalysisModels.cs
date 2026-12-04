@@ -26,6 +26,22 @@ public sealed class FoodPhotoAnalysisItemResponse
     public required int SortOrder { get; init; }
     // FR-041. Set after confirmation links the analysis item to a FoodLogItem.
     public Guid? FoodLogItemId { get; init; }
+    // FR-042. CatalogPer100g | ProportionalAiPortion | Unavailable | AiEstimate
+    public string? NutritionSource { get; init; }
+    public string? NutritionNote { get; init; }
+}
+
+// FR-042. Correct one or more pending analysis items before confirmation.
+public sealed class FoodPhotoCorrectionRequest
+{
+    public List<FoodPhotoItemCorrectionRequest>? Items { get; set; }
+}
+
+public sealed class FoodPhotoItemCorrectionRequest
+{
+    public Guid ItemId { get; set; }
+    public string? Description { get; set; }
+    public decimal? QuantityGrams { get; set; }
 }
 
 public sealed class FoodPhotoAnalysisResponse

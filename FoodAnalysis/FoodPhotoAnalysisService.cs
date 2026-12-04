@@ -36,12 +36,13 @@ public sealed class FoodPhotoResult<T> where T : class
 }
 
 /// <summary>
-/// FR-024 / FR-040 / FR-041. Food photo analysis owned by the JWT subject. Free Limited uses
+/// FR-024 / FR-040 / FR-041 / FR-042. Food photo analysis owned by the JWT subject. Free Limited uses
 /// PlanEntitlements.UsageLimit (seeded monthly cap); Premium Included is uncapped.
 /// Usage counts the caller's PendingConfirmation or Confirmed analyses in the current
 /// calendar month (profile timezone, UTC fallback). Failed provider/storage calls do
 /// not create analysis rows and do not consume allowance. Analyze alone never writes a
-/// FoodLog; ConfirmAsync creates the daily record atomically.
+/// FoodLog; ConfirmAsync creates the daily record atomically. CorrectItemsAsync edits
+/// pending items before confirm.
 /// </summary>
 public sealed class FoodPhotoAnalysisService
 {
@@ -533,6 +534,202 @@ public sealed class FoodPhotoAnalysisService
         return FoodPhotoResult<FoodPhotoAnalysisResponse>.Ok(response);
     }
 
+    /// <summary>
+    /// FR-042. Correct food name and/or portion on a PendingConfirmation analysis.
+    /// Does not create a FoodLog. Uses FOR UPDATE so concurrent confirm/correct serialize.
+    /// </summary>
+    public async Task<FoodPhotoResult<FoodPhotoAnalysisResponse>> CorrectItemsAsync(
+        Guid userId,
+        Guid analysisId,
+        FoodPhotoCorrectionRequest request,
+        string accessToken,
+        CancellationToken cancellationToken)
+    {
+        var corrections = request.Items ?? [];
+        if (corrections.Count == 0)
+        {
+            return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(
+                FoodPhotoOutcome.InvalidRequest,
+                "Include at least one food item to correct.");
+        }
+
+        await using var scope = await _database.BeginAsync(userId, cancellationToken);
+        var gate = await EnsureUserAsync(scope.Db, userId, cancellationToken);
+        if (gate is not null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(gate.Value);
+        }
+
+        await LockAnalysisRowForUpdateAsync(scope.Db, userId, analysisId, cancellationToken);
+
+        var analysis = await scope.Db.FoodPhotoAnalyses
+            .SingleOrDefaultAsync(
+                item => item.AnalysisID == analysisId && item.UserID == userId,
+                cancellationToken);
+        if (analysis is null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(
+                FoodPhotoOutcome.NotFound,
+                "That food photo analysis was not found.");
+        }
+
+        if (string.Equals(analysis.Status, "Confirmed", StringComparison.Ordinal))
+        {
+            await scope.CommitAsync(cancellationToken);
+            return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(
+                FoodPhotoOutcome.InvalidRequest,
+                "Confirmed analyses cannot be edited. The food is already in your daily log.");
+        }
+
+        if (string.Equals(analysis.Status, "Discarded", StringComparison.Ordinal))
+        {
+            await scope.CommitAsync(cancellationToken);
+            return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(
+                FoodPhotoOutcome.InvalidRequest,
+                "Discarded analyses cannot be edited.");
+        }
+
+        if (!string.Equals(analysis.Status, "PendingConfirmation", StringComparison.Ordinal)
+            || analysis.FoodLogID is not null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(
+                FoodPhotoOutcome.InvalidRequest,
+                "Only a pending food photo analysis can be corrected.");
+        }
+
+        var analysisItems = await scope.Db.FoodPhotoAnalysisItems
+            .Where(item => item.AnalysisID == analysisId)
+            .ToListAsync(cancellationToken);
+        var byId = analysisItems.ToDictionary(item => item.ItemID);
+        var seen = new HashSet<Guid>();
+
+        foreach (var correction in corrections)
+        {
+            if (!seen.Add(correction.ItemId))
+            {
+                await scope.CommitAsync(cancellationToken);
+                return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(
+                    FoodPhotoOutcome.InvalidRequest,
+                    "Each food item can appear only once in a correction request.");
+            }
+
+            if (!byId.TryGetValue(correction.ItemId, out var item))
+            {
+                await scope.CommitAsync(cancellationToken);
+                return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(
+                    FoodPhotoOutcome.InvalidRequest,
+                    "One or more food items do not belong to this analysis.");
+            }
+
+            if (item.FoodLogItemID is not null)
+            {
+                await scope.CommitAsync(cancellationToken);
+                return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(
+                    FoodPhotoOutcome.InvalidRequest,
+                    "That analysis is already linked to a food log and cannot be edited.");
+            }
+
+            var descriptionProvided = correction.Description is not null;
+            var quantityProvided = correction.QuantityGrams is not null;
+            if (!descriptionProvided && !quantityProvided)
+            {
+                await scope.CommitAsync(cancellationToken);
+                return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(
+                    FoodPhotoOutcome.InvalidRequest,
+                    "Each correction must include a food name and/or a portion in grams.");
+            }
+
+            var newDescription = descriptionProvided
+                ? FoodPhotoNutritionCorrection.NormalizeDescription(correction.Description)
+                : item.Description;
+            if (string.IsNullOrWhiteSpace(newDescription))
+            {
+                await scope.CommitAsync(cancellationToken);
+                return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(
+                    FoodPhotoOutcome.InvalidRequest,
+                    "Food name cannot be empty.");
+            }
+
+            if (newDescription.Length > 160)
+            {
+                newDescription = newDescription[..160];
+            }
+
+            decimal newGrams;
+            if (quantityProvided)
+            {
+                if (!IsValidPositiveGrams(correction.QuantityGrams))
+                {
+                    await scope.CommitAsync(cancellationToken);
+                    return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(
+                        FoodPhotoOutcome.InvalidRequest,
+                        "Portion must be a positive number of grams.");
+                }
+
+                newGrams = decimal.Round(correction.QuantityGrams!.Value, 2, MidpointRounding.AwayFromZero);
+            }
+            else if (IsValidPositiveGrams(item.QuantityGrams))
+            {
+                newGrams = item.QuantityGrams!.Value;
+            }
+            else
+            {
+                await scope.CommitAsync(cancellationToken);
+                return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(
+                    FoodPhotoOutcome.InvalidRequest,
+                    "Set a positive portion in grams for this food.");
+            }
+
+            var previousMacros = new FoodPhotoNutritionCorrection.MacroSet(
+                item.EstimatedCalories,
+                item.ProteinG,
+                item.CarbsG,
+                item.FatG);
+
+            Food? catalogMatch = await scope.Db.Foods.AsNoTracking()
+                .Where(food => food.Name.ToLower() == newDescription.ToLower())
+                .OrderBy(food => food.Name)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            var resolution = FoodPhotoNutritionCorrection.Resolve(
+                item.Description,
+                item.QuantityGrams,
+                previousMacros,
+                item.FoodID,
+                newDescription,
+                newGrams,
+                catalogMatch);
+
+            item.Description = newDescription;
+            item.QuantityGrams = newGrams;
+            item.FoodID = resolution.FoodId;
+            item.EstimatedCalories = resolution.Macros.Calories;
+            item.ProteinG = resolution.Macros.ProteinG;
+            item.CarbsG = resolution.Macros.CarbsG;
+            item.FatG = resolution.Macros.FatG;
+            item.IsUserCorrected = true;
+        }
+
+        await scope.Db.SaveChangesAsync(cancellationToken);
+        await scope.CommitAsync(cancellationToken);
+
+        await using var readScope = await _database.BeginAsync(userId, cancellationToken);
+        var saved = await readScope.Db.FoodPhotoAnalyses.AsNoTracking()
+            .SingleAsync(item => item.AnalysisID == analysisId && item.UserID == userId, cancellationToken);
+        var response = await BuildResponseAsync(
+            readScope.Db,
+            userId,
+            saved,
+            accessToken,
+            providerIsLive: false,
+            cancellationToken);
+        await readScope.CommitAsync(cancellationToken);
+        return FoodPhotoResult<FoodPhotoAnalysisResponse>.Ok(response);
+    }
+
     private static async Task LockAnalysisRowForUpdateAsync(
         ApplicationDbContext db,
         Guid userId,
@@ -643,23 +840,67 @@ public sealed class FoodPhotoAnalysisService
             FoodLogId = analysis.FoodLogID,
             PreviewUrl = previewUrl,
             PreviewExpiresAt = expiresAt,
-            Items = items.Select(item => new FoodPhotoAnalysisItemResponse
+            Items = items.Select(item =>
             {
-                ItemId = item.ItemID,
-                Description = item.Description,
-                QuantityGrams = item.QuantityGrams,
-                EstimatedCalories = item.EstimatedCalories,
-                ProteinG = item.ProteinG,
-                CarbsG = item.CarbsG,
-                FatG = item.FatG,
-                IsUserCorrected = item.IsUserCorrected,
-                SortOrder = item.SortOrder,
-                FoodLogItemId = item.FoodLogItemID
+                var source = DeriveNutritionSource(item);
+                return new FoodPhotoAnalysisItemResponse
+                {
+                    ItemId = item.ItemID,
+                    Description = item.Description,
+                    QuantityGrams = item.QuantityGrams,
+                    EstimatedCalories = item.EstimatedCalories,
+                    ProteinG = item.ProteinG,
+                    CarbsG = item.CarbsG,
+                    FatG = item.FatG,
+                    IsUserCorrected = item.IsUserCorrected,
+                    SortOrder = item.SortOrder,
+                    FoodLogItemId = item.FoodLogItemID,
+                    NutritionSource = source,
+                    NutritionNote = DescribeNutritionSource(source)
+                };
             }).ToList(),
             Access = access,
             ProviderIsLive = providerIsLive
         };
     }
+
+    private static string DeriveNutritionSource(FoodPhotoAnalysisItem item)
+    {
+        if (!item.IsUserCorrected)
+        {
+            return FoodPhotoNutritionCorrection.SourceAiEstimate;
+        }
+
+        if (item.FoodID is not null)
+        {
+            return FoodPhotoNutritionCorrection.SourceCatalog;
+        }
+
+        if (FoodPhotoNutritionCorrection.HasAnyMacro(
+                new FoodPhotoNutritionCorrection.MacroSet(
+                    item.EstimatedCalories,
+                    item.ProteinG,
+                    item.CarbsG,
+                    item.FatG)))
+        {
+            return FoodPhotoNutritionCorrection.SourceScaled;
+        }
+
+        return FoodPhotoNutritionCorrection.SourceUnavailable;
+    }
+
+    private static string? DescribeNutritionSource(string source) => source switch
+    {
+        FoodPhotoNutritionCorrection.SourceCatalog =>
+            "Nutrition uses the food catalog values for this portion.",
+        FoodPhotoNutritionCorrection.SourceScaled =>
+            "Nutrition was scaled from the previous estimate for this food to match the new portion. It is an estimate, not a lab measurement.",
+        FoodPhotoNutritionCorrection.SourceUnavailable =>
+            "Nutrition is unavailable for this correction. Use a catalog food name or keep the AI name and change only the portion.",
+        FoodPhotoNutritionCorrection.SourceAiEstimate =>
+            "Nutrition comes from the AI estimate for the detected portion.",
+        _ => null
+    };
 
     private static decimal? SumNullable(decimal? current, decimal? add)
     {

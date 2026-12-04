@@ -37,9 +37,9 @@
 
 ## Executive summary
 
-### Complete and verified (independently verified in FR-001–040; FR-041 hardened complete)
+### Complete and verified (independently verified in FR-001–040; FR-041/FR-042 complete)
 
-FR-005, FR-007, FR-008, FR-009, FR-011, FR-013 (default three / BR-007), FR-014, FR-015, FR-016 (app), FR-017–FR-020, FR-022, FR-025–FR-041, FR-045.
+FR-005, FR-007, FR-008, FR-009, FR-011, FR-013 (default three / BR-007), FR-014, FR-015, FR-016 (app), FR-017–FR-020, FR-022, FR-025–FR-042, FR-045.
 
 ### Implemented but insufficiently tested (FR-001–040)
 
@@ -51,7 +51,7 @@ FR-002, FR-004, FR-006, FR-010, FR-021, FR-043, FR-049–FR-055, FR-058, FR-059,
 
 ### Missing
 
-FR-042, FR-044, FR-046–FR-048, FR-056, FR-057, FR-060–FR-080.
+FR-044, FR-046–FR-048, FR-056, FR-057, FR-060–FR-080.
 
 ### Blocked / Pending Approval
 
@@ -163,7 +163,8 @@ Analyze-only API; items + nutrition; `PendingConfirmation`. **No FoodLog until F
 ### FR-041 — Confirmation — **CV** (complete)
 Confirm API + UI writes AI `FoodLog`/`FoodLogItems`, sets `Confirmed`/`FoodLogID`/`ConfirmedAt`, links items. Idempotent; ownership enforced. Hardening: PostgreSQL `FOR UPDATE` + `UX_FoodPhotoAnalyses_FoodLog`; missing/invalid AI grams refused (no `1 g` invent). Docs: `food-photo-confirm-fr041.md`. Tests: confirm suite + `FoodPhotoConfirmConcurrencyPostgresTests` + `foodPhotoUi.test.js`. Companion SQL / migration `20261203210000_AddFoodPhotoAnalysisFoodLogUniqueIndex`; `TargetMigration` unchanged.
 
-### FR-042 — Food Correction — **M**
+### FR-042 — Food Correction — **CV**
+Pending analysis item edit (name + grams) via `PUT …/items`; nutrition via catalog per-100g or proportional AI-portion scale; confirm uses corrected rows. Docs: `food-photo-correct-fr042.md`. No schema migration; `TargetMigration` unchanged.
 ### FR-043 — Tracking — **P**
 Plan FoodLog via FR-014; MealSlot Completed/Skipped controls missing.
 ### FR-044 — Water Tracking — **M** / **B**

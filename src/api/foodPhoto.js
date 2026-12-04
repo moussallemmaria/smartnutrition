@@ -64,6 +64,39 @@ export async function getFoodPhotoAnalysis(token, analysisId) {
   return { ok: false, ...describeFailure(status, body, 'The analysis could not be loaded.') };
 }
 
+// FR-042. Correct food name / portion on a pending analysis before confirm.
+export async function correctFoodPhotoItems(token, analysisId, items) {
+  const { status, body, networkError } = await request(
+    `/api/account/food-photo-analyses/${encodeURIComponent(analysisId)}/items`,
+    { method: 'PUT', token, body: { items } },
+  );
+  if (networkError) return networkFailure(networkError);
+  if (status === 401) return unauthorized();
+  if (status === 404) {
+    return {
+      ok: false,
+      kind: 'warning',
+      title: 'That food photo analysis was not found.',
+      fieldErrors: {},
+      errors: [],
+    };
+  }
+  if (status === 400) {
+    return {
+      ok: false,
+      ...describeFailure(status, body, 'Those corrections could not be saved.', [
+        'items',
+        'description',
+        'quantityGrams',
+      ]),
+    };
+  }
+  if (status === 200) {
+    return { ok: true, analysis: pickAnalysis(body) };
+  }
+  return { ok: false, ...describeFailure(status, body, 'Those corrections could not be saved.') };
+}
+
 // FR-041. Confirm pending analysis into the caller's daily food log.
 export async function confirmFoodPhotoAnalysis(token, analysisId) {
   const { status, body, networkError } = await request(

@@ -3,6 +3,7 @@ using SmartNutrition.Assessments;
 using SmartNutrition.Billing;
 using SmartNutrition.Data;
 using SmartNutrition.FoodAnalysis;
+using SmartNutrition.Models.FoodAnalysis;
 using Xunit;
 
 namespace SmartNutrition.Tests;
@@ -569,6 +570,278 @@ public class FoodPhotoAnalysisServiceTests
     }
 
     [Fact]
+    public async Task Correct_scales_portion_and_confirm_uses_corrected_values()
+    {
+        var database = await TestDatabase.CreateAsync();
+        var service = database.CreateService(new FakeProvider(quantityGrams: 100m, calories: 200m));
+        var created = await service.AnalyzeAsync(
+            database.UserId,
+            "token",
+            "image/jpeg",
+            "meal.jpg",
+            TinyJpeg,
+            CancellationToken.None);
+        var itemId = created.Value!.Items[0].ItemId;
+
+        var corrected = await service.CorrectItemsAsync(
+            database.UserId,
+            created.Value.AnalysisId,
+            new FoodPhotoCorrectionRequest
+            {
+                Items =
+                [
+                    new FoodPhotoItemCorrectionRequest { ItemId = itemId, QuantityGrams = 50m }
+                ]
+            },
+            "token",
+            CancellationToken.None);
+
+        Assert.Equal(FoodPhotoOutcome.Success, corrected.Outcome);
+        Assert.True(corrected.Value!.Items[0].IsUserCorrected);
+        Assert.Equal(50m, corrected.Value.Items[0].QuantityGrams);
+        Assert.Equal(100m, corrected.Value.Items[0].EstimatedCalories);
+        Assert.Equal(FoodPhotoNutritionCorrection.SourceScaled, corrected.Value.Items[0].NutritionSource);
+        Assert.Equal(0, await CountFoodLogsAsync(database));
+
+        var reloaded = await service.GetAsync(
+            database.UserId,
+            created.Value.AnalysisId,
+            "token",
+            CancellationToken.None);
+        Assert.Equal(50m, reloaded.Value!.Items[0].QuantityGrams);
+        Assert.True(reloaded.Value.Items[0].IsUserCorrected);
+
+        var confirmed = await service.ConfirmAsync(
+            database.UserId,
+            created.Value.AnalysisId,
+            "token",
+            CancellationToken.None);
+        Assert.Equal(FoodPhotoOutcome.Success, confirmed.Outcome);
+        await using var db = database.CreateContext();
+        var log = await db.FoodLogs.SingleAsync();
+        Assert.Equal(50m, log.QuantityGrams);
+        Assert.Equal(100m, log.EstimatedCalories);
+        Assert.Equal(50m, await db.FoodLogItems.Select(item => item.QuantityGrams).SingleAsync());
+    }
+
+    [Fact]
+    public async Task Correct_identity_without_catalog_clears_macros_and_blocks_misleading_scale()
+    {
+        var database = await TestDatabase.CreateAsync();
+        var service = database.CreateService(new FakeProvider(quantityGrams: 100m, calories: 200m));
+        var created = await service.AnalyzeAsync(
+            database.UserId,
+            "token",
+            "image/jpeg",
+            "meal.jpg",
+            TinyJpeg,
+            CancellationToken.None);
+
+        var corrected = await service.CorrectItemsAsync(
+            database.UserId,
+            created.Value!.AnalysisId,
+            new FoodPhotoCorrectionRequest
+            {
+                Items =
+                [
+                    new FoodPhotoItemCorrectionRequest
+                    {
+                        ItemId = created.Value.Items[0].ItemId,
+                        Description = "Definitely not a catalog food xyzzy",
+                        QuantityGrams = 100m
+                    }
+                ]
+            },
+            "token",
+            CancellationToken.None);
+
+        Assert.Equal(FoodPhotoOutcome.Success, corrected.Outcome);
+        Assert.Equal("Definitely not a catalog food xyzzy", corrected.Value!.Items[0].Description);
+        Assert.Null(corrected.Value.Items[0].EstimatedCalories);
+        Assert.Equal(FoodPhotoNutritionCorrection.SourceUnavailable, corrected.Value.Items[0].NutritionSource);
+    }
+
+    [Fact]
+    public async Task Correct_uses_catalog_per_100g_when_name_matches()
+    {
+        var database = await TestDatabase.CreateAsync();
+        string foodName;
+        decimal? caloriesPer100;
+        await using (var db = database.CreateContext())
+        {
+            var food = await db.Foods.AsNoTracking().FirstAsync(item => item.CaloriesPer100g != null);
+            foodName = food.Name;
+            caloriesPer100 = food.CaloriesPer100g;
+        }
+
+        var service = database.CreateService(new FakeProvider(quantityGrams: 100m, calories: 999m));
+        var created = await service.AnalyzeAsync(
+            database.UserId,
+            "token",
+            "image/jpeg",
+            "meal.jpg",
+            TinyJpeg,
+            CancellationToken.None);
+
+        var corrected = await service.CorrectItemsAsync(
+            database.UserId,
+            created.Value!.AnalysisId,
+            new FoodPhotoCorrectionRequest
+            {
+                Items =
+                [
+                    new FoodPhotoItemCorrectionRequest
+                    {
+                        ItemId = created.Value.Items[0].ItemId,
+                        Description = foodName,
+                        QuantityGrams = 100m
+                    }
+                ]
+            },
+            "token",
+            CancellationToken.None);
+
+        Assert.Equal(FoodPhotoOutcome.Success, corrected.Outcome);
+        Assert.Equal(FoodPhotoNutritionCorrection.SourceCatalog, corrected.Value!.Items[0].NutritionSource);
+        Assert.Equal(caloriesPer100, corrected.Value.Items[0].EstimatedCalories);
+        Assert.True(corrected.Value.Items[0].IsUserCorrected);
+    }
+
+    [Fact]
+    public async Task Correct_updates_multiple_items_independently()
+    {
+        var database = await TestDatabase.CreateAsync();
+        var service = database.CreateService(new FakeProvider(quantityGrams: 100m, calories: 200m));
+        var created = await service.AnalyzeAsync(
+            database.UserId,
+            "token",
+            "image/jpeg",
+            "meal.jpg",
+            TinyJpeg,
+            CancellationToken.None);
+        var firstId = created.Value!.Items[0].ItemId;
+        Guid secondId;
+        await using (var db = database.CreateContext())
+        {
+            secondId = Guid.NewGuid();
+            db.FoodPhotoAnalysisItems.Add(new FoodPhotoAnalysisItem
+            {
+                ItemID = secondId,
+                AnalysisID = created.Value.AnalysisId,
+                Description = "Test rice bowl",
+                QuantityGrams = 200m,
+                EstimatedCalories = 300m,
+                ProteinG = 6m,
+                CarbsG = 60m,
+                FatG = 2m,
+                IsUserCorrected = false,
+                SortOrder = 1
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var corrected = await service.CorrectItemsAsync(
+            database.UserId,
+            created.Value.AnalysisId,
+            new FoodPhotoCorrectionRequest
+            {
+                Items =
+                [
+                    new FoodPhotoItemCorrectionRequest { ItemId = firstId, QuantityGrams = 50m },
+                    new FoodPhotoItemCorrectionRequest { ItemId = secondId, QuantityGrams = 100m }
+                ]
+            },
+            "token",
+            CancellationToken.None);
+
+        Assert.Equal(FoodPhotoOutcome.Success, corrected.Outcome);
+        Assert.Equal(2, corrected.Value!.Items.Count);
+        var first = corrected.Value.Items.Single(item => item.ItemId == firstId);
+        var second = corrected.Value.Items.Single(item => item.ItemId == secondId);
+        Assert.Equal(50m, first.QuantityGrams);
+        Assert.Equal(100m, first.EstimatedCalories);
+        Assert.Equal(100m, second.QuantityGrams);
+        Assert.Equal(150m, second.EstimatedCalories);
+        Assert.All(corrected.Value.Items, item => Assert.True(item.IsUserCorrected));
+    }
+
+    [Fact]
+    public async Task Correct_rejects_confirmed_discarded_foreign_and_invalid_quantity()
+    {
+        var database = await TestDatabase.CreateAsync();
+        var service = database.CreateService(new FakeProvider());
+        var created = await service.AnalyzeAsync(
+            database.UserId,
+            "token",
+            "image/jpeg",
+            "meal.jpg",
+            TinyJpeg,
+            CancellationToken.None);
+        var itemId = created.Value!.Items[0].ItemId;
+
+        var invalid = await service.CorrectItemsAsync(
+            database.UserId,
+            created.Value.AnalysisId,
+            new FoodPhotoCorrectionRequest
+            {
+                Items = [new FoodPhotoItemCorrectionRequest { ItemId = itemId, QuantityGrams = 0m }]
+            },
+            "token",
+            CancellationToken.None);
+        Assert.Equal(FoodPhotoOutcome.InvalidRequest, invalid.Outcome);
+
+        var other = await database.AddUserAsync();
+        var foreign = await service.CorrectItemsAsync(
+            other,
+            created.Value.AnalysisId,
+            new FoodPhotoCorrectionRequest
+            {
+                Items = [new FoodPhotoItemCorrectionRequest { ItemId = itemId, QuantityGrams = 80m }]
+            },
+            "token",
+            CancellationToken.None);
+        Assert.Equal(FoodPhotoOutcome.NotFound, foreign.Outcome);
+
+        await service.ConfirmAsync(database.UserId, created.Value.AnalysisId, "token", CancellationToken.None);
+        var afterConfirm = await service.CorrectItemsAsync(
+            database.UserId,
+            created.Value.AnalysisId,
+            new FoodPhotoCorrectionRequest
+            {
+                Items = [new FoodPhotoItemCorrectionRequest { ItemId = itemId, QuantityGrams = 80m }]
+            },
+            "token",
+            CancellationToken.None);
+        Assert.Equal(FoodPhotoOutcome.InvalidRequest, afterConfirm.Outcome);
+        Assert.Contains("Confirmed", afterConfirm.Message, StringComparison.OrdinalIgnoreCase);
+
+        var discardedId = await database.SeedPendingOrDiscardedAsync("Discarded", withItems: true);
+        var discarded = await service.CorrectItemsAsync(
+            database.UserId,
+            discardedId,
+            new FoodPhotoCorrectionRequest
+            {
+                Items =
+                [
+                    new FoodPhotoItemCorrectionRequest
+                    {
+                        ItemId = await database.FirstItemIdAsync(discardedId),
+                        QuantityGrams = 40m
+                    }
+                ]
+            },
+            "token",
+            CancellationToken.None);
+        Assert.Equal(FoodPhotoOutcome.InvalidRequest, discarded.Outcome);
+    }
+
+    private static async Task<int> CountFoodLogsAsync(TestDatabase database)
+    {
+        await using var db = database.CreateContext();
+        return await db.FoodLogs.CountAsync();
+    }
+
+    [Fact]
     public async Task Concurrent_confirm_on_inmemory_provider_stays_idempotent_when_serialized()
     {
         // InMemory skips FOR UPDATE; sequential confirm still proves the idempotent path.
@@ -849,6 +1122,15 @@ public class FoodPhotoAnalysisServiceTests
 
             await db.SaveChangesAsync();
             return analysisId;
+        }
+
+        public async Task<Guid> FirstItemIdAsync(Guid analysisId)
+        {
+            await using var db = CreateContext();
+            return await db.FoodPhotoAnalysisItems
+                .Where(item => item.AnalysisID == analysisId)
+                .Select(item => item.ItemID)
+                .SingleAsync();
         }
 
         public async Task<Guid> SeedPendingWithQuantityAsync(decimal? quantityGrams)

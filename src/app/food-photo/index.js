@@ -14,12 +14,13 @@ import {
 import {
   analyzeFoodPhoto,
   confirmFoodPhotoAnalysis,
+  correctFoodPhotoItems,
   getFoodPhotoAccess,
   getFoodPhotoAnalysis,
   listFoodPhotoAnalyses,
 } from '../../api/foodPhoto';
 import { ScreenShell } from '../../components/ScreenShell';
-import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
+import { Field, GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
 import {
   IMAGE_SOURCES,
   IMAGE_SOURCE_LABELS,
@@ -35,10 +36,15 @@ import {
 import {
   canAnalyze,
   canConfirm,
+  canCorrect,
+  canSaveCorrections,
+  correctionDraftsAreDirty,
   describeAccess,
   describeConfirmState,
+  draftsFromAnalysis,
   formatMacro,
   subscriptionPrompt,
+  validateCorrectionDrafts,
 } from '../../lib/foodPhotoUi';
 import { normalizeNativePickMime } from '../../lib/nativePickMime';
 import { describeUri } from '../../lib/uploadErrorDiag';
@@ -54,8 +60,11 @@ export default function FoodPhotoScreen() {
   const [state, setState] = useState({ status: 'loading' });
   const [busy, setBusy] = useState(false);
   const [confirmBusy, setConfirmBusy] = useState(false);
+  const [correctBusy, setCorrectBusy] = useState(false);
   const [notice, setNotice] = useState(null);
   const [picked, setPicked] = useState(null);
+  const [drafts, setDrafts] = useState([]);
+  const [draftErrors, setDraftErrors] = useState({});
 
   const expired = useCallback(async () => {
     await clearSession();
@@ -96,6 +105,8 @@ export default function FoodPhotoScreen() {
       if (latest.ok) analysis = latest.analysis;
     }
 
+    setDrafts(draftsFromAnalysis(analysis));
+    setDraftErrors({});
     setState({
       status: 'ready',
       session,
@@ -174,7 +185,7 @@ export default function FoodPhotoScreen() {
   };
 
   const pickPhoto = () => {
-    if (busy || confirmBusy) return;
+    if (busy || confirmBusy || correctBusy) return;
 
     if (Platform.OS === 'ios') {
       ActionSheetIOS.showActionSheetWithOptions(
@@ -270,6 +281,8 @@ export default function FoodPhotoScreen() {
       return;
     }
     setPicked(null);
+    setDrafts(draftsFromAnalysis(result.analysis));
+    setDraftErrors({});
     setState((current) => ({
       ...current,
       access: result.analysis.access,
@@ -287,8 +300,64 @@ export default function FoodPhotoScreen() {
     }));
   };
 
+  const updateDraft = (index, patch) => {
+    setDrafts((current) => current.map((item, i) => (i === index ? { ...item, ...patch } : item)));
+  };
+
+  const saveCorrections = async () => {
+    if (state.status !== 'ready' || busy || confirmBusy || correctBusy || !canCorrect(state.analysis)) {
+      return;
+    }
+    const validated = validateCorrectionDrafts(drafts);
+    setDraftErrors(validated.errors);
+    if (!validated.ok) {
+      setNotice({ kind: 'warning', title: 'Fix the food name and portion before saving.' });
+      return;
+    }
+    setCorrectBusy(true);
+    setNotice(null);
+    const result = await correctFoodPhotoItems(
+      state.session.accessToken,
+      state.analysis.analysisId,
+      validated.payload,
+    );
+    setCorrectBusy(false);
+    if (result.unauthorized) {
+      await expired();
+      return;
+    }
+    if (!result.ok) {
+      setNotice(result);
+      return;
+    }
+    setDrafts(draftsFromAnalysis(result.analysis));
+    setDraftErrors({});
+    setNotice({ kind: 'success', title: 'Corrections saved. Review nutrition, then confirm into your daily log.' });
+    setState((current) => ({
+      ...current,
+      access: result.analysis.access ?? current.access,
+      analysis: result.analysis,
+      history: current.history.map((item) =>
+        item.analysisId === result.analysis.analysisId
+          ? {
+              ...item,
+              itemCount: result.analysis.items.length,
+              preview: result.analysis.items[0]?.description ?? item.preview,
+            }
+          : item,
+      ),
+    }));
+  };
+
   const confirm = async () => {
-    if (state.status !== 'ready' || busy || confirmBusy || !canConfirm(state.analysis)) {
+    if (
+      state.status !== 'ready' ||
+      busy ||
+      confirmBusy ||
+      correctBusy ||
+      !canConfirm(state.analysis) ||
+      correctionDraftsAreDirty(state.analysis, drafts)
+    ) {
       return;
     }
     setConfirmBusy(true);
@@ -377,7 +446,7 @@ export default function FoodPhotoScreen() {
         title={choosePhotoButtonTitle(Boolean(picked))}
         onPress={pickPhoto}
         showArrow={false}
-        disabled={busy || confirmBusy}
+        disabled={busy || confirmBusy || correctBusy}
       />
       <PrimaryButton
         title={busy ? 'Analyzing…' : 'Analyze photo'}
@@ -386,7 +455,7 @@ export default function FoodPhotoScreen() {
           !analyzeEnabled({
             picked,
             canAnalyzeFeature: canAnalyze(state.access),
-            busy: busy || confirmBusy,
+            busy: busy || confirmBusy || correctBusy,
           })
         }
         showArrow={false}
@@ -408,6 +477,59 @@ export default function FoodPhotoScreen() {
           ) : null}
           {state.analysis.items.length === 0 ? (
             <Text style={styles.empty}>No food items were detected in that photo.</Text>
+          ) : canCorrect(state.analysis) ? (
+            (() => {
+              const draftsDirty = correctionDraftsAreDirty(state.analysis, drafts);
+              return (
+            <>
+              <Text style={styles.empty}>
+                Correct food names and portions before confirming. Nutrition updates when you save.
+              </Text>
+              {state.analysis.items.map((item, index) => {
+                const draft = drafts[index] || {
+                  itemId: item.itemId,
+                  description: item.description,
+                  quantityGrams: item.quantityGrams == null ? '' : String(item.quantityGrams),
+                };
+                return (
+                  <View key={item.itemId} style={styles.item}>
+                    <Field
+                      label={`Food ${index + 1}`}
+                      value={draft.description}
+                      onChangeText={(text) => updateDraft(index, { description: text })}
+                      error={draftErrors[`description-${index}`]}
+                      editable={!busy && !confirmBusy && !correctBusy}
+                      autoCapitalize="sentences"
+                    />
+                    <Field
+                      label="Portion (grams)"
+                      value={draft.quantityGrams}
+                      onChangeText={(text) => updateDraft(index, { quantityGrams: text })}
+                      error={draftErrors[`quantity-${index}`]}
+                      editable={!busy && !confirmBusy && !correctBusy}
+                      keyboardType="decimal-pad"
+                    />
+                    <Text style={styles.itemMeta}>
+                      {draftsDirty ? 'Last saved nutrition · ' : ''}
+                      {formatMacro(item.estimatedCalories, 'kcal')} · P {formatMacro(item.proteinG, 'g')} · C{' '}
+                      {formatMacro(item.carbsG, 'g')} · F {formatMacro(item.fatG, 'g')}
+                      {item.isUserCorrected ? ' · Corrected' : ''}
+                    </Text>
+                    {item.nutritionNote ? <Text style={styles.empty}>{item.nutritionNote}</Text> : null}
+                  </View>
+                );
+              })}
+              <PrimaryButton
+                title={correctBusy ? 'Saving corrections…' : 'Save corrections'}
+                onPress={saveCorrections}
+                disabled={
+                  !canSaveCorrections(state.analysis, drafts, busy || confirmBusy || correctBusy)
+                }
+                showArrow={false}
+              />
+            </>
+              );
+            })()
           ) : (
             state.analysis.items.map((item) => (
               <View key={item.itemId} style={styles.item}>
@@ -421,14 +543,14 @@ export default function FoodPhotoScreen() {
             ))
           )}
           {(() => {
-            const confirmState = describeConfirmState(state.analysis, confirmBusy);
+            const confirmState = describeConfirmState(state.analysis, confirmBusy, drafts);
             return (
               <>
                 {confirmState.hint ? <Text style={styles.empty}>{confirmState.hint}</Text> : null}
                 <PrimaryButton
                   title={confirmState.title}
                   onPress={confirm}
-                  disabled={busy || confirmState.disabled}
+                  disabled={busy || correctBusy || confirmState.disabled}
                   showArrow={false}
                 />
               </>

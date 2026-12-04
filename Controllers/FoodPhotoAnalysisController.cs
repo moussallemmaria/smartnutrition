@@ -99,6 +99,31 @@ public sealed class FoodPhotoAnalysisController : ControllerBase
         return Map(result, created: true, field: "photo");
     }
 
+    // FR-042. Correct food name / portion on a pending analysis before confirm.
+    [HttpPut("{analysisId:guid}/items")]
+    [ProducesResponseType<FoodPhotoAnalysisResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status404NotFound)]
+    public Task<IActionResult> CorrectItems(
+        Guid analysisId,
+        [FromBody] FoodPhotoCorrectionRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!TryReadAccessToken(out var accessToken))
+        {
+            return Task.FromResult<IActionResult>(Unauthorized());
+        }
+
+        return RunAsync(
+            userId => _analyses.CorrectItemsAsync(
+                userId,
+                analysisId,
+                request ?? new FoodPhotoCorrectionRequest(),
+                accessToken,
+                cancellationToken),
+            field: "items");
+    }
+
     // FR-041. Confirm pending analysis into the caller's daily food log.
     [HttpPost("{analysisId:guid}/confirm")]
     [ProducesResponseType<FoodPhotoAnalysisResponse>(StatusCodes.Status200OK)]
