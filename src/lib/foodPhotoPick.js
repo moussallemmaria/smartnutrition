@@ -17,8 +17,8 @@ const IMAGE_SOURCE_OPTIONS = Object.freeze([
   { id: IMAGE_SOURCES.gallery, label: IMAGE_SOURCE_LABELS.gallery },
 ]);
 
-function choosePhotoButtonTitle(hasPicked) {
-  return hasPicked ? 'Change food photo' : 'Choose food photo';
+function choosePhotoButtonTitle(_hasPicked) {
+  return 'Add photos';
 }
 
 function permissionDeniedMessage(source) {

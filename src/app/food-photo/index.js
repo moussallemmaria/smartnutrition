@@ -194,7 +194,7 @@ export default function FoodPhotoScreen() {
       return;
     }
 
-    Alert.alert('Choose food photo', 'Take a new photo or pick one from your library.', [
+    Alert.alert('Add photos', 'Take a new photo or pick one from your library.', [
       {
         text: IMAGE_SOURCE_LABELS.camera,
         onPress: () => {

@@ -40,7 +40,7 @@ Reuses private `nutrition-photos` bucket via `IBodyPhotoStorage` / user JWT. `Me
 - `/food-photo`
 - Home + Profile entry points
 - Profile Premium extras include food photo analysis
-- **Choose food photo** opens a native action sheet / dialog: **Take a Photo** (camera permission on demand) or **Choose from Gallery** (library permission on demand). Cancel leaves the prior selection unchanged. Analyze stays disabled until a valid JPEG/PNG/WebP is selected or captured.
+- **Add photos** opens a native action sheet / dialog: **Take a Photo** (camera permission on demand) or **Choose from Gallery** (library permission on demand). Cancel leaves the prior selection unchanged. Analyze stays disabled until a valid JPEG/PNG/WebP is selected or captured.
 
 ## Database
 

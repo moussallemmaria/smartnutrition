@@ -30,9 +30,9 @@ test('image source dialog exposes camera gallery and cancel labels', () => {
   assert.equal(normalizeImageSourceChoice(undefined), null);
 });
 
-test('choose photo button title supports replace flow', () => {
-  assert.equal(choosePhotoButtonTitle(false), 'Choose food photo');
-  assert.equal(choosePhotoButtonTitle(true), 'Change food photo');
+test('choose photo button title is Add photos before and after a pick', () => {
+  assert.equal(choosePhotoButtonTitle(false), 'Add photos');
+  assert.equal(choosePhotoButtonTitle(true), 'Add photos');
 });
 
 test('permission denial messages are source-specific and actionable', () => {
