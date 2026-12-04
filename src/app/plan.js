@@ -56,6 +56,8 @@ import {
   canUndoWater,
   formatGlassAmount,
   isWaterCompleted,
+  personalizedWaterTargetLabel,
+  resolveDayWaterTargetMl,
   waterPercent,
   waterProgressLabel,
   withDayWater,
@@ -539,7 +541,7 @@ export default function PlanScreen() {
             )}
             /
             {formatNumber(
-              (day.water?.targetMl ?? day.waterTargetMl ?? plan.targets.waterTargetMl) / 1000,
+              resolveDayWaterTargetMl(day, plan.targets) / 1000,
               1,
             )}{' '}
             L
@@ -550,6 +552,7 @@ export default function PlanScreen() {
       {day.water?.totalCount ? (
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Water today</Text>
+          <Text style={styles.muted}>{personalizedWaterTargetLabel(resolveDayWaterTargetMl(day, plan.targets))}</Text>
           <Text style={styles.muted}>{waterProgressLabel(day.water)}</Text>
           <Text style={styles.footnote}>{waterPercent(day.water)}% of target · remaining {day.water.remainingMl} ml</Text>
           {day.water.intakes.map((intake) => {

@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using SmartNutrition.Billing;
 using SmartNutrition.Data;
 using SmartNutrition.Models.Nutrition;
+using SmartNutrition.Planning;
 using SmartNutrition.Profiles;
 
 namespace SmartNutrition.Nutrition;
@@ -50,6 +52,11 @@ public interface INutritionAssessmentService
         Guid userId,
         CancellationToken cancellationToken);
 
+    Task<NutritionAssessmentResult<NutritionAssessmentReadinessResponse>> GetReadinessAsync(
+        ApplicationDbContext db,
+        Guid userId,
+        CancellationToken cancellationToken);
+
     Task<NutritionAssessmentResult<NutritionAssessmentResponse>> GetLatestAsync(
         Guid userId,
         CancellationToken cancellationToken);
@@ -96,8 +103,17 @@ public sealed class NutritionAssessmentService : INutritionAssessmentService
         CancellationToken cancellationToken)
     {
         await using var scope = await _database.BeginAsync(userId, cancellationToken);
-        var db = scope.Db;
+        var result = await GetReadinessAsync(scope.Db, userId, cancellationToken);
+        await scope.CommitAsync(cancellationToken);
+        return result;
+    }
 
+    // Reuses an ambient user-scoped DbContext (FR-003 sync single-session path).
+    public async Task<NutritionAssessmentResult<NutritionAssessmentReadinessResponse>> GetReadinessAsync(
+        ApplicationDbContext db,
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
         var access = await EnsureUserAsync(db, userId, cancellationToken);
         if (access is not null)
         {
@@ -118,8 +134,6 @@ public sealed class NutritionAssessmentService : INutritionAssessmentService
         {
             latest = MapResponse(latestEntity, context);
         }
-
-        await scope.CommitAsync(cancellationToken);
 
         var blockers = NutritionAssessmentReview.FindPlanBlockers(
             profileComplete: missing.Count == 0,
@@ -295,6 +309,18 @@ public sealed class NutritionAssessmentService : INutritionAssessmentService
         };
 
         db.NutritionAssessments.Add(entity);
+        await db.SaveChangesAsync(cancellationToken);
+
+        // FR-045. Snapshot the new personalized target onto today/future plan days and
+        // reconcile FR-044 scheduled glasses. Past days and completed WaterLogs stay intact.
+        // Use the profile timezone (same calendar as meal-plan days), not UTC context.Today.
+        var scheduleToday = UserLocalCalendar.Today(_clock.GetUtcNow(), profile.TimeZone);
+        await WaterTargetScheduleSync.ApplyToActiveScheduleAsync(
+            db,
+            userId,
+            result.WaterTargetMl,
+            scheduleToday,
+            cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         await scope.CommitAsync(cancellationToken);
 

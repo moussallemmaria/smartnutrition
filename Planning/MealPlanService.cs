@@ -266,8 +266,21 @@ public sealed class MealPlanService
             .Where(item => item.AssessmentID == plan.AssessmentID)
             .Select(item => item.WaterTargetMl)
             .SingleAsync(cancellationToken);
-        await EnsureWaterOccasionsForPlanAsync(db, plan.PlanID, assessmentWater, cancellationToken);
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await EnsureWaterOccasionsForPlanAsync(db, plan.PlanID, assessmentWater, cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            // Concurrent GetCurrent may race on unique (PlanDayID, SortOrder); plan still loads.
+            foreach (var entry in db.ChangeTracker.Entries<ScheduledWaterIntake>()
+                .Where(item => item.State == EntityState.Added)
+                .ToList())
+            {
+                entry.State = EntityState.Detached;
+            }
+        }
 
         var response = await BuildResponseAsync(db, plan, timeZone, cancellationToken);
         await scope.CommitAsync(cancellationToken);
@@ -349,8 +362,38 @@ public sealed class MealPlanService
             .Select(item => item.WaterTargetMl)
             .SingleAsync(cancellationToken);
         var targetMl = WaterOccasionSchedule.ResolveTargetMl(day.WaterTargetMl, assessmentWater);
-        var amountMl = WaterOccasionSchedule.AmountForSortOrder(targetMl, intake.SortOrder);
-        if (amountMl <= 0)
+        var dayIntakes = await db.ScheduledWaterIntakes
+            .Where(item => item.PlanDayID == day.PlanDayID)
+            .OrderBy(item => item.SortOrder)
+            .ToListAsync(cancellationToken);
+        var dayLogIds = dayIntakes
+            .Where(item => item.WaterLogID is not null && item.ScheduledWaterID != scheduledWaterId)
+            .Select(item => item.WaterLogID!.Value)
+            .ToList();
+        var dayLogs = dayLogIds.Count == 0
+            ? new Dictionary<Guid, WaterLog>()
+            : await db.WaterLogs.AsNoTracking()
+                .Where(item => dayLogIds.Contains(item.WaterLogID) && item.UserID == userId)
+                .ToDictionaryAsync(item => item.WaterLogID, cancellationToken);
+        var consumedCompletedMl = dayIntakes
+            .Where(item =>
+                item.ScheduledWaterID != scheduledWaterId
+                && item.Status == "Completed"
+                && item.WaterLogID is Guid otherLogId
+                && dayLogs.ContainsKey(otherLogId))
+            .Sum(item => dayLogs[item.WaterLogID!.Value].AmountMl);
+        // Split remaining target across still-open glasses (plus this one when completing).
+        var plannedOrdered = dayIntakes
+            .Where(item => item.Status != "Completed" || item.ScheduledWaterID == scheduledWaterId)
+            .OrderBy(item => item.SortOrder)
+            .ToList();
+        var plannedIndex = plannedOrdered.FindIndex(item => item.ScheduledWaterID == scheduledWaterId);
+        var amountMl = WaterOccasionSchedule.PlannedAmountForIndex(
+            targetMl,
+            consumedCompletedMl,
+            plannedOrdered.Count,
+            plannedIndex);
+        if (amountMl <= 0 && normalized == "Completed")
         {
             await scope.CommitAsync(cancellationToken);
             return MealPlanResult<WaterIntakeStatusResponse>.Fail(
@@ -1607,7 +1650,7 @@ public sealed class MealPlanService
         };
     }
 
-    internal static void SeedWaterOccasions(ApplicationDbContext db, Guid planDayId, int targetMl)
+    public static void SeedWaterOccasions(ApplicationDbContext db, Guid planDayId, int targetMl)
     {
         var amounts = WaterOccasionSchedule.PortionAmountsMl(targetMl);
         for (short order = 1; order <= amounts.Length; order++)
@@ -1688,12 +1731,32 @@ public sealed class MealPlanService
         IReadOnlyList<ScheduledWaterIntake> intakes,
         IReadOnlyDictionary<Guid, WaterLog> logs)
     {
-        var rows = intakes.Select(item =>
+        var ordered = intakes.OrderBy(item => item.SortOrder).ToList();
+        var consumed = ordered
+            .Where(item => item.Status == "Completed" && item.WaterLogID is Guid logId && logs.ContainsKey(logId))
+            .Sum(item => logs[item.WaterLogID!.Value].AmountMl);
+        var planned = ordered.Where(item => item.Status != "Completed").ToList();
+        var plannedAmounts = WaterOccasionSchedule.PortionAmountsMlForCount(
+            Math.Max(0, targetMl - consumed),
+            planned.Count);
+        var plannedIndex = 0;
+        var rows = ordered.Select(item =>
         {
-            var plannedAmount = WaterOccasionSchedule.AmountForSortOrder(targetMl, item.SortOrder);
-            var amount = item.WaterLogID is Guid logId && logs.TryGetValue(logId, out var log)
-                ? log.AmountMl
-                : plannedAmount;
+            int amount;
+            if (item.WaterLogID is Guid logId && logs.TryGetValue(logId, out var log))
+            {
+                amount = log.AmountMl;
+            }
+            else if (item.Status != "Completed")
+            {
+                amount = plannedIndex < plannedAmounts.Length ? plannedAmounts[plannedIndex] : 0;
+                plannedIndex++;
+            }
+            else
+            {
+                amount = WaterOccasionSchedule.AmountForSortOrder(targetMl, item.SortOrder);
+            }
+
             return new ScheduledWaterIntakeResponse
             {
                 ScheduledWaterId = item.ScheduledWaterID,
@@ -1705,9 +1768,6 @@ public sealed class MealPlanService
             };
         }).ToList();
 
-        var consumed = rows
-            .Where(item => item.Status == "Completed")
-            .Sum(item => item.AmountMl);
         var remaining = Math.Max(0, targetMl - consumed);
         return new DayWaterProgressResponse
         {

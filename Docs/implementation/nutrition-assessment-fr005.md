@@ -26,7 +26,7 @@ Documented in `Nutrition/NutritionAssessmentAssumptions.cs`:
 - **TDEE:** BMR × activity factor (Sedentary 1.2 … ExtraActive 1.9)
 - **Calories:** goal delta (−500 / 0 / +300 / −250) with adult floors (1200 female / 1500 male)
 - **Macros:** goal-specific protein/carb/fat energy splits
-- **Water:** ~35 ml/kg, clamped 1500–5000 ml
+- **Water (FR-045):** `round(weightKg × 35) + activity extra`, clamped 1500–5000 ml (see `water-target-fr045.md`)
 
 ## Medical / BR-004
 

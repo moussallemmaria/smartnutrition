@@ -32,7 +32,8 @@ public class NutritionCalculatorTests
         Assert.Equal(121.8m, result.ProteinTargetG);
         Assert.Equal(162.4m, result.CarbTargetG);
         Assert.Equal(54.1m, result.FatTargetG);
-        Assert.Equal(2275, result.WaterTargetMl);
+        // 65 kg × 35 + ModeratelyActive (+500) = 2775
+        Assert.Equal(2775, result.WaterTargetMl);
         Assert.Contains("calorie deficit", result.NutritionalDirection, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("estimate", result.Disclaimer, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(NutritionAssessmentAssumptions.BmrEquation, result.BmrEquation);
@@ -50,6 +51,7 @@ public class NutritionCalculatorTests
         Assert.Equal(1805m, result.BmrKcal);
         Assert.Equal(2166m, result.TdeeKcal);
         Assert.Equal(2166m, result.CalorieTargetKcal);
+        // 80 kg × 35 + Sedentary (+0) = 2800
         Assert.Equal(2800, result.WaterTargetMl);
         Assert.Equal(24.7m, result.Bmi);
     }
@@ -67,6 +69,23 @@ public class NutritionCalculatorTests
         Assert.True(outcome.Succeeded);
         Assert.Equal(factor, outcome.Result!.ActivityFactor);
         Assert.Equal(Math.Round(1370m * factor, 0, MidpointRounding.AwayFromZero), outcome.Result.TdeeKcal);
+    }
+
+    [Theory]
+    [InlineData("Sedentary", 2275)]
+    [InlineData("LightlyActive", 2525)]
+    [InlineData("ModeratelyActive", 2775)]
+    [InlineData("VeryActive", 3025)]
+    [InlineData("ExtraActive", 3275)]
+    public void Water_target_combines_weight_baseline_and_activity_extra(string activity, int expectedMl)
+    {
+        var outcome = _calculator.Calculate(new NutritionCalculationInput(
+            30, "Female", 165m, 65m, activity, "MaintainWeight"));
+        Assert.True(outcome.Succeeded);
+        Assert.Equal(expectedMl, outcome.Result!.WaterTargetMl);
+        Assert.Equal(
+            NutritionCalculator.EstimateWaterMl(65m, activity),
+            outcome.Result.WaterTargetMl);
     }
 
     [Fact]
@@ -146,9 +165,19 @@ public class NutritionCalculatorTests
     [Fact]
     public void Water_is_clamped_to_documented_bounds()
     {
-        Assert.Equal(1500, NutritionCalculator.EstimateWaterMl(30m)); // 1050 → clamp min
-        Assert.Equal(5000, NutritionCalculator.EstimateWaterMl(200m)); // 7000 → clamp max
-        Assert.Equal(2450, NutritionCalculator.EstimateWaterMl(70m));
+        Assert.Equal(1500, NutritionCalculator.EstimateWaterMl(30m, "Sedentary")); // 1050 → clamp min
+        Assert.Equal(5000, NutritionCalculator.EstimateWaterMl(200m, "ExtraActive")); // 7000+ → clamp max
+        Assert.Equal(2450, NutritionCalculator.EstimateWaterMl(70m, "Sedentary"));
+        Assert.Equal(2950, NutritionCalculator.EstimateWaterMl(70m, "ModeratelyActive"));
+    }
+
+    [Fact]
+    public void Water_estimation_is_deterministic()
+    {
+        var first = NutritionCalculator.EstimateWaterMl(72.5m, "VeryActive");
+        var second = NutritionCalculator.EstimateWaterMl(72.5m, "VeryActive");
+        Assert.Equal(first, second);
+        Assert.Equal(3288, first); // round(72.5×35)=2538 + 750
     }
 
     [Theory]

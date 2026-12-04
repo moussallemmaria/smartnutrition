@@ -170,6 +170,7 @@ Pending analysis item edit (name + grams) via `PUT …/items`; nutrition via cat
 ### FR-044 — Water Tracking — **CV**
 Scheduled glasses seeded on plan generate + lazy backfill; `PUT …/days/{dayId}/water/{id}/status` completes/undos with linked `WaterLog`; plan UI Water today. Docs: `water-tracking-fr044.md`. No migration; `TargetMigration` unchanged.
 ### FR-045 — Target — **CV**
+Weight × 35 ml/kg + documented activity extras; persisted on assessment + today/future `PlanDay.WaterTargetMl`; schedule reconcile with FR-044. Docs: `water-target-fr045.md`. No migration; `TargetMigration` unchanged.
 ### FR-046 — Reminders — **M** / **B**
 
 ---

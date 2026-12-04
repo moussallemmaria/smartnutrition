@@ -3,7 +3,7 @@
 **SRS (detailed table):** The user shall be able to track their daily water consumption. The system shall provide a daily water target and allow the user to mark scheduled water intake as completed.  
 **Acceptance criteria:** Water completion is recorded and the user's daily water progress is updated.  
 **Status:** Complete and verified.  
-**Related:** FR-045 supplies the personalized target (already CV). FR-046 reminders are **not** implemented here.
+**Related:** FR-045 calculates and syncs the personalized target onto plan days; FR-044 reads that target for glasses and progress. FR-046 reminders are **not** implemented here.
 
 ## User flow
 
@@ -18,7 +18,7 @@
 
 - Glass size basis: **250 ml**.
 - Occasion count: `clamp(ceil(targetMl / 250), 1, 12)`.
-- Portion ml: equal split of the day target; remainder on the last glass.
+- Portion ml: even split of the day target (remainder on earliest glasses). After partial completion / FR-045 recalc, Planned glasses split only the remaining ml.
 - Target source: `PlanDay.WaterTargetMl`, else assessment `WaterTargetMl`, else fallback **2000 ml**.
 - Completing **does** create a linked `WaterLog` so analytics progress (which sum WaterLogs) updates. Entity comments were updated to match this FR-044 AC.
 
@@ -60,7 +60,7 @@ Ownership: JWT subject must own the plan day. Foreign / missing → 404. Invalid
 
 ## Integration for later FRs
 
-- **FR-045:** Already writes assessment/day targets; FR-044 only reads them.
+- **FR-045:** Recalculation updates today/future `PlanDay.WaterTargetMl` and reconciles Planned glass counts without deleting Completed intakes or WaterLogs. See `water-target-fr045.md`.
 - **FR-046:** No reminders/notifications in this pass.
 
 ## Tests

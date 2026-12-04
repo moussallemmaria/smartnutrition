@@ -129,7 +129,7 @@ public sealed class NutritionCalculator
         var protein = Round1(calorieTarget * macros.ProteinFraction / 4m);
         var carbs = Round1(calorieTarget * macros.CarbFraction / 4m);
         var fat = Round1(calorieTarget * macros.FatFraction / 9m);
-        var water = EstimateWaterMl(input.WeightKg);
+        var water = EstimateWaterMl(input.WeightKg, input.ActivityLevel);
         var category = ClassifyBmi(bmi);
         var direction = BuildDirection(input.Goal, category, input.WorkoutType);
 
@@ -176,10 +176,22 @@ public sealed class NutritionCalculator
         return Math.Max(target, floor);
     }
 
-    public static int EstimateWaterMl(decimal weightKg)
+    /// <summary>
+    /// FR-045. Personalized daily water target in ml: round(weightKg × 35) + activity extra, clamped.
+    /// Caller must pass a validated ActivityLevel key; unknown levels add 0 extra (Calculate rejects them first).
+    /// </summary>
+    public static int EstimateWaterMl(decimal weightKg, string activityLevel)
     {
-        var ml = (int)Math.Round(weightKg * NutritionAssessmentAssumptions.WaterMlPerKg, MidpointRounding.AwayFromZero);
-        return Math.Clamp(ml, NutritionAssessmentAssumptions.MinWaterMl, NutritionAssessmentAssumptions.MaxWaterMl);
+        var baseline = (int)Math.Round(
+            weightKg * NutritionAssessmentAssumptions.WaterMlPerKg,
+            MidpointRounding.AwayFromZero);
+        var extra = NutritionAssessmentAssumptions.WaterActivityExtraMl.TryGetValue(activityLevel, out var add)
+            ? add
+            : 0;
+        return Math.Clamp(
+            baseline + extra,
+            NutritionAssessmentAssumptions.MinWaterMl,
+            NutritionAssessmentAssumptions.MaxWaterMl);
     }
 
     public static string ClassifyBmi(decimal bmi) =>

@@ -28,4 +28,27 @@ public class WaterOccasionScheduleTests
         Assert.Equal(1, WaterOccasionSchedule.OccasionCount(100));
         Assert.Equal(12, WaterOccasionSchedule.OccasionCount(10_000));
     }
+
+    [Theory]
+    [InlineData(2000)]
+    [InlineData(2275)]
+    [InlineData(2775)]
+    [InlineData(2800)]
+    [InlineData(1999)]
+    public void Non_divisible_targets_still_sum_exactly_to_target(int targetMl)
+    {
+        var amounts = WaterOccasionSchedule.PortionAmountsMl(targetMl);
+        Assert.Equal(WaterOccasionSchedule.OccasionCount(targetMl), amounts.Length);
+        Assert.Equal(targetMl, amounts.Sum());
+    }
+
+    [Fact]
+    public void Planned_amounts_cover_only_remaining_target_after_completed_volume()
+    {
+        var planned = Enumerable.Range(0, 11)
+            .Select(index => WaterOccasionSchedule.PlannedAmountForIndex(2800, 231, 11, index))
+            .ToArray();
+        Assert.Equal(2800 - 231, planned.Sum());
+        Assert.All(planned, amount => Assert.True(amount >= 0));
+    }
 }

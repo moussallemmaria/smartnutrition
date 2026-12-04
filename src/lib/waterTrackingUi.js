@@ -72,6 +72,24 @@ function formatGlassAmount(amountMl) {
   return `${amountMl} ml`;
 }
 
+// FR-045. Personalized daily target label (backend is the source of truth).
+function personalizedWaterTargetLabel(targetMl) {
+  if (!Number.isFinite(targetMl) || targetMl <= 0) {
+    return 'Personalized water target unavailable';
+  }
+  return `Personalized daily target · ${targetMl} ml`;
+}
+
+function resolveDayWaterTargetMl(day, planTargets) {
+  const fromProgress = Number(day?.water?.targetMl);
+  if (Number.isFinite(fromProgress) && fromProgress > 0) return fromProgress;
+  const fromDay = Number(day?.waterTargetMl);
+  if (Number.isFinite(fromDay) && fromDay > 0) return fromDay;
+  const fromPlan = Number(planTargets?.waterTargetMl);
+  if (Number.isFinite(fromPlan) && fromPlan > 0) return fromPlan;
+  return 0;
+}
+
 function withDayWater(plan, planDayId, water) {
   if (!plan || !planDayId || !water) return plan;
   return {
@@ -89,5 +107,7 @@ module.exports = {
   waterProgressLabel,
   waterPercent,
   formatGlassAmount,
+  personalizedWaterTargetLabel,
+  resolveDayWaterTargetMl,
   withDayWater,
 };

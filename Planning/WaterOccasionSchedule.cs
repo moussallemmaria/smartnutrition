@@ -3,7 +3,7 @@ namespace SmartNutrition.Planning;
 /// <summary>
 /// FR-044. How many scheduled water occasions a plan day gets, and how many ml each holds.
 /// The SRS does not fix glass size or count; this is the documented product assumption:
-/// ~250 ml glasses, count = clamp(ceil(targetMl / 250), 1, 12), remainder on the last glass.
+/// ~250 ml glasses, count = clamp(ceil(targetMl / 250), 1, 12), remainder distributed across glasses.
 /// FR-045 supplies the target; FR-046 reminders are separate.
 /// </summary>
 public static class WaterOccasionSchedule
@@ -41,17 +41,35 @@ public static class WaterOccasionSchedule
     public static int[] PortionAmountsMl(int targetMl)
     {
         var target = targetMl > 0 ? targetMl : FallbackTargetMl;
-        var count = OccasionCount(target);
-        var amounts = new int[count];
-        var baseAmount = Math.Max(1, target / count);
-        var allocated = 0;
-        for (var i = 0; i < count - 1; i++)
+        return PortionAmountsMlForCount(target, OccasionCount(target));
+    }
+
+    /// <summary>
+    /// Split <paramref name="totalMl"/> across exactly <paramref name="count"/> glasses.
+    /// Extra millilitres from integer division go to the earliest glasses.
+    /// Used after FR-045 recalc so Planned glasses cover only the remaining target.
+    /// </summary>
+    public static int[] PortionAmountsMlForCount(int totalMl, int count)
+    {
+        if (count <= 0)
         {
-            amounts[i] = baseAmount;
-            allocated += baseAmount;
+            return Array.Empty<int>();
         }
 
-        amounts[count - 1] = Math.Max(1, target - allocated);
+        var target = Math.Max(0, totalMl);
+        var amounts = new int[count];
+        if (target == 0)
+        {
+            return amounts;
+        }
+
+        var baseAmount = target / count;
+        var remainder = target % count;
+        for (var i = 0; i < count; i++)
+        {
+            amounts[i] = baseAmount + (i < remainder ? 1 : 0);
+        }
+
         return amounts;
     }
 
@@ -65,5 +83,21 @@ public static class WaterOccasionSchedule
         }
 
         return amounts[index];
+    }
+
+    /// <summary>
+    /// Planned-glass amounts after some intakes are already Completed: remaining ml
+    /// is split only across Planned slots so progress can still reach the day target.
+    /// </summary>
+    public static int PlannedAmountForIndex(int targetMl, int consumedCompletedMl, int plannedCount, int plannedIndex)
+    {
+        if (plannedCount <= 0 || plannedIndex < 0 || plannedIndex >= plannedCount)
+        {
+            return 0;
+        }
+
+        var remaining = Math.Max(0, (targetMl > 0 ? targetMl : FallbackTargetMl) - Math.Max(0, consumedCompletedMl));
+        var amounts = PortionAmountsMlForCount(remaining, plannedCount);
+        return amounts[plannedIndex];
     }
 }

@@ -10,6 +10,8 @@ const {
   waterProgressLabel,
   withDayWater,
   isWaterCompleted,
+  personalizedWaterTargetLabel,
+  resolveDayWaterTargetMl,
 } = require('./waterTrackingUi');
 
 test('FR-044 water progress maps completed glasses and remaining ml', () => {
@@ -55,4 +57,27 @@ test('plan screen and API wire FR-044 water completion', () => {
   assert.match(api, /setWaterIntakeStatus/);
   const ui = fs.readFileSync(path.join(__dirname, './mealPlanUi.js'), 'utf8');
   assert.match(ui, /pickDayWater/);
+});
+
+test('FR-045 personalized target label and day resolution use API values', () => {
+  assert.equal(personalizedWaterTargetLabel(2775), 'Personalized daily target · 2775 ml');
+  assert.equal(personalizedWaterTargetLabel(0), 'Personalized water target unavailable');
+  assert.equal(
+    resolveDayWaterTargetMl(
+      { water: { targetMl: 2800 }, waterTargetMl: 2000 },
+      { waterTargetMl: 1500 },
+    ),
+    2800,
+  );
+  assert.equal(
+    resolveDayWaterTargetMl({ waterTargetMl: 2500 }, { waterTargetMl: 1500 }),
+    2500,
+  );
+  assert.equal(resolveDayWaterTargetMl({}, { waterTargetMl: 2275 }), 2275);
+  assert.equal(waterPercent({ targetMl: 2800, consumedMl: 700 }), 25);
+
+  const screen = fs.readFileSync(path.join(__dirname, '../app/plan.js'), 'utf8');
+  assert.match(screen, /personalizedWaterTargetLabel/);
+  assert.match(screen, /resolveDayWaterTargetMl/);
+  assert.doesNotMatch(screen, /targetMl:\s*2000/);
 });

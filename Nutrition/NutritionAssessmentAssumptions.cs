@@ -52,10 +52,25 @@ public static class NutritionAssessmentAssumptions
         };
 
     /// <summary>
-    /// Simple adult water heuristic (~35 ml per kg body weight). Not a lab measure;
+    /// FR-045 base adult water heuristic (~35 ml per kg body weight). Not a lab measure;
     /// climate, illness, and pregnancy are out of scope for automatic adjustment.
+    /// Activity extras below are coaching defaults so the target reflects profile activity
+    /// (SRS: personal information and activity). They are not medical prescriptions.
     /// </summary>
     public const decimal WaterMlPerKg = 35m;
+
+    /// <summary>
+    /// Extra millilitres added after the weight baseline, keyed by validated ActivityLevel.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, int> WaterActivityExtraMl =
+        new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["Sedentary"] = 0,
+            ["LightlyActive"] = 250,
+            ["ModeratelyActive"] = 500,
+            ["VeryActive"] = 750,
+            ["ExtraActive"] = 1000
+        };
 
     public const int MinWaterMl = 1500;
     public const int MaxWaterMl = 5000;

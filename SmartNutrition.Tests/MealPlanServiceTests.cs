@@ -707,6 +707,120 @@ public class MealPlanServiceTests
     }
 
     [Fact]
+    public async Task Fr045_recalculation_updates_today_future_targets_and_preserves_completed_logs()
+    {
+        var database = await TestDatabase.CreateAsync(withAssessment: true);
+        var service = database.CreateService();
+        var plan = (await service.GenerateAsync(database.UserId, 3, CancellationToken.None)).Value!;
+        var today = plan.Days[0];
+        var glass = today.Water!.Intakes[0];
+        var originalTarget = today.Water.TargetMl;
+        Assert.Equal(2775, originalTarget); // 65 kg × 35 + ModeratelyActive 500
+
+        var completed = await service.SetWaterIntakeStatusAsync(
+            database.UserId,
+            today.PlanDayId,
+            glass.ScheduledWaterId,
+            "Completed",
+            CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.Success, completed.Outcome);
+        var completedLogId = completed.Value!.Water.Intakes[0].WaterLogId;
+        var completedAmount = completed.Value.Water.ConsumedMl;
+        Assert.NotNull(completedLogId);
+
+        await using (var db = database.CreateContext())
+        {
+            var profile = await db.UserProfiles.SingleAsync(item => item.UserID == database.UserId);
+            profile.WeightKg = 80m;
+            profile.ActivityLevel = "Sedentary";
+            await db.SaveChangesAsync();
+        }
+
+        var assessments = new NutritionAssessmentService(
+            database,
+            new FixedTimeProvider(ClockNow),
+            new NutritionCalculator());
+        var recalculated = await assessments.CalculateAndPersistAsync(database.UserId, CancellationToken.None);
+        Assert.Equal(NutritionAssessmentOutcome.Success, recalculated.Outcome);
+        Assert.Equal(2800, recalculated.Value!.WaterTargetMl); // 80 × 35 + 0
+
+        var reloaded = (await service.GetCurrentAsync(database.UserId, CancellationToken.None)).Value!;
+        Assert.All(reloaded.Days, day =>
+        {
+            Assert.Equal(2800, day.WaterTargetMl);
+            Assert.Equal(2800, day.Water!.TargetMl);
+            Assert.Equal(WaterOccasionSchedule.OccasionCount(2800), day.Water.TotalCount);
+            Assert.Equal(
+                day.Water.TargetMl,
+                day.Water.ConsumedMl + day.Water.RemainingMl);
+            var planned = day.Water.Intakes.Where(item => item.Status != "Completed").ToList();
+            var expectedPlanned = WaterOccasionSchedule.PortionAmountsMlForCount(
+                day.Water.RemainingMl,
+                planned.Count);
+            Assert.Equal(expectedPlanned, planned.Select(item => item.AmountMl));
+        });
+
+        var todayReloaded = reloaded.Days[0];
+        Assert.Equal(1, todayReloaded.Water!.CompletedCount);
+        Assert.Equal(completedAmount, todayReloaded.Water.ConsumedMl);
+        Assert.Contains(todayReloaded.Water.Intakes, item => item.WaterLogId == completedLogId);
+
+        await using (var db = database.CreateContext())
+        {
+            Assert.Equal(1, await db.WaterLogs.CountAsync(item => item.UserID == database.UserId));
+            var log = await db.WaterLogs.SingleAsync(item => item.WaterLogID == completedLogId);
+            Assert.Equal(completedAmount, log.AmountMl);
+
+            var historicalId = Guid.NewGuid();
+            db.PlanDays.Add(new PlanDay
+            {
+                PlanDayID = historicalId,
+                PlanID = plan.PlanId,
+                PlanDate = BeirutToday.AddDays(-2),
+                WaterTargetMl = originalTarget
+            });
+            await db.SaveChangesAsync();
+
+            await WaterTargetScheduleSync.ApplyToActiveScheduleAsync(
+                db,
+                database.UserId,
+                2800,
+                BeirutToday,
+                CancellationToken.None);
+            await db.SaveChangesAsync();
+
+            var historical = await db.PlanDays.SingleAsync(item => item.PlanDayID == historicalId);
+            Assert.Equal(originalTarget, historical.WaterTargetMl);
+        }
+    }
+
+    [Fact]
+    public async Task Fr045_recalculation_does_not_duplicate_water_occasions()
+    {
+        var database = await TestDatabase.CreateAsync(withAssessment: true);
+        var service = database.CreateService();
+        var generated = await service.GenerateAsync(database.UserId, 3, CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.Success, generated.Outcome);
+        var plan = generated.Value!;
+        var dayId = plan.Days[0].PlanDayId;
+        var beforeCount = plan.Days[0].Water!.TotalCount;
+
+        var assessments = new NutritionAssessmentService(
+            database,
+            new FixedTimeProvider(ClockNow),
+            new NutritionCalculator());
+        await assessments.CalculateAndPersistAsync(database.UserId, CancellationToken.None);
+        await assessments.CalculateAndPersistAsync(database.UserId, CancellationToken.None);
+
+        var reloaded = (await service.GetCurrentAsync(database.UserId, CancellationToken.None)).Value!;
+        Assert.Equal(beforeCount, reloaded.Days[0].Water!.TotalCount);
+        await using var db = database.CreateContext();
+        Assert.Equal(
+            beforeCount,
+            await db.ScheduledWaterIntakes.CountAsync(item => item.PlanDayID == dayId));
+    }
+
+    [Fact]
     public async Task Completing_a_selected_meal_persists_status_and_reuses_plan_food_log()
     {
         var database = await TestDatabase.CreateAsync(withAssessment: true);
