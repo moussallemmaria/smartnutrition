@@ -172,6 +172,8 @@ Scheduled glasses seeded on plan generate + lazy backfill; `PUT …/days/{dayId}
 Weight × 35 ml/kg + documented activity extras; persisted on assessment + today/future `PlanDay.WaterTargetMl`; schedule reconcile with FR-044. Docs: `water-target-fr045.md`. No migration; `TargetMigration` unchanged.
 ### FR-046 — Reminders — **CV**
 Local water reminders via `expo-notifications`; prefs on `NotificationPreferences` + schedule payload; Profile → Water reminders. Docs: `water-reminders-fr046.md`. No migration; `TargetMigration` unchanged. Device OS banner not covered by unit tests alone.
+### FR-047 — Activity Tracking — **CV**
+Phone step sync via `expo-sensors` Pedometer + `ActivityTrackingService` upsert into existing `ActivityLogs` (`ActivityType=Steps`); Profile/Progress → Activity tracking; contributes to existing progress analytics. Docs: `activity-tracking-fr047.md`. No migration; `TargetMigration` unchanged. **Manual iPhone / Expo Go verification 2026-12-04** (Asia/Beirut): real 636 steps saved as Phone/Steps, progress association, upsert without duplicates, disconnect + motion permission deny/restore. Android physical device and FitnessService/HealthKit **not** verified; client was Expo Go, not a custom iOS development build.
 
 ---
 
@@ -181,7 +183,7 @@ Not re-audited at the same depth as FR-001–040 in this pass. Prior inventory r
 
 | ID | Title | Status | Notes |
 |---|---|---|---|
-| FR-047 | Activity Tracking | M | Entity only |
+| FR-047 | Activity Tracking | CV | iPhone Expo Go manual pass 2026-12-04; Android + FitnessService untested (`activity-tracking-fr047.md`) |
 | FR-048 | Workout Tracking | M | |
 | FR-049 | Progress Tracking | P | Analytics reads; write UIs incomplete |
 | FR-050 | Visualization | P | |
@@ -216,7 +218,6 @@ Not re-audited at the same depth as FR-001–040 in this pass. Prior inventory r
 
 ## Product decisions still required
 
-1. FR-047 activity tracking product surface.
 3. BR-008 option counts.  
 4. FR-010/021 home budget ranking vs FR-028-only.  
 5. FR-006: keep simulated forever or require real composition AI.  
