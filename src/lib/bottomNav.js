@@ -16,4 +16,17 @@ function activeTabFor(pathname) {
   return BOTTOM_NAV_TABS.find((tab) => tab.href === path) ?? null;
 }
 
-module.exports = { BOTTOM_NAV_TABS, activeTabFor };
+// FR-058. The AI nutrition assistant is reachable from the navigation on every tab
+// screen, as a shortcut above the bar so the five tabs stay as they are.
+const ASSISTANT_SHORTCUT = Object.freeze({
+  href: '/assistant',
+  label: 'Ask AI',
+  icon: '💬',
+  accessibilityLabel: 'Open the AI nutrition assistant',
+});
+
+function showAssistantShortcut(pathname) {
+  return activeTabFor(pathname) !== null;
+}
+
+module.exports = { BOTTOM_NAV_TABS, ASSISTANT_SHORTCUT, activeTabFor, showAssistantShortcut };

@@ -554,6 +554,11 @@ export default function Profile() {
             showArrow={false}
           />
           <PrimaryButton
+            title="Find a dietitian"
+            onPress={() => router.push('/dietitians')}
+            showArrow={false}
+          />
+          <PrimaryButton
             title="Food photo analysis"
             onPress={() => router.push('/food-photo')}
             showArrow={false}

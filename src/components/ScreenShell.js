@@ -56,11 +56,14 @@ export function ScreenShell({
       <SafeAreaView style={styles.safe} edges={bottomNavVisible ? ['top'] : ['top', 'bottom']}>
         <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           {scrollOuter ? (
-            <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+            <ScrollView
+              contentContainerStyle={[styles.content, bottomNavVisible && styles.contentAboveShortcut]}
+              keyboardShouldPersistTaps="handled"
+            >
               {body}
             </ScrollView>
           ) : (
-            <View style={[styles.content, styles.contentFill]}>{body}</View>
+            <View style={[styles.content, styles.contentFill, bottomNavVisible && styles.contentAboveShortcut]}>{body}</View>
           )}
           {footer ? <View style={styles.footer}>{footer}</View> : null}
         </KeyboardAvoidingView>
@@ -81,6 +84,10 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     padding: 16,
     paddingBottom: 32,
+  },
+  // FR-058. Leaves room under the last item for the Ask AI shortcut above the tab bar.
+  contentAboveShortcut: {
+    paddingBottom: 64,
   },
   contentFill: {
     flex: 1,

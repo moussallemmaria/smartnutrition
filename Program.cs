@@ -117,6 +117,9 @@ namespace SmartNutrition
             builder.Services.AddScoped<WeeklyNutritionReportService>();
             builder.Services.AddScoped<FavoriteMealService>();
             builder.Services.AddScoped<HomeCookingService>();
+            // FR-060. Verified dietitian directory; names via public.dietitian_public_names.
+            builder.Services.AddScoped<SmartNutrition.Dietitians.IDietitianNameSource, SmartNutrition.Dietitians.PostgresDietitianNameSource>();
+            builder.Services.AddScoped<SmartNutrition.Dietitians.DietitianDirectoryService>();
             builder.Services.Configure<RestaurantCatalogOptions>(
                 builder.Configuration.GetSection(RestaurantCatalogOptions.SectionName));
             builder.Services.Configure<ApifyOptions>(

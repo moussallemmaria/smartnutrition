@@ -9,6 +9,7 @@ import {
   getMealPlanSettings,
   requestNewOptions,
   selectMeal,
+  setFlexibleDay,
   setMealSlotStatus,
   setPreparationMode,
   setWaterIntakeStatus,
@@ -23,6 +24,7 @@ import { favoriteHeartGlyph, favoriteHeartLabel } from '../lib/favoritesUi';
 import {
   PREPARATION_MODES,
   canSwap,
+  describeDayModification,
   dietitianNotice,
   dayRelation,
   isRestaurantSlot,
@@ -443,6 +445,37 @@ export default function PlanScreen() {
     await clearRestaurantPick(slot.slotId);
   };
 
+  // FR-057. Make the selected day a free day, or give it its meals back.
+  const toggleFreeDay = async (day, makeFree) => {
+    if (busy || modeSlotId || confirmingSlotId) return;
+    const session = await loadSession();
+    if (!session) {
+      await expired();
+      return;
+    }
+    setBusy(true);
+    setNotice(null);
+    const result = await setFlexibleDay(session.accessToken, day.planDayId, makeFree);
+    setBusy(false);
+    if (result.unauthorized) {
+      await expired();
+      return;
+    }
+    if (!result.ok) {
+      setNotice(result);
+      return;
+    }
+    setPendingBySlotId({});
+    setPendingDishBySlotId({});
+    setState((current) => ({ ...current, plan: result.plan }));
+    setNotice({
+      kind: 'success',
+      title: makeFree
+        ? 'Free day set. No meal schedule today; keep tracking water, food photos and activity.'
+        : 'Your planned meals are back for this day.',
+    });
+  };
+
   const back = () => (router.canGoBack() ? router.back() : router.replace('/home'));
 
   if (state.status === 'loading') {
@@ -596,7 +629,28 @@ export default function PlanScreen() {
       </View>
 
       {dietitianNotice(plan) ? <MessageBox {...dietitianNotice(plan)} /> : null}
+      {plan.requiresDietitianConsultation ? (
+        <GhostButton title="Find a dietitian" onPress={() => router.push('/dietitians')} />
+      ) : null}
       {notice ? <MessageBox {...notice} /> : null}
+
+      <ReviewModifyCard
+        modification={describeDayModification(day, plan.swapStatus, relation)}
+        isFlexibleDay={day.isFlexibleDay}
+        busy={busy}
+        onToggleFreeDay={() => toggleFreeDay(day, !day.isFlexibleDay)}
+      />
+
+      {day.isFlexibleDay ? (
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>🌿 Free day</Text>
+          <Text style={styles.muted}>
+            No meal schedule for this day. Eat as you like and keep tracking.
+          </Text>
+          <GhostButton title="Log food with a photo" onPress={() => router.push('/food-photo')} />
+          <GhostButton title="Track activity" onPress={() => router.push('/activity-tracking')} />
+        </View>
+      ) : null}
 
       {day.slots.map((slot) => {
         const restaurant = isRestaurantSlot(slot);
@@ -816,6 +870,30 @@ export default function PlanScreen() {
         </View>
       </Modal>
     </ScreenShell>
+  );
+}
+
+// FR-056 / FR-057. What can be changed on this day, and the free-day switch.
+function ReviewModifyCard({ modification, isFlexibleDay, busy, onToggleFreeDay }) {
+  return (
+    <View style={styles.card}>
+      <Text style={styles.cardTitle}>{modification.title}</Text>
+      {modification.lines.map((line) => (
+        <Text key={line} style={styles.muted}>
+          • {line}
+        </Text>
+      ))}
+      {modification.canToggleFreeDay ? (
+        <GhostButton
+          title={isFlexibleDay ? 'Bring back planned meals' : 'Make this a free day'}
+          onPress={onToggleFreeDay}
+          disabled={busy}
+        />
+      ) : null}
+      {modification.freeDayLocked ? (
+        <Text style={styles.footnote}>🔒 Free days on other days of your plan need Premium.</Text>
+      ) : null}
+    </View>
   );
 }
 

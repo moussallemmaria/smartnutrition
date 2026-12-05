@@ -208,3 +208,39 @@ test('dietitian banner appears only while a review is pending', () => {
   assert.equal(fr034.dietitianNotice(fr034.pickPlan({ planId: 'p', days: [] })), null);
   assert.equal(fr034.dietitianNotice(null), null);
 });
+
+// FR-056 review/modify and FR-057 free day.
+test('free day flag is mapped from the plan', () => {
+  const plan = fr034.pickPlan({ planId: 'p', days: [{ planDayId: 'd', date: '2026-12-06', isFlexibleDay: true, slots: [] }] });
+  assert.equal(plan.days[0].isFlexibleDay, true);
+  assert.equal(fr034.pickPlan({ planId: 'p', days: [{ planDayId: 'd' }] }).days[0].isFlexibleDay, false);
+});
+
+test('review card explains the modification rules for each kind of day', () => {
+  const free = { freeSwapAvailable: true, hasUnlimitedSwaps: false, canEditOtherDays: false };
+  const premium = { freeSwapAvailable: true, hasUnlimitedSwaps: true, canEditOtherDays: true };
+
+  const past = fr034.describeDayModification({}, free, 'past');
+  assert.match(past.title, /view only/);
+  assert.equal(past.canToggleFreeDay, false);
+
+  const today = fr034.describeDayModification({ isFlexibleDay: false }, free, 'today');
+  assert.match(today.title, /today/);
+  assert.ok(today.lines.some((line) => /1 free change left today/.test(line)));
+  assert.equal(today.canToggleFreeDay, true);
+
+  const otherDayFree = fr034.describeDayModification({ isFlexibleDay: false }, free, 'future');
+  assert.ok(otherDayFree.lines.some((line) => /need Premium/.test(line)));
+  assert.equal(otherDayFree.canToggleFreeDay, false);
+  assert.equal(otherDayFree.freeDayLocked, true);
+
+  const otherDayPremium = fr034.describeDayModification({ isFlexibleDay: false }, premium, 'future');
+  assert.ok(otherDayPremium.lines.some((line) => /unlimited/.test(line)));
+  assert.equal(otherDayPremium.canToggleFreeDay, true);
+
+  const used = fr034.describeDayModification({}, { freeSwapAvailable: false }, 'today');
+  assert.ok(used.lines.some((line) => /free change is used/.test(line)));
+
+  const flexible = fr034.describeDayModification({ isFlexibleDay: true }, free, 'today');
+  assert.ok(flexible.lines[0].includes('free day'));
+});

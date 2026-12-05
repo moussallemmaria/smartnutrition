@@ -310,10 +310,12 @@ public sealed class AiAssistantService
         string assistantOutcome;
         var providerIsLive = false;
 
-        var inScope = NutritionAssistantScope.IsNutritionRelated(text)
-            || history.Any(item =>
+        // FR-059. A nutrition conversation allows short follow-ups, never a new unrelated request.
+        var inScope = NutritionAssistantScope.IsInScope(
+            text,
+            conversationIsAboutNutrition: history.Any(item =>
                 string.Equals(item.Sender, "User", StringComparison.Ordinal)
-                && NutritionAssistantScope.IsNutritionRelated(item.Body));
+                && NutritionAssistantScope.IsNutritionRelated(item.Body)));
 
         if (!inScope)
         {

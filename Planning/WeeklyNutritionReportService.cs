@@ -187,6 +187,7 @@ public sealed class WeeklyNutritionReportService
             where plan.UserID == userId
                 && day.PlanDate >= weekStartDate
                 && day.PlanDate <= weekEndDate
+                && !day.IsFlexibleDay
             select new { day.PlanDate, slot.Status }
         ).ToListAsync(cancellationToken))
             .Select(item => (item.PlanDate, item.Status))

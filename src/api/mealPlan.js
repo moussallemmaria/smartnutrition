@@ -69,6 +69,24 @@ export async function selectMeal(token, slotId, mealId) {
   return { ok: false, ...describeFailure(status, body, 'Your choice could not be saved.', ['mealId']) };
 }
 
+// FR-057. Make a day a free day (no meal schedule) or give it its meals back.
+export async function setFlexibleDay(token, planDayId, isFlexible) {
+  const { status, body, networkError } = await request(
+    `/api/account/meal-plans/days/${encodeURIComponent(planDayId)}/flexible`,
+    { method: 'PUT', body: { isFlexible }, token },
+  );
+  if (networkError) return networkFailure(networkError);
+  if (status === 401) return unauthorized();
+  if (status === 200) {
+    invalidateUserData();
+    return { ok: true, plan: pickPlan(body) };
+  }
+  if (status === 402) {
+    return { ok: false, kind: 'warning', title: body?.title || 'This needs Premium.', fieldErrors: {}, errors: [] };
+  }
+  return { ok: false, ...describeFailure(status, body, 'This day could not be changed.', ['isFlexible']) };
+}
+
 // FR-034. Cook a meal at home or order it from a restaurant. Not a meal change.
 export async function setPreparationMode(token, slotId, mode) {
   const { status, body, networkError } = await request(
