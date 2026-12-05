@@ -10,7 +10,7 @@ import {
 } from '../../api/adaptivePlan';
 import { ScreenShell } from '../../components/ScreenShell';
 import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
-import { describeAdaptationLevel } from '../../lib/adaptivePlanUi';
+import { describeAdaptationLevel, summarizeGeneratedPlan } from '../../lib/adaptivePlanUi';
 import { clearSession, loadSession } from '../../session';
 import { colors, radius } from '../../theme';
 
@@ -174,6 +174,7 @@ export default function PlanningReviewScreen() {
   }
 
   if (state.status === 'generated') {
+    const summary = summarizeGeneratedPlan(state.result.plan);
     return (
       <ScreenShell title="Next plan ready" onBack={() => router.replace('/plan')}>
         <MessageBox
@@ -181,6 +182,20 @@ export default function PlanningReviewScreen() {
           title={`Your ${state.result.adaptationLevel.toLowerCase()} adaptive plan is ready.`}
           errors={state.result.adaptationReasons}
         />
+        {summary ? (
+          <View style={styles.card}>
+            <Text style={styles.cardTitle}>
+              {summary.dayCount} days · {summary.range}
+            </Text>
+            <Text style={styles.meta}>Day 1</Text>
+            {summary.firstDay.map((slot) => (
+              <Text key={slot.label} style={styles.lede}>
+                {slot.label}: {slot.name ?? 'No option'}
+                {slot.optionCount > 1 ? ` (+${slot.optionCount - 1} more option${slot.optionCount === 2 ? '' : 's'})` : ''}
+              </Text>
+            ))}
+          </View>
+        ) : null}
         <PrimaryButton title="Open my plan" onPress={() => router.replace('/plan')} showArrow={false} />
       </ScreenShell>
     );

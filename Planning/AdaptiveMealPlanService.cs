@@ -382,15 +382,16 @@ public sealed class AdaptiveMealPlanService
             cancellationToken);
 
         var adaptationAccess = await LoadAdaptationAccessAsync(scope.Db, userId, today, cancellationToken);
+        var catalog = await MealPlanService.LoadCatalogAsync(scope.Db, cancellationToken);
         var hints = await BuildAdaptationHintsAsync(
             scope.Db,
             userId,
             previous,
             adaptationAccess.AdaptationLevel,
             answers,
+            catalog,
+            profile.WeightKg,
             cancellationToken);
-
-        var catalog = await MealPlanService.LoadCatalogAsync(scope.Db, cancellationToken);
         var generation = MealPlanGenerator.Generate(
             plannerProfile,
             catalog,
@@ -655,12 +656,18 @@ public sealed class AdaptiveMealPlanService
                 .SingleOrDefaultAsync(item => item.PlanID == previousId && item.UserID == userId, cancellationToken);
             if (previous is not null)
             {
+                var profileWeight = await db.UserProfiles.AsNoTracking()
+                    .Where(item => item.UserID == userId)
+                    .Select(item => item.WeightKg)
+                    .SingleOrDefaultAsync(cancellationToken);
                 preview = (await BuildAdaptationHintsAsync(
                     db,
                     userId,
                     previous,
                     access.AdaptationLevel,
                     answers,
+                    await MealPlanService.LoadCatalogAsync(db, cancellationToken),
+                    profileWeight,
                     cancellationToken)).Reasons;
             }
         }
@@ -743,6 +750,8 @@ public sealed class AdaptiveMealPlanService
         MealPlan previous,
         string adaptationLevel,
         IReadOnlyDictionary<string, string> answers,
+        IReadOnlyList<PlannerMeal> catalog,
+        decimal? profileWeightKg,
         CancellationToken cancellationToken)
     {
         var reasons = new List<string>
@@ -775,61 +784,82 @@ public sealed class AdaptiveMealPlanService
             reasons.Add("Including your stated preferences for the upcoming period.");
         }
 
+        // FR-051. The previous period's history shapes the next plan for every user.
+        var slotHistory = await (
+            from slot in db.MealSlots.AsNoTracking()
+            join day in db.PlanDays.AsNoTracking() on slot.PlanDayID equals day.PlanDayID
+            where day.PlanID == previous.PlanID && (slot.Status == "Completed" || slot.Status == "Skipped")
+            select new { slot.Status, slot.SlotType, slot.SelectedMealID }).ToListAsync(cancellationToken);
+        var meals = slotHistory.Where(item => item.SlotType != "Drink").ToList();
+        var drinks = slotHistory.Where(item => item.SlotType == "Drink").ToList();
+        var completedMealIds = slotHistory
+            .Where(item => item.Status == "Completed" && item.SelectedMealID != null)
+            .Select(item => item.SelectedMealID!.Value)
+            .ToHashSet();
+        var skippedMealIds = slotHistory
+            .Where(item => item.Status == "Skipped" && item.SelectedMealID != null)
+            .Select(item => item.SelectedMealID!.Value)
+            .Where(id => !completedMealIds.Contains(id))
+            .ToHashSet();
+        if (meals.Count(item => item.Status == "Skipped") > meals.Count(item => item.Status == "Completed"))
+        {
+            strongerVariety = true;
+        }
+
+        var periodStart = previous.StartDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var periodEnd = previous.EndDate.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+        var waterLogged = await db.WaterLogs.AsNoTracking()
+            .Where(item => item.UserID == userId && item.ConsumedAt >= periodStart && item.ConsumedAt < periodEnd)
+            .SumAsync(item => (int?)item.AmountMl, cancellationToken) ?? 0;
+        var waterTarget = await db.PlanDays.AsNoTracking()
+            .Where(day => day.PlanID == previous.PlanID)
+            .SumAsync(day => (int?)day.WaterTargetMl, cancellationToken) ?? 0;
+        var activity = await db.ActivityLogs.AsNoTracking()
+            .Where(item => item.UserID == userId
+                && item.ActivityDate >= previous.StartDate
+                && item.ActivityDate <= previous.EndDate)
+            .Select(item => new { item.ActivityType, item.Steps })
+            .ToListAsync(cancellationToken);
+        var weights = await db.ProgressRecords.AsNoTracking()
+            .Where(item => item.UserID == userId
+                && item.RecordedOn >= previous.StartDate
+                && item.RecordedOn <= previous.EndDate
+                && item.WeightKg != null)
+            .OrderBy(item => item.RecordedOn)
+            .Select(item => item.WeightKg!.Value)
+            .ToListAsync(cancellationToken);
+
+        var history = NextPlanHistory.Describe(
+            new NextPlanHistory.PeriodSummary(
+                CompletedMeals: meals.Count(item => item.Status == "Completed"),
+                SkippedMeals: meals.Count(item => item.Status == "Skipped"),
+                CompletedDrinks: drinks.Count(item => item.Status == "Completed"),
+                SkippedDrinks: drinks.Count(item => item.Status == "Skipped"),
+                WaterLoggedMl: waterLogged,
+                WaterTargetMl: waterTarget,
+                Workouts: activity.Count(item => item.ActivityType != "Steps"),
+                Steps: activity.Where(item => item.ActivityType == "Steps").Sum(item => item.Steps ?? 0),
+                FirstWeightKg: weights.Count > 0 ? weights[0] : null,
+                LastWeightKg: weights.Count > 0 ? weights[^1] : null,
+                ProfileWeightKg: profileWeightKg),
+            isAdvanced);
+        reasons.AddRange(history.Reasons);
+        reasons.AddRange(history.Suggestions);
+
+        var desiredMealIds = NextPlanHistory.MatchDesiredMeals(
+            answers.GetValueOrDefault(AdaptiveMealPlanQuestions.DesiredMeals),
+            catalog);
+        if (desiredMealIds.Count > 0)
+        {
+            reasons.Add($"Favoring {desiredMealIds.Count} meal(s) that match what you asked for.");
+        }
+        else if (!string.IsNullOrWhiteSpace(answers.GetValueOrDefault(AdaptiveMealPlanQuestions.DesiredMeals)))
+        {
+            reasons.Add("No catalog meals matched the meals you asked for, so they could not be added.");
+        }
+
         if (isAdvanced)
         {
-            var completed = await (
-                from slot in db.MealSlots.AsNoTracking()
-                join day in db.PlanDays.AsNoTracking() on slot.PlanDayID equals day.PlanDayID
-                where day.PlanID == previous.PlanID && slot.Status == "Completed"
-                select slot.SlotID).CountAsync(cancellationToken);
-            var skipped = await (
-                from slot in db.MealSlots.AsNoTracking()
-                join day in db.PlanDays.AsNoTracking() on slot.PlanDayID equals day.PlanDayID
-                where day.PlanID == previous.PlanID && slot.Status == "Skipped"
-                select slot.SlotID).CountAsync(cancellationToken);
-            if (completed + skipped > 0)
-            {
-                reasons.Add($"Using meal adherence from the previous plan ({completed} completed, {skipped} skipped).");
-                if (skipped > completed)
-                {
-                    strongerVariety = true;
-                }
-            }
-
-            var activityCount = await db.ActivityLogs.AsNoTracking()
-                .CountAsync(
-                    item => item.UserID == userId
-                        && item.ActivityDate >= previous.StartDate
-                        && item.ActivityDate <= previous.EndDate,
-                    cancellationToken);
-            if (activityCount > 0)
-            {
-                reasons.Add($"Including {activityCount} activity record(s) from the previous period.");
-            }
-
-            var waterCount = await db.WaterLogs.AsNoTracking()
-                .CountAsync(
-                    item => item.UserID == userId
-                        && item.ConsumedAt >= previous.StartDate.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc)
-                        && item.ConsumedAt < previous.EndDate.AddDays(1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc),
-                    cancellationToken);
-            if (waterCount > 0)
-            {
-                reasons.Add($"Noting {waterCount} water log(s) from the previous period.");
-            }
-
-            var progress = await db.ProgressRecords.AsNoTracking()
-                .Where(item => item.UserID == userId
-                    && item.RecordedOn >= previous.StartDate
-                    && item.RecordedOn <= previous.EndDate
-                    && item.WeightKg != null)
-                .OrderBy(item => item.RecordedOn)
-                .Select(item => item.WeightKg)
-                .ToListAsync(cancellationToken);
-            if (progress.Count >= 2)
-            {
-                reasons.Add("Considering recorded progress weights from the previous period.");
-            }
 
             emphasizeCuisine = true;
             reasons.Add("Applying advanced personalization from your Premium adaptive meal plan access.");
@@ -862,7 +892,11 @@ public sealed class AdaptiveMealPlanService
             PreviousSelectedMealIds: previousSelected.ToHashSet(),
             StrongerVariety: strongerVariety,
             EmphasizeCuisineMatch: emphasizeCuisine,
-            Reasons: reasons);
+            Reasons: reasons,
+            CompletedMealIds: completedMealIds,
+            SkippedMealIds: skippedMealIds,
+            DesiredMealIds: desiredMealIds,
+            EmphasizeProtein: history.EmphasizeProtein);
     }
 
     private async Task<AdaptiveAccessResponse> LoadAdaptationAccessAsync(

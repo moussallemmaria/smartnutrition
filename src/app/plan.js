@@ -14,6 +14,7 @@ import {
   setWaterIntakeStatus,
 } from '../api/mealPlan';
 import { getSlotRestaurantDishes } from '../api/restaurants';
+import { schedulePlanPeriodReminder } from '../lib/planPeriodReminderScheduler';
 import { ChoiceChips } from '../components/form';
 import { ScreenShell } from '../components/ScreenShell';
 import { GhostButton, MessageBox, PrimaryButton } from '../components/ui';
@@ -142,6 +143,8 @@ export default function PlanScreen() {
     setDishesBySlotId({});
     setPendingDishBySlotId({});
     setState({ status: planResult.plan ? 'plan' : 'empty', plan: planResult.plan, settings });
+    // FR-052. Remind the user when this planning period ends.
+    if (planResult.plan) schedulePlanPeriodReminder(planResult.plan);
     setPicksBySlotId(planResult.plan ? await loadRestaurantPicks(restaurantSlotIds(planResult.plan)) : {});
     if (planResult.plan) setDayIndex(todayIndex(planResult.plan));
     else setDays(settings.defaultPeriod);

@@ -69,3 +69,32 @@ test('profile remains accessible while review routes are recognized', () => {
   assert.equal(isProfileOrSettingsPath('/profile/edit'), true);
   assert.equal(isProfileOrSettingsPath('/home'), false);
 });
+
+// FR-055: the generated plan is shown right away.
+const { summarizeGeneratedPlan } = require('./adaptivePlanUi');
+
+test('generated plan summary shows length, dates and the first day', () => {
+  const summary = summarizeGeneratedPlan({
+    planId: 'p',
+    startDate: '2026-12-06',
+    endDate: '2026-12-12',
+    targets: {},
+    days: [
+      {
+        planDayId: 'd1',
+        date: '2026-12-06',
+        slots: [
+          { slotId: 's1', slotType: 'Breakfast', options: [{ mealId: 'm1', name: 'Oatmeal' }, { mealId: 'm2', name: 'Eggs' }, { mealId: 'm3', name: 'Yogurt' }] },
+          { slotId: 's2', slotType: 'Drink', options: [{ mealId: 'm4', name: 'Tea' }] },
+        ],
+      },
+      { planDayId: 'd2', date: '2026-12-07', slots: [] },
+    ],
+  });
+  assert.equal(summary.dayCount, 2);
+  assert.ok(summary.range.length > 0);
+  assert.deepEqual(summary.firstDay[0], { label: 'Breakfast', name: 'Oatmeal', optionCount: 3 });
+  assert.equal(summary.firstDay[1].optionCount, 1);
+  assert.equal(summarizeGeneratedPlan(null), null);
+  assert.equal(summarizeGeneratedPlan({ days: [] }), null);
+});

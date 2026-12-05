@@ -60,6 +60,23 @@ function pickAdaptivePlan(raw) {
   };
 }
 
+// FR-055. What the "Next plan ready" screen shows: dates, length, and the first day's meals.
+function summarizeGeneratedPlan(rawPlan) {
+  const { formatPlanRange, pickPlan, slotLabel } = require('./mealPlanUi');
+  const plan = pickPlan(rawPlan);
+  if (!plan || !plan.days.length) return null;
+  const first = plan.days[0];
+  return {
+    range: formatPlanRange(plan),
+    dayCount: plan.days.length,
+    firstDay: first.slots.map((slot) => ({
+      label: slotLabel(slot.slotType),
+      name: slot.options[0]?.name ?? null,
+      optionCount: slot.options.length,
+    })),
+  };
+}
+
 function describeAdaptationLevel(access) {
   if (!access) return 'Checking adaptive access…';
   if (access.isAdvanced) return 'Premium: advanced adaptive personalization for your next plan.';
@@ -89,6 +106,7 @@ module.exports = {
   pickQuestionnaire,
   pickAdaptivePlan,
   describeAdaptationLevel,
+  summarizeGeneratedPlan,
   shouldLockMainApp,
   isPlanningReviewPath,
   isProfileOrSettingsPath,

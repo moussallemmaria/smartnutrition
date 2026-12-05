@@ -12,6 +12,8 @@ public static class AdaptiveMealPlanQuestions
     public const string PeriodDays = "period_days";
     public const string KeepMealPattern = "keep_meal_pattern";
     public const string UpcomingPreferences = "upcoming_preferences";
+    // FR-053. Meals the user would like in the next plan (matched against the catalog).
+    public const string DesiredMeals = "desired_meals";
     public const string PreferVariety = "prefer_variety";
     public const string BusySchedule = "busy_schedule";
     public const string GoalCheckIn = "goal_check_in";
@@ -36,6 +38,13 @@ public static class AdaptiveMealPlanQuestions
             UpcomingPreferences,
             DomainRules.QuestionKinds.Core,
             "Any preferences or expectations for the upcoming period? (optional)",
+            "text",
+            null,
+            Required: false),
+        new(
+            DesiredMeals,
+            DomainRules.QuestionKinds.Core,
+            "Which meals or foods would you like more of? Separate them with commas. (optional)",
             "text",
             null,
             Required: false)

@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { getPlanningReviewStatus } from '../api/adaptivePlan';
 import { getCurrentMealPlan } from '../api/mealPlan';
+import { schedulePlanPeriodReminder } from '../lib/planPeriodReminderScheduler';
 import { getNutritionAssessmentReadiness } from '../api/nutritionAssessment';
 import { getSync } from '../api/sync';
 import { ScreenShell } from '../components/ScreenShell';
@@ -109,6 +110,8 @@ export default function Home() {
       plan: planResult.ok ? planResult.plan : null,
       refreshing: false,
     });
+    // FR-052. Remind the user when this planning period ends.
+    if (planResult.ok && planResult.plan) schedulePlanPeriodReminder(planResult.plan);
     timer.end({ soft: keepVisible });
   }, []);
 
