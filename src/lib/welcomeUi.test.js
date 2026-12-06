@@ -43,10 +43,11 @@ test('welcome copy and branding remain SmartNutrition', () => {
   assert.equal(WELCOME_COPY.signIn, 'Sign In');
 });
 
-test('Get Started and Sign In keep the existing auth routes', () => {
-  assert.equal(welcomeActionHref('getStarted'), '/sign-up');
-  assert.equal(welcomeActionHref('signIn'), '/sign-in');
+test('Get Started and Sign In both open introduction with preserved destinations', () => {
+  assert.equal(welcomeActionHref('getStarted'), '/app-introduction?next=sign-up');
+  assert.equal(welcomeActionHref('signIn'), '/app-introduction?next=sign-in');
   assert.equal(WELCOME_ROUTES.signedInHome, '/home');
+  assert.equal(WELCOME_ROUTES.accountChoice, '/sign-up');
 });
 
 test('layout requires butter yellow hero and forbids photo clutter', () => {

@@ -366,11 +366,14 @@ FodyWeavers.xsd
 .env.*
 !.env.example
 !.env.presentation.example
+!.env.oauthlab.example
 .smartnutrition-dev/
 appsettings.Development.json
 appsettings.DeletionIsolated.json
 appsettings.Fr017Isolated.json
+appsettings.OAuthLab.json
 secrets.json
+
 
 # Expo mobile app
 .expo/

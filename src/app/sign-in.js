@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { signIn } from '../api/auth';
 import {
   AuthErrorMessage,
@@ -8,7 +8,9 @@ import {
   AuthSecondaryAction,
   AuthTextField,
 } from '../components/AuthLayout';
+import { AuthOAuthButtons, AuthOAuthUnavailableNote } from '../components/AuthOAuthButtons';
 import { AUTH_COPY, AUTH_ROUTES } from '../lib/authUi';
+import { getOAuthReadiness, refreshOAuthReadiness, runOAuthProvider } from '../lib/oauthClient';
 import { saveSession } from '../session';
 import { validateSignIn } from '../validation';
 
@@ -21,10 +23,23 @@ export default function SignIn() {
     expired ? { kind: 'warning', title: AUTH_COPY.signIn.sessionEnded, errors: [] } : null,
   );
   const [submitting, setSubmitting] = useState(false);
+  const [oauthBusy, setOauthBusy] = useState(false);
   const passwordRef = useRef(null);
+  const [readiness, setReadiness] = useState(() => getOAuthReadiness());
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const next = await refreshOAuthReadiness();
+      if (!cancelled) setReadiness(next);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const submit = async () => {
-    if (submitting) return;
+    if (submitting || oauthBusy) return;
 
     const values = { email: email.trim(), password };
     const errors = validateSignIn(values);
@@ -45,6 +60,25 @@ export default function SignIn() {
       }
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const startOAuth = async (provider) => {
+    if (submitting || oauthBusy) return;
+    setMessage(null);
+    setOauthBusy(true);
+    try {
+      const result = await runOAuthProvider({ provider, mode: 'sign-in' });
+      if (result.ok && result.session) {
+        await saveSession(result.session);
+        router.replace(AUTH_ROUTES.home);
+        return;
+      }
+      if (!result.cancelled) {
+        setMessage({ kind: result.kind || 'danger', title: result.title, errors: [] });
+      }
+    } finally {
+      setOauthBusy(false);
     }
   };
 
@@ -86,13 +120,20 @@ export default function SignIn() {
 
       <AuthPrimaryButton title={AUTH_COPY.signIn.submit} onPress={submit} loading={submitting} />
 
+      <AuthOAuthButtons
+        readiness={readiness}
+        busy={oauthBusy || submitting}
+        onGooglePress={() => startOAuth('google')}
+      />
+      <AuthOAuthUnavailableNote readiness={readiness} />
+
       <AuthErrorMessage {...message} />
 
       <AuthSecondaryAction
         prompt={AUTH_COPY.signIn.switchPrompt}
         actionLabel={AUTH_COPY.signIn.switchAction}
         onPress={() => router.replace(AUTH_ROUTES.signUp)}
-        disabled={submitting}
+        disabled={submitting || oauthBusy}
       />
     </AuthLayout>
   );

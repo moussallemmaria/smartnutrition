@@ -20,9 +20,11 @@ const WELCOME_ORBIT_MOMENTS = Object.freeze([
 ]);
 
 const WELCOME_ROUTES = Object.freeze({
-  getStarted: '/sign-up',
-  signIn: '/sign-in',
+  // Both auth paths go through the five-screen introduction with a preserved destination.
+  getStarted: '/app-introduction?next=sign-up',
+  signIn: '/app-introduction?next=sign-in',
   signedInHome: '/home',
+  accountChoice: '/sign-up',
 });
 
 // Aligned with IntroSplash INTRO_TOKENS so cold-start → Get Started feels continuous.

@@ -62,3 +62,111 @@ public sealed class SignUpResponse
     public required string Message { get; init; }
     public AuthSessionResponse? Session { get; init; }
 }
+
+public sealed class RefreshTokenRequest
+{
+    [Required]
+    [StringLength(2048, MinimumLength = 8)]
+    public string RefreshToken { get; init; } = string.Empty;
+}
+
+public sealed class SignOutRequest
+{
+    /// <summary>Required for authenticated Supabase logout (Bearer).</summary>
+    [Required]
+    [StringLength(8192, MinimumLength = 16)]
+    public string AccessToken { get; init; } = string.Empty;
+
+    [StringLength(2048, MinimumLength = 8)]
+    public string? RefreshToken { get; init; }
+
+    /// <summary>Supabase logout scope: local (default), global, or others.</summary>
+    [RegularExpression("^(local|global|others)$", ErrorMessage = "Scope must be local, global, or others.")]
+    public string Scope { get; init; } = "local";
+}
+
+public sealed class SignOutResponse
+{
+    public required bool RemoteRevoked { get; init; }
+}
+
+public sealed class OAuthExchangeRequest
+{
+    [Required]
+    [StringLength(2048, MinimumLength = 8)]
+    public string Code { get; init; } = string.Empty;
+
+    [Required]
+    [StringLength(128, MinimumLength = 43)]
+    [RegularExpression(@"^[A-Za-z0-9\-._~]+$", ErrorMessage = "The code verifier is invalid.")]
+    public string CodeVerifier { get; init; } = string.Empty;
+
+    [Required]
+    [StringLength(512, MinimumLength = 8)]
+    public string RedirectUri { get; init; } = string.Empty;
+}
+
+/// <summary>
+/// Starts authenticated manual identity linking via Supabase
+/// GET /user/identities/authorize (Bearer + PKCE).
+/// </summary>
+public sealed class OAuthLinkStartRequest
+{
+    [Required]
+    [RegularExpression("^(google)$", ErrorMessage = "Provider must be google.")]
+    public string Provider { get; init; } = string.Empty;
+
+    [Required]
+    [StringLength(128, MinimumLength = 43)]
+    [RegularExpression(@"^[A-Za-z0-9\-._~]+$", ErrorMessage = "The code challenge is invalid.")]
+    public string CodeChallenge { get; init; } = string.Empty;
+
+    [Required]
+    [RegularExpression("^(S256|s256)$", ErrorMessage = "Only S256 is supported.")]
+    public string CodeChallengeMethod { get; init; } = "S256";
+
+    [Required]
+    [StringLength(512, MinimumLength = 8)]
+    public string RedirectUri { get; init; } = string.Empty;
+}
+
+public sealed class OAuthAuthorizeUrlResponse
+{
+    public required string AuthorizeUrl { get; init; }
+    public required string Provider { get; init; }
+    public required string RedirectUri { get; init; }
+}
+
+public sealed class OAuthProviderReadinessItem
+{
+    public required bool SignInAvailable { get; init; }
+    public required bool LinkAvailable { get; init; }
+}
+
+public sealed class OAuthReadinessResponse
+{
+    /// <summary>True when Manual Linking (beta) is certified enabled on the Auth project.</summary>
+    public required bool ManualLinkingPolicyReady { get; init; }
+    public required bool ManualLinkingEnabled { get; init; }
+    /// <summary>
+    /// Always false: Supabase does not offer a setting to disable same-email automatic linking.
+    /// </summary>
+    public bool AutomaticSameEmailLinkingCanBeDisabled => false;
+    public required string AllowedRedirectUri { get; init; }
+    public required OAuthProviderReadinessItem Google { get; init; }
+}
+
+public sealed class AuthIdentityResponse
+{
+    public required string Id { get; init; }
+    public required string Provider { get; init; }
+    public string? Email { get; init; }
+    public DateTimeOffset? CreatedAt { get; init; }
+}
+
+public sealed class AuthIdentitiesResponse
+{
+    public required Guid UserId { get; init; }
+    public string? Email { get; init; }
+    public required IReadOnlyList<AuthIdentityResponse> Identities { get; init; }
+}

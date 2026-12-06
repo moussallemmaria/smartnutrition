@@ -22,10 +22,15 @@ public class SupabaseAuthServiceTests
     private const string PublishableKey = "sb_publishable_test-only-not-real";
     private static readonly Guid UserId = Guid.Parse("aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee");
 
-    private static SupabaseAuthSettings Settings() => new()
+    private static SupabaseAuthSettings Settings(
+        bool google = true,
+        bool manualLinking = true) => new()
     {
         AuthBaseUri = new Uri(Issuer + "/"),
-        PublishableKey = PublishableKey
+        PublishableKey = PublishableKey,
+        AllowedOAuthRedirectUris = [SupabaseAuthSettings.DefaultAllowedRedirectUri],
+        GoogleEnabled = google,
+        ManualLinkingEnabled = manualLinking
     };
 
     private static IConfiguration Configuration(string? key, string? issuer = Issuer) =>
@@ -187,6 +192,244 @@ public class SupabaseAuthServiceTests
         Assert.Equal("https://project.example/auth/v1/token?grant_type=password", handler.RequestUri);
     }
 
+    [Fact]
+    public async Task Refresh_uses_refresh_token_grant()
+    {
+        var (service, handler) = Service(HttpStatusCode.OK, SessionJson());
+
+        var result = await service.RefreshAsync(
+            new RefreshTokenRequest { RefreshToken = "refresh-token-value" },
+            CancellationToken.None);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal("refresh", result.Session!.RefreshToken);
+        Assert.Equal("https://project.example/auth/v1/token?grant_type=refresh_token", handler.RequestUri);
+        using var sent = JsonDocument.Parse(handler.RequestBody!);
+        Assert.Equal("refresh-token-value", sent.RootElement.GetProperty("refresh_token").GetString());
+    }
+
+    [Fact]
+    public async Task OAuth_exchange_uses_pkce_grant_without_logging_tokens()
+    {
+        var (service, handler) = Service(HttpStatusCode.OK, SessionJson());
+
+        var result = await service.ExchangeOAuthCodeAsync(
+            new OAuthExchangeRequest
+            {
+                Code = "auth-code-value",
+                CodeVerifier = new string('a', 64),
+                RedirectUri = "smartnutrition://auth/callback"
+            },
+            CancellationToken.None);
+
+        Assert.True(result.Succeeded);
+        Assert.Equal("access", result.Session!.AccessToken);
+        Assert.Equal("https://project.example/auth/v1/token?grant_type=pkce", handler.RequestUri);
+        using var sent = JsonDocument.Parse(handler.RequestBody!);
+        Assert.Equal("auth-code-value", sent.RootElement.GetProperty("auth_code").GetString());
+        Assert.False(sent.RootElement.TryGetProperty("access_token", out _));
+        // RedirectUri is accepted on the DTO but not bound into the Supabase PKCE body today.
+        Assert.False(sent.RootElement.TryGetProperty("redirect_uri", out _));
+        Assert.False(sent.RootElement.TryGetProperty("user_id", out _));
+    }
+
+    [Fact]
+    public async Task SignOut_sends_bearer_access_token_and_reports_remote_revocation()
+    {
+        var (service, handler) = Service(HttpStatusCode.NoContent, "");
+
+        var outcome = await service.SignOutAsync(
+            new SignOutRequest
+            {
+                AccessToken = "access-token-value",
+                RefreshToken = "refresh-token-value",
+                Scope = "local"
+            },
+            CancellationToken.None);
+
+        Assert.True(outcome.RemoteRevoked);
+        Assert.Null(outcome.Failure);
+        Assert.Equal("https://project.example/auth/v1/logout?scope=local", handler.RequestUri);
+        Assert.True(handler.HadAuthorizationHeader);
+    }
+
+    [Fact]
+    public async Task SignOut_reports_remote_failure_without_claiming_success()
+    {
+        var (service, _) = Service(HttpStatusCode.Unauthorized, "{}");
+
+        var outcome = await service.SignOutAsync(
+            new SignOutRequest { AccessToken = "access-token-value" },
+            CancellationToken.None);
+
+        Assert.False(outcome.RemoteRevoked);
+        Assert.Equal(SupabaseAuthFailure.InvalidCredentials, outcome.Failure);
+    }
+
+    [Fact]
+    public async Task OAuth_exchange_rejects_unexpected_redirect_uri()
+    {
+        var (service, _) = Service(HttpStatusCode.OK, SessionJson());
+
+        var result = await service.ExchangeOAuthCodeAsync(
+            new OAuthExchangeRequest
+            {
+                Code = "auth-code-value",
+                CodeVerifier = new string('a', 64),
+                RedirectUri = "https://evil.example/callback"
+            },
+            CancellationToken.None);
+
+        Assert.False(result.Succeeded);
+        Assert.Equal(SupabaseAuthFailure.InvalidRedirectUri, result.Failure);
+    }
+
+    [Fact]
+    public async Task OAuth_exchange_maps_identity_conflict_to_identity_elsewhere()
+    {
+        var (service, _) = Service(
+            HttpStatusCode.BadRequest,
+            "{\"error_code\":\"identity_already_exists\"}");
+
+        var result = await service.ExchangeOAuthCodeAsync(
+            new OAuthExchangeRequest
+            {
+                Code = "auth-code-value",
+                CodeVerifier = new string('a', 64),
+                RedirectUri = SupabaseAuthSettings.DefaultAllowedRedirectUri
+            },
+            CancellationToken.None);
+
+        Assert.Equal(SupabaseAuthFailure.IdentityElsewhere, result.Failure);
+    }
+
+    [Fact]
+    public async Task Start_link_identity_calls_authenticated_identities_authorize()
+    {
+        var (service, handler) = Service(
+            HttpStatusCode.OK,
+            "{\"url\":\"https://accounts.google.com/o/oauth2/v2/auth?x=1\"}");
+
+        var (response, failure) = await service.StartLinkIdentityAsync(
+            "access-token-value",
+            new OAuthLinkStartRequest
+            {
+                Provider = "google",
+                CodeChallenge = new string('b', 64),
+                CodeChallengeMethod = "S256",
+                RedirectUri = SupabaseAuthSettings.DefaultAllowedRedirectUri
+            },
+            CancellationToken.None);
+
+        Assert.Null(failure);
+        Assert.NotNull(response);
+        Assert.StartsWith("https://accounts.google.com/", response.AuthorizeUrl);
+        Assert.Contains("/user/identities/authorize?", handler.RequestUri);
+        Assert.Contains("skip_http_redirect=true", handler.RequestUri);
+        Assert.True(handler.HadAuthorizationHeader);
+    }
+
+    [Fact]
+    public async Task Start_link_identity_requires_manual_linking_policy()
+    {
+        var (service, _) = Service(
+            HttpStatusCode.OK,
+            "{\"url\":\"https://accounts.google.com/o/oauth2/v2/auth?x=1\"}",
+            Settings(manualLinking: false));
+
+        var (_, failure) = await service.StartLinkIdentityAsync(
+            "access-token-value",
+            new OAuthLinkStartRequest
+            {
+                Provider = "google",
+                CodeChallenge = new string('b', 64),
+                CodeChallengeMethod = "S256",
+                RedirectUri = SupabaseAuthSettings.DefaultAllowedRedirectUri
+            },
+            CancellationToken.None);
+
+        Assert.Equal(SupabaseAuthFailure.ManualLinkingDisabled, failure);
+    }
+
+    [Fact]
+    public void OAuth_readiness_defaults_to_unavailable_until_flags_are_set()
+    {
+        var (service, _) = Service(
+            HttpStatusCode.OK,
+            "{}",
+            Settings(google: false, manualLinking: false));
+
+        var readiness = service.GetOAuthReadiness();
+        Assert.False(readiness.ManualLinkingPolicyReady);
+        Assert.False(readiness.AutomaticSameEmailLinkingCanBeDisabled);
+        Assert.False(readiness.Google.SignInAvailable);
+        Assert.False(readiness.Google.LinkAvailable);
+    }
+
+    [Fact]
+    public async Task Concurrent_unlink_keeps_at_least_one_usable_method()
+    {
+        var handler = new StatefulIdentityHandler(UserId, [
+            ("id-email", "email"),
+            ("id-google", "google")
+        ]);
+        var service = new SupabaseAuthService(
+            new HttpClient(handler),
+            NullLogger<SupabaseAuthService>.Instance,
+            Settings());
+
+        var first = service.UnlinkIdentityAsync("access-token", "id-google", CancellationToken.None);
+        var second = service.UnlinkIdentityAsync("access-token", "id-email", CancellationToken.None);
+        var results = await Task.WhenAll(first, second);
+
+        Assert.Contains(results, f => f is null);
+        Assert.Contains(results, f => f == SupabaseAuthFailure.OnlyAuthMethod);
+        Assert.Equal(1, handler.RemainingUsableCount);
+    }
+
+    [Fact]
+    public async Task Identities_require_bearer_and_do_not_merge_accounts()
+    {
+        var body = JsonSerializer.Serialize(new
+        {
+            id = UserId,
+            email = "user@example.com",
+            identities = new object[]
+            {
+                new { id = "id-email", provider = "email", identity_data = new { email = "user@example.com" } },
+                new { identity_id = "id-google", provider = "google", identity_data = new { email = "user@example.com" } }
+            }
+        });
+        var (service, handler) = Service(HttpStatusCode.OK, body);
+
+        var (identities, failure) = await service.GetIdentitiesAsync("access-token", CancellationToken.None);
+
+        Assert.Null(failure);
+        Assert.NotNull(identities);
+        Assert.Equal(UserId, identities.UserId);
+        Assert.Equal(2, identities.Identities.Count);
+        Assert.True(handler.HadAuthorizationHeader);
+    }
+
+    [Fact]
+    public async Task Unlink_refuses_when_only_one_usable_method_remains()
+    {
+        var body = JsonSerializer.Serialize(new
+        {
+            id = UserId,
+            email = "user@example.com",
+            identities = new object[]
+            {
+                new { id = "id-google", provider = "google", identity_data = new { email = "user@example.com" } }
+            }
+        });
+        var (service, _) = Service(HttpStatusCode.OK, body);
+
+        var failure = await service.UnlinkIdentityAsync("access-token", "id-google", CancellationToken.None);
+
+        Assert.Equal(SupabaseAuthFailure.OnlyAuthMethod, failure);
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.BadRequest, "{\"error_code\":\"invalid_credentials\"}", SupabaseAuthFailure.InvalidCredentials)]
     [InlineData(HttpStatusCode.BadRequest, "{\"error\":\"invalid_grant\"}", SupabaseAuthFailure.InvalidCredentials)]
@@ -324,6 +567,66 @@ public class SupabaseAuthServiceTests
         }
     }
 
+    private sealed class StatefulIdentityHandler(
+        Guid userId,
+        IEnumerable<(string Id, string Provider)> seed) : HttpMessageHandler
+    {
+        private readonly object _gate = new();
+        private readonly List<(string Id, string Provider)> _identities = seed.ToList();
+
+        public int RemainingUsableCount
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return _identities
+                        .Select(i => i.Provider.ToLowerInvariant())
+                        .Where(p => p is "email" or "google" or "apple")
+                        .Distinct()
+                        .Count();
+                }
+            }
+        }
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            lock (_gate)
+            {
+                if (request.Method == HttpMethod.Get)
+                {
+                    var payload = JsonSerializer.Serialize(new
+                    {
+                        id = userId,
+                        email = "user@example.com",
+                        identities = _identities.Select(i => new
+                        {
+                            id = i.Id,
+                            identity_id = i.Id,
+                            provider = i.Provider,
+                            identity_data = new { email = "user@example.com" }
+                        }).ToArray()
+                    });
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+                    {
+                        Content = new StringContent(payload, Encoding.UTF8, "application/json")
+                    });
+                }
+
+                if (request.Method == HttpMethod.Delete)
+                {
+                    var id = request.RequestUri!.Segments[^1].TrimEnd('/');
+                    _identities.RemoveAll(i => i.Id == Uri.UnescapeDataString(id));
+                    return Task.FromResult(new HttpResponseMessage(HttpStatusCode.NoContent));
+                }
+
+                return Task.FromResult(new HttpResponseMessage(HttpStatusCode.BadRequest));
+            }
+        }
+    }
+
     private sealed class FixedResultService(SupabaseAuthResult result) : ISupabaseAuthService
     {
         public Task<SupabaseAuthResult> SignUpAsync(SignUpRequest request, CancellationToken cancellationToken) =>
@@ -331,6 +634,43 @@ public class SupabaseAuthServiceTests
 
         public Task<SupabaseAuthResult> SignInAsync(SignInRequest request, CancellationToken cancellationToken) =>
             Task.FromResult(result);
+
+        public Task<SupabaseAuthResult> RefreshAsync(RefreshTokenRequest request, CancellationToken cancellationToken) =>
+            Task.FromResult(result);
+
+        public Task<SupabaseAuthResult> ExchangeOAuthCodeAsync(
+            OAuthExchangeRequest request,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(result);
+
+        public Task<SignOutOutcome> SignOutAsync(SignOutRequest request, CancellationToken cancellationToken) =>
+            Task.FromResult(new SignOutOutcome { RemoteRevoked = true });
+
+        public Task<(OAuthAuthorizeUrlResponse? Response, SupabaseAuthFailure? Failure)> StartLinkIdentityAsync(
+            string accessToken,
+            OAuthLinkStartRequest request,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<(OAuthAuthorizeUrlResponse?, SupabaseAuthFailure?)>(
+                (null, SupabaseAuthFailure.Unavailable));
+
+        public Task<(AuthIdentitiesResponse? Identities, SupabaseAuthFailure? Failure)> GetIdentitiesAsync(
+            string accessToken,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<(AuthIdentitiesResponse?, SupabaseAuthFailure?)>((null, SupabaseAuthFailure.Unavailable));
+
+        public Task<SupabaseAuthFailure?> UnlinkIdentityAsync(
+            string accessToken,
+            string identityId,
+            CancellationToken cancellationToken) =>
+            Task.FromResult<SupabaseAuthFailure?>(SupabaseAuthFailure.Unavailable);
+
+        public OAuthReadinessResponse GetOAuthReadiness() => new()
+        {
+            ManualLinkingPolicyReady = false,
+            ManualLinkingEnabled = false,
+            AllowedRedirectUri = SupabaseAuthSettings.DefaultAllowedRedirectUri,
+            Google = new OAuthProviderReadinessItem { SignInAvailable = false, LinkAvailable = false }
+        };
     }
 
     private sealed class ThrowingHandler : HttpMessageHandler

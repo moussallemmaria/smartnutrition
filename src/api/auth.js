@@ -5,13 +5,23 @@ import { describeFailure, networkFailure, request } from './http';
 
 const FIELDS = ['fullName', 'email', 'password', 'confirmPassword'];
 
-function toSession(body) {
+export function toSession(body) {
   const accessToken = body?.accessToken ?? body?.AccessToken;
   if (!accessToken) return null;
   const user = body.user ?? body.User;
+  const expiresAtRaw = body?.expiresAt ?? body?.ExpiresAt;
+  let expiresAt = null;
+  if (typeof expiresAtRaw === 'number') expiresAt = expiresAtRaw;
+  else if (typeof expiresAtRaw === 'string' && expiresAtRaw) {
+    const parsed = Date.parse(expiresAtRaw);
+    if (Number.isFinite(parsed)) expiresAt = parsed;
+  }
+
   return {
     accessToken,
-    expiresIn: body.expiresIn ?? body.ExpiresIn,
+    refreshToken: body?.refreshToken ?? body?.RefreshToken ?? null,
+    expiresIn: body?.expiresIn ?? body?.ExpiresIn,
+    expiresAt,
     user: {
       id: user?.id ?? user?.Id,
       email: user?.email ?? user?.Email ?? null,
@@ -33,7 +43,7 @@ export async function signUp({ fullName, email, password, confirmPassword }) {
       ok: true,
       requiresEmailConfirmation: status === 202 || body?.requiresEmailConfirmation === true,
       title: body?.message || 'Account created.',
-      session: toSession(body?.session),
+      session: toSession(body?.session ?? body?.Session),
     };
   }
 
@@ -64,4 +74,154 @@ export async function signIn({ email, password }) {
     ok: false,
     ...describeFailure(status, body, `Sign in could not be completed (HTTP ${status}).`, FIELDS),
   };
+}
+
+export async function refreshSession(refreshToken) {
+  const { status, body, networkError } = await request('/api/auth/refresh', {
+    method: 'POST',
+    body: { refreshToken },
+  });
+
+  if (networkError) return networkFailure(networkError);
+
+  if (status === 200) {
+    const session = toSession(body);
+    if (session) return { ok: true, session };
+  }
+
+  return {
+    ok: false,
+    kind: 'danger',
+    title: 'Your session could not be renewed. Sign in again.',
+    fieldErrors: {},
+    errors: [],
+  };
+}
+
+export async function revokeSession({ accessToken, refreshToken = null, scope = 'local' } = {}) {
+  if (!accessToken) {
+    return { ok: false, remoteRevoked: false, missingAccessToken: true };
+  }
+
+  const { status, body, networkError } = await request('/api/auth/signout', {
+    method: 'POST',
+    body: {
+      accessToken,
+      refreshToken: refreshToken || undefined,
+      scope,
+    },
+  });
+  if (networkError) {
+    return { ok: false, remoteRevoked: false, networkError };
+  }
+
+  const remoteRevoked = Boolean(
+    (status === 200 || status === 204)
+      && (body?.remoteRevoked ?? body?.RemoteRevoked ?? status === 204),
+  );
+  return {
+    ok: status === 200 || status === 204,
+    remoteRevoked,
+  };
+}
+
+export async function fetchOAuthReadiness() {
+  const { status, body, networkError } = await request('/api/auth/oauth/readiness');
+  if (networkError) return networkFailure(networkError);
+  if (status === 200 && body) {
+    return { ok: true, readiness: body };
+  }
+  return {
+    ok: false,
+    ...describeFailure(status, body, 'OAuth readiness could not be loaded.', []),
+  };
+}
+
+export async function startOAuthLink({
+  token,
+  provider,
+  codeChallenge,
+  codeChallengeMethod = 'S256',
+  redirectUri,
+}) {
+  const { status, body, networkError } = await request('/api/auth/oauth/link/start', {
+    method: 'POST',
+    token,
+    body: {
+      provider,
+      codeChallenge,
+      codeChallengeMethod,
+      redirectUri,
+    },
+  });
+
+  if (networkError) return networkFailure(networkError);
+
+  if (status === 200) {
+    const authorizeUrl = body?.authorizeUrl ?? body?.AuthorizeUrl;
+    if (authorizeUrl) {
+      return {
+        ok: true,
+        authorizeUrl,
+        provider: body?.provider ?? body?.Provider ?? provider,
+        redirectUri: body?.redirectUri ?? body?.RedirectUri ?? redirectUri,
+      };
+    }
+  }
+
+  return {
+    ok: false,
+    status,
+    ...describeFailure(status, body, 'Identity linking could not be started.', []),
+  };
+}
+
+export async function exchangeOAuthCode({ code, codeVerifier, redirectUri }) {
+  const { status, body, networkError } = await request('/api/auth/oauth/exchange', {
+    method: 'POST',
+    body: { code, codeVerifier, redirectUri },
+  });
+
+  if (networkError) return networkFailure(networkError);
+
+  if (status === 200) {
+    const session = toSession(body);
+    if (session) return { ok: true, session };
+  }
+
+  return {
+    ok: false,
+    status,
+    ...describeFailure(status, body, 'Provider sign-in could not be completed.', []),
+  };
+}
+
+export async function fetchAuthIdentities(token) {
+  const { status, body, networkError } = await request('/api/auth/identities', { token });
+  if (networkError) return networkFailure(networkError);
+  if (status === 401 || status === 403) {
+    return { ok: false, unauthorized: true, ...describeFailure(status, body, 'Sign in again.', []) };
+  }
+  if (status === 200) {
+    return {
+      ok: true,
+      identities: body?.identities ?? body?.Identities ?? [],
+      userId: body?.userId ?? body?.UserId ?? null,
+      email: body?.email ?? body?.Email ?? null,
+    };
+  }
+  return { ok: false, ...describeFailure(status, body, 'Linked sign-in methods could not be loaded.', []) };
+}
+
+export async function unlinkAuthIdentity(token, identityId) {
+  const { status, body, networkError } = await request(
+    `/api/auth/identities/${encodeURIComponent(identityId)}`,
+    { method: 'DELETE', token },
+  );
+  if (networkError) return networkFailure(networkError);
+  if (status === 401 || status === 403) {
+    return { ok: false, unauthorized: true, ...describeFailure(status, body, 'Sign in again.', []) };
+  }
+  if (status === 204 || status === 200) return { ok: true };
+  return { ok: false, ...describeFailure(status, body, 'That sign-in method could not be unlinked.', []) };
 }

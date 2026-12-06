@@ -11,16 +11,45 @@ namespace SmartNutrition.Auth;
 //     The project's publishable key (sb_publishable_...) or legacy anon key.
 //     Secret keys (sb_secret_...) and service_role keys are rejected at startup.
 //     The key is sent only from this server to Supabase and is never returned to clients.
+// Authentication:SupabaseAuth:OAuth:*
+//     Explicit operator-certified flags for Google and manual-linking policy.
+//     These do not change the Supabase Dashboard; they only gate API/UI readiness.
+//     Apple Sign-In is out of product scope and is not supported.
 public sealed class SupabaseAuthSettings
 {
     public const string SectionName = "Authentication:SupabaseAuth";
     public const string PublishableKeyName = SectionName + ":PublishableKey";
+    public const string DefaultAllowedRedirectUri = "smartnutrition://auth/callback";
 
     private const string PublishablePrefix = "sb_publishable_";
     private const string SecretPrefix = "sb_secret_";
 
     public required Uri AuthBaseUri { get; init; }
     public required string PublishableKey { get; init; }
+    public required IReadOnlyList<string> AllowedOAuthRedirectUris { get; init; }
+    public required bool GoogleEnabled { get; init; }
+    /// <summary>
+    /// Operator certifies that Supabase Dashboard Manual Linking (beta) is enabled.
+    /// Does not disable automatic same-email linking (Supabase has no such setting).
+    /// </summary>
+    public required bool ManualLinkingEnabled { get; init; }
+
+    public bool PolicyReadyForManualLinking => ManualLinkingEnabled;
+
+    public bool IsProviderEnabled(string provider) =>
+        provider.Equals("google", StringComparison.OrdinalIgnoreCase) && GoogleEnabled;
+
+    public bool IsAllowedRedirectUri(string? redirectUri)
+    {
+        if (string.IsNullOrWhiteSpace(redirectUri))
+        {
+            return false;
+        }
+
+        var candidate = redirectUri.Trim();
+        return AllowedOAuthRedirectUris.Any(allowed =>
+            string.Equals(allowed, candidate, StringComparison.Ordinal));
+    }
 
     // Returns null when the publishable key is not configured, so the rest of
     // the site can still start. Throws when a configured value is unsafe.
@@ -48,10 +77,25 @@ public sealed class SupabaseAuthSettings
                 $"{SupabaseJwtSettings.SectionName}:Issuer must be an absolute https URL to call Supabase Auth.");
         }
 
+        var allowed = configuration.GetSection($"{SectionName}:AllowedOAuthRedirectUris")
+            .GetChildren()
+            .Select(c => c.Value?.Trim())
+            .Where(v => !string.IsNullOrWhiteSpace(v))
+            .Cast<string>()
+            .Distinct(StringComparer.Ordinal)
+            .ToList();
+        if (allowed.Count == 0)
+        {
+            allowed.Add(DefaultAllowedRedirectUri);
+        }
+
         return new SupabaseAuthSettings
         {
             AuthBaseUri = baseUri,
-            PublishableKey = key
+            PublishableKey = key,
+            AllowedOAuthRedirectUris = allowed,
+            GoogleEnabled = configuration.GetValue($"{SectionName}:OAuth:GoogleEnabled", false),
+            ManualLinkingEnabled = configuration.GetValue($"{SectionName}:OAuth:ManualLinkingEnabled", false)
         };
     }
 

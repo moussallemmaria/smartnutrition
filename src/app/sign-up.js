@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { signUp } from '../api/auth';
 import {
@@ -9,7 +9,9 @@ import {
   AuthSecondaryAction,
   AuthTextField,
 } from '../components/AuthLayout';
+import { AuthOAuthButtons, AuthOAuthUnavailableNote } from '../components/AuthOAuthButtons';
 import { AUTH_COPY, AUTH_ROUTES } from '../lib/authUi';
+import { getOAuthReadiness, refreshOAuthReadiness, runOAuthProvider } from '../lib/oauthClient';
 import { saveSession } from '../session';
 import { validateSignUp } from '../validation';
 
@@ -21,13 +23,45 @@ export default function SignUp() {
   const [fieldErrors, setFieldErrors] = useState({});
   const [message, setMessage] = useState(null);
   const [submitting, setSubmitting] = useState(false);
+  const [oauthBusy, setOauthBusy] = useState(false);
   const [completed, setCompleted] = useState(null);
   const emailRef = useRef(null);
   const passwordRef = useRef(null);
   const confirmRef = useRef(null);
+  const [readiness, setReadiness] = useState(() => getOAuthReadiness());
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const next = await refreshOAuthReadiness();
+      if (!cancelled) setReadiness(next);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const startOAuth = async (provider) => {
+    if (submitting || oauthBusy) return;
+    setMessage(null);
+    setOauthBusy(true);
+    try {
+      const result = await runOAuthProvider({ provider, mode: 'sign-in' });
+      if (result.ok && result.session) {
+        await saveSession(result.session);
+        router.replace(AUTH_ROUTES.home);
+        return;
+      }
+      if (!result.cancelled) {
+        setMessage({ kind: result.kind || 'danger', title: result.title, errors: [] });
+      }
+    } finally {
+      setOauthBusy(false);
+    }
+  };
 
   const submit = async () => {
-    if (submitting) return;
+    if (submitting || oauthBusy) return;
 
     const values = { fullName: fullName.trim(), email: email.trim(), password, confirmPassword };
     const errors = validateSignUp(values);
@@ -152,13 +186,20 @@ export default function SignUp() {
 
       <AuthPrimaryButton title={AUTH_COPY.signUp.submit} onPress={submit} loading={submitting} />
 
+      <AuthOAuthButtons
+        readiness={readiness}
+        busy={oauthBusy || submitting}
+        onGooglePress={() => startOAuth('google')}
+      />
+      <AuthOAuthUnavailableNote readiness={readiness} />
+
       <AuthErrorMessage {...message} />
 
       <AuthSecondaryAction
         prompt={AUTH_COPY.signUp.switchPrompt}
         actionLabel={AUTH_COPY.signUp.switchAction}
         onPress={() => router.replace(AUTH_ROUTES.signIn)}
-        disabled={submitting}
+        disabled={submitting || oauthBusy}
       />
     </AuthLayout>
   );
