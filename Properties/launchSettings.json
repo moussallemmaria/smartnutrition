@@ -1,4 +1,4 @@
-﻿{
+{
   "$schema": "https://json.schemastore.org/launchsettings.json",
   "profiles": {
     "http": {
@@ -26,6 +26,15 @@
       "applicationUrl": "http://127.0.0.1:5237",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "DeletionIsolated"
+      }
+    },
+    "OAuthLab": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      "launchBrowser": false,
+      "applicationUrl": "http://0.0.0.0:5247",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "OAuthLab"
       }
     }
   }

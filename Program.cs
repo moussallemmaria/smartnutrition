@@ -37,6 +37,15 @@ namespace SmartNutrition
 
             if (DatabaseMigrationRunner.IsRequested(args))
             {
+                if (OAuthLabEnvironment.RefusesDatabaseMigrations(builder.Environment))
+                {
+                    Console.Error.WriteLine(
+                        "OAuthLab refuses migrate-database. Authentication-only lab "
+                        + "scaffolding does not create application tables.");
+                    Environment.ExitCode = 1;
+                    return;
+                }
+
                 try
                 {
                     await DatabaseMigrationRunner.ApplyPendingAsync(builder.Configuration);
@@ -54,9 +63,16 @@ namespace SmartNutrition
                 return;
             }
 
+            // OAuthLab: Auth → oyfkgluxjnflnppkijyb only; never the shared project.
+            // AuthOnly (default) uses a non-routable DB placeholder; app tables are not migrated.
+            OAuthLabEnvironment.EnsureSafe(builder.Configuration, builder.Environment);
+
             // Connect Entity Framework Core to Supabase PostgreSQL
-            var connectionString = builder.Configuration
-                .GetConnectionString("DefaultConnection");
+            var connectionString = OAuthLabEnvironment.IsActive(builder.Environment)
+                ? OAuthLabEnvironment.ResolveConnectionString(
+                    builder.Configuration,
+                    builder.Environment)
+                : builder.Configuration.GetConnectionString("DefaultConnection");
 
             if (string.IsNullOrWhiteSpace(connectionString))
             {
@@ -95,7 +111,9 @@ namespace SmartNutrition
             builder.Services.AddScoped<IDeletionRecipientLookup, PostgresDeletionRecipientLookup>();
             builder.Services.AddSingleton<IDeletionCompletionMailer>(CreateCompletionMailer);
             builder.Services.AddScoped<DeletionProcessor>();
-            if (!RestaurantCatalogCli.IsRequested(args))
+            // Deletion worker needs a real app database; keep it off for OAuthLab AuthOnly.
+            if (!RestaurantCatalogCli.IsRequested(args)
+                && !OAuthLabEnvironment.IsActive(builder.Environment))
             {
                 builder.Services.AddHostedService<DeletionProcessingWorker>();
             }
@@ -158,7 +176,8 @@ namespace SmartNutrition
             builder.Services.AddControllersWithViews();
 
             // The Expo web app runs on port 8081 and calls this API in the browser.
-            if (builder.Environment.IsDevelopment())
+            // OAuthLab is a local isolated env (User Secrets are not loaded).
+            if (IsLocalBrowserApiHost(builder.Environment))
             {
                 builder.Services.AddCors(options =>
                 {
@@ -181,7 +200,7 @@ namespace SmartNutrition
             }
 
             // Configure the HTTP request pipeline.
-            if (!app.Environment.IsDevelopment())
+            if (!IsLocalBrowserApiHost(app.Environment))
             {
                 app.UseExceptionHandler("/Home/Error");
                 app.UseHsts();
@@ -189,7 +208,7 @@ namespace SmartNutrition
 
             app.UseHttpsRedirection();
             app.UseRouting();
-            if (app.Environment.IsDevelopment())
+            if (IsLocalBrowserApiHost(app.Environment))
             {
                 app.UseCors("ExpoWeb");
             }
@@ -308,6 +327,10 @@ namespace SmartNutrition
         // Prefer Deletion:Privileged:ProjectUrl. Otherwise reuse the JWT issuer host.
         private static bool TryResolvePrivilegedProjectUrl(IConfiguration configuration, out Uri url) =>
             SupabaseProjectUrl.TryResolve(configuration, out url);
+
+        private static bool IsLocalBrowserApiHost(IHostEnvironment environment) =>
+            environment.IsDevelopment()
+            || OAuthLabEnvironment.IsActive(environment);
 
         private static bool IsLocalExpoWebOrigin(string origin)
         {

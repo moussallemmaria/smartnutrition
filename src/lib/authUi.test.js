@@ -145,8 +145,8 @@ test('Sign Up and Sign In still use the existing validation contract', () => {
   assert.match(signInSource, /validateSignIn\(values\)/);
   assert.match(signUpSource, /await signUp\(values\)/);
   assert.match(signInSource, /await signIn\(values\)/);
-  assert.match(signUpSource, /if \(submitting\) return/);
-  assert.match(signInSource, /if \(submitting\) return/);
+  assert.match(signUpSource, /if \(submitting(?: \|\| oauthBusy)?\) return/);
+  assert.match(signInSource, /if \(submitting(?: \|\| oauthBusy)?\) return/);
   assert.match(signUpSource, /loading=\{submitting\}/);
   assert.match(signInSource, /loading=\{submitting\}/);
 });

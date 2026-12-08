@@ -23,9 +23,26 @@ function readPublicApiSettings() {
   const apiEnv = (process.env.EXPO_PUBLIC_API_ENV || fileEnv.EXPO_PUBLIC_API_ENV || 'development')
     .trim()
     .toLowerCase();
+  const supabaseUrl = (
+    process.env.EXPO_PUBLIC_SUPABASE_URL ||
+    fileEnv.EXPO_PUBLIC_SUPABASE_URL ||
+    ''
+  )
+    .trim()
+    .replace(/\/+$/, '');
+  const supabaseAuthIssuer = (
+    process.env.EXPO_PUBLIC_SUPABASE_AUTH_ISSUER ||
+    fileEnv.EXPO_PUBLIC_SUPABASE_AUTH_ISSUER ||
+    ''
+  )
+    .trim()
+    .replace(/\/+$/, '');
   return {
     apiUrl: apiUrl || null,
     apiEnv: apiEnv || 'development',
+    // Public project URL only — never publishable/secret keys in Expo config.
+    supabaseUrl: supabaseUrl || null,
+    supabaseAuthIssuer: supabaseAuthIssuer || null,
   };
 }
 
@@ -41,6 +58,8 @@ module.exports = {
       ...(appJson.expo.extra ?? {}),
       apiUrl: publicApi.apiUrl,
       apiEnv: publicApi.apiEnv,
+      supabaseUrl: publicApi.supabaseUrl,
+      supabaseAuthIssuer: publicApi.supabaseAuthIssuer,
     },
   },
 };

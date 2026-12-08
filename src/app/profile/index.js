@@ -17,7 +17,11 @@ import {
   toDeletionRequestView,
 } from '../../lib/deletionUi';
 import { shouldReloadProfileOnAppState } from '../../lib/profileRefresh';
-import { clearSession, loadSession, saveSession } from '../../session';
+import { fetchAuthIdentities, unlinkAuthIdentity } from '../../api/auth';
+import { AuthOAuthButtons, AuthOAuthUnavailableNote } from '../../components/AuthOAuthButtons';
+import { getOAuthReadiness, refreshOAuthReadiness, runOAuthProvider } from '../../lib/oauthClient';
+import { canUnlinkIdentity, normalizeIdentities } from '../../lib/oauthLinking';
+import { loadSession, saveSession, signOutSession } from '../../session';
 import { colors, radius } from '../../theme';
 
 const labelOf = (choices, value) => choices?.find((choice) => choice.value === value)?.label ?? null;
@@ -161,8 +165,24 @@ export default function Profile() {
   const focusedRef = useRef(false);
   const appStateRef = useRef(AppState.currentState);
 
+  const [identities, setIdentities] = useState([]);
+  const [linkBusy, setLinkBusy] = useState(false);
+  const [linkNotice, setLinkNotice] = useState(null);
+  const [oauthReadiness, setOauthReadiness] = useState(() => getOAuthReadiness());
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const next = await refreshOAuthReadiness();
+      if (!cancelled) setOauthReadiness(next);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const signOut = useCallback(async (expired = false) => {
-    await clearSession();
+    await signOutSession();
     router.replace(expired ? '/sign-in?expired=1' : '/welcome');
   }, []);
 
@@ -175,15 +195,20 @@ export default function Profile() {
 
     setState((current) => (current.status === 'ready' || current.status === 'empty' ? current : { status: 'loading' }));
     // FR-003: force-refresh sync whenever Profile gains focus (server is source of truth).
-    const [syncResult, optionsResult, subscriptionResult] = await Promise.all([
+    const [syncResult, optionsResult, subscriptionResult, identitiesResult] = await Promise.all([
       getSync(session.accessToken, { force: true }),
       getProfileOptions(session.accessToken),
       getSubscription(session.accessToken),
+      fetchAuthIdentities(session.accessToken),
     ]);
 
-    if (syncResult.unauthorized || optionsResult.unauthorized) {
+    if (syncResult.unauthorized || optionsResult.unauthorized || identitiesResult.unauthorized) {
       await signOut(true);
       return;
+    }
+
+    if (identitiesResult.ok) {
+      setIdentities(normalizeIdentities(identitiesResult.identities));
     }
 
     if (!syncResult.ok) {
@@ -215,6 +240,88 @@ export default function Profile() {
       subscription: subscriptionResult.ok ? subscriptionResult.subscription : null,
     });
   }, [signOut]);
+
+  const linkProvider = useCallback(
+    async (provider) => {
+      if (linkBusy) return;
+      setLinkNotice(null);
+      setLinkBusy(true);
+      try {
+        const session = await loadSession();
+        if (!session?.user?.id) {
+          await signOut(true);
+          return;
+        }
+        const result = await runOAuthProvider({
+          provider,
+          mode: 'link',
+          expectedUserId: session.user.id,
+          accessToken: session.accessToken,
+        });
+        if (result.ok && result.session) {
+          await saveSession(result.session);
+          setLinkNotice({
+            kind: 'success',
+            title: 'Google is linked to this account.',
+          });
+          await load();
+          return;
+        }
+        if (!result.cancelled) {
+          setLinkNotice({
+            kind: result.kind || 'danger',
+            title: result.title || 'Linking could not be completed.',
+          });
+        }
+      } finally {
+        setLinkBusy(false);
+      }
+    },
+    [linkBusy, load, signOut],
+  );
+
+  const unlinkProvider = useCallback(
+    async (identity) => {
+      if (linkBusy) return;
+      const guard = canUnlinkIdentity(identities, identity.identityId || identity.id);
+      if (!guard.ok) {
+        setLinkNotice({
+          kind: 'warning',
+          title:
+            guard.reason === 'only-usable-method'
+              ? 'Keep at least one sign-in method on your account.'
+              : 'That sign-in method could not be changed.',
+        });
+        return;
+      }
+
+      setLinkNotice(null);
+      setLinkBusy(true);
+      try {
+        const session = await loadSession();
+        if (!session?.accessToken) {
+          await signOut(true);
+          return;
+        }
+        const result = await unlinkAuthIdentity(session.accessToken, identity.identityId || identity.id);
+        if (result.ok) {
+          setLinkNotice({
+            kind: 'success',
+            title: `${String(identity.provider || 'Provider')} was unlinked.`,
+          });
+          await load();
+          return;
+        }
+        setLinkNotice({
+          kind: result.kind || 'danger',
+          title: result.title || 'That sign-in method could not be unlinked.',
+        });
+      } finally {
+        setLinkBusy(false);
+      }
+    },
+    [identities, linkBusy, load, signOut],
+  );
 
   const applyDeletionRequest = useCallback((request) => {
     const view = toDeletionRequestView(request);
@@ -446,6 +553,53 @@ export default function Profile() {
       <PrimaryButton title="Favorites" onPress={() => router.push('/favorites')} showArrow={false} />
       <PrimaryButton title="Progress Analytics" onPress={() => router.push('/progress')} showArrow={false} />
       <PrimaryButton title="Weekly Nutrition Report" onPress={() => router.push('/weekly-report')} showArrow={false} />
+      <PrimaryButton
+        title="Replay App Introduction"
+        onPress={() => router.push('/app-introduction?mode=replay')}
+        showArrow={false}
+      />
+      <Section icon="🔐" tint={colors.lavender} title="Sign-in methods">
+        <Text style={styles.muted}>
+          Link Google to this account only. SmartNutrition never merges accounts or moves meal
+          plans between users. Matching verified emails may still be linked automatically by Supabase
+          during Google sign-in — that is platform behavior, not an app merge.
+        </Text>
+        {identities.length > 0 ? (
+          identities.map((identity) => {
+            const id = identity.identityId || identity.id;
+            const canUnlink = canUnlinkIdentity(identities, id).ok;
+            return (
+              <View key={id} style={styles.identityRow}>
+                <View style={{ flex: 1 }}>
+                  <InfoRow label={identity.provider} value={identity.email || 'Connected'} />
+                </View>
+                {canUnlink ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Unlink ${identity.provider}`}
+                    disabled={linkBusy}
+                    onPress={() => unlinkProvider(identity)}
+                    style={styles.unlinkButton}
+                  >
+                    <Text style={styles.unlinkText}>Unlink</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+            );
+          })
+        ) : (
+          <Text style={styles.muted}>Email and password remain available on this account.</Text>
+        )}
+        {linkNotice ? <MessageBox {...linkNotice} /> : null}
+        <AuthOAuthButtons
+          readiness={oauthReadiness}
+          mode="link"
+          busy={linkBusy}
+          linkedProviders={identities.map((row) => row.provider)}
+          onGooglePress={() => linkProvider('google')}
+        />
+        <AuthOAuthUnavailableNote readiness={oauthReadiness} mode="link" />
+      </Section>
       <Section icon="🔄" tint={colors.blue} title="On your account">
         <Text style={styles.muted}>
           This information is stored with your login. Signing in on another device shows the same account, profile, meal plan, progress, and tracking.
@@ -769,6 +923,20 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
     color: colors.white,
+  },
+  identityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  unlinkButton: {
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+  },
+  unlinkText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: colors.danger,
   },
   muted: {
     fontSize: 14,
