@@ -36,6 +36,20 @@ test('provider readiness requires server-certified flags, not URL alone', () => 
   assert.equal(readiness.redirectUri, 'smartnutrition://auth/callback');
 });
 
+test('provider readiness uses server project URL when Expo Supabase env is missing', () => {
+  const readiness = describeProviderReadiness(
+    { EXPO_PUBLIC_API_URL: 'http://192.168.1.2:5257' },
+    {
+      manualLinkingPolicyReady: true,
+      supabaseProjectUrl: 'https://oyfkgluxjnflnppkijyb.supabase.co',
+      google: { signInAvailable: true, linkAvailable: true },
+    },
+  );
+  assert.equal(readiness.projectUrl, 'https://oyfkgluxjnflnppkijyb.supabase.co');
+  assert.equal(readiness.google.available, true);
+  assert.equal(canShowOAuthButtons(readiness), true);
+});
+
 test('authorize URL includes PKCE challenge and never embeds tokens', () => {
   const url = buildAuthorizeUrl({
     projectUrl: 'https://example.supabase.co',

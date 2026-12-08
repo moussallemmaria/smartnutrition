@@ -364,6 +364,17 @@ public class SupabaseAuthServiceTests
         Assert.False(readiness.AutomaticSameEmailLinkingCanBeDisabled);
         Assert.False(readiness.Google.SignInAvailable);
         Assert.False(readiness.Google.LinkAvailable);
+        Assert.Equal("https://project.example", readiness.SupabaseProjectUrl);
+    }
+
+    [Fact]
+    public void OAuth_readiness_exposes_project_url_when_google_is_enabled()
+    {
+        var (service, _) = Service(HttpStatusCode.OK, "{}", Settings(google: true, manualLinking: true));
+        var readiness = service.GetOAuthReadiness();
+        Assert.True(readiness.Google.SignInAvailable);
+        Assert.True(readiness.Google.LinkAvailable);
+        Assert.Equal("https://project.example", readiness.SupabaseProjectUrl);
     }
 
     [Fact]
@@ -669,6 +680,7 @@ public class SupabaseAuthServiceTests
             ManualLinkingPolicyReady = false,
             ManualLinkingEnabled = false,
             AllowedRedirectUri = SupabaseAuthSettings.DefaultAllowedRedirectUri,
+            SupabaseProjectUrl = null,
             Google = new OAuthProviderReadinessItem { SignInAvailable = false, LinkAvailable = false }
         };
     }

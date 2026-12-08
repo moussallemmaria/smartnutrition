@@ -84,6 +84,25 @@ test('buildEnvFileContents writes Expo public keys only', () => {
   assert.doesNotMatch(text, /password|secret|service_role/i);
 });
 
+test('buildEnvFileContents preserves Supabase public URLs from existing env', () => {
+  const text = buildEnvFileContents({
+    apiUrl: 'http://192.168.10.45:5228',
+    existingEnvText: [
+      'EXPO_PUBLIC_API_ENV=fr060',
+      'EXPO_PUBLIC_API_URL=http://127.0.0.1:5257',
+      'EXPO_PUBLIC_SUPABASE_URL=https://oyfkgluxjnflnppkijyb.supabase.co',
+      'EXPO_PUBLIC_SUPABASE_AUTH_ISSUER=https://oyfkgluxjnflnppkijyb.supabase.co/auth/v1',
+      '',
+    ].join('\n'),
+  });
+  assert.match(text, /EXPO_PUBLIC_SUPABASE_URL=https:\/\/oyfkgluxjnflnppkijyb\.supabase\.co/);
+  assert.match(
+    text,
+    /EXPO_PUBLIC_SUPABASE_AUTH_ISSUER=https:\/\/oyfkgluxjnflnppkijyb\.supabase\.co\/auth\/v1/,
+  );
+  assert.match(text, /EXPO_PUBLIC_API_URL=http:\/\/192\.168\.10\.45:5228/);
+});
+
 test('hasStaleHardcodedLanFallback detects the old failure mode', () => {
   assert.equal(
     hasStaleHardcodedLanFallback("export const DEV_API_URL = 'http://192.168.10.45:5228';"),

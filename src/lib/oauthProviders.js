@@ -56,12 +56,25 @@ function envFlagTrue(value) {
  * Server flags are authoritative for provider + manual-linking policy.
  * Local EXPO_PUBLIC_OAUTH_GOOGLE_ENABLED=false can force-hide buttons in a build.
  */
+function projectUrlFromServer(server) {
+  if (!server || typeof server !== 'object') return null;
+  return trimUrl(
+    server.supabaseProjectUrl ||
+      server.SupabaseProjectUrl ||
+      server.supabaseUrl ||
+      server.SupabaseUrl ||
+      null,
+  );
+}
+
 function describeProviderReadiness(env = {}, serverReadiness = null) {
-  const projectUrl = resolveSupabaseProjectUrl(env);
+  const server = serverReadiness && typeof serverReadiness === 'object' ? serverReadiness : null;
+  // Prefer Expo env, but fall back to server issuer-derived project URL so Google
+  // stays visible when start scripts rewrite .env without Supabase keys.
+  const projectUrl = resolveSupabaseProjectUrl(env) || projectUrlFromServer(server);
   const redirectUri = oauthRedirectUri();
   const apiReady = Boolean(trimUrl(env.EXPO_PUBLIC_API_URL || env.apiUrl));
 
-  const server = serverReadiness && typeof serverReadiness === 'object' ? serverReadiness : null;
   const policyReady = Boolean(server?.manualLinkingPolicyReady ?? server?.ManualLinkingPolicyReady);
   const googleServerSignIn = Boolean(
     server?.google?.signInAvailable ?? server?.Google?.SignInAvailable ?? server?.Google?.signInAvailable,

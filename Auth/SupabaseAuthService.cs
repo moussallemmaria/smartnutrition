@@ -102,12 +102,30 @@ public sealed class SupabaseAuthService : ISupabaseAuthService
             ManualLinkingPolicyReady = policyReady,
             ManualLinkingEnabled = _settings?.ManualLinkingEnabled == true,
             AllowedRedirectUri = allowed,
+            SupabaseProjectUrl = TrySupabaseProjectUrl(_settings?.AuthBaseUri),
             Google = new OAuthProviderReadinessItem
             {
                 SignInAvailable = googleOn,
                 LinkAvailable = googleOn && policyReady
             }
         };
+    }
+
+    internal static string? TrySupabaseProjectUrl(Uri? authBaseUri)
+    {
+        if (authBaseUri is null)
+        {
+            return null;
+        }
+
+        var text = authBaseUri.GetLeftPart(UriPartial.Path).TrimEnd('/');
+        const string authSuffix = "/auth/v1";
+        if (text.EndsWith(authSuffix, StringComparison.OrdinalIgnoreCase))
+        {
+            text = text[..^authSuffix.Length].TrimEnd('/');
+        }
+
+        return string.IsNullOrWhiteSpace(text) ? null : text;
     }
 
     public async Task<SupabaseAuthResult> SignUpAsync(SignUpRequest request, CancellationToken cancellationToken)

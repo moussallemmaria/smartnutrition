@@ -153,6 +153,12 @@ public sealed class OAuthReadinessResponse
     /// </summary>
     public bool AutomaticSameEmailLinkingCanBeDisabled => false;
     public required string AllowedRedirectUri { get; init; }
+    /// <summary>
+    /// Public Supabase project URL derived from JWT issuer (https://&lt;ref&gt;.supabase.co).
+    /// Clients use this when Expo env is missing EXPO_PUBLIC_SUPABASE_URL so Google buttons
+    /// can still appear once the server certifies GoogleEnabled.
+    /// </summary>
+    public string? SupabaseProjectUrl { get; init; }
     public required OAuthProviderReadinessItem Google { get; init; }
 }
 
