@@ -1,26 +1,54 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { getPlanningReviewStatus } from '../api/adaptivePlan';
-import { getCurrentMealPlan } from '../api/mealPlan';
+import { getCurrentMealPlan, setWaterIntakeStatus } from '../api/mealPlan';
 import { schedulePlanPeriodReminder } from '../lib/planPeriodReminderScheduler';
 import { getNutritionAssessmentReadiness } from '../api/nutritionAssessment';
 import { getSync } from '../api/sync';
 import { ScreenShell } from '../components/ScreenShell';
-import { GhostButton, MessageBox, PrimaryButton } from '../components/ui';
-import { shouldLockMainApp } from '../lib/adaptivePlanUi';
-import { buildProgressSnapshot, buildTargets, formatToday, pickNextStep } from '../lib/homeToday';
-import { selectedOption, slotIcon, slotLabel, todayIndex } from '../lib/mealPlanUi';
+import {
+  TONES,
+  BigNumber,
+  Chip,
+  IconBadge,
+  MealRow,
+  PillButton,
+  Ring,
+  RoundButton,
+  SectionHeader,
+  Tile,
+  TileLabel,
+} from '../components/modern';
+import { SideMenu } from '../components/SideMenu';
+import { MessageBox } from '../components/ui';
+import {
+  buildProgressSnapshot,
+  buildTodaySummary,
+  countMealsDone,
+  describeRenewReminder,
+  describeWaterReminder,
+  displayFirstName,
+  formatToday,
+  pickNextMeal,
+  pickNextStep,
+} from '../lib/homeToday';
+import { todayIndex } from '../lib/mealPlanUi';
+import { showDevTools } from '../lib/devFlags';
 import { formatNumber } from '../lib/nutritionAssessmentUi';
 import { startTimer } from '../lib/perf';
 import { clearSession, loadSession } from '../session';
-import { colors, radius } from '../theme';
+import { font, ui } from '../theme';
 
-// Signed-in "Today" overview. It summarizes the caller's own data only; the
-// bottom tab bar is how the user moves between features.
+// Signed-in "Today" overview: reminders (renew plan, drink water), today's progress and
+// the next meal. Every other feature is in the side menu (☰) and the bottom tab bar.
 export default function Home() {
   const [state, setState] = useState({ status: 'loading' });
   const readyRef = useRef(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [waterBusy, setWaterBusy] = useState(false);
+  const [notice, setNotice] = useState(null);
 
   const load = useCallback(async () => {
     const timer = startTimer('home.load');
@@ -62,7 +90,9 @@ export default function Home() {
             ...syncResult,
             title:
               syncResult.title ||
-              'Home could not load. Confirm the API proxy is running (port 5228), then try again.',
+              (showDevTools()
+                ? 'Home could not load. Confirm the API proxy is running (port 5228), then try again.'
+                : 'Home could not load. Check your connection and try again.'),
           },
         });
       }
@@ -96,11 +126,8 @@ export default function Home() {
       router.replace('/sign-in?expired=1');
       return;
     }
-    if (reviewResult.ok && shouldLockMainApp(reviewResult.review)) {
-      router.replace('/planning-review');
-      return;
-    }
-
+    // FR-054 (changed 2026-12-08): an ended planning period no longer redirects;
+    // Home shows a renew-plan reminder with a button instead.
     readyRef.current = true;
     setState({
       status: 'ready',
@@ -108,6 +135,7 @@ export default function Home() {
       sync: syncResult.sync,
       readiness: readinessResult.ok ? readinessResult.readiness : null,
       plan: planResult.ok ? planResult.plan : null,
+      review: reviewResult.ok ? reviewResult.review : null,
       refreshing: false,
     });
     // FR-052. Remind the user when this planning period ends.
@@ -121,11 +149,45 @@ export default function Home() {
     }, [load]),
   );
 
+  // FR-044. Log the next planned glass straight from Home's water reminder.
+  const logGlass = async (planDayId, glass) => {
+    if (!planDayId || !glass || waterBusy) return;
+    const session = await loadSession();
+    if (!session) {
+      router.replace('/sign-in?expired=1');
+      return;
+    }
+    setWaterBusy(true);
+    setNotice(null);
+    const result = await setWaterIntakeStatus(session.accessToken, planDayId, glass.scheduledWaterId, 'Completed');
+    setWaterBusy(false);
+    if (result.unauthorized) {
+      await clearSession();
+      router.replace('/sign-in?expired=1');
+      return;
+    }
+    if (!result.ok) {
+      setNotice({ ...result, title: result.title || 'This glass could not be logged.' });
+      return;
+    }
+    setState((current) =>
+      current.plan
+        ? {
+            ...current,
+            plan: {
+              ...current.plan,
+              days: current.plan.days.map((day) => (day.planDayId === planDayId ? { ...day, water: result.water } : day)),
+            },
+          }
+        : current,
+    );
+  };
+
   if (state.status === 'loading') {
     return (
-      <ScreenShell>
+      <ScreenShell variant="modern">
         <View style={styles.center}>
-          <ActivityIndicator color={colors.buttonText} />
+          <ActivityIndicator color={ui.ink} />
         </View>
       </ScreenShell>
     );
@@ -133,365 +195,279 @@ export default function Home() {
 
   if (state.status === 'error') {
     return (
-      <ScreenShell title="Today">
+      <ScreenShell variant="modern" title="Today">
         <MessageBox {...state.message} />
-        <GhostButton title="Try again" onPress={load} />
+        <PillButton title="Try again" onPress={load} />
       </ScreenShell>
     );
   }
 
   const { sync, session, readiness, plan } = state;
-  const name = sync.profile?.fullName || sync.account?.fullName || session.user?.fullName;
-  const firstName = name?.trim().split(' ')[0];
+  const firstName = displayFirstName(sync.profile?.fullName || sync.account?.fullName || session.user?.fullName);
   const hasProfile = Boolean(sync.profile);
   const assessment = readiness?.latestAssessment ?? null;
-  const targets = buildTargets(assessment);
-  const nextStep = pickNextStep({ hasProfile, readiness, hasPlan: Boolean(plan) });
-  const today = plan ? plan.days[todayIndex(plan)] : null;
+  const renew = describeRenewReminder(state.review);
+  // While a renewal is due, the reminder replaces the usual next step (which would say "create a plan").
+  const nextStep = renew ? null : pickNextStep({ hasProfile, readiness, hasPlan: Boolean(plan) });
+  const dayIndex = plan ? todayIndex(plan) : -1;
+  const today = plan ? plan.days[dayIndex] : null;
+  const summary = buildTodaySummary(today, assessment);
+  const water = describeWaterReminder(today?.water);
+  const nextMeal = pickNextMeal(summary.meals);
+  const mealsDone = countMealsDone(summary.meals);
   const progress = buildProgressSnapshot(sync);
+  const openPlan = () => router.push('/plan');
 
   return (
-    <ScreenShell>
-      <View style={styles.hero}>
-        <Text style={styles.date}>{formatToday()}</Text>
-        <Text style={styles.greeting} accessibilityRole="header">
-          {firstName ? `Hi ${firstName}!` : 'Welcome back!'}
-        </Text>
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>AI nutrition assistant</Text>
-        <Text style={styles.footnote}>
-          Ask nutrition questions about food, calories, meals, water, and your plan.
-        </Text>
-        <PrimaryButton
-          title="Open assistant"
-          onPress={() => router.push('/assistant')}
-          showArrow
-        />
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Food photo analysis</Text>
-        <Text style={styles.footnote}>
-          Photograph a meal for estimated foods and nutrition. Separate from body photo assessment.
-        </Text>
-        <PrimaryButton
-          title="Analyze a food photo"
-          onPress={() => router.push('/food-photo')}
-          showArrow
-        />
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Grocery list</Text>
-        <Text style={styles.footnote}>
-          Build a shopping list from the meals you confirmed on your plan. Premium adds optimized ordering.
-        </Text>
-        <PrimaryButton title="Open grocery list" onPress={() => router.push('/grocery')} showArrow />
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Restaurant recommendations</Text>
-        <Text style={styles.footnote}>
-          Find catalog restaurants and dishes that fit your allergens, dislikes, and nutrition targets. Premium adds
-          Advanced dish ranking and budget checks when prices are recorded.
-        </Text>
-        <PrimaryButton title="Open restaurants" onPress={() => router.push('/restaurants')} showArrow />
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Budget Optimization</Text>
-        <Text style={styles.footnote}>
-          Find restaurant dishes and meal combinations that fit your daily budget and nutritional plan using real menu
-          prices. Premium adds advanced nutritional ranking.
-        </Text>
-        <PrimaryButton title="Open Budget Optimization" onPress={() => router.push('/budget')} showArrow />
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Favorite meals</Text>
-        <Text style={styles.footnote}>
-          Save meals you love from your plan. View them anytime, and future plans can prefer them when they still fit
-          your nutrition and restrictions.
-        </Text>
-        <PrimaryButton title="Open Favorites" onPress={() => router.push('/favorites')} showArrow />
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Progress Analytics</Text>
-        <Text style={styles.footnote}>
-          Review weight, meal adherence, and tracking totals. Premium adds detailed nutrition, water, activity, and goal
-          analytics from recorded data.
-        </Text>
-        <PrimaryButton title="Open Progress Analytics" onPress={() => router.push('/progress')} showArrow />
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Weekly Nutrition Report</Text>
-        <Text style={styles.footnote}>
-          Premium weekly summary of nutrition intake, meal adherence, water, activity, and progress for the completed
-          week. Free accounts see an upgrade prompt.
-        </Text>
-        <PrimaryButton title="Open Weekly Report" onPress={() => router.push('/weekly-report')} showArrow />
-      </View>
-
-      {targets?.length ? (
-        <View style={styles.card}>
-          <View style={styles.cardHeader}>
-            <Text style={styles.cardTitle}>Today's targets</Text>
-            {assessment?.isOutdated ? (
-              <View style={styles.badge}>
-                <Text style={styles.badgeText}>Needs update</Text>
-              </View>
-            ) : null}
-          </View>
-          <View style={styles.targetGrid}>
-            {targets.map((tile) => (
-              <View
-                key={tile.key}
-                style={[styles.target, tile.key === 'calories' && styles.targetWide, { backgroundColor: colors[tile.tint] }]}
-              >
-                <Text style={styles.targetLabel}>{tile.label}</Text>
-                <Text style={[styles.targetValue, tile.key === 'calories' && styles.targetValueLarge]}>
-                  {formatNumber(tile.value, tile.digits)}
-                  <Text style={styles.targetUnit}> {tile.unit}</Text>
-                </Text>
-              </View>
-            ))}
-          </View>
-          <Text style={styles.footnote}>Estimates from your latest nutrition assessment.</Text>
+    <ScreenShell variant="modern">
+      <View style={styles.topBar}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Open menu"
+          onPress={() => setMenuOpen(true)}
+          hitSlop={8}
+          style={({ pressed }) => [styles.menuButton, pressed && { opacity: 0.7 }]}
+        >
+          <Ionicons name="menu" size={22} color={ui.ink} />
+        </Pressable>
+        <View style={styles.dateChip}>
+          <Text style={styles.dateText}>{plan ? `Day ${dayIndex + 1} of ${plan.days.length}` : formatToday()}</Text>
         </View>
+      </View>
+
+      <View>
+        <Text style={styles.hello}>{firstName ? `Hi ${firstName} 👋` : 'Welcome back 👋'}</Text>
+        <Text style={styles.title} accessibilityRole="header">
+          Today
+        </Text>
+      </View>
+
+      {renew ? (
+        <ReminderRow
+          tone="sand"
+          iconName="notifications-outline"
+          title={renew.title}
+          body={renew.body}
+          actionLabel={renew.actionLabel}
+          onAction={() => router.push(renew.href)}
+        />
       ) : null}
 
       {nextStep ? (
-        <View style={[styles.nextStep, { backgroundColor: colors[nextStep.tint] }]}>
-          <Text style={styles.nextStepEyebrow}>Your next step</Text>
-          <View style={styles.nextStepRow}>
-            <Text style={styles.nextStepIcon}>{nextStep.icon}</Text>
-            <View style={styles.nextStepText}>
-              <Text style={styles.nextStepTitle}>{nextStep.title}</Text>
-              <Text style={styles.body}>{nextStep.body}</Text>
-            </View>
-          </View>
-          {nextStep.href ? (
-            <PrimaryButton title={nextStep.actionLabel} onPress={() => router.push(nextStep.href)} />
-          ) : null}
-        </View>
+        <ReminderRow
+          tone={TILE_TONE[nextStep.tint] ?? 'sage'}
+          iconName="arrow-forward-circle-outline"
+          title={nextStep.title}
+          body={nextStep.body}
+          actionLabel={nextStep.href ? nextStep.actionLabel : null}
+          onAction={nextStep.href ? () => router.push(nextStep.href) : null}
+        />
       ) : null}
 
-      {today ? (
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Today's meals</Text>
-          {today.slots.map((slot) => {
-            const chosen = selectedOption(slot);
-            return (
-              <View key={slot.slotId} style={styles.mealRow}>
-                <Text style={styles.mealIcon}>{slotIcon(slot.slotType)}</Text>
-                <View style={styles.mealText}>
-                  <Text style={styles.targetLabel}>{slotLabel(slot.slotType)}</Text>
-                  <Text style={chosen ? styles.mealName : styles.mealPending}>
-                    {chosen ? chosen.name : `${slot.options.length} options to choose from`}
+      {water ? (
+        <Tile tone="mist" style={styles.waterTile}>
+          <IconBadge iconName="water-outline" tone="white" size={38} />
+          <View style={styles.rowText}>
+            <Text style={styles.rowTitle}>{water.title}</Text>
+            <Text style={styles.rowBody}>{water.subtitle}</Text>
+          </View>
+          {water.done ? (
+            <Chip label="Done" tone="white" />
+          ) : waterBusy ? (
+            <ActivityIndicator color={ui.mistInk} />
+          ) : (
+            <RoundButton
+              label="+"
+              size={36}
+              accessibilityLabel="Log a glass of water"
+              onPress={() => logGlass(today.planDayId, water.next)}
+            />
+          )}
+        </Tile>
+      ) : null}
+      {notice ? <MessageBox {...notice} /> : null}
+
+      {summary.hasTargets ? (
+        <>
+          <SectionHeader title="Today's progress" />
+          <Tile tone="sage" style={styles.calorieTile} onPress={openPlan} accessibilityLabel="Open today's plan">
+            <View style={styles.calorieText}>
+              <BigNumber value={summary.calories.remaining.toLocaleString('en-US')} unit="kcal left" size={34} tone="sage" />
+              <Text style={styles.calorieMeta}>
+                {summary.calories.eaten.toLocaleString('en-US')} eaten of {summary.calories.target.toLocaleString('en-US')}
+              </Text>
+              {summary.meals.length ? (
+                <Text style={styles.calorieMeta}>
+                  {mealsDone} of {summary.meals.length} meals done
+                </Text>
+              ) : null}
+            </View>
+            <Ring percent={summary.calories.percent} size={80} label={`${summary.calories.percent}%`} />
+          </Tile>
+
+          <View style={styles.macroRow}>
+            {summary.macros.map((macro) => {
+              const percent = macro.target ? Math.min(100, Math.round((macro.eaten / macro.target) * 100)) : 0;
+              return (
+                <Tile key={macro.key} tone={macro.tone} style={styles.macroTile}>
+                  <TileLabel tone={macro.tone}>{macro.label}</TileLabel>
+                  <Text style={styles.macroValue}>
+                    {macro.eaten}
+                    <Text style={styles.macroTarget}> / {macro.target} g</Text>
                   </Text>
-                </View>
-              </View>
-            );
-          })}
-          <GhostButton title="Open my plan" onPress={() => router.push('/plan')} tint={colors.green} />
-        </View>
+                  <View style={styles.bar}>
+                    <View style={[styles.barFill, { width: `${percent}%`, backgroundColor: TONES[macro.tone]?.ink ?? ui.ink }]} />
+                  </View>
+                </Tile>
+              );
+            })}
+          </View>
+          {assessment?.isOutdated ? (
+            <Text style={styles.note}>Your targets need an update after your last profile change.</Text>
+          ) : null}
+        </>
+      ) : null}
+
+      {plan ? (
+        <>
+          <SectionHeader title="Up next" actionLabel="Open plan" onAction={openPlan} />
+          {summary.isFreeDay ? (
+            <Tile tone="mist">
+              <Text style={styles.rowTitle}>🌿 Free day</Text>
+              <Text style={styles.rowBody}>No meal schedule today. Keep tracking water, food photos and activity.</Text>
+            </Tile>
+          ) : nextMeal ? (
+            <MealRow
+              iconName={nextMeal.iconName}
+              iconTone={nextMeal.tone}
+              title={nextMeal.label}
+              subtitle={nextMeal.subtitle}
+              onPress={openPlan}
+              accessibilityLabel={`Next: ${nextMeal.label}, ${nextMeal.subtitle}`}
+              right={<MealState state={nextMeal.state} />}
+            />
+          ) : summary.meals.length ? (
+            <MealRow
+              iconName="checkmark-done-outline"
+              iconTone="sage"
+              title="All meals done today"
+              subtitle="Nice work. See you tomorrow."
+              onPress={openPlan}
+            />
+          ) : null}
+        </>
       ) : null}
 
       {hasProfile ? (
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Progress</Text>
-          <View style={styles.progressRow}>
-            <View style={styles.progressItem}>
-              <Text style={styles.targetLabel}>Weight</Text>
-              <Text style={styles.progressValue}>
-                {progress.weightKg !== null ? `${formatNumber(progress.weightKg, progress.weightKg % 1 ? 1 : 0)} kg` : '—'}
-              </Text>
-              <Text style={styles.footnote}>
-                {progress.weightSource === 'progress' && progress.recordedOn
-                  ? `Recorded ${progress.recordedOn}`
-                  : 'From your profile'}
-              </Text>
+        <Tile style={styles.progressTile} onPress={() => router.push('/progress')} accessibilityLabel="Open progress">
+          <View style={styles.progressItem}>
+            <View style={styles.progressLabel}>
+              <Ionicons name="scale-outline" size={14} color={ui.muted} />
+              <TileLabel>Weight</TileLabel>
             </View>
-            <View style={styles.progressDivider} />
-            <View style={styles.progressItem}>
-              <Text style={styles.targetLabel}>Goal</Text>
-              <Text style={styles.progressValue}>{progress.goal ?? '—'}</Text>
-            </View>
+            <Text style={styles.progressValue}>
+              {progress.weightKg !== null ? `${formatNumber(progress.weightKg, progress.weightKg % 1 ? 1 : 0)} kg` : '—'}
+            </Text>
           </View>
-        </View>
+          <View style={styles.progressDivider} />
+          <View style={styles.progressItem}>
+            <View style={styles.progressLabel}>
+              <Ionicons name="flag-outline" size={14} color={ui.muted} />
+              <TileLabel>Goal</TileLabel>
+            </View>
+            <Text style={styles.goalValue} numberOfLines={1}>
+              {progress.goal ?? '—'}
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={16} color={ui.faint} />
+        </Tile>
       ) : null}
+
+      <SideMenu visible={menuOpen} onClose={() => setMenuOpen(false)} name={firstName} />
     </ScreenShell>
   );
 }
 
+// Old pastel names from pickNextStep → calm tile tones.
+const TILE_TONE = { yellow: 'sand', green: 'sage', peach: 'blush', pink: 'blush', lavender: 'lavender', blue: 'mist' };
+
+// A slim reminder: icon, short text, and a small dark button on the right.
+function ReminderRow({ tone, iconName, title, body, actionLabel, onAction }) {
+  return (
+    <Tile tone={tone} style={styles.reminder} accessibilityLabel={title}>
+      <IconBadge iconName={iconName} tone="white" size={38} />
+      <View style={styles.rowText}>
+        <Text style={styles.rowTitle}>{title}</Text>
+        {body ? <Text style={styles.rowBody}>{body}</Text> : null}
+      </View>
+      {actionLabel && onAction ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={actionLabel}
+          onPress={onAction}
+          hitSlop={6}
+          style={({ pressed }) => [styles.smallButton, pressed && { opacity: 0.8 }]}
+        >
+          <Text style={styles.smallButtonText}>{actionLabel}</Text>
+        </Pressable>
+      ) : null}
+    </Tile>
+  );
+}
+
+function MealState({ state }) {
+  if (state === 'done') return <Chip label="Done" tone="sage" />;
+  if (state === 'skipped') return <Chip label="Skipped" tone="blush" />;
+  if (state === 'ordering') return <Chip label="Order out" tone="sand" />;
+  if (state === 'chosen') return <RoundButton label="✓" variant="outline" />;
+  return <RoundButton label="+" />;
+}
+
 const styles = StyleSheet.create({
-  center: {
-    paddingVertical: 80,
-    alignItems: 'center',
-  },
-  hero: {
-    marginTop: 4,
-    gap: 4,
-  },
-  date: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.muted,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-  },
-  greeting: {
-    fontSize: 30,
-    fontWeight: '800',
-    color: colors.text,
-    letterSpacing: -0.8,
-  },
-  card: {
-    backgroundColor: 'rgba(255,255,255,0.92)',
-    borderRadius: radius.card,
+  center: { paddingVertical: 80, alignItems: 'center' },
+  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  menuButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: ui.card,
     borderWidth: 1,
-    borderColor: colors.border,
-    padding: 18,
-    gap: 12,
-  },
-  cardHeader: {
-    flexDirection: 'row',
+    borderColor: ui.line,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
+    justifyContent: 'center',
   },
-  cardTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: colors.text,
-  },
-  badge: {
-    backgroundColor: colors.yellow,
-    borderRadius: radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-  },
-  badgeText: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.warning,
-  },
-  targetGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  target: {
-    flexGrow: 1,
-    flexBasis: '22%',
-    minWidth: 70,
-    borderRadius: 18,
-    paddingVertical: 10,
+  dateChip: {
+    backgroundColor: ui.card,
+    borderWidth: 1,
+    borderColor: ui.line,
+    borderRadius: 999,
     paddingHorizontal: 12,
-    gap: 2,
+    paddingVertical: 6,
   },
-  targetWide: {
-    flexBasis: '100%',
-  },
-  targetLabel: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.muted,
-  },
-  targetValue: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: colors.text,
-  },
-  targetValueLarge: {
-    fontSize: 26,
-    letterSpacing: -0.5,
-  },
-  targetUnit: {
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.muted,
-  },
-  footnote: {
-    fontSize: 12,
-    color: colors.muted,
-  },
-  nextStep: {
-    borderRadius: radius.card,
-    padding: 18,
-    gap: 12,
-  },
-  nextStepEyebrow: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.muted,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-  },
-  nextStepRow: {
-    flexDirection: 'row',
-    gap: 12,
-    alignItems: 'flex-start',
-  },
-  nextStepIcon: {
-    fontSize: 28,
-  },
-  nextStepText: {
-    flex: 1,
-    gap: 4,
-  },
-  nextStepTitle: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: colors.text,
-  },
-  body: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.text,
-  },
-  mealRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  mealIcon: {
-    fontSize: 20,
-    width: 28,
-    textAlign: 'center',
-  },
-  mealText: {
-    flex: 1,
-  },
-  mealName: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  mealPending: {
-    fontSize: 14,
-    color: colors.muted,
-  },
-  progressRow: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    gap: 14,
-  },
-  progressItem: {
-    flex: 1,
-    gap: 2,
-  },
-  progressDivider: {
-    width: 1,
-    backgroundColor: colors.border,
-  },
-  progressValue: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: colors.text,
-  },
+  dateText: { fontFamily: font.medium, fontSize: 12, color: ui.muted },
+  hello: { fontFamily: font.medium, fontSize: 14, color: ui.muted },
+  title: { fontFamily: font.heavy, fontSize: 30, color: ui.ink, letterSpacing: -0.8, lineHeight: 36 },
+  reminder: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  rowText: { flex: 1, gap: 2 },
+  rowTitle: { fontFamily: font.semibold, fontSize: 14, color: ui.ink },
+  rowBody: { fontFamily: font.regular, fontSize: 12, lineHeight: 17, color: ui.inkSoft },
+  smallButton: { backgroundColor: ui.ink, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  smallButtonText: { fontFamily: font.semibold, fontSize: 13, color: ui.card },
+  waterTile: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  calorieTile: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 16 },
+  calorieText: { flex: 1, gap: 2 },
+  calorieMeta: { fontFamily: font.medium, fontSize: 12, color: ui.sageInk },
+  macroRow: { flexDirection: 'row', gap: 8 },
+  macroTile: { flex: 1, paddingVertical: 12, paddingHorizontal: 12, gap: 4 },
+  macroValue: { fontFamily: font.bold, fontSize: 18, color: ui.ink },
+  macroTarget: { fontFamily: font.medium, fontSize: 11, color: ui.muted },
+  bar: { height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.7)', overflow: 'hidden', marginTop: 2 },
+  barFill: { height: 5, borderRadius: 3 },
+  note: { fontFamily: font.regular, fontSize: 12, color: ui.muted },
+  progressTile: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  progressItem: { flex: 1, gap: 2 },
+  progressLabel: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  progressDivider: { width: 1, alignSelf: 'stretch', backgroundColor: ui.line },
+  progressValue: { fontFamily: font.bold, fontSize: 18, color: ui.ink },
+  goalValue: { fontFamily: font.semibold, fontSize: 15, color: ui.ink },
 });

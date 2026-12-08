@@ -25,7 +25,8 @@ import {
 import { buildProgressVisualizations } from '../../lib/progressVisualization';
 import { startTimer } from '../../lib/perf';
 import { clearSession, loadSession } from '../../session';
-import { colors, radius } from '../../theme';
+import { calmColors as colors, calmRadius as radius } from '../../theme';
+import { calmSheet } from '../../components/calm';
 
 export default function ProgressAnalyticsScreen() {
   const [state, setState] = useState({ status: 'loading' });
@@ -103,7 +104,7 @@ export default function ProgressAnalyticsScreen() {
 
   if (view === 'loading') {
     return (
-      <ScreenShell title="Progress Analytics" onBack={back}>
+      <ScreenShell variant="modern" title="Progress Analytics" onBack={back}>
         <View style={styles.center}>
           <ActivityIndicator color={colors.buttonText} />
           <Text style={styles.muted}>Loading progress…</Text>
@@ -114,7 +115,7 @@ export default function ProgressAnalyticsScreen() {
 
   if (view === 'error') {
     return (
-      <ScreenShell title="Progress Analytics" onBack={back}>
+      <ScreenShell variant="modern" title="Progress Analytics" onBack={back}>
         <MessageBox {...(state.message || { title: 'Something went wrong.' })} />
         <GhostButton title="Try again" onPress={() => load({ soft: false })} />
         <GhostButton title="Back to home" onPress={() => router.replace('/home')} />
@@ -129,7 +130,7 @@ export default function ProgressAnalyticsScreen() {
   const bars = weightBarWidths(tracking?.weightHistory ?? []);
 
   return (
-    <ScreenShell title="Progress Analytics" onBack={back}>
+    <ScreenShell variant="modern" title="Progress Analytics" onBack={back}>
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Progress overview</Text>
         <Text style={styles.muted}>
@@ -448,14 +449,14 @@ export default function ProgressAnalyticsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = calmSheet({
   center: {
     paddingVertical: 80,
     alignItems: 'center',
     gap: 12,
   },
   card: {
-    backgroundColor: 'rgba(255,255,255,0.92)',
+    backgroundColor: colors.white,
     borderRadius: radius.card,
     borderWidth: 1,
     borderColor: colors.border,

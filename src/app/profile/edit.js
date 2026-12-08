@@ -12,7 +12,8 @@ import { BUDGET_KEYBOARD_ACCESSORY_ID, selectBudgetCurrency } from '../../lib/ke
 import { DEFAULT_ROUTE, resolveProfileStep, resolveReturnRoute } from '../../lib/profileReturn';
 import { emptyForm, formFromProfile, LIMITS, requestFromForm, validateProfile } from '../../profileForm';
 import { clearSession, loadSession } from '../../session';
-import { colors, radius } from '../../theme';
+import { calmColors as colors, calmRadius as radius } from '../../theme';
+import { calmSheet } from '../../components/calm';
 
 const STEPS = [
   {
@@ -237,7 +238,7 @@ export default function EditProfile() {
 
   if (status === 'loading') {
     return (
-      <ScreenShell onBack={close}>
+      <ScreenShell variant="modern" onBack={close}>
         <View style={styles.center}>
           <ActivityIndicator color={colors.buttonText} />
         </View>
@@ -247,7 +248,7 @@ export default function EditProfile() {
 
   if (status === 'error') {
     return (
-      <ScreenShell title="Your profile" onBack={close}>
+      <ScreenShell variant="modern" title="Your profile" onBack={close}>
         <MessageBox {...message} />
         <GhostButton title="Try again" onPress={load} />
       </ScreenShell>
@@ -593,7 +594,7 @@ function LookupStep({ choices, value, onChange, tint, error, disabled }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = calmSheet({
   center: {
     paddingVertical: 80,
     alignItems: 'center',

@@ -4,15 +4,15 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  StyleSheet,
   Text,
   View,
 } from 'react-native';
 import Animated, { SlideInLeft, SlideInRight } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { colors, radius } from '../theme';
-import { PastelBackdrop } from './ui';
+import { calmColors as colors, calmRadius as radius } from '../theme';
+import { CalmContext, calmSheet } from './calm';
 
+// Calm tiles look (only used inside the app, by Edit profile).
 // One question per screen. The body scrolls when the keyboard is open so fields
 // and the footer stay reachable; footer stays outside the scroll area.
 export function StepShell({
@@ -31,8 +31,8 @@ export function StepShell({
   const Entering = (direction < 0 ? SlideInLeft : SlideInRight).duration(260);
 
   return (
+    <CalmContext.Provider value>
     <View style={styles.root}>
-      <PastelBackdrop />
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
         <KeyboardAvoidingView
           style={styles.safe}
@@ -89,10 +89,11 @@ export function StepShell({
         </KeyboardAvoidingView>
       </SafeAreaView>
     </View>
+    </CalmContext.Provider>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = calmSheet({
   root: {
     flex: 1,
     backgroundColor: colors.background,
@@ -117,7 +118,7 @@ const styles = StyleSheet.create({
   iconButton: {
     width: 42,
     height: 42,
-    borderRadius: 14,
+    borderRadius: 999,
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.white,
@@ -146,14 +147,14 @@ const styles = StyleSheet.create({
     flex: 1,
     height: 6,
     borderRadius: 3,
-    backgroundColor: 'rgba(37,37,37,0.08)',
+    backgroundColor: colors.border,
   },
   segmentDone: {
     backgroundColor: colors.focus,
   },
   card: {
     flex: 1,
-    backgroundColor: 'rgba(255,255,255,0.92)',
+    backgroundColor: colors.white,
     borderRadius: radius.card,
     borderWidth: 1,
     borderColor: colors.border,

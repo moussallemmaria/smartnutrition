@@ -22,7 +22,8 @@ import {
 } from '../../lib/activityStepsProvider';
 import { loadActivityConnection, saveActivityConnection } from '../../lib/activityTrackingStore';
 import { loadSession } from '../../session';
-import { colors, radius } from '../../theme';
+import { calmColors as colors, calmRadius as radius } from '../../theme';
+import { calmSheet } from '../../components/calm';
 
 export default function ActivityTrackingScreen() {
   const [loading, setLoading] = useState(true);
@@ -211,7 +212,7 @@ export default function ActivityTrackingScreen() {
 
   if (loading) {
     return (
-      <ScreenShell title="Activity tracking" onBack={back}>
+      <ScreenShell variant="modern" title="Activity tracking" onBack={back}>
         <View style={styles.center}>
           <ActivityIndicator color={colors.buttonText} />
           <Text style={styles.muted}>Loading activity tracking…</Text>
@@ -221,7 +222,7 @@ export default function ActivityTrackingScreen() {
   }
 
   return (
-    <ScreenShell title="Activity tracking" onBack={back}>
+    <ScreenShell variant="modern" title="Activity tracking" onBack={back}>
       {notice ? <MessageBox {...notice} /> : null}
 
       <View style={styles.card}>
@@ -293,14 +294,14 @@ export default function ActivityTrackingScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = calmSheet({
   center: {
     paddingVertical: 80,
     alignItems: 'center',
     gap: 12,
   },
   card: {
-    backgroundColor: 'rgba(255,255,255,0.92)',
+    backgroundColor: colors.white,
     borderRadius: radius.card,
     borderWidth: 1,
     borderColor: colors.border,

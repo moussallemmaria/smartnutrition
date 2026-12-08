@@ -1,6 +1,7 @@
 import { forwardRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
-import { colors, radius } from '../theme';
+import { colors, radius, ui } from '../theme';
+import { calmSheet, useCalm } from './calm';
 
 // Soft pastel blobs standing in for the radial gradients on the web welcome screen.
 export function PastelBackdrop() {
@@ -26,6 +27,7 @@ export function Brand() {
 }
 
 export function PrimaryButton({ title, onPress, loading = false, disabled = false, showArrow = true }) {
+  const calm = useCalm();
   const inactive = disabled || loading;
   return (
     <Pressable
@@ -34,14 +36,21 @@ export function PrimaryButton({ title, onPress, loading = false, disabled = fals
       accessibilityLabel={title}
       disabled={inactive}
       onPress={onPress}
-      style={({ pressed }) => [styles.button, styles.buttonPrimary, pressed && styles.pressed, inactive && styles.buttonDisabled]}
+      style={({ pressed }) => [
+        styles.button,
+        styles.buttonPrimary,
+        calm && calmStyles.button,
+        calm && calmStyles.buttonPrimary,
+        pressed && styles.pressed,
+        inactive && styles.buttonDisabled,
+      ]}
     >
       {loading ? (
-        <ActivityIndicator color={colors.buttonText} />
+        <ActivityIndicator color={calm ? ui.card : colors.buttonText} />
       ) : (
-        <Text style={styles.buttonPrimaryText}>
+        <Text style={[styles.buttonPrimaryText, calm && calmStyles.buttonPrimaryText]}>
           {title}
-          {showArrow ? '  →' : ''}
+          {showArrow && !calm ? '  →' : ''}
         </Text>
       )}
     </Pressable>
@@ -49,6 +58,7 @@ export function PrimaryButton({ title, onPress, loading = false, disabled = fals
 }
 
 export function GhostButton({ title, onPress, disabled = false, tint }) {
+  const calm = useCalm();
   return (
     <Pressable
       accessibilityRole="button"
@@ -57,36 +67,45 @@ export function GhostButton({ title, onPress, disabled = false, tint }) {
       onPress={onPress}
       style={({ pressed }) => [
         styles.button,
-        tint ? { backgroundColor: tint } : styles.buttonGhost,
+        tint && !calm ? { backgroundColor: tint } : styles.buttonGhost,
+        calm && calmStyles.button,
+        calm && calmStyles.buttonGhost,
         pressed && styles.pressed,
         disabled && styles.buttonDisabled,
       ]}
     >
-      <Text style={[styles.buttonGhostText, tint && styles.buttonTintText]}>{title}</Text>
+      <Text style={[styles.buttonGhostText, tint && !calm && styles.buttonTintText, calm && calmStyles.buttonGhostText]}>{title}</Text>
     </Pressable>
   );
 }
 
 export const Field = forwardRef(function Field({ label, error, hint, style, ...inputProps }, ref) {
   const [focused, setFocused] = useState(false);
+  const calm = useCalm();
   return (
     <View style={styles.field}>
-      <Text style={styles.label}>{label}</Text>
+      <Text style={[styles.label, calm && calmStyles.label]}>{label}</Text>
       <TextInput
         ref={ref}
         accessibilityLabel={label}
         placeholderTextColor="#A29E98"
-        style={[styles.input, style, focused && styles.inputFocused, error && styles.inputError]}
+        style={[
+          styles.input,
+          calm && calmStyles.input,
+          style,
+          focused && (calm ? calmStyles.inputFocused : styles.inputFocused),
+          error && (calm ? calmStyles.inputError : styles.inputError),
+        ]}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
         {...inputProps}
       />
       {error ? (
-        <Text style={styles.fieldError} accessibilityLiveRegion="polite">
+        <Text style={[styles.fieldError, calm && calmStyles.fieldError]} accessibilityLiveRegion="polite">
           {error}
         </Text>
       ) : hint ? (
-        <Text style={styles.hint}>{hint}</Text>
+        <Text style={[styles.hint, calm && calmStyles.hint]}>{hint}</Text>
       ) : null}
     </View>
   );
@@ -98,14 +117,22 @@ const MESSAGE_COLORS = {
   danger: { background: colors.pink, text: colors.danger },
 };
 
+const CALM_MESSAGE_COLORS = {
+  success: { background: ui.sage, text: ui.sageInk },
+  warning: { background: ui.sand, text: ui.sandInk },
+  danger: { background: ui.blush, text: ui.blushInk },
+};
+
 export function MessageBox({ kind, title, errors = [] }) {
+  const calm = useCalm();
   if (!title) return null;
-  const palette = MESSAGE_COLORS[kind] ?? MESSAGE_COLORS.danger;
+  const colorsFor = calm ? CALM_MESSAGE_COLORS : MESSAGE_COLORS;
+  const palette = colorsFor[kind] ?? colorsFor.danger;
   return (
-    <View style={[styles.message, { backgroundColor: palette.background }]} accessibilityRole="alert" accessibilityLiveRegion="polite">
-      <Text style={[styles.messageTitle, { color: palette.text }]}>{title}</Text>
+    <View style={[styles.message, calm && calmStyles.message, { backgroundColor: palette.background }]} accessibilityRole="alert" accessibilityLiveRegion="polite">
+      <Text style={[styles.messageTitle, calm && calmStyles.messageTitle, { color: palette.text }]}>{title}</Text>
       {errors.map((text) => (
-        <Text key={text} style={[styles.messageItem, { color: palette.text }]}>
+        <Text key={text} style={[styles.messageItem, calm && calmStyles.messageItem, { color: palette.text }]}>
           • {text}
         </Text>
       ))}
@@ -226,4 +253,22 @@ const styles = StyleSheet.create({
     fontSize: 13,
     marginTop: 4,
   },
+});
+
+// Inside the app (modern ScreenShell / StepShell): calm tiles look.
+const calmStyles = calmSheet({
+  button: { minHeight: 52, paddingHorizontal: 22 },
+  buttonPrimary: { backgroundColor: ui.ink },
+  buttonPrimaryText: { color: ui.card, fontSize: 15, fontWeight: '600' },
+  buttonGhost: { backgroundColor: ui.card, borderWidth: 1, borderColor: ui.line },
+  buttonGhostText: { color: ui.ink, fontSize: 15, fontWeight: '600' },
+  label: { fontSize: 13, fontWeight: '500', color: ui.inkSoft },
+  input: { borderRadius: 14, borderColor: ui.lineStrong, backgroundColor: ui.card, fontSize: 15, color: ui.ink, fontWeight: '400' },
+  inputFocused: { borderColor: ui.ink, borderWidth: 1.5 },
+  inputError: { borderColor: ui.blushInk },
+  fieldError: { fontSize: 13, color: ui.blushInk },
+  hint: { fontSize: 13, color: ui.muted },
+  message: { borderRadius: 16, marginTop: 0 },
+  messageTitle: { fontSize: 14, fontWeight: '600' },
+  messageItem: { fontSize: 13 },
 });

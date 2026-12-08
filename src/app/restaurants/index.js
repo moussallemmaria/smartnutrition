@@ -16,7 +16,9 @@ import {
   isArabicText,
 } from '../../lib/restaurantUi';
 import { clearSession, loadSession } from '../../session';
-import { colors, radius } from '../../theme';
+import { calmColors as colors, calmRadius as radius } from '../../theme';
+import { calmSheet } from '../../components/calm';
+import { InfoNote } from '../../components/modern';
 
 const AI_WARNING =
   'Ingredients, allergens, and nutrition are AI-generated estimates and may not reflect the restaurant\'s actual preparation. Confirm allergen information directly with the restaurant.';
@@ -103,7 +105,7 @@ export default function RestaurantsScreen() {
 
   if (state.status === 'loading' || (busy && state.status !== 'ready')) {
     return (
-      <ScreenShell>
+      <ScreenShell variant="modern">
         <View style={styles.center}>
           <ActivityIndicator color={colors.buttonText} />
           <Text style={styles.muted}>Finding restaurant recommendations…</Text>
@@ -114,7 +116,7 @@ export default function RestaurantsScreen() {
 
   if (state.status === 'error') {
     return (
-      <ScreenShell>
+      <ScreenShell variant="modern">
         <Text style={styles.title}>Restaurants</Text>
         <MessageBox kind={state.message.kind || 'danger'} title={state.message.title} />
         {(state.message.errors || []).map((item) => (
@@ -134,14 +136,14 @@ export default function RestaurantsScreen() {
   const selectedDishes = result.dishes.filter((dish) => dish.restaurantId === selectedId);
 
   return (
-    <ScreenShell>
+    <ScreenShell variant="modern">
       <Text style={styles.title}>Restaurants</Text>
       <Text style={styles.lede}>
         {access.isAdvanced ? 'Advanced recommendations' : 'Limited recommendations'} for your profile, allergens,
         and food preferences.
       </Text>
 
-      <MessageBox kind="warning" title={AI_WARNING} />
+      <InfoNote title="AI estimates · confirm allergens with the restaurant" details={[AI_WARNING]} />
 
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Search</Text>
@@ -356,7 +358,7 @@ function FitAnalysis({ analysis }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = calmSheet({
   analysis: {
     alignItems: 'flex-start',
     gap: 4,

@@ -20,9 +20,10 @@ const WELCOME_ORBIT_MOMENTS = Object.freeze([
 ]);
 
 const WELCOME_ROUTES = Object.freeze({
-  // Both auth paths go through the five-screen introduction with a preserved destination.
+  // Get Started goes through the five-screen introduction, then sign-up.
   getStarted: '/app-introduction?next=sign-up',
-  signIn: '/app-introduction?next=sign-in',
+  // 2026-12-08: only Get Started shows the introduction cards; Sign In opens the form directly.
+  signIn: '/sign-in',
   signedInHome: '/home',
   accountChoice: '/sign-up',
 });

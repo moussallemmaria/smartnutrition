@@ -9,7 +9,8 @@ import {
 } from '../../api/grocery';
 import { getCurrentMealPlan } from '../../api/mealPlan';
 import { ScreenShell } from '../../components/ScreenShell';
-import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
+import { BigNumber, Chip, PillButton, Ring, SectionHeader, Tile, TileLabel } from '../../components/modern';
+import { MessageBox } from '../../components/ui';
 import {
   countConfirmedHomeMeals,
   describeListState,
@@ -21,7 +22,7 @@ import {
   withItemChecked,
 } from '../../lib/groceryUi';
 import { clearSession, loadSession } from '../../session';
-import { colors, radius } from '../../theme';
+import { font, ui, uiRadius } from '../../theme';
 
 export default function GroceryScreen() {
   const [state, setState] = useState({ status: 'loading' });
@@ -215,9 +216,9 @@ export default function GroceryScreen() {
 
   if (view === 'loading') {
     return (
-      <ScreenShell title="Grocery list" onBack={back}>
+      <ScreenShell variant="modern" title="Grocery list" onBack={back}>
         <View style={styles.center}>
-          <ActivityIndicator color={colors.buttonText} />
+          <ActivityIndicator color={ui.ink} />
           <Text style={styles.muted}>Loading grocery list…</Text>
         </View>
       </ScreenShell>
@@ -226,44 +227,51 @@ export default function GroceryScreen() {
 
   if (view === 'error') {
     return (
-      <ScreenShell title="Grocery list" onBack={back}>
+      <ScreenShell variant="modern" title="Grocery list" onBack={back}>
         <MessageBox {...(state.message || { title: 'Something went wrong.' })} />
-        <GhostButton title="Try again" onPress={load} />
-        <GhostButton title="Back to home" onPress={() => router.replace('/home')} />
+        <PillButton title="Try again" onPress={load} />
+        <PillButton light title="Back to home" onPress={() => router.replace('/home')} />
       </ScreenShell>
     );
   }
 
+  const items = state.list?.items ?? [];
+  const checkedCount = items.filter((item) => item.isChecked).length;
+  const boughtPercent = items.length ? Math.round((checkedCount / items.length) * 100) : 0;
+
   return (
-    <ScreenShell title="Grocery list" onBack={back}>
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>
-          {state.access?.isOptimized ? 'Optimized grocery list' : 'Basic grocery list'}
-        </Text>
-        <Text style={styles.muted}>
-          Built from meals you confirmed on your plan. Pending taps without Confirm are not included.
-        </Text>
-        {upgradeHint ? (
-          <View style={styles.hintBox}>
-            <Text style={styles.hintText}>{upgradeHint}</Text>
-          </View>
-        ) : null}
+    <ScreenShell
+      variant="modern"
+      title="Grocery list"
+      subtitle="Built from meals you confirmed on your plan. Pending taps without Confirm are not included."
+      onBack={back}
+    >
+      <View style={styles.typeRow}>
+        <Chip
+          label={state.access?.isOptimized ? '✨ Optimized list' : 'Basic list'}
+          tone={state.access?.isOptimized ? 'lavender' : 'white'}
+        />
       </View>
+      {upgradeHint ? (
+        <Tile tone="lavender">
+          <Text style={styles.hintText}>{upgradeHint}</Text>
+        </Tile>
+      ) : null}
 
       {notice ? <MessageBox {...notice} /> : null}
 
       {view === 'no-plan' ? (
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Create a meal plan first</Text>
+        <Tile style={styles.card}>
+          <Text style={styles.cardTitle}>🗓️ Create a meal plan first</Text>
           <Text style={styles.muted}>A grocery list needs an active plan with confirmed home-cooking meals.</Text>
-          <PrimaryButton title="Open meal plan" onPress={() => router.push('/plan')} showArrow={false} />
-        </View>
+          <PillButton title="Open meal plan" onPress={() => router.push('/plan')} />
+        </Tile>
       ) : null}
 
       {view === 'empty' || view === 'empty-items' ? (
-        <View style={styles.card}>
+        <Tile style={styles.card}>
           <Text style={styles.cardTitle}>
-            {view === 'empty-items' ? 'No ingredients found' : 'No list yet'}
+            {view === 'empty-items' ? '🥕 No ingredients found' : '🛒 No list yet'}
           </Text>
           <Text style={styles.muted}>
             {needsConfirm
@@ -273,77 +281,81 @@ export default function GroceryScreen() {
                 : `You have ${state.confirmedMeals} confirmed meal${state.confirmedMeals === 1 ? '' : 's'}. Generate a consolidated shopping list.`}
           </Text>
           {needsConfirm ? (
-            <PrimaryButton title="Confirm meals on my plan" onPress={() => router.push('/plan')} showArrow={false} />
+            <PillButton title="Confirm meals on my plan" onPress={() => router.push('/plan')} />
           ) : (
-            <PrimaryButton
+            <PillButton
               title={view === 'empty-items' ? 'Regenerate list' : 'Generate grocery list'}
               onPress={generate}
               loading={busy}
-              showArrow={false}
             />
           )}
-          <GhostButton title="Review meal choices" onPress={() => router.push('/plan')} />
-        </View>
+          <PillButton light title="Review meal choices" onPress={() => router.push('/plan')} />
+        </Tile>
       ) : null}
 
       {view === 'ready' && state.list ? (
         <>
           {outdated ? (
-            <View style={styles.outdated} accessibilityRole="alert">
-              <Text style={styles.outdatedTitle}>{outdated.title}</Text>
-              <Text style={styles.outdatedBody}>{outdated.body}</Text>
-              <PrimaryButton title="Regenerate now" onPress={generate} loading={busy} showArrow={false} />
-            </View>
+            <Tile tone="sand" style={styles.card}>
+              <View accessibilityRole="alert" style={styles.outdatedText}>
+                <Text style={styles.outdatedTitle}>{outdated.title}</Text>
+                <Text style={styles.outdatedBody}>{outdated.body}</Text>
+              </View>
+              <PillButton title="Regenerate now" onPress={generate} loading={busy} />
+            </Tile>
           ) : null}
 
-          <View style={styles.summary}>
-            <View style={styles.summaryItem}>
-              <Text style={styles.summaryLabel}>Items</Text>
-              <Text style={styles.summaryValue}>{state.list.items.length}</Text>
+          <Tile tone="sage" style={styles.progressTile}>
+            <View style={styles.progressText}>
+              <TileLabel tone="sage">Bought</TileLabel>
+              <BigNumber value={checkedCount} unit={`of ${items.length} items`} size={30} tone="sage" />
             </View>
-            <View style={styles.summaryItem}>
-              <Text style={styles.summaryLabel}>Meals</Text>
-              <Text style={styles.summaryValue}>{state.list.selectedMealCount}</Text>
-            </View>
+            <Ring percent={boughtPercent} size={64} stroke={7} label={`${boughtPercent}%`} />
+          </Tile>
+
+          <View style={styles.statRow}>
+            <Tile tone="lavender" style={styles.statTile}>
+              <TileLabel tone="lavender">Meals</TileLabel>
+              <Text style={styles.statValue}>{state.list.selectedMealCount}</Text>
+            </Tile>
             {state.list.estimatedTotalCost != null ? (
-              <View style={styles.summaryItem}>
-                <Text style={styles.summaryLabel}>Est. total</Text>
-                <Text style={styles.summaryValue}>
+              <Tile tone="sand" style={styles.statTile}>
+                <TileLabel tone="sand">Est. total</TileLabel>
+                <Text style={styles.statValue} numberOfLines={1}>
                   {formatCost(state.list.estimatedTotalCost, state.list.currency)}
                 </Text>
-              </View>
+              </Tile>
             ) : null}
           </View>
 
-          {state.list.items.map((item) => (
-            <Pressable
-              key={item.itemId}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: item.isChecked }}
-              accessibilityLabel={`${item.name}, ${formatGrams(item.quantityGrams)}`}
-              onPress={() => toggleChecked(item)}
-              style={({ pressed }) => [
-                styles.item,
-                item.isChecked && styles.itemChecked,
-                pressed && { opacity: 0.85 },
-              ]}
-            >
-              <View style={[styles.check, item.isChecked && styles.checkOn]}>
-                {item.isChecked ? <Text style={styles.checkMark}>✓</Text> : null}
-              </View>
-              <View style={styles.itemText}>
-                <Text style={[styles.itemName, item.isChecked && styles.itemNameDone]}>{item.name}</Text>
-                <Text style={styles.itemMeta}>
-                  {formatGrams(item.quantityGrams)}
-                  {item.mealCount > 1 ? ` · ${item.mealCount} meals` : ''}
-                  {item.estimatedCost != null
-                    ? ` · ${formatCost(item.estimatedCost, item.currency)}`
-                    : ''}
-                </Text>
-                {formatUsedIn(item) ? <Text style={styles.usedIn}>{formatUsedIn(item)}</Text> : null}
-              </View>
-            </Pressable>
-          ))}
+          <SectionHeader title="Items" />
+          <View style={styles.list}>
+            {items.map((item) => (
+              <Pressable
+                key={item.itemId}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: item.isChecked }}
+                accessibilityLabel={`${item.name}, ${formatGrams(item.quantityGrams)}`}
+                onPress={() => toggleChecked(item)}
+                style={({ pressed }) => [styles.item, item.isChecked && styles.itemChecked, pressed && { opacity: 0.85 }]}
+              >
+                <View style={[styles.check, item.isChecked && styles.checkOn]}>
+                  {item.isChecked ? <Text style={styles.checkMark}>✓</Text> : null}
+                </View>
+                <View style={styles.itemText}>
+                  <Text style={[styles.itemName, item.isChecked && styles.itemNameDone]}>{item.name}</Text>
+                  <Text style={styles.itemMeta}>
+                    {formatGrams(item.quantityGrams)}
+                    {item.mealCount > 1 ? ` · ${item.mealCount} meals` : ''}
+                  </Text>
+                  {formatUsedIn(item) ? <Text style={styles.usedIn}>{formatUsedIn(item)}</Text> : null}
+                </View>
+                {item.estimatedCost != null ? (
+                  <Text style={styles.itemCost}>{formatCost(item.estimatedCost, item.currency)}</Text>
+                ) : null}
+              </Pressable>
+            ))}
+          </View>
 
           {(state.list.notes ?? []).map((note) => (
             <Text key={note} style={styles.footnote}>
@@ -351,10 +363,8 @@ export default function GroceryScreen() {
             </Text>
           ))}
 
-          {outdated ? null : (
-            <PrimaryButton title="Regenerate list" onPress={generate} loading={busy} showArrow={false} />
-          )}
-          <GhostButton title="Edit meal choices" onPress={() => router.push('/plan')} />
+          {outdated ? null : <PillButton title="Regenerate list" onPress={generate} loading={busy} />}
+          <PillButton light title="Edit meal choices" onPress={() => router.push('/plan')} />
         </>
       ) : null}
     </ScreenShell>
@@ -362,137 +372,50 @@ export default function GroceryScreen() {
 }
 
 const styles = StyleSheet.create({
-  center: {
-    paddingVertical: 80,
-    alignItems: 'center',
-    gap: 12,
-  },
-  card: {
-    backgroundColor: 'rgba(255,255,255,0.92)',
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 16,
-    gap: 10,
-  },
-  cardTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: colors.text,
-  },
-  muted: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.muted,
-  },
-  hintBox: {
-    backgroundColor: colors.lavender,
-    borderRadius: radius.pill,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  hintText: {
-    fontSize: 13,
-    lineHeight: 18,
-    color: colors.text,
-  },
-  summary: {
-    flexDirection: 'row',
-    gap: 10,
-    backgroundColor: colors.yellow,
-    borderRadius: radius.card,
-    padding: 14,
-  },
-  summaryItem: {
-    flex: 1,
-    gap: 2,
-  },
-  summaryLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.muted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-  },
-  summaryValue: {
-    fontSize: 18,
-    fontWeight: '800',
-    color: colors.text,
-  },
+  center: { paddingVertical: 80, alignItems: 'center', gap: 12 },
+  card: { gap: 10, padding: 16 },
+  cardTitle: { fontFamily: font.bold, fontSize: 17, color: ui.ink },
+  muted: { fontFamily: font.regular, fontSize: 14, lineHeight: 20, color: ui.muted },
+  footnote: { fontFamily: font.regular, fontSize: 12, lineHeight: 17, color: ui.muted },
+  typeRow: { flexDirection: 'row', marginTop: -4 },
+  hintText: { fontFamily: font.regular, fontSize: 13, lineHeight: 18, color: ui.lavenderInk },
+  outdatedText: { gap: 4 },
+  outdatedTitle: { fontFamily: font.bold, fontSize: 16, color: ui.sandInk },
+  outdatedBody: { fontFamily: font.regular, fontSize: 14, lineHeight: 20, color: ui.inkSoft },
+  progressTile: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 16 },
+  progressText: { flex: 1, gap: 2 },
+  statRow: { flexDirection: 'row', gap: 8 },
+  statTile: { flex: 1, paddingVertical: 12 },
+  statValue: { fontFamily: font.bold, fontSize: 20, color: ui.ink },
+  list: { gap: 8 },
   item: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
-    backgroundColor: colors.white,
-    borderRadius: 18,
+    backgroundColor: ui.card,
+    borderRadius: uiRadius.row,
     borderWidth: 1,
-    borderColor: colors.border,
-    padding: 12,
+    borderColor: ui.line,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
   },
-  itemChecked: {
-    backgroundColor: colors.green,
-    borderColor: colors.focus,
-  },
-  itemText: {
-    flex: 1,
-    gap: 2,
-  },
-  itemName: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  itemNameDone: {
-    textDecorationLine: 'line-through',
-    color: colors.muted,
-  },
-  itemMeta: {
-    fontSize: 13,
-    color: colors.muted,
-  },
+  itemChecked: { backgroundColor: ui.page },
+  itemText: { flex: 1, gap: 1 },
+  itemName: { fontFamily: font.semibold, fontSize: 14, color: ui.ink },
+  itemNameDone: { textDecorationLine: 'line-through', color: ui.faint },
+  itemMeta: { fontFamily: font.regular, fontSize: 12, color: ui.muted },
+  itemCost: { fontFamily: font.semibold, fontSize: 13, color: ui.inkSoft },
+  usedIn: { fontFamily: font.regular, fontSize: 11, lineHeight: 16, color: ui.faint },
   check: {
     width: 26,
     height: 26,
     borderRadius: 13,
-    borderWidth: 2,
-    borderColor: colors.inputBorder,
+    borderWidth: 1.5,
+    borderColor: ui.lineStrong,
+    backgroundColor: ui.card,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  checkOn: {
-    borderColor: colors.success,
-    backgroundColor: colors.success,
-  },
-  checkMark: {
-    color: colors.white,
-    fontWeight: '800',
-    fontSize: 14,
-  },
-  outdated: {
-    backgroundColor: colors.yellow,
-    borderRadius: radius.card,
-    padding: 16,
-    gap: 8,
-  },
-  outdatedTitle: {
-    fontSize: 16,
-    fontWeight: '800',
-    color: colors.warning,
-  },
-  outdatedBody: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.text,
-  },
-  usedIn: {
-    fontSize: 12,
-    lineHeight: 17,
-    color: colors.muted,
-    fontStyle: 'italic',
-  },
-  footnote: {
-    fontSize: 12,
-    lineHeight: 17,
-    color: colors.muted,
-  },
+  checkOn: { borderColor: ui.sageInk, backgroundColor: ui.sageInk },
+  checkMark: { fontFamily: font.bold, fontSize: 13, color: ui.card },
 });

@@ -2,11 +2,20 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { BOTTOM_NAV_TABS, activeTabFor } = require('./bottomNav');
 
-test('tabs are Home, Nutrition, AI Assessment, Comparison, Profile in order', () => {
+test('tabs are Home, Nutrition, Body scan, Compare, Profile in order', () => {
   assert.deepEqual(
     BOTTOM_NAV_TABS.map((tab) => tab.label),
-    ['Home', 'Nutrition', 'AI Assessment', 'Comparison', 'Profile'],
+    ['Home', 'Nutrition', 'Body scan', 'Compare', 'Profile'],
   );
+});
+
+test('every tab has a line icon and a filled active icon; renamed tabs keep their full screen-reader name', () => {
+  for (const tab of BOTTOM_NAV_TABS) {
+    assert.match(tab.iconName, /-outline$/, tab.key);
+    assert.equal(tab.iconNameActive, tab.iconName.replace(/-outline$/, ''), tab.key);
+  }
+  assert.equal(BOTTOM_NAV_TABS.find((tab) => tab.key === 'assessment').accessibilityLabel, 'AI Assessment');
+  assert.equal(BOTTOM_NAV_TABS.find((tab) => tab.key === 'comparison').accessibilityLabel, 'Comparison');
 });
 
 test('each tab screen activates its own tab', () => {

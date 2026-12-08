@@ -49,7 +49,9 @@ import {
 import { normalizeNativePickMime } from '../../lib/nativePickMime';
 import { describeUri } from '../../lib/uploadErrorDiag';
 import { clearSession, loadSession } from '../../session';
-import { colors, radius } from '../../theme';
+import { calmColors as colors, calmRadius as radius } from '../../theme';
+import { calmSheet } from '../../components/calm';
+import { showDevTools } from '../../lib/devFlags';
 
 function diagAnalyze(message, detail) {
   if (detail === undefined) console.log(`[fr024-analyze] ${message}`);
@@ -397,7 +399,7 @@ export default function FoodPhotoScreen() {
 
   if (state.status === 'loading') {
     return (
-      <ScreenShell title="Food photo analysis" onBack={back}>
+      <ScreenShell variant="modern" title="Food photo analysis" onBack={back}>
         <View style={styles.center}>
           <ActivityIndicator color={colors.buttonText} />
         </View>
@@ -407,7 +409,7 @@ export default function FoodPhotoScreen() {
 
   if (state.status === 'error') {
     return (
-      <ScreenShell title="Food photo analysis" onBack={back}>
+      <ScreenShell variant="modern" title="Food photo analysis" onBack={back}>
         <MessageBox {...state.message} />
         <GhostButton title="Try again" onPress={load} />
       </ScreenShell>
@@ -417,7 +419,7 @@ export default function FoodPhotoScreen() {
   const prompt = subscriptionPrompt(state.access);
 
   return (
-    <ScreenShell title="Food photo analysis" onBack={back}>
+    <ScreenShell variant="modern" title="Food photo analysis" onBack={back}>
       <Text style={styles.lede}>
         Photograph a meal to estimate foods and nutrition. Review the estimate, then confirm to add it to your
         daily food log. Analyzing alone does not change your tracking.
@@ -426,7 +428,12 @@ export default function FoodPhotoScreen() {
       {!state.access.providerConfigured ? (
         <MessageBox
           kind="warning"
-          title="Live food photo analysis needs a vision provider on the server. Configure NutritionAssistant or FoodPhotoAnalysis credentials."
+          title="Live food photo analysis isn't available right now."
+          errors={
+            showDevTools()
+              ? ['Developer: configure NutritionAssistant or FoodPhotoAnalysis credentials on the server.']
+              : []
+          }
         />
       ) : null}
       {prompt ? (
@@ -573,7 +580,7 @@ export default function FoodPhotoScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = calmSheet({
   center: { paddingVertical: 80, alignItems: 'center' },
   lede: { color: colors.muted, fontSize: 15, lineHeight: 22 },
   access: { color: colors.buttonText, fontSize: 14, fontWeight: '600' },
@@ -584,7 +591,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.blue,
   },
   card: {
-    backgroundColor: 'rgba(255,255,255,0.92)',
+    backgroundColor: colors.white,
     borderRadius: radius.card,
     borderWidth: 1,
     borderColor: colors.border,

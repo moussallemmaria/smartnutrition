@@ -13,7 +13,8 @@ import {
   isArabicText,
 } from '../../lib/weeklyReportUi';
 import { clearSession, loadSession } from '../../session';
-import { colors, radius } from '../../theme';
+import { calmColors as colors, calmRadius as radius } from '../../theme';
+import { calmSheet } from '../../components/calm';
 
 export default function WeeklyNutritionReportScreen() {
   const [state, setState] = useState({ status: 'loading' });
@@ -83,7 +84,7 @@ export default function WeeklyNutritionReportScreen() {
 
   if (view === 'loading') {
     return (
-      <ScreenShell title="Weekly Nutrition Report" onBack={back}>
+      <ScreenShell variant="modern" title="Weekly Nutrition Report" onBack={back}>
         <View style={styles.center}>
           <ActivityIndicator color={colors.buttonText} />
           <Text style={styles.muted}>Loading weekly nutrition report…</Text>
@@ -94,7 +95,7 @@ export default function WeeklyNutritionReportScreen() {
 
   if (view === 'error') {
     return (
-      <ScreenShell title="Weekly Nutrition Report" onBack={back}>
+      <ScreenShell variant="modern" title="Weekly Nutrition Report" onBack={back}>
         <MessageBox {...(state.message || { title: 'Something went wrong.' })} />
         <GhostButton title="Try again" onPress={() => load({ soft: false, force: true })} />
         <GhostButton title="Back to home" onPress={() => router.replace('/home')} />
@@ -104,7 +105,7 @@ export default function WeeklyNutritionReportScreen() {
 
   if (view === 'premium') {
     return (
-      <ScreenShell title="Weekly Nutrition Report" onBack={back}>
+      <ScreenShell variant="modern" title="Weekly Nutrition Report" onBack={back}>
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Premium feature</Text>
           <Text style={styles.muted}>
@@ -124,7 +125,7 @@ export default function WeeklyNutritionReportScreen() {
   const adherence = report.mealAdherence;
 
   return (
-    <ScreenShell title="Weekly Nutrition Report" onBack={back}>
+    <ScreenShell variant="modern" title="Weekly Nutrition Report" onBack={back}>
       <View style={styles.card}>
         <Text style={styles.cardTitle}>Completed week</Text>
         <Text style={styles.budgetLine}>
@@ -255,14 +256,14 @@ export default function WeeklyNutritionReportScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = calmSheet({
   center: {
     paddingVertical: 80,
     alignItems: 'center',
     gap: 12,
   },
   card: {
-    backgroundColor: 'rgba(255,255,255,0.92)',
+    backgroundColor: colors.white,
     borderRadius: radius.card,
     borderWidth: 1,
     borderColor: colors.border,

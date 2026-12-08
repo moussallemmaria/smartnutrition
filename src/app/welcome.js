@@ -14,6 +14,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { WelcomeAtmosphere } from '../components/WelcomeAtmosphere';
 import { WelcomeHeroPlate } from '../components/WelcomeHeroPlate';
 import { ONBOARDING_TOKENS } from '../lib/onboardingTheme';
+import { ui } from '../theme';
 import { WELCOME_COPY, WELCOME_ROUTES } from '../lib/welcomeUi';
 import { loadSession } from '../session';
 
@@ -121,9 +122,10 @@ export default function Welcome() {
 }
 
 const styles = StyleSheet.create({
+  // Same calm page color as Home and the startup splash.
   root: {
     flex: 1,
-    backgroundColor: ONBOARDING_TOKENS.background,
+    backgroundColor: ui.page,
   },
   safe: {
     flex: 1,

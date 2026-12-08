@@ -5,6 +5,7 @@ import {
   Poppins_700Bold,
   useFonts,
 } from '@expo-google-fonts/poppins';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { forwardRef, useState } from 'react';
@@ -24,6 +25,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { AUTH_COLORS, AUTH_COPY, AUTH_FONTS, AUTH_RADIUS } from '../lib/authUi';
 import { ButterYellowAtmosphere } from './ButterYellowAtmosphere';
 import { GlassSurface } from './GlassSurface';
+import { ui } from '../theme';
 
 /**
  * Shared authentication layout for Sign Up and Sign In.
@@ -68,6 +70,7 @@ export function AuthLayout({ title, subtitle, children, compact = false }) {
           >
             <View style={styles.outer}>
               <AuthHeader onBack={goBack} />
+              <AuthFoodTiles short={short} />
               <GlassSurface compact={short} style={styles.sheet}>
                 <Text style={[styles.title, short && styles.titleShort]} accessibilityRole="header">
                   {title}
@@ -79,6 +82,26 @@ export function AuthLayout({ title, subtitle, children, compact = false }) {
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
+    </View>
+  );
+}
+
+// 2026-12-08: a row of four colored meal tiles (like Home) above the form, for a little color.
+const FOOD_TILES = [
+  { key: 'breakfast', iconName: 'cafe-outline', bg: ui.sand, ink: ui.sandInk },
+  { key: 'lunch', iconName: 'leaf-outline', bg: ui.sage, ink: ui.sageInk },
+  { key: 'dinner', iconName: 'restaurant-outline', bg: ui.lavender, ink: ui.lavenderInk },
+  { key: 'water', iconName: 'water-outline', bg: ui.mist, ink: ui.mistInk },
+];
+
+function AuthFoodTiles({ short }) {
+  return (
+    <View style={styles.foodTiles} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      {FOOD_TILES.map((tile) => (
+        <View key={tile.key} style={[styles.foodTile, short && styles.foodTileShort, { backgroundColor: tile.bg }]}>
+          <Ionicons name={tile.iconName} size={short ? 18 : 22} color={tile.ink} />
+        </View>
+      ))}
     </View>
   );
 }
@@ -230,6 +253,22 @@ export function AuthShell(props) {
 }
 
 const styles = StyleSheet.create({
+  foodTiles: {
+    flexDirection: 'row',
+    gap: 10,
+    marginBottom: 14,
+  },
+  foodTile: {
+    flex: 1,
+    height: 56,
+    borderRadius: 16,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  foodTileShort: {
+    height: 44,
+    borderRadius: 14,
+  },
   root: {
     flex: 1,
     backgroundColor: AUTH_COLORS.background,
@@ -420,9 +459,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     marginTop: 6,
     borderWidth: 1.5,
-    borderColor: AUTH_COLORS.linkAccent,
+    borderColor: AUTH_COLORS.primaryButton,
     shadowColor: AUTH_COLORS.shadow,
-    shadowOpacity: 0.28,
+    shadowOpacity: 0.12,
     shadowRadius: 14,
     shadowOffset: { width: 0, height: 8 },
     elevation: 4,

@@ -99,7 +99,121 @@ function isProfileOrSettingsPath(pathname) {
   return path === '/profile' || path.startsWith('/profile/');
 }
 
+
+// ---- Planning review, one question per screen (2026-12-08 redesign) -----------------
+
+// How each question looks: a line icon, friendly answer labels (the server values are
+// unchanged), and quick suggestions for the optional text questions.
+const QUESTION_LOOK = Object.freeze({
+  period_days: {
+    iconName: 'calendar-outline',
+    choices: { 3: '3 days', 7: '7 days', 14: '14 days' },
+  },
+  keep_meal_pattern: {
+    iconName: 'restaurant-outline',
+    choices: { yes: 'Yes, keep it', no: 'No, change it' },
+  },
+  upcoming_preferences: {
+    iconName: 'chatbubble-ellipses-outline',
+    suggestions: ['Quick meals', 'Easy to prep', 'More variety', 'Lighter dinners', 'Eating out more'],
+  },
+  desired_meals: {
+    iconName: 'heart-outline',
+    suggestions: ['Breakfast ideas', 'Salads', 'Soups', 'Lebanese dishes', 'Grilled chicken', 'Fish'],
+  },
+  prefer_variety: {
+    iconName: 'repeat-outline',
+    choices: { yes: 'Yes, mix it up', no: 'No, repeats are fine' },
+  },
+  busy_schedule: {
+    iconName: 'time-outline',
+    choices: { yes: 'Yes, busier', no: 'No, a usual week' },
+  },
+  goal_check_in: {
+    iconName: 'flag-outline',
+    choices: { yes: 'Yes, keep my goal', no: 'No, ease off' },
+  },
+});
+
+function questionLook(questionCode) {
+  return QUESTION_LOOK[questionCode] ?? { iconName: 'help-circle-outline' };
+}
+
+// The prompt without the "(optional)" suffix; optional questions show a "Skip" instead.
+function cleanPrompt(prompt) {
+  return String(prompt ?? '')
+    .replace(/\s*\(optional\)\s*$/i, '')
+    .trim();
+}
+
+function choiceLabel(questionCode, value) {
+  const labels = questionLook(questionCode).choices;
+  const key = String(value ?? '').trim().toLowerCase();
+  if (labels && labels[key]) return labels[key];
+  if (!key) return '';
+  return key.charAt(0).toUpperCase() + key.slice(1);
+}
+
+// Short text for the review list.
+function answerSummary(question) {
+  const answer = String(question?.answerText ?? '').trim();
+  if (!answer) return question?.required ? 'Not answered yet' : 'Skipped';
+  return question.inputType === 'choice' ? choiceLabel(question.questionCode, answer) : answer;
+}
+
+// Tapping a suggestion adds it to the typed answer (comma separated, no duplicates).
+function appendSuggestion(draft, suggestion) {
+  const parts = String(draft ?? '')
+    .split(',')
+    .map((part) => part.trim())
+    .filter(Boolean);
+  if (parts.some((part) => part.toLowerCase() === String(suggestion).toLowerCase())) return parts.join(', ');
+  return [...parts, suggestion].join(', ');
+}
+
+function missingRequired(questionnaire) {
+  return (questionnaire?.questions ?? []).filter((item) => item.required && !String(item.answerText ?? '').trim());
+}
+
+// Where "Start" goes: the first unanswered required question, else the first unanswered one, else the review.
+function firstOpenStep(questionnaire) {
+  const questions = questionnaire?.questions ?? [];
+  const required = questions.findIndex((item) => item.required && !String(item.answerText ?? '').trim());
+  if (required >= 0) return required;
+  const any = questions.findIndex((item) => !String(item.answerText ?? '').trim());
+  return any >= 0 ? any : 'review';
+}
+
+// The step after a question: the next question, or the review at the end.
+function stepAfter(index, questionnaire) {
+  const count = questionnaire?.questions?.length ?? 0;
+  return index + 1 < count ? index + 1 : 'review';
+}
+
+function stepBefore(step, questionnaire) {
+  const count = questionnaire?.questions?.length ?? 0;
+  if (step === 'review') return count > 0 ? count - 1 : 'welcome';
+  if (typeof step === 'number' && step > 0) return step - 1;
+  return 'welcome';
+}
+
+function adaptationChip(access) {
+  if (!access) return null;
+  return access.isAdvanced ? 'Premium · advanced personalization' : 'Free · basic personalization';
+}
+
 module.exports = {
+  QUESTION_LOOK,
+  questionLook,
+  cleanPrompt,
+  choiceLabel,
+  answerSummary,
+  appendSuggestion,
+  missingRequired,
+  firstOpenStep,
+  stepAfter,
+  stepBefore,
+  adaptationChip,
   pickAccess,
   pickReviewStatus,
   pickQuestion,

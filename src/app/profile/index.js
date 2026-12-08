@@ -9,6 +9,7 @@ import { getSync } from '../../api/sync';
 import { premiumExtras } from '../../lib/subscriptionUi';
 import { ChipList, InfoRow, Section } from '../../components/form';
 import { ScreenShell } from '../../components/ScreenShell';
+import { InfoNote, MealRow } from '../../components/modern';
 import { Field, GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
 import {
   canCancelDeletionRequest,
@@ -22,7 +23,8 @@ import { AuthOAuthButtons, AuthOAuthUnavailableNote } from '../../components/Aut
 import { getOAuthReadiness, refreshOAuthReadiness, runOAuthProvider } from '../../lib/oauthClient';
 import { canUnlinkIdentity, normalizeIdentities } from '../../lib/oauthLinking';
 import { loadSession, saveSession, signOutSession } from '../../session';
-import { colors, radius } from '../../theme';
+import { calmColors as colors, colors as classicColors, calmRadius as radius } from '../../theme';
+import { calmSheet } from '../../components/calm';
 
 const labelOf = (choices, value) => choices?.find((choice) => choice.value === value)?.label ?? null;
 const namesOf = (lookup, ids) =>
@@ -458,9 +460,9 @@ export default function Profile() {
       accessibilityRole="button"
       accessibilityLabel="Sign out"
       hitSlop={8}
-      style={({ pressed }) => [styles.signOut, pressed && { opacity: 0.7 }]}
+      style={({ pressed }) => [signOutStyles.signOut, pressed && { opacity: 0.7 }]}
     >
-      <Text style={styles.signOutText}>Sign out</Text>
+      <Text style={signOutStyles.signOutText}>Sign out</Text>
     </Pressable>
   );
 
@@ -482,7 +484,7 @@ export default function Profile() {
 
   if (state.status === 'loading') {
     return (
-      <ScreenShell right={signOutButton}>
+      <ScreenShell variant="modern" right={signOutButton}>
         <View style={styles.center}>
           <ActivityIndicator color={colors.buttonText} />
         </View>
@@ -492,7 +494,7 @@ export default function Profile() {
 
   if (state.status === 'error') {
     return (
-      <ScreenShell title="Your profile" right={signOutButton}>
+      <ScreenShell variant="modern" title="Your profile" right={signOutButton}>
         <MessageBox {...state.message} />
         <GhostButton title="Try again" onPress={load} />
       </ScreenShell>
@@ -504,7 +506,7 @@ export default function Profile() {
     const firstName = name?.split(' ')[0];
     const email = state.account?.email || state.session.user?.email;
     return (
-      <ScreenShell right={signOutButton}>
+      <ScreenShell variant="modern" right={signOutButton}>
         <View style={styles.welcome}>
           <Text style={styles.welcomeEmoji}>🥗</Text>
           <Text style={styles.welcomeTitle} accessibilityRole="header">
@@ -534,7 +536,7 @@ export default function Profile() {
     profile.dailyBudget != null ? `${Number(profile.dailyBudget).toLocaleString()} ${profile.budgetCurrency}` : null;
 
   return (
-    <ScreenShell right={signOutButton}>
+    <ScreenShell variant="modern" right={signOutButton}>
       <View style={styles.hero}>
         <View style={styles.avatar}>
           <Text style={styles.avatarText}>{initial}</Text>
@@ -547,23 +549,22 @@ export default function Profile() {
         </View>
       </View>
       <PrimaryButton title="Edit profile" onPress={() => router.push('/profile/edit')} showArrow={false} />
-      <PrimaryButton title="Water reminders" onPress={() => router.push('/water-reminders')} showArrow={false} />
-      <PrimaryButton title="Activity tracking" onPress={() => router.push('/activity-tracking')} showArrow={false} />
-      <PrimaryButton title="Workout tracking" onPress={() => router.push('/workout-tracking')} showArrow={false} />
-      <PrimaryButton title="Favorites" onPress={() => router.push('/favorites')} showArrow={false} />
-      <PrimaryButton title="Progress Analytics" onPress={() => router.push('/progress')} showArrow={false} />
-      <PrimaryButton title="Weekly Nutrition Report" onPress={() => router.push('/weekly-report')} showArrow={false} />
-      <PrimaryButton
-        title="Replay App Introduction"
-        onPress={() => router.push('/app-introduction?mode=replay')}
-        showArrow={false}
-      />
+      <View style={styles.rowList}>
+        <MealRow iconName="water-outline" iconTone="mist" title="Water reminders" onPress={() => router.push('/water-reminders')} right={<Text style={styles.chevron}>›</Text>} />
+        <MealRow iconName="walk-outline" iconTone="sage" title="Activity tracking" onPress={() => router.push('/activity-tracking')} right={<Text style={styles.chevron}>›</Text>} />
+        <MealRow iconName="barbell-outline" iconTone="sand" title="Workout tracking" onPress={() => router.push('/workout-tracking')} right={<Text style={styles.chevron}>›</Text>} />
+        <MealRow iconName="heart-outline" iconTone="blush" title="Favorites" onPress={() => router.push('/favorites')} right={<Text style={styles.chevron}>›</Text>} />
+        <MealRow iconName="trending-up-outline" iconTone="sage" title="Progress Analytics" onPress={() => router.push('/progress')} right={<Text style={styles.chevron}>›</Text>} />
+        <MealRow iconName="calendar-outline" iconTone="lavender" title="Weekly Nutrition Report" onPress={() => router.push('/weekly-report')} right={<Text style={styles.chevron}>›</Text>} />
+        <MealRow iconName="sparkles-outline" iconTone="lavender" title="Replay App Introduction" onPress={() => router.push('/app-introduction?mode=replay')} right={<Text style={styles.chevron}>›</Text>} />
+      </View>
       <Section icon="🔐" tint={colors.lavender} title="Sign-in methods">
-        <Text style={styles.muted}>
-          Link Google to this account only. SmartNutrition never merges accounts or moves meal
-          plans between users. Matching verified emails may still be linked automatically by Supabase
-          during Google sign-in — that is platform behavior, not an app merge.
-        </Text>
+        <InfoNote
+          title="Link Google to this account only"
+          details={[
+            'SmartNutrition never merges accounts or moves meal plans between users. Matching verified emails may still be linked automatically by Supabase during Google sign-in. That is platform behavior, not an app merge.',
+          ]}
+        />
         {identities.length > 0 ? (
           identities.map((identity) => {
             const id = identity.identityId || identity.id;
@@ -601,9 +602,10 @@ export default function Profile() {
         <AuthOAuthUnavailableNote readiness={oauthReadiness} mode="link" />
       </Section>
       <Section icon="🔄" tint={colors.blue} title="On your account">
-        <Text style={styles.muted}>
-          This information is stored with your login. Signing in on another device shows the same account, profile, meal plan, progress, and tracking.
-        </Text>
+        <InfoNote
+          title="Synced with your login"
+          details={['Signing in on another device shows the same account, profile, meal plan, progress, and tracking.']}
+        />
         <InfoRow
           label="Meal plan"
           value={
@@ -702,36 +704,14 @@ export default function Profile() {
               <Text style={styles.muted}>Premium can't be bought in the app yet.</Text>
             </>
           )}
-          <PrimaryButton
-            title="AI nutrition assistant"
-            onPress={() => router.push('/assistant')}
-            showArrow={false}
-          />
-          <PrimaryButton
-            title="Find a dietitian"
-            onPress={() => router.push('/dietitians')}
-            showArrow={false}
-          />
-          <PrimaryButton
-            title="Food photo analysis"
-            onPress={() => router.push('/food-photo')}
-            showArrow={false}
-          />
-          <PrimaryButton
-            title="Grocery list"
-            onPress={() => router.push('/grocery')}
-            showArrow={false}
-          />
-          <PrimaryButton
-            title="Restaurant recommendations"
-            onPress={() => router.push('/restaurants')}
-            showArrow={false}
-          />
-          <PrimaryButton
-            title="Budget optimization"
-            onPress={() => router.push('/budget')}
-            showArrow={false}
-          />
+          <View style={styles.rowList}>
+            <MealRow iconName="chatbubble-ellipses-outline" iconTone="lavender" title="AI nutrition assistant" onPress={() => router.push('/assistant')} right={<Text style={styles.chevron}>›</Text>} />
+            <MealRow iconName="medkit-outline" iconTone="mist" title="Find a dietitian" onPress={() => router.push('/dietitians')} right={<Text style={styles.chevron}>›</Text>} />
+            <MealRow iconName="camera-outline" iconTone="blush" title="Food photo analysis" onPress={() => router.push('/food-photo')} right={<Text style={styles.chevron}>›</Text>} />
+            <MealRow iconName="cart-outline" iconTone="sage" title="Grocery list" onPress={() => router.push('/grocery')} right={<Text style={styles.chevron}>›</Text>} />
+            <MealRow iconName="storefront-outline" iconTone="sand" title="Restaurant recommendations" onPress={() => router.push('/restaurants')} right={<Text style={styles.chevron}>›</Text>} />
+            <MealRow iconName="wallet-outline" iconTone="mist" title="Budget optimization" onPress={() => router.push('/budget')} right={<Text style={styles.chevron}>›</Text>} />
+          </View>
         </Section>
       ) : null}
 
@@ -744,28 +724,21 @@ export default function Profile() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = calmSheet({
+  rowList: {
+    gap: 8,
+  },
+  chevron: {
+    fontSize: 22,
+    color: colors.muted,
+    paddingHorizontal: 4,
+  },
   center: {
     paddingVertical: 80,
     alignItems: 'center',
   },
-  signOut: {
-    minHeight: 42,
-    paddingHorizontal: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.white,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  signOutText: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.text,
-  },
   welcome: {
-    backgroundColor: 'rgba(255,255,255,0.92)',
+    backgroundColor: colors.white,
     borderRadius: radius.card,
     borderWidth: 1,
     borderColor: colors.border,
@@ -847,7 +820,7 @@ const styles = StyleSheet.create({
     color: colors.danger,
   },
   pendingCard: {
-    backgroundColor: 'rgba(255,255,255,0.92)',
+    backgroundColor: colors.white,
     borderRadius: radius.card,
     borderWidth: 1,
     borderColor: colors.pink,
@@ -972,5 +945,24 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
     color: colors.text,
+  },
+});
+
+// The Sign out button keeps its original look (sign-in / sign-out are not part of the redesign).
+const signOutStyles = StyleSheet.create({
+  signOut: {
+    minHeight: 42,
+    paddingHorizontal: 14,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: classicColors.border,
+    backgroundColor: classicColors.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  signOutText: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: classicColors.text,
   },
 });

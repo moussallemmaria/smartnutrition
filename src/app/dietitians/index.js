@@ -16,7 +16,8 @@ import {
 } from '../../lib/dietitianUi';
 import { loadSelectedDietitian } from '../../selectedDietitianStore';
 import { clearSession, loadSession } from '../../session';
-import { colors, radius } from '../../theme';
+import { calmColors as colors, calmRadius as radius } from '../../theme';
+import { calmSheet } from '../../components/calm';
 
 // FR-060. Browse verified dietitians and filter by specialty, language, visit type,
 // clinic and availability.
@@ -68,7 +69,7 @@ export default function DietitiansScreen() {
   const choices = result?.filters;
 
   return (
-    <ScreenShell title="Find a dietitian" subtitle="Verified dietitians" onBack={back}>
+    <ScreenShell variant="modern" title="Find a dietitian" subtitle="Verified dietitians" onBack={back}>
       {selected ? (
         <View style={[styles.card, styles.selectedCard]}>
           <Text style={styles.cardTitle}>Your selected dietitian</Text>
@@ -161,10 +162,10 @@ export default function DietitiansScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = calmSheet({
   center: { paddingVertical: 40, alignItems: 'center' },
   card: {
-    backgroundColor: 'rgba(255,255,255,0.92)',
+    backgroundColor: colors.white,
     borderRadius: radius.card,
     borderWidth: 1,
     borderColor: colors.border,

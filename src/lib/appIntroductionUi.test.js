@@ -82,7 +82,7 @@ test('Get Started preserves Sign Up; Sign In preserves Login destination', () =>
   assert.equal(introductionPathForDestination('sign-up'), '/app-introduction?next=sign-up');
   assert.equal(introductionPathForDestination('sign-in'), '/app-introduction?next=sign-in');
   assert.equal(welcomeActionHref('getStarted'), '/app-introduction?next=sign-up');
-  assert.equal(welcomeActionHref('signIn'), '/app-introduction?next=sign-in');
+  assert.equal(welcomeActionHref('signIn'), '/sign-in');
   assert.equal(WELCOME_ROUTES.accountChoice, '/sign-up');
 });
 

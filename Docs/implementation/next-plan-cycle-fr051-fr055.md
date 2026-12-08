@@ -41,6 +41,8 @@ New optional core question `desired_meals`: "Which meals or foods would you like
 
 Before, only Home and Plan redirected. Now the root layout checks the review status on every navigation (cached 30 s) and sends any main screen to `/planning-review` while `mainAppLocked`. Open while locked: `/profile/*`, `/water-reminders` (settings), `/nutrition-assessment` (the next plan needs a current assessment), `/planning-review`, and the sign-in screens. Errors fail open; Home and Plan still check on load.
 
+**Changed 2026-12-08 (product decision):** the app no longer redirects when the period ends. The app opens on Home, which shows a "Time to renew your meal plan" reminder tile (or "Your next plan is ready to create" once the questionnaire is done) with a button to `/planning-review` (`describeRenewReminder` in `src/lib/homeToday.js`). The root-layout redirect is removed; opening Plan still goes to the review. Planning review now has a back button. The server still reports `mainAppLocked` unchanged; `src/lib/mainAppLock.js` is kept but no longer used by the layout. This departs from the SRS wording of FR-054 ("locked"), so the status doc should note it.
+
 ### FR-055: the new plan is shown immediately
 
 - Bug fix: generating the next plan now clears cached plan/home/grocery data, so "Open my plan" no longer shows the previous plan for up to 45 s.

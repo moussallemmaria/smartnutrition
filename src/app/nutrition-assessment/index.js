@@ -6,6 +6,7 @@ import {
   getNutritionAssessmentReadiness,
 } from '../../api/nutritionAssessment';
 import { ScreenShell } from '../../components/ScreenShell';
+import { InfoNote, TextLink, TextLinks } from '../../components/modern';
 import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
 import {
   NUTRITION_ASSESSMENT_STATES,
@@ -17,7 +18,8 @@ import {
   resolveNutritionAssessmentState,
 } from '../../lib/nutritionAssessmentUi';
 import { clearSession, loadSession } from '../../session';
-import { colors, radius } from '../../theme';
+import { calmColors as colors, calmRadius as radius } from '../../theme';
+import { calmSheet } from '../../components/calm';
 
 function MetricCard({ tint, label, value, unit, hint }) {
   return (
@@ -148,15 +150,17 @@ export default function NutritionAssessmentScreen() {
   const recalculate = () => runCalculation({ isRecalculation: true });
 
   return (
-    <ScreenShell
+    <ScreenShell variant="modern"
       title="Nutrition Assessment"
       subtitle="Personalized estimates from your profile"
       onBack={() => router.back()}
     >
-      <Text style={styles.lead}>
-        SmartNutrition estimates BMI, BMR, TDEE, calorie and macronutrient targets, and water needs from the
-        adult profile information you already saved. Values are planning estimates, not medical measurements.
-      </Text>
+      <InfoNote
+        title="How these are calculated"
+        details={[
+          'SmartNutrition estimates BMI, BMR, TDEE, calorie and macronutrient targets, and water needs from the adult profile information you already saved. Values are planning estimates, not medical measurements.',
+        ]}
+      />
 
       {medicalNotice ? (
         <MessageBox
@@ -314,10 +318,9 @@ export default function NutritionAssessmentScreen() {
             </View>
           ) : null}
 
-          <MessageBox
-            kind="warning"
-            title="Estimates only"
-            errors={[
+          <InfoNote
+            title="Estimates only, not a diagnosis"
+            details={[
               assessment.disclaimer
                 || 'These values are estimates for general wellness planning, not medical or laboratory measurements.',
             ]}
@@ -326,9 +329,10 @@ export default function NutritionAssessmentScreen() {
           {outdatedNotice ? null : (
             <PrimaryButton title="Recalculate" loading={recalculating} onPress={recalculate} showArrow={false} />
           )}
-          <GhostButton title="Edit profile" onPress={editProfile} tint={colors.lavender} />
-          <GhostButton title="AI body assessment" onPress={() => router.push('/assessment')} tint={colors.peach} />
-          <GhostButton title="Back to profile" onPress={() => router.push('/profile')} tint={colors.blue} />
+          <TextLinks>
+            <TextLink title="Edit profile" onPress={editProfile} />
+            <TextLink title="AI body assessment" onPress={() => router.push('/assessment')} />
+          </TextLinks>
         </View>
       ) : null}
 
@@ -367,7 +371,7 @@ export default function NutritionAssessmentScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = calmSheet({
   lead: {
     color: colors.muted,
     fontSize: 15,

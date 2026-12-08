@@ -22,7 +22,8 @@ import {
 import { budgetEditPath } from '../../lib/profileReturn';
 import { startTimer } from '../../lib/perf';
 import { clearSession, loadSession } from '../../session';
-import { colors, radius } from '../../theme';
+import { calmColors as colors, calmRadius as radius } from '../../theme';
+import { calmSheet } from '../../components/calm';
 
 export default function BudgetScreen() {
   const [state, setState] = useState({ status: 'loading' });
@@ -157,7 +158,7 @@ export default function BudgetScreen() {
 
   if (view === 'loading') {
     return (
-      <ScreenShell title="Budget Optimization" onBack={back}>
+      <ScreenShell variant="modern" title="Budget Optimization" onBack={back}>
         <View style={styles.center}>
           <ActivityIndicator color={colors.buttonText} />
           <Text style={styles.muted}>Loading budget optimization…</Text>
@@ -168,7 +169,7 @@ export default function BudgetScreen() {
 
   if (view === 'error') {
     return (
-      <ScreenShell title="Budget Optimization" onBack={back}>
+      <ScreenShell variant="modern" title="Budget Optimization" onBack={back}>
         <MessageBox {...(state.message || { title: 'Something went wrong.' })} />
         <GhostButton title="Try again" onPress={() => load({ soft: false })} />
         <GhostButton title="Back to home" onPress={() => router.replace('/home')} />
@@ -177,7 +178,7 @@ export default function BudgetScreen() {
   }
 
   return (
-    <ScreenShell title="Budget Optimization" onBack={back}>
+    <ScreenShell variant="modern" title="Budget Optimization" onBack={back}>
       <View style={styles.card}>
         <Text style={styles.cardTitle}>
           {state.access?.isAdvanced
@@ -337,14 +338,14 @@ function DishCard({ dish, mealCategory = null, nested = false }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = calmSheet({
   center: {
     paddingVertical: 80,
     alignItems: 'center',
     gap: 12,
   },
   card: {
-    backgroundColor: 'rgba(255,255,255,0.92)',
+    backgroundColor: colors.white,
     borderRadius: radius.card,
     borderWidth: 1,
     borderColor: colors.border,

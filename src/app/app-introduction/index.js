@@ -32,6 +32,7 @@ import {
   shouldShowIntroduction,
 } from '../../lib/appIntroductionUi';
 import { ONBOARDING_TOKENS } from '../../lib/onboardingTheme';
+import { ui } from '../../theme';
 import { loadSession } from '../../session';
 
 /**
@@ -246,11 +247,12 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: ONBOARDING_TOKENS.background,
+    backgroundColor: ui.page,
   },
+  // Same calm page color as Home (sign-in keeps its own onboarding colors).
   root: {
     flex: 1,
-    backgroundColor: ONBOARDING_TOKENS.background,
+    backgroundColor: ui.page,
   },
   safe: {
     flex: 1,

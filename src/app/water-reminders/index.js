@@ -31,7 +31,8 @@ import {
   saveLocalWaterReminders,
 } from '../../lib/waterReminderStore';
 import { loadSession } from '../../session';
-import { colors, radius } from '../../theme';
+import { calmColors as colors, calmRadius as radius } from '../../theme';
+import { calmSheet } from '../../components/calm';
 
 export default function WaterRemindersScreen() {
   const [loading, setLoading] = useState(true);
@@ -177,14 +178,14 @@ export default function WaterRemindersScreen() {
 
   if (loading) {
     return (
-      <ScreenShell title="Water reminders" onBack={() => router.back()}>
+      <ScreenShell variant="modern" title="Water reminders" onBack={() => router.back()}>
         <ActivityIndicator color={colors.text} />
       </ScreenShell>
     );
   }
 
   return (
-    <ScreenShell title="Water reminders" onBack={() => router.back()}>
+    <ScreenShell variant="modern" title="Water reminders" onBack={() => router.back()}>
       <Text style={styles.lead}>
         Get gentle prompts to drink water during the hours you choose. Reminders never mark a glass as
         completed.
@@ -263,7 +264,7 @@ export default function WaterRemindersScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = calmSheet({
   lead: {
     fontFamily: 'Poppins_400Regular',
     fontSize: 14,

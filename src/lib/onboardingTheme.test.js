@@ -109,7 +109,8 @@ test('intro and welcome consume the shared onboarding theme', () => {
   assert.match(intro, /ONBOARDING_TOKENS/);
   assert.match(splash, /INTRO_TOKENS\.markCore|INTRO_TOKENS\.blobA/);
   assert.match(welcome, /ONBOARDING_TOKENS/);
-  assert.match(atmosphere, /ONBOARDING_TOKENS/);
+  // 2026-12-08: the Welcome backdrop moved to the calm page color shared with Home.
+  assert.match(atmosphere, /ui\.page/);
   assert.match(theme, /ACTIVE_PALETTE/);
   assert.match(theme, /videoWarmPastel/);
   assert.equal(/theme selector|ThemePicker|setActiveTheme/i.test(theme), false);

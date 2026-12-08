@@ -22,15 +22,15 @@ const validationSource = fs.readFileSync(path.join(repoRoot, 'src/validation.js'
 
 test('auth design tokens follow the active onboarding palette', () => {
   assert.equal(ACTIVE_PALETTE, 'videoWarmPastel');
-  // Auth canvas matches Intro / Get Started lightness.
-  assert.equal(AUTH_COLORS.background, ONBOARDING_TOKENS.background);
-  assert.equal(AUTH_COLORS.background, '#FFF9F4');
+  // 2026-12-08: auth uses the calm app palette (same page color as Home, white fields).
+  assert.equal(AUTH_COLORS.background, '#F7F7F4');
   assert.equal(AUTH_COLORS.butterYellow, ONBOARDING_TOKENS.butterYellow);
   assert.equal(AUTH_COLORS.butterYellow, '#FFDC95');
-  assert.equal(AUTH_COLORS.glow, '#FBECCC');
-  assert.equal(AUTH_COLORS.peach, '#FBECE0');
-  assert.equal(AUTH_COLORS.inputSurface, '#FBECCC');
-  assert.equal(AUTH_COLORS.focus, '#FFDC95');
+  assert.equal(AUTH_COLORS.glow, '#F4EEDD');
+  assert.equal(AUTH_COLORS.peach, '#F6E4E8');
+  assert.equal(AUTH_COLORS.inputSurface, '#FFFFFF');
+  assert.equal(AUTH_COLORS.inputBorder, '#D6D6CF');
+  assert.equal(AUTH_COLORS.focus, '#2F5A3F');
   assert.equal(AUTH_COLORS.charcoal, ONBOARDING_TOKENS.charcoal);
   assert.equal(AUTH_COLORS.charcoal, '#252022');
   assert.equal(AUTH_COLORS.primaryButton, ONBOARDING_TOKENS.primaryButton);
@@ -210,7 +210,8 @@ test('AuthLayout uses warm pastel glass and no food photograph', () => {
   const atmosphereSource = fs.readFileSync(path.join(repoRoot, 'src/components/ButterYellowAtmosphere.js'), 'utf8');
   assert.match(layoutSource, /GlassSurface/);
   assert.match(layoutSource, /ButterYellowAtmosphere/);
-  assert.match(atmosphereSource, /ONBOARDING_TOKENS/);
+  // 2026-12-08: the auth backdrop uses the calm page color shared with Home.
+  assert.match(atmosphereSource, /ui\.page/);
   assert.equal(/welcomeHero|ImageBackground|harvest-vegetable|PastelBackdrop|\.jpg/.test(layoutSource), false);
 });
 

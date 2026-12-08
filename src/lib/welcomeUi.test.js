@@ -45,7 +45,7 @@ test('welcome copy and branding remain SmartNutrition', () => {
 
 test('Get Started and Sign In both open introduction with preserved destinations', () => {
   assert.equal(welcomeActionHref('getStarted'), '/app-introduction?next=sign-up');
-  assert.equal(welcomeActionHref('signIn'), '/app-introduction?next=sign-in');
+  assert.equal(welcomeActionHref('signIn'), '/sign-in');
   assert.equal(WELCOME_ROUTES.signedInHome, '/home');
   assert.equal(WELCOME_ROUTES.accountChoice, '/sign-up');
 });
@@ -143,13 +143,14 @@ test('Welcome screen is a calm cream Get Started with a filled nutrition plate',
     false,
   );
   assert.equal(/blobTopLeft|width:\s*280|width:\s*300/.test(atmosphereSource), false);
-  assert.match(atmosphereSource, /ONBOARDING_TOKENS\.background/);
-  assert.match(atmosphereSource, /ONBOARDING_TOKENS\.glow/);
+  // 2026-12-08: the backdrop uses the calm page color and soft tones shared with Home.
+  assert.match(atmosphereSource, /ui\.page/);
+  assert.match(atmosphereSource, /ui\.sand|ui\.sage/);
   assert.match(heroSource, /withSpring/);
   assert.match(heroSource, /MEAL_PIECES|GreensBed|ProteinFillet|GrainScoop/);
   assert.match(heroSource, /ONBOARDING_TOKENS\.mealGrain|ONBOARDING_TOKENS\.mealGreens/);
   assert.match(introSource, /IntroSplash/);
-  assert.match(welcomeSource, /ONBOARDING_TOKENS\.background/);
+  assert.match(welcomeSource, /ui\.page/);
   assert.deepEqual(
     WELCOME_ORBIT_MOMENTS.map((m) => m.id),
     ['breakfast', 'lunch', 'dinner', 'snack'],

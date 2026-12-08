@@ -1,8 +1,10 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, usePathname } from 'expo-router';
 import { createContext, useContext } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, radius } from '../theme';
+import { calmColors as colors, calmRadius as radius, ui } from '../theme';
+import { calmSheet } from './calm';
 import { ASSISTANT_SHORTCUT, activeTabFor, BOTTOM_NAV_TABS, showAssistantShortcut } from '../lib/bottomNav';
 
 // Lets ScreenShell skip its own bottom safe-area padding while the bar handles it.
@@ -28,9 +30,7 @@ export function BottomNav() {
           hitSlop={6}
           style={({ pressed }) => [styles.assistant, pressed && { opacity: 0.8 }]}
         >
-          <Text style={styles.assistantText}>
-            {ASSISTANT_SHORTCUT.icon} {ASSISTANT_SHORTCUT.label}
-          </Text>
+          <Ionicons name={ASSISTANT_SHORTCUT.iconName} size={22} color={ui.card} />
         </Pressable>
       ) : null}
       <View style={styles.inner}>
@@ -40,19 +40,23 @@ export function BottomNav() {
             <Pressable
               key={tab.key}
               accessibilityRole="tab"
-              accessibilityLabel={tab.label}
+              accessibilityLabel={tab.accessibilityLabel ?? tab.label}
               accessibilityState={{ selected }}
               onPress={() => {
                 if (!selected) router.navigate(tab.href);
               }}
               style={({ pressed }) => [styles.tab, pressed && { opacity: 0.7 }]}
             >
-              <View style={[styles.iconWrap, selected && { backgroundColor: tab.tint }]}>
-                <Text style={styles.icon}>{tab.icon}</Text>
+              <View style={[styles.iconWrap, selected && styles.iconWrapSelected]}>
+                <Ionicons
+                  name={selected ? tab.iconNameActive : tab.iconName}
+                  size={21}
+                  color={selected ? ui.sageInk : ui.muted}
+                />
               </View>
               <Text
                 style={[styles.label, selected && styles.labelSelected]}
-                numberOfLines={2}
+                numberOfLines={1}
               >
                 {tab.label}
               </Text>
@@ -64,33 +68,34 @@ export function BottomNav() {
   );
 }
 
-const styles = StyleSheet.create({
+// Only shown inside the app, so it uses the calm tiles look.
+const styles = calmSheet({
   bar: {
-    backgroundColor: 'rgba(255,254,252,0.97)',
+    backgroundColor: ui.card,
     borderTopWidth: 1,
     borderTopColor: colors.border,
     paddingTop: 8,
     paddingHorizontal: 8,
   },
-  // FR-058. Floats just above the bar, on the right, like a small pastel chip.
+  // FR-058. A small round button just above the bar, on the right, so it covers little content.
   assistant: {
     position: 'absolute',
-    top: -44,
-    right: 14,
-    backgroundColor: colors.lavender,
-    borderColor: colors.border,
-    borderWidth: 1,
-    borderRadius: radius.pill,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    top: -58,
+    right: 16,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: ui.ink,
+    alignItems: 'center',
+    justifyContent: 'center',
     shadowColor: '#000',
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 2 },
-    elevation: 3,
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 4,
   },
   assistantText: {
-    color: colors.text,
+    color: ui.lavenderInk,
     fontSize: 13,
     fontWeight: '700',
   },
@@ -112,6 +117,9 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  iconWrapSelected: {
+    backgroundColor: ui.sage,
   },
   icon: {
     fontSize: 17,

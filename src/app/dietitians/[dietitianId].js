@@ -7,7 +7,8 @@ import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
 import { displayName, formatModes, formatPrice, formatSlot, formatSlotMode } from '../../lib/dietitianUi';
 import { clearSelectedDietitian, loadSelectedDietitian, saveSelectedDietitian } from '../../selectedDietitianStore';
 import { clearSession, loadSession } from '../../session';
-import { colors, radius } from '../../theme';
+import { calmColors as colors, calmRadius as radius } from '../../theme';
+import { calmSheet } from '../../components/calm';
 
 // FR-060. One verified dietitian's profile, with the option to select them.
 export default function DietitianProfileScreen() {
@@ -44,7 +45,7 @@ export default function DietitianProfileScreen() {
 
   if (state.status === 'loading') {
     return (
-      <ScreenShell title="Dietitian" onBack={back}>
+      <ScreenShell variant="modern" title="Dietitian" onBack={back}>
         <View style={styles.center}>
           <ActivityIndicator color={colors.buttonText} />
         </View>
@@ -54,7 +55,7 @@ export default function DietitianProfileScreen() {
 
   if (state.status === 'error') {
     return (
-      <ScreenShell title="Dietitian" onBack={back}>
+      <ScreenShell variant="modern" title="Dietitian" onBack={back}>
         <MessageBox {...state.message} />
         <GhostButton title="Back to dietitians" onPress={() => router.replace('/dietitians')} />
       </ScreenShell>
@@ -82,7 +83,7 @@ export default function DietitianProfileScreen() {
   };
 
   return (
-    <ScreenShell title={label} subtitle={dietitian.name ? dietitian.specialization : null} onBack={back}>
+    <ScreenShell variant="modern" title={label} subtitle={dietitian.name ? dietitian.specialization : null} onBack={back}>
       {notice ? <MessageBox {...notice} /> : null}
 
       <View style={styles.card}>
@@ -134,10 +135,10 @@ function Row({ label, value }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = calmSheet({
   center: { paddingVertical: 60, alignItems: 'center' },
   card: {
-    backgroundColor: 'rgba(255,255,255,0.92)',
+    backgroundColor: colors.white,
     borderRadius: radius.card,
     borderWidth: 1,
     borderColor: colors.border,

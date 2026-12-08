@@ -98,3 +98,78 @@ test('generated plan summary shows length, dates and the first day', () => {
   assert.equal(summarizeGeneratedPlan(null), null);
   assert.equal(summarizeGeneratedPlan({ days: [] }), null);
 });
+
+// ---- Planning review, one question per screen (2026-12-08 redesign) -----------------
+const {
+  QUESTION_LOOK,
+  adaptationChip,
+  answerSummary,
+  appendSuggestion,
+  choiceLabel,
+  cleanPrompt,
+  firstOpenStep,
+  missingRequired,
+  questionLook,
+  stepAfter,
+  stepBefore,
+} = require('./adaptivePlanUi');
+
+const reviewQuestions = {
+  questions: [
+    { questionCode: 'period_days', inputType: 'choice', required: true, answerText: '7' },
+    { questionCode: 'keep_meal_pattern', inputType: 'choice', required: true, answerText: null },
+    { questionCode: 'upcoming_preferences', inputType: 'text', required: false, answerText: null },
+    { questionCode: 'desired_meals', inputType: 'text', required: false, answerText: 'Soups' },
+  ],
+};
+
+test('every server question code has an icon; choices get friendly labels', () => {
+  for (const code of ['period_days', 'keep_meal_pattern', 'upcoming_preferences', 'desired_meals', 'prefer_variety', 'busy_schedule', 'goal_check_in']) {
+    assert.ok(QUESTION_LOOK[code]?.iconName, code);
+  }
+  assert.equal(questionLook('unknown').iconName, 'help-circle-outline');
+  assert.equal(choiceLabel('period_days', '14'), '14 days');
+  assert.equal(choiceLabel('keep_meal_pattern', 'yes'), 'Yes, keep it');
+  assert.equal(choiceLabel('busy_schedule', 'NO'), 'No, a usual week');
+  assert.equal(choiceLabel('unknown', 'maybe'), 'Maybe');
+  assert.equal(choiceLabel('unknown', ''), '');
+});
+
+test('optional prompts drop the "(optional)" suffix', () => {
+  assert.equal(cleanPrompt('Any preferences for the upcoming period? (optional)'), 'Any preferences for the upcoming period?');
+  assert.equal(cleanPrompt('How many days?'), 'How many days?');
+  assert.equal(cleanPrompt(null), '');
+});
+
+test('review summary: friendly choice, typed text, skipped, or missing', () => {
+  const [period, keep, upcoming, desired] = reviewQuestions.questions;
+  assert.equal(answerSummary(period), '7 days');
+  assert.equal(answerSummary(keep), 'Not answered yet');
+  assert.equal(answerSummary(upcoming), 'Skipped');
+  assert.equal(answerSummary(desired), 'Soups');
+});
+
+test('suggestion chips add to the typed answer without duplicates', () => {
+  assert.equal(appendSuggestion('', 'Salads'), 'Salads');
+  assert.equal(appendSuggestion('Soups', 'Salads'), 'Soups, Salads');
+  assert.equal(appendSuggestion('Soups, salads', 'Salads'), 'Soups, salads');
+});
+
+test('steps: start at the first missing required answer, skip forward, review at the end', () => {
+  assert.equal(firstOpenStep(reviewQuestions), 1);
+  assert.deepEqual(missingRequired(reviewQuestions).map((item) => item.questionCode), ['keep_meal_pattern']);
+  assert.equal(stepAfter(2, reviewQuestions), 3);
+  assert.equal(stepAfter(3, reviewQuestions), 'review');
+  assert.equal(stepBefore('review', reviewQuestions), 3);
+  assert.equal(stepBefore(1, reviewQuestions), 0);
+  assert.equal(stepBefore(0, reviewQuestions), 'welcome');
+  const allAnswered = { questions: [{ questionCode: 'a', required: true, answerText: 'x' }] };
+  assert.equal(firstOpenStep(allAnswered), 'review');
+  assert.equal(firstOpenStep({ questions: [{ required: false, answerText: '' }] }), 0);
+});
+
+test('plan level chip', () => {
+  assert.equal(adaptationChip({ isAdvanced: true }), 'Premium · advanced personalization');
+  assert.equal(adaptationChip({ isAdvanced: false }), 'Free · basic personalization');
+  assert.equal(adaptationChip(null), null);
+});
