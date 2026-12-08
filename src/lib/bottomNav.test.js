@@ -17,7 +17,7 @@ test('each tab screen activates its own tab', () => {
 });
 
 test('auth screens and the profile editor hide the bar', () => {
-  for (const path of ['/', '/welcome', '/sign-in', '/sign-up', '/app-introduction', '/profile/edit', '/unknown', '', null, undefined]) {
+  for (const path of ['/', '/welcome', '/sign-in', '/sign-up', '/app-introduction', '/profile/edit', '/dietitians', '/dietitians/abc', '/clients', '/clients/abc', '/availability', '/availability/edit', '/unknown', '', null, undefined]) {
     assert.equal(activeTabFor(path), null, String(path));
   }
 });

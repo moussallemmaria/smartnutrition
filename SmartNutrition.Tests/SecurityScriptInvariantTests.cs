@@ -31,14 +31,23 @@ public class SecurityScriptInvariantTests
             "session_user = 'smartnutrition_trusted'",
             sql,
             StringComparison.Ordinal);
-        Assert.Contains("AND auth.uid() IS NULL", sql, StringComparison.Ordinal);
+        // is_trusted_backend must only be true when the caller is the trusted backend
+        // and there is no authenticated JWT context.
+        // Older versions checked auth.uid() IS NULL; newer versions avoid requiring
+        // USAGE on schema auth in the trusted login by using request.jwt.claim.sub.
+        Assert.True(
+            sql.Contains("AND auth.uid() IS NULL", StringComparison.Ordinal)
+            || sql.Contains("request.jwt.claim.sub", StringComparison.Ordinal),
+            "Expected is_trusted_backend to guard on a missing auth/JWT subject.");
         Assert.DoesNotContain(
             "database owner connection has auth.uid() NULL",
             sql,
             StringComparison.Ordinal);
         Assert.Contains("availability_clinic_manage", sql, StringComparison.Ordinal);
-        Assert.Equal(63, Count(sql, "ENABLE ROW LEVEL SECURITY"));
+        // 65 application tables at pinned TargetMigration (includes MealCuisines / MealDietaryPreferences).
+        Assert.Equal(65, Count(sql, "ENABLE ROW LEVEL SECURITY"));
         Assert.DoesNotContain("ENABLE FORCE ROW LEVEL SECURITY", sql, StringComparison.Ordinal);
+        AssertMealCatalogLinkTableRls(sql);
 
         var storage = sql[sql.IndexOf("nutrition_photos_select", StringComparison.Ordinal)..];
         var storagePolicies = storage[..storage.IndexOf("Triggers and extra constraints", StringComparison.Ordinal)];
@@ -95,6 +104,87 @@ public class SecurityScriptInvariantTests
         Assert.Equal(1, Count(proposed, GrantApiExecute));
         Assert.Equal(0, Count(companion, GrantTrustedExecute));
         Assert.Equal(0, Count(proposed, GrantTrustedExecute));
+    }
+
+    [Fact]
+    public void Proposed_security_script_covers_meal_catalog_link_tables()
+    {
+        var sql = File.ReadAllText(FindScript("ProposedSupabaseAuthRlsAndStorage.sql"));
+        AssertMealCatalogLinkTableRls(sql);
+        Assert.Contains("20261114105432_AddMealCatalogSeed", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("punnhqbwgvprdjrvtwpf", sql, StringComparison.Ordinal);
+        Assert.DoesNotContain("CREATE ROLE smartnutrition_api", sql, StringComparison.Ordinal);
+        Assert.Contains(
+            "CREATE ROLE smartnutrition_trusted NOINHERIT LOGIN BYPASSRLS;",
+            sql,
+            StringComparison.Ordinal);
+    }
+
+    private static void AssertMealCatalogLinkTableRls(string sql)
+    {
+        Assert.Contains(
+            "ALTER TABLE public.\"MealCuisines\" ENABLE ROW LEVEL SECURITY;",
+            sql,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "ALTER TABLE public.\"MealDietaryPreferences\" ENABLE ROW LEVEL SECURITY;",
+            sql,
+            StringComparison.Ordinal);
+
+        Assert.Contains("CREATE POLICY meal_cuisines_read ON public.\"MealCuisines\"", sql, StringComparison.Ordinal);
+        Assert.Contains("CREATE POLICY meal_cuisines_admin ON public.\"MealCuisines\"", sql, StringComparison.Ordinal);
+        Assert.Contains(
+            "CREATE POLICY meal_dietary_preferences_read ON public.\"MealDietaryPreferences\"",
+            sql,
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "CREATE POLICY meal_dietary_preferences_admin ON public.\"MealDietaryPreferences\"",
+            sql,
+            StringComparison.Ordinal);
+
+        Assert.Equal(1, Count(sql, "CREATE POLICY meal_cuisines_read ON public.\"MealCuisines\""));
+        Assert.Equal(1, Count(sql, "CREATE POLICY meal_cuisines_admin ON public.\"MealCuisines\""));
+        Assert.Equal(
+            1,
+            Count(sql, "CREATE POLICY meal_dietary_preferences_read ON public.\"MealDietaryPreferences\""));
+        Assert.Equal(
+            1,
+            Count(sql, "CREATE POLICY meal_dietary_preferences_admin ON public.\"MealDietaryPreferences\""));
+
+        var cuisinesAdmin = SlicePolicy(sql, "meal_cuisines_admin", "meal_dietary_preferences_read");
+        Assert.Contains("FOR ALL TO authenticated", cuisinesAdmin, StringComparison.Ordinal);
+        Assert.Contains("USING (public.is_admin())", cuisinesAdmin, StringComparison.Ordinal);
+        Assert.Contains("WITH CHECK (public.is_admin())", cuisinesAdmin, StringComparison.Ordinal);
+
+        var preferencesAdmin = SlicePolicy(
+            sql,
+            "meal_dietary_preferences_admin",
+            "restaurants_read");
+        Assert.Contains("FOR ALL TO authenticated", preferencesAdmin, StringComparison.Ordinal);
+        Assert.Contains("USING (public.is_admin())", preferencesAdmin, StringComparison.Ordinal);
+        Assert.Contains("WITH CHECK (public.is_admin())", preferencesAdmin, StringComparison.Ordinal);
+
+        var cuisinesRead = SlicePolicy(sql, "meal_cuisines_read", "meal_cuisines_admin");
+        Assert.Contains("FOR SELECT TO authenticated USING (true)", cuisinesRead, StringComparison.Ordinal);
+
+        var preferencesRead = SlicePolicy(
+            sql,
+            "meal_dietary_preferences_read",
+            "meal_dietary_preferences_admin");
+        Assert.Contains(
+            "FOR SELECT TO authenticated USING (true)",
+            preferencesRead,
+            StringComparison.Ordinal);
+    }
+
+    private static string SlicePolicy(string sql, string policyName, string nextMarker)
+    {
+        var startToken = $"CREATE POLICY {policyName} ON public.";
+        var start = sql.IndexOf(startToken, StringComparison.Ordinal);
+        Assert.True(start >= 0, $"Missing policy {policyName}.");
+        var end = sql.IndexOf($"CREATE POLICY {nextMarker} ON public.", start, StringComparison.Ordinal);
+        Assert.True(end > start, $"Missing end marker {nextMarker} after {policyName}.");
+        return sql[start..end];
     }
 
     private static void AssertMealSwapExecuteAcl(string sql)

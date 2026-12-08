@@ -495,6 +495,8 @@ export default function Profile() {
       <ScreenShell title="Your profile" right={signOutButton}>
         <MessageBox {...state.message} />
         <GhostButton title="Try again" onPress={load} />
+        <PrimaryButton title="My clients" onPress={() => router.push('/clients')} showArrow={false} />
+        <PrimaryButton title="My availability" onPress={() => router.push('/availability')} showArrow={false} />
       </ScreenShell>
     );
   }
@@ -551,6 +553,10 @@ export default function Profile() {
       <PrimaryButton title="Activity tracking" onPress={() => router.push('/activity-tracking')} showArrow={false} />
       <PrimaryButton title="Workout tracking" onPress={() => router.push('/workout-tracking')} showArrow={false} />
       <PrimaryButton title="Favorites" onPress={() => router.push('/favorites')} showArrow={false} />
+      <PrimaryButton title="Find a dietitian" onPress={() => router.push('/dietitians')} showArrow={false} />
+      <PrimaryButton title="My appointments" onPress={() => router.push('/appointments')} showArrow={false} />
+      <PrimaryButton title="My clients" onPress={() => router.push('/clients')} showArrow={false} />
+      <PrimaryButton title="My availability" onPress={() => router.push('/availability')} showArrow={false} />
       <PrimaryButton title="Progress Analytics" onPress={() => router.push('/progress')} showArrow={false} />
       <PrimaryButton title="Weekly Nutrition Report" onPress={() => router.push('/weekly-report')} showArrow={false} />
       <PrimaryButton

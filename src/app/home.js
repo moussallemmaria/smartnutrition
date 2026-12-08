@@ -2,6 +2,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { getPlanningReviewStatus } from '../api/adaptivePlan';
+import { listDietitianClients } from '../api/dietitianClients';
 import { getCurrentMealPlan } from '../api/mealPlan';
 import { getNutritionAssessmentReadiness } from '../api/nutritionAssessment';
 import { getSync } from '../api/sync';
@@ -54,6 +55,25 @@ export default function Home() {
       return;
     }
     if (!syncResult.ok) {
+      // Sync is Regular-User only. Dietitian JWTs fail here — detect via FR-061 clients API
+      // and stay on Home with a dietitian hub (do not force-replace to /clients; that hid
+      // bottom-nav Profile and blocked FR-062 My availability).
+      const clientsResult = await listDietitianClients(session.accessToken, { force: true });
+      if (clientsResult.unauthorized) {
+        await clearSession();
+        router.replace('/sign-in?expired=1');
+        return;
+      }
+      if (clientsResult.ok) {
+        readyRef.current = true;
+        setState({
+          status: 'dietitian',
+          session,
+          clientCount: Array.isArray(clientsResult.items) ? clientsResult.items.length : 0,
+        });
+        timer.end({ sync: 'dietitian-hub' });
+        return;
+      }
       if (!keepVisible) {
         setState({
           status: 'error',
@@ -133,6 +153,59 @@ export default function Home() {
       <ScreenShell title="Today">
         <MessageBox {...state.message} />
         <GhostButton title="Try again" onPress={load} />
+      </ScreenShell>
+    );
+  }
+
+  if (state.status === 'dietitian') {
+    const name =
+      state.session?.user?.fullName || state.session?.user?.FullName || null;
+    const firstName = name?.trim()?.split(' ')[0];
+    return (
+      <ScreenShell>
+        <View style={styles.hero}>
+          <Text style={styles.date}>{formatToday()}</Text>
+          <Text style={styles.greeting} accessibilityRole="header">
+            {firstName ? `Hi ${firstName}!` : 'Welcome back!'}
+          </Text>
+          <Text style={styles.footnote}>
+            Dietitian workspace. Use Profile for account settings, or open clients and availability
+            below. Regular-user Today summaries are not shown on this account.
+          </Text>
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>My clients</Text>
+          <Text style={styles.footnote}>
+            View assigned clients, assessments, plans, appointments, and progress
+            {typeof state.clientCount === 'number' ? ` · ${state.clientCount} active` : ''}.
+          </Text>
+          <PrimaryButton
+            title="Open My clients"
+            onPress={() => router.push('/clients')}
+            showArrow
+          />
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>My availability</Text>
+          <Text style={styles.footnote}>
+            Create, update, and remove open appointment windows shown on your public profile.
+          </Text>
+          <PrimaryButton
+            title="Open My availability"
+            onPress={() => router.push('/availability')}
+            showArrow
+          />
+        </View>
+
+        <View style={styles.card}>
+          <Text style={styles.cardTitle}>Profile</Text>
+          <Text style={styles.footnote}>
+            Account details and sign-in methods. You can also open Profile from the tab bar.
+          </Text>
+          <PrimaryButton title="Open Profile" onPress={() => router.push('/profile')} showArrow />
+        </View>
       </ScreenShell>
     );
   }

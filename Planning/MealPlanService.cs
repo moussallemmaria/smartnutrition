@@ -13,6 +13,8 @@ public enum MealPlanOutcome
     Success,
     NotFound,
     NotRegularUser,
+    /// <summary>FR-061. Caller authenticated but is not a Dietitian account.</summary>
+    NotDietitian,
     InvalidRequest,
     Blocked,
     Conflict,

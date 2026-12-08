@@ -1,13 +1,16 @@
 -- Proposed Supabase security script for SmartNutrition.
 -- This file has NOT been applied and has NOT been executed on PostgreSQL.
--- Apply it only after all seven EF Core migrations are already recorded:
+-- Apply it only after EF Core migrations through the pinned target are recorded:
 --   20261016120848_CreateUsersTable
 --   20261016123442_AddSmartNutritionSchema
 --   20261016132306_AddQuotaTimezoneAndPaymentGuards
 --   20261016145619_AddConfirmedRequirementGaps
 --   20261016151152_AddCurrencyAndTrackingGuards
 --   20261016152351_AddConsultationCurrencyCodes
---   20261016153651_AddSrsStorageGaps.
+--   20261016153651_AddSrsStorageGaps
+--   … through DatabaseMigrationRunner.TargetMigration
+--   20261114105432_AddMealCatalogSeed
+--   (creates MealCuisines and MealDietaryPreferences; required before this script).
 --
 -- Prerequisites that this file does not create:
 --   auth.users, auth.uid(), the anon role, and the authenticated role.
@@ -481,6 +484,9 @@ ALTER TABLE public."Foods" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public."FoodAllergens" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public."Meals" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public."MealIngredients" ENABLE ROW LEVEL SECURITY;
+-- FR-010 meal-catalog link tables (created by 20261114105432_AddMealCatalogSeed).
+ALTER TABLE public."MealCuisines" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public."MealDietaryPreferences" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public."UserFavoriteMeals" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public."Restaurants" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public."RestaurantDishes" ENABLE ROW LEVEL SECURITY;
@@ -1209,6 +1215,23 @@ CREATE POLICY meal_ingredients_admin ON public."MealIngredients"
     FOR ALL TO authenticated
     USING (public.is_admin()) WITH CHECK (public.is_admin());
 
+-- Public meal-catalog links: authenticated read, admin-only write (same as Meals).
+DROP POLICY IF EXISTS meal_cuisines_read ON public."MealCuisines";
+CREATE POLICY meal_cuisines_read ON public."MealCuisines"
+    FOR SELECT TO authenticated USING (true);
+DROP POLICY IF EXISTS meal_cuisines_admin ON public."MealCuisines";
+CREATE POLICY meal_cuisines_admin ON public."MealCuisines"
+    FOR ALL TO authenticated
+    USING (public.is_admin()) WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS meal_dietary_preferences_read ON public."MealDietaryPreferences";
+CREATE POLICY meal_dietary_preferences_read ON public."MealDietaryPreferences"
+    FOR SELECT TO authenticated USING (true);
+DROP POLICY IF EXISTS meal_dietary_preferences_admin ON public."MealDietaryPreferences";
+CREATE POLICY meal_dietary_preferences_admin ON public."MealDietaryPreferences"
+    FOR ALL TO authenticated
+    USING (public.is_admin()) WITH CHECK (public.is_admin());
+
 DROP POLICY IF EXISTS restaurants_read ON public."Restaurants";
 CREATE POLICY restaurants_read ON public."Restaurants"
     FOR SELECT TO authenticated USING (true);
@@ -1494,6 +1517,9 @@ CREATE POLICY nutrition_photos_delete ON storage.objects
 -- The new visit stays PendingDeposit until its own deposit is confirmed.
 -- ---------------------------------------------------------------------------
 
+-- Prefer JWT GUC settings over auth.uid() so smartnutrition_trusted does not
+-- need USAGE on schema auth. TrustedConnection never sets request.jwt.*; a
+-- signed-in JWT always has a non-empty sub claim and fails this check.
 CREATE OR REPLACE FUNCTION public.is_trusted_backend()
 RETURNS boolean
 LANGUAGE sql
@@ -1501,7 +1527,11 @@ STABLE
 SET search_path = pg_catalog, public, pg_temp
 AS $$
     SELECT session_user = 'smartnutrition_trusted'
-       AND auth.uid() IS NULL;
+       AND NULLIF(current_setting('request.jwt.claim.sub', true), '') IS NULL
+       AND COALESCE(
+             NULLIF(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub',
+             ''
+           ) = '';
 $$;
 
 REVOKE ALL ON FUNCTION public.is_trusted_backend() FROM PUBLIC, anon, authenticated;

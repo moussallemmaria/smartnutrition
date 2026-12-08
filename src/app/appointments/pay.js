@@ -1,0 +1,163 @@
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { getMyAppointment, payAppointmentDeposit } from '../../api/appointments';
+import { ScreenShell } from '../../components/ScreenShell';
+import { MessageBox, PrimaryButton } from '../../components/ui';
+import { paymentMethods } from '../../lib/appointmentBookingUi';
+import { clearSession, loadSession } from '../../session';
+import { colors, radius } from '../../theme';
+
+export default function PayAppointmentDepositScreen() {
+  const params = useLocalSearchParams();
+  const appointmentId = useMemo(() => {
+    const raw = params.appointmentId;
+    return Array.isArray(raw) ? raw[0] : raw;
+  }, [params.appointmentId]);
+
+  const [booking, setBooking] = useState(null);
+  const [method, setMethod] = useState('Card');
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [message, setMessage] = useState(null);
+  const [token, setToken] = useState(null);
+
+  const expired = useCallback(async () => {
+    await clearSession();
+    router.replace('/sign-in?expired=1');
+  }, []);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const session = await loadSession();
+      if (!session) {
+        await expired();
+        return;
+      }
+      setToken(session.accessToken);
+      const result = await getMyAppointment(session.accessToken, appointmentId);
+      if (result.unauthorized) {
+        await expired();
+        return;
+      }
+      if (!result.ok) {
+        setMessage({ kind: 'error', title: result.title || 'Appointment unavailable.' });
+        setLoading(false);
+        return;
+      }
+      setBooking(result.booking);
+      if (result.booking.status === 'Booked') {
+        router.replace(`/appointments/${result.booking.appointmentId}`);
+      }
+    } catch (error) {
+      setMessage({ kind: 'error', title: error?.message || 'Appointment unavailable.' });
+    } finally {
+      setLoading(false);
+    }
+  }, [appointmentId, expired]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const onPay = async () => {
+    if (!token || submitting || !booking) return;
+    setSubmitting(true);
+    setMessage(null);
+    try {
+      const result = await payAppointmentDeposit(token, booking.appointmentId, {
+        method,
+        isolatedTestSettle: true,
+      });
+      if (result.unauthorized) {
+        await expired();
+        return;
+      }
+      if (!result.ok) {
+        setMessage({ kind: 'error', title: result.title || 'Deposit failed.' });
+        return;
+      }
+      router.replace(`/appointments/${result.booking.appointmentId}`);
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/appointments'));
+
+  return (
+    <ScreenShell title="Pay deposit" onBack={back}>
+      {loading ? <ActivityIndicator color={colors.focus} style={{ marginTop: 24 }} /> : null}
+      {message ? <MessageBox kind={message.kind} title={message.title} /> : null}
+
+      {booking ? (
+        <View style={styles.stack}>
+          <Text style={styles.title}>{booking.windowLabel}</Text>
+          <Text style={styles.meta}>Type: {booking.modeLabel}</Text>
+          <Text style={styles.meta}>Status: {booking.status}</Text>
+          <Text style={styles.meta}>Consultation: {booking.priceLabel}</Text>
+          <Text style={styles.meta}>Required deposit (50%): {booking.depositLabel}</Text>
+
+          <View style={styles.notice}>
+            <Text style={styles.noticeTitle}>Isolated test settlement</Text>
+            <Text style={styles.muted}>
+              This environment has no live Card/Whish/OMT provider. Confirming records a Succeeded
+              AppointmentDeposit with Provider=IsolatedTest. It is not a real charge.
+            </Text>
+          </View>
+
+          <Text style={styles.label}>Payment method</Text>
+          <View style={styles.row}>
+            {paymentMethods().map((option) => {
+              const selected = method === option.value;
+              return (
+                <Pressable
+                  key={option.value}
+                  onPress={() => setMethod(option.value)}
+                  style={[styles.chip, selected ? styles.chipSelected : null]}
+                >
+                  <Text style={styles.chipText}>{option.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          <PrimaryButton
+            title={submitting ? 'Settling deposit…' : 'Confirm test deposit'}
+            onPress={onPay}
+            showArrow={false}
+            disabled={submitting || booking.status !== 'PendingDeposit'}
+          />
+        </View>
+      ) : null}
+    </ScreenShell>
+  );
+}
+
+const styles = StyleSheet.create({
+  stack: { gap: 8, marginTop: 8 },
+  title: { fontSize: 17, fontWeight: '600', color: colors.text },
+  meta: { fontSize: 14, color: colors.muted },
+  muted: { fontSize: 13, lineHeight: 18, color: colors.muted },
+  label: { fontSize: 14, fontWeight: '600', color: colors.text, marginTop: 8 },
+  notice: {
+    marginTop: 8,
+    padding: 12,
+    borderRadius: radius.card,
+    backgroundColor: colors.green,
+    gap: 4,
+  },
+  noticeTitle: { fontSize: 14, fontWeight: '600', color: colors.text },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  chip: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: radius.card,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    backgroundColor: colors.white,
+  },
+  chipSelected: { borderColor: colors.focus, backgroundColor: colors.green },
+  chipText: { color: colors.text },
+});

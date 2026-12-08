@@ -16,6 +16,10 @@
     <Content Remove="artifacts/**" />
     <EmbeddedResource Remove="artifacts/**" />
     <None Remove="artifacts/**" />
+    <Compile Remove="tools/**" />
+    <Content Remove="tools/**" />
+    <EmbeddedResource Remove="tools/**" />
+    <None Remove="tools/**" />
   </ItemGroup>
 
   <ItemGroup>

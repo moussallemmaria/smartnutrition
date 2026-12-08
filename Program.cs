@@ -67,12 +67,20 @@ namespace SmartNutrition
             // AuthOnly (default) uses a non-routable DB placeholder; app tables are not migrated.
             OAuthLabEnvironment.EnsureSafe(builder.Configuration, builder.Environment);
 
+            // Fr060Isolated: Auth + UserConnection → oyfkgluxjnflnppkijyb only; never shared.
+            // Not AuthOnly — restricted smartnutrition_api UserConnection is required.
+            Fr060IsolatedEnvironment.EnsureSafe(builder.Configuration, builder.Environment);
+
             // Connect Entity Framework Core to Supabase PostgreSQL
             var connectionString = OAuthLabEnvironment.IsActive(builder.Environment)
                 ? OAuthLabEnvironment.ResolveConnectionString(
                     builder.Configuration,
                     builder.Environment)
-                : builder.Configuration.GetConnectionString("DefaultConnection");
+                : Fr060IsolatedEnvironment.IsActive(builder.Environment)
+                    ? Fr060IsolatedEnvironment.ResolveDefaultConnection(
+                        builder.Configuration,
+                        builder.Environment)
+                    : builder.Configuration.GetConnectionString("DefaultConnection");
 
             if (string.IsNullOrWhiteSpace(connectionString))
             {
@@ -94,6 +102,7 @@ namespace SmartNutrition
             // login without BYPASSRLS. Until it is configured, user-data endpoints
             // answer 503. See Docs/implementation/user-scoped-database-access.md.
             builder.Services.AddSingleton<IUserDatabase, NpgsqlUserDatabase>();
+            builder.Services.AddSingleton<ITrustedDatabase, NpgsqlTrustedDatabase>();
             builder.Services.AddSingleton(TimeProvider.System);
             builder.Services.AddScoped<ProfileService>();
             builder.Services.AddScoped<SyncService>();
@@ -112,6 +121,7 @@ namespace SmartNutrition
             builder.Services.AddSingleton<IDeletionCompletionMailer>(CreateCompletionMailer);
             builder.Services.AddScoped<DeletionProcessor>();
             // Deletion worker needs a real app database; keep it off for OAuthLab AuthOnly.
+            // Fr060Isolated keeps PermanentProcessingEnabled false via appsettings.
             if (!RestaurantCatalogCli.IsRequested(args)
                 && !OAuthLabEnvironment.IsActive(builder.Environment))
             {
@@ -135,6 +145,12 @@ namespace SmartNutrition
             builder.Services.AddScoped<WeeklyNutritionReportService>();
             builder.Services.AddScoped<FavoriteMealService>();
             builder.Services.AddScoped<HomeCookingService>();
+            builder.Services.AddScoped<SmartNutrition.Professional.DietitianBrowseService>();
+            builder.Services.AddScoped<SmartNutrition.Professional.DietitianClientManagementService>();
+            builder.Services.AddScoped<SmartNutrition.Professional.DietitianAvailabilityService>();
+            builder.Services.Configure<SmartNutrition.Professional.AppointmentBookingOptions>(
+                builder.Configuration.GetSection(SmartNutrition.Professional.AppointmentBookingOptions.SectionName));
+            builder.Services.AddScoped<SmartNutrition.Professional.AppointmentBookingService>();
             builder.Services.Configure<RestaurantCatalogOptions>(
                 builder.Configuration.GetSection(RestaurantCatalogOptions.SectionName));
             builder.Services.Configure<ApifyOptions>(
@@ -173,7 +189,7 @@ namespace SmartNutrition
             builder.Services.AddControllersWithViews();
 
             // The Expo web app runs on port 8081 and calls this API in the browser.
-            // OAuthLab is a local isolated env (User Secrets are not loaded).
+            // OAuthLab / Fr060Isolated are local isolated envs (User Secrets are not loaded).
             if (IsLocalBrowserApiHost(builder.Environment))
             {
                 builder.Services.AddCors(options =>
@@ -327,7 +343,8 @@ namespace SmartNutrition
 
         private static bool IsLocalBrowserApiHost(IHostEnvironment environment) =>
             environment.IsDevelopment()
-            || OAuthLabEnvironment.IsActive(environment);
+            || OAuthLabEnvironment.IsActive(environment)
+            || Fr060IsolatedEnvironment.IsActive(environment);
 
         private static bool IsLocalExpoWebOrigin(string origin)
         {
