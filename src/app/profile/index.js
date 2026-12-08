@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -9,7 +10,7 @@ import { getSync } from '../../api/sync';
 import { premiumExtras } from '../../lib/subscriptionUi';
 import { ChipList, InfoRow, Section } from '../../components/form';
 import { ScreenShell } from '../../components/ScreenShell';
-import { InfoNote, MealRow } from '../../components/modern';
+import { FoldRow, InfoNote, RowGroup, TextLink, TextLinks, Tile, TileLabel } from '../../components/modern';
 import { Field, GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
 import {
   canCancelDeletionRequest,
@@ -18,6 +19,16 @@ import {
   toDeletionRequestView,
 } from '../../lib/deletionUi';
 import { shouldReloadProfileOnAppState } from '../../lib/profileRefresh';
+import {
+  displayName,
+  summarizeActivity,
+  summarizeFood,
+  summarizeHealth,
+  summarizePlanning,
+  summarizeSignIn,
+  summarizeTracking,
+} from '../../lib/profileSummary';
+import { profileSectionHref } from '../../lib/profileSections';
 import { fetchAuthIdentities, unlinkAuthIdentity } from '../../api/auth';
 import { AuthOAuthButtons, AuthOAuthUnavailableNote } from '../../components/AuthOAuthButtons';
 import { getOAuthReadiness, refreshOAuthReadiness, runOAuthProvider } from '../../lib/oauthClient';
@@ -85,7 +96,7 @@ function DeletionAccountSection({
           disabled={deleting}
           style={({ pressed }) => [styles.deleteButton, pressed && { opacity: 0.75 }]}
         >
-          <Text style={styles.deleteButtonText}>🗑️  Delete account</Text>
+          <Text style={styles.deleteButtonText}>Delete account</Text>
         </Pressable>
       )}
       {deletionNotice && !confirmingDeletion ? <MessageBox {...deletionNotice} /> : null}
@@ -531,10 +542,26 @@ export default function Profile() {
 
   const { profile, options, sync, subscription } = state;
   const extras = premiumExtras(subscription);
-  const initial = profile.fullName?.trim()?.[0]?.toUpperCase() ?? '🙂';
+  const fullName = displayName(profile.fullName);
+  const initial = fullName?.[0] ?? '🙂';
   const budget =
     profile.dailyBudget != null ? `${Number(profile.dailyBudget).toLocaleString()} ${profile.budgetCurrency}` : null;
+  const activityLabel = labelOf(options.activityLevels, profile.activityLevel);
+  const workoutLabel = labelOf(options.workoutTypes, profile.workoutType);
+  const goalText = labelOf(options.goals, profile.goal);
+  const allergies = namesOf(options.allergens, profile.allergenIds);
+  const preferences = namesOf(options.dietaryPreferences, profile.dietaryPreferenceIds);
+  const cuisines = namesOf(options.cuisines, profile.cuisineIds);
+  const dislikes = profile.foodDislikes ?? [];
+  const stats = [
+    { key: 'age', label: 'Age', value: profile.age != null ? String(profile.age) : '—', tone: 'lavender', section: 'you' },
+    { key: 'height', label: 'Height', value: profile.heightCm != null ? `${Number(profile.heightCm)}` : '—', unit: 'cm', tone: 'mist', section: 'you' },
+    { key: 'weight', label: 'Weight', value: profile.weightKg != null ? `${Number(profile.weightKg)}` : '—', unit: 'kg', tone: 'sage', section: 'you' },
+    { key: 'goal', label: 'Goal', value: goalText ? goalText.replace(/ weight$/i, '') : '—', tone: 'blush', small: true, section: 'activity' },
+  ];
 
+  // Compact Profile (2026-12-08): header, four stat tiles, and fold-out rows so the page
+  // fits on about one screen. Feature shortcuts live in the Home side menu.
   return (
     <ScreenShell variant="modern" right={signOutButton}>
       <View style={styles.hero}>
@@ -542,91 +569,41 @@ export default function Profile() {
           <Text style={styles.avatarText}>{initial}</Text>
         </View>
         <View style={styles.heroText}>
-          <Text style={styles.name} accessibilityRole="header">
-            {profile.fullName}
+          <Text style={styles.name} accessibilityRole="header" numberOfLines={1}>
+            {fullName}
           </Text>
-          <Text style={styles.email}>{profile.email}</Text>
+          <Text style={styles.email} numberOfLines={1}>
+            {profile.email}
+          </Text>
         </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Edit name, birthday and body"
+          onPress={() => router.push(profileSectionHref('you'))}
+          hitSlop={8}
+          style={({ pressed }) => [styles.editButton, pressed && { opacity: 0.8 }]}
+        >
+          <Ionicons name="pencil" size={16} color={colors.white} />
+        </Pressable>
       </View>
-      <PrimaryButton title="Edit profile" onPress={() => router.push('/profile/edit')} showArrow={false} />
-      <View style={styles.rowList}>
-        <MealRow iconName="water-outline" iconTone="mist" title="Water reminders" onPress={() => router.push('/water-reminders')} right={<Text style={styles.chevron}>›</Text>} />
-        <MealRow iconName="walk-outline" iconTone="sage" title="Activity tracking" onPress={() => router.push('/activity-tracking')} right={<Text style={styles.chevron}>›</Text>} />
-        <MealRow iconName="barbell-outline" iconTone="sand" title="Workout tracking" onPress={() => router.push('/workout-tracking')} right={<Text style={styles.chevron}>›</Text>} />
-        <MealRow iconName="heart-outline" iconTone="blush" title="Favorites" onPress={() => router.push('/favorites')} right={<Text style={styles.chevron}>›</Text>} />
-        <MealRow iconName="trending-up-outline" iconTone="sage" title="Progress Analytics" onPress={() => router.push('/progress')} right={<Text style={styles.chevron}>›</Text>} />
-        <MealRow iconName="calendar-outline" iconTone="lavender" title="Weekly Nutrition Report" onPress={() => router.push('/weekly-report')} right={<Text style={styles.chevron}>›</Text>} />
-        <MealRow iconName="sparkles-outline" iconTone="lavender" title="Replay App Introduction" onPress={() => router.push('/app-introduction?mode=replay')} right={<Text style={styles.chevron}>›</Text>} />
+
+      <View style={styles.statRow}>
+        {stats.map((stat) => (
+          <Tile
+            key={stat.key}
+            tone={stat.tone}
+            style={styles.statTile}
+            onPress={() => router.push(profileSectionHref(stat.section))}
+            accessibilityLabel={`Edit ${stat.label.toLowerCase()}`}
+          >
+            <TileLabel tone={stat.tone}>{stat.label}</TileLabel>
+            <Text style={[styles.statValue, stat.small && styles.statValueSmall]} numberOfLines={1}>
+              {stat.value}
+              {stat.unit && stat.value !== '—' ? <Text style={styles.statUnit}> {stat.unit}</Text> : null}
+            </Text>
+          </Tile>
+        ))}
       </View>
-      <Section icon="🔐" tint={colors.lavender} title="Sign-in methods">
-        <InfoNote
-          title="Link Google to this account only"
-          details={[
-            'SmartNutrition never merges accounts or moves meal plans between users. Matching verified emails may still be linked automatically by Supabase during Google sign-in. That is platform behavior, not an app merge.',
-          ]}
-        />
-        {identities.length > 0 ? (
-          identities.map((identity) => {
-            const id = identity.identityId || identity.id;
-            const canUnlink = canUnlinkIdentity(identities, id).ok;
-            return (
-              <View key={id} style={styles.identityRow}>
-                <View style={{ flex: 1 }}>
-                  <InfoRow label={identity.provider} value={identity.email || 'Connected'} />
-                </View>
-                {canUnlink ? (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Unlink ${identity.provider}`}
-                    disabled={linkBusy}
-                    onPress={() => unlinkProvider(identity)}
-                    style={styles.unlinkButton}
-                  >
-                    <Text style={styles.unlinkText}>Unlink</Text>
-                  </Pressable>
-                ) : null}
-              </View>
-            );
-          })
-        ) : (
-          <Text style={styles.muted}>Email and password remain available on this account.</Text>
-        )}
-        {linkNotice ? <MessageBox {...linkNotice} /> : null}
-        <AuthOAuthButtons
-          readiness={oauthReadiness}
-          mode="link"
-          busy={linkBusy}
-          linkedProviders={identities.map((row) => row.provider)}
-          onGooglePress={() => linkProvider('google')}
-        />
-        <AuthOAuthUnavailableNote readiness={oauthReadiness} mode="link" />
-      </Section>
-      <Section icon="🔄" tint={colors.blue} title="On your account">
-        <InfoNote
-          title="Synced with your login"
-          details={['Signing in on another device shows the same account, profile, meal plan, progress, and tracking.']}
-        />
-        <InfoRow
-          label="Meal plan"
-          value={
-            sync.currentMealPlan
-              ? `${sync.currentMealPlan.startDate} to ${sync.currentMealPlan.endDate}`
-              : null
-          }
-        />
-        <InfoRow
-          label="Latest progress"
-          value={
-            sync.latestProgress
-              ? `${sync.latestProgress.recordedOn}${sync.latestProgress.weightKg != null ? `, ${Number(sync.latestProgress.weightKg)} kg` : ''}`
-              : null
-          }
-        />
-        <InfoRow
-          label="Tracking"
-          value={`${sync.tracking.foodLogCount} meals, ${sync.tracking.waterLogCount} water, ${sync.tracking.activityLogCount} activity`}
-        />
-      </Section>
 
       {profile.requiresDietitianReview ? (
         <MessageBox
@@ -635,85 +612,170 @@ export default function Profile() {
         />
       ) : null}
 
-      <Section icon="👤" tint={colors.blue} title="About you">
-        <InfoRow label="Age" value={profile.age != null ? `${profile.age} years` : null} />
-        <InfoRow label="Gender" value={labelOf(options.genders, profile.gender)} />
-        <InfoRow label="Height" value={profile.heightCm != null ? `${Number(profile.heightCm)} cm` : null} />
-        <InfoRow label="Weight" value={profile.weightKg != null ? `${Number(profile.weightKg)} kg` : null} />
-      </Section>
-
-      <Section icon="🏃" tint={colors.green} title="Activity and goal">
-        <InfoRow label="Activity level" value={labelOf(options.activityLevels, profile.activityLevel)} />
-        <InfoRow label="Workout type" value={labelOf(options.workoutTypes, profile.workoutType)} />
-        <InfoRow label="Goal" value={labelOf(options.goals, profile.goal)} />
-      </Section>
-
-      <Section icon="🍽️" tint={colors.peach} title="Food preferences">
-        <ChipList label="Allergies" items={namesOf(options.allergens, profile.allergenIds)} tint={colors.pink} />
-        <ChipList
-          label="Dietary preferences"
-          items={namesOf(options.dietaryPreferences, profile.dietaryPreferenceIds)}
-          tint={colors.green}
-        />
-        <ChipList label="Favourite cuisines" items={namesOf(options.cuisines, profile.cuisineIds)} tint={colors.yellow} />
-        <ChipList label="Foods you dislike" items={profile.foodDislikes} tint={colors.peach} />
-      </Section>
-
-      <Section icon="🗓️" tint={colors.lavender} title="Planning">
-        <InfoRow label="Meals per day" value={profile.preferredMealsPerDay ? String(profile.preferredMealsPerDay) : null} />
-        <InfoRow label="Daily budget" value={budget} />
-        <InfoRow label="Time zone" value={profile.timeZone} />
-        {profile.planningPreferences ? <Text style={styles.notes}>{profile.planningPreferences}</Text> : null}
-      </Section>
-
-      <Section icon="🩺" tint={colors.pink} title="Health">
-        {profile.medicalConditions.length === 0 ? (
-          <Text style={styles.muted}>No medical conditions recorded.</Text>
-        ) : (
-          profile.medicalConditions.map((condition) => (
-            <View key={condition.name} style={styles.condition}>
-              <Text style={styles.conditionName}>{condition.name}</Text>
-              <View style={[styles.status, condition.reviewStatus === 'Reviewed' ? styles.statusDone : styles.statusPending]}>
-                <Text style={styles.statusText}>
-                  {condition.reviewStatus === 'Reviewed' ? 'Reviewed' : 'Awaiting review'}
-                </Text>
-              </View>
-            </View>
-          ))
-        )}
-      </Section>
-
-      {subscription ? (
-        <Section icon={subscription.isPremium ? '⭐' : '🌱'} tint={colors.yellow} title="Your plan">
-          <InfoRow label="Plan" value={subscription.isPremium ? 'Premium' : 'Free'} />
-          {subscription.isPremium ? (
-            <Text style={styles.muted}>
-              You can change meals on any day of your plan, as often as you like, plus every other Premium feature.
-            </Text>
+      <RowGroup label="About you">
+        <FoldRow
+          key="activity"
+          iconName="walk-outline"
+          tone="sage"
+          title="Activity and goal"
+          summary={summarizeActivity({ activity: activityLabel, workout: workoutLabel, goal: goalText })}
+        >
+          <InfoRow label="Gender" value={labelOf(options.genders, profile.gender)} />
+          <InfoRow label="Activity level" value={activityLabel} />
+          <InfoRow label="Workout type" value={workoutLabel} />
+          <InfoRow label="Goal" value={goalText} />
+          <TextLinks>
+            <TextLink title="Edit activity and goal" icon="create-outline" onPress={() => router.push(profileSectionHref('activity'))} />
+          </TextLinks>
+        </FoldRow>
+        <FoldRow
+          key="food"
+          iconName="restaurant-outline"
+          tone="blush"
+          title="Food preferences"
+          summary={summarizeFood({ allergies, preferences, cuisines, dislikes })}
+        >
+          <ChipList label="Allergies" items={allergies} tint={colors.pink} />
+          <ChipList label="Dietary preferences" items={preferences} tint={colors.green} />
+          <ChipList label="Favourite cuisines" items={cuisines} tint={colors.yellow} />
+          <ChipList label="Foods you dislike" items={dislikes} tint={colors.peach} />
+          <TextLinks>
+            <TextLink title="Edit food preferences" icon="create-outline" onPress={() => router.push(profileSectionHref('food'))} />
+          </TextLinks>
+        </FoldRow>
+        <FoldRow
+          key="planning"
+          iconName="calendar-outline"
+          tone="lavender"
+          title="Planning"
+          summary={summarizePlanning({ mealsPerDay: profile.preferredMealsPerDay, budget, timeZone: profile.timeZone })}
+        >
+          <InfoRow label="Meals per day" value={profile.preferredMealsPerDay ? String(profile.preferredMealsPerDay) : null} />
+          <InfoRow label="Daily budget" value={budget} />
+          <InfoRow label="Time zone" value={profile.timeZone} />
+          {profile.planningPreferences ? <Text style={styles.notes}>{profile.planningPreferences}</Text> : null}
+          <TextLinks>
+            <TextLink title="Edit planning" icon="create-outline" onPress={() => router.push(profileSectionHref('planning'))} />
+          </TextLinks>
+        </FoldRow>
+        <FoldRow
+          key="health"
+          iconName="medkit-outline"
+          tone="mist"
+          title="Health"
+          summary={summarizeHealth(profile.medicalConditions)}
+        >
+          {profile.medicalConditions.length === 0 ? (
+            <Text style={styles.muted}>No medical conditions recorded.</Text>
           ) : (
-            <>
-              <Text style={styles.muted}>
-                Your nutrition assessment and personal meal plan are included, with one free meal change a day.
-                Premium adds:
-              </Text>
-              {extras.map((label) => (
-                <Text key={label} style={styles.planExtra}>
-                  • {label}
-                </Text>
-              ))}
-              <Text style={styles.muted}>Premium can't be bought in the app yet.</Text>
-            </>
+            profile.medicalConditions.map((condition) => (
+              <View key={condition.name} style={styles.condition}>
+                <Text style={styles.conditionName}>{condition.name}</Text>
+                <View style={[styles.status, condition.reviewStatus === 'Reviewed' ? styles.statusDone : styles.statusPending]}>
+                  <Text style={styles.statusText}>
+                    {condition.reviewStatus === 'Reviewed' ? 'Reviewed' : 'Awaiting review'}
+                  </Text>
+                </View>
+              </View>
+            ))
           )}
-          <View style={styles.rowList}>
-            <MealRow iconName="chatbubble-ellipses-outline" iconTone="lavender" title="AI nutrition assistant" onPress={() => router.push('/assistant')} right={<Text style={styles.chevron}>›</Text>} />
-            <MealRow iconName="medkit-outline" iconTone="mist" title="Find a dietitian" onPress={() => router.push('/dietitians')} right={<Text style={styles.chevron}>›</Text>} />
-            <MealRow iconName="camera-outline" iconTone="blush" title="Food photo analysis" onPress={() => router.push('/food-photo')} right={<Text style={styles.chevron}>›</Text>} />
-            <MealRow iconName="cart-outline" iconTone="sage" title="Grocery list" onPress={() => router.push('/grocery')} right={<Text style={styles.chevron}>›</Text>} />
-            <MealRow iconName="storefront-outline" iconTone="sand" title="Restaurant recommendations" onPress={() => router.push('/restaurants')} right={<Text style={styles.chevron}>›</Text>} />
-            <MealRow iconName="wallet-outline" iconTone="mist" title="Budget optimization" onPress={() => router.push('/budget')} right={<Text style={styles.chevron}>›</Text>} />
-          </View>
-        </Section>
-      ) : null}
+          <TextLinks>
+            <TextLink title="Edit health" icon="create-outline" onPress={() => router.push(profileSectionHref('health'))} />
+          </TextLinks>
+        </FoldRow>
+      </RowGroup>
+
+      <RowGroup label="Account">
+        {subscription ? (
+          <FoldRow
+            key="plan"
+            iconName={subscription.isPremium ? 'star-outline' : 'sparkles-outline'}
+            tone="sand"
+            title={subscription.isPremium ? 'Premium plan' : 'Free plan'}
+            summary={subscription.isPremium ? 'Every Premium feature is on' : 'See what Premium adds'}
+          >
+            {subscription.isPremium ? (
+              <Text style={styles.muted}>
+                You can change meals on any day of your plan, as often as you like, plus every other Premium feature.
+              </Text>
+            ) : (
+              <>
+                <Text style={styles.muted}>
+                  Your nutrition assessment and personal meal plan are included, with one free meal change a day.
+                  Premium adds:
+                </Text>
+                {extras.map((label) => (
+                  <Text key={label} style={styles.planExtra}>
+                    • {label}
+                  </Text>
+                ))}
+                <Text style={styles.muted}>Premium can't be bought in the app yet.</Text>
+              </>
+            )}
+          </FoldRow>
+        ) : null}
+        <FoldRow key="signin" iconName="lock-closed-outline" tone="lavender" title="Sign-in methods" summary={summarizeSignIn(identities)}>
+          <InfoNote
+            title="Link Google to this account only"
+            details={[
+              'SmartNutrition never merges accounts or moves meal plans between users. Matching verified emails may still be linked automatically by Supabase during Google sign-in. That is platform behavior, not an app merge.',
+            ]}
+          />
+          {identities.length > 0 ? (
+            identities.map((identity) => {
+              const id = identity.identityId || identity.id;
+              const canUnlink = canUnlinkIdentity(identities, id).ok;
+              return (
+                <View key={id} style={styles.identityRow}>
+                  <View style={{ flex: 1 }}>
+                    <InfoRow label={identity.provider} value={identity.email || 'Connected'} />
+                  </View>
+                  {canUnlink ? (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Unlink ${identity.provider}`}
+                      disabled={linkBusy}
+                      onPress={() => unlinkProvider(identity)}
+                      style={styles.unlinkButton}
+                    >
+                      <Text style={styles.unlinkText}>Unlink</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              );
+            })
+          ) : (
+            <Text style={styles.muted}>Email and password remain available on this account.</Text>
+          )}
+          {linkNotice ? <MessageBox {...linkNotice} /> : null}
+          <AuthOAuthButtons
+            readiness={oauthReadiness}
+            mode="link"
+            busy={linkBusy}
+            linkedProviders={identities.map((row) => row.provider)}
+            onGooglePress={() => linkProvider('google')}
+          />
+          <AuthOAuthUnavailableNote readiness={oauthReadiness} mode="link" />
+        </FoldRow>
+        <FoldRow key="sync" iconName="sync-outline" tone="mist" title="Synced data" summary={summarizeTracking(sync.tracking)}>
+          <InfoNote
+            title="Synced with your login"
+            details={['Signing in on another device shows the same account, profile, meal plan, progress, and tracking.']}
+          />
+          <InfoRow
+            label="Meal plan"
+            value={sync.currentMealPlan ? `${sync.currentMealPlan.startDate} to ${sync.currentMealPlan.endDate}` : null}
+          />
+          <InfoRow
+            label="Latest progress"
+            value={
+              sync.latestProgress
+                ? `${sync.latestProgress.recordedOn}${sync.latestProgress.weightKg != null ? `, ${Number(sync.latestProgress.weightKg)} kg` : ''}`
+                : null
+            }
+          />
+        </FoldRow>
+      </RowGroup>
 
       <DeletionAccountSection
         email={profile.email}
@@ -764,19 +826,19 @@ const styles = calmSheet({
   hero: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    marginTop: 4,
+    gap: 12,
+    marginTop: -4,
   },
   avatar: {
-    width: 64,
-    height: 64,
+    width: 52,
+    height: 52,
     borderRadius: radius.tile,
     backgroundColor: colors.yellow,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarText: {
-    fontSize: 26,
+    fontSize: 22,
     fontWeight: '800',
     color: colors.text,
   },
@@ -784,15 +846,47 @@ const styles = calmSheet({
     flex: 1,
   },
   name: {
-    fontSize: 24,
+    fontSize: 21,
     fontWeight: '800',
     color: colors.text,
     letterSpacing: -0.5,
   },
   email: {
-    fontSize: 14,
+    fontSize: 13,
     color: colors.muted,
-    marginTop: 2,
+    marginTop: 1,
+  },
+  editButton: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: colors.text,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  statRow: {
+    flexDirection: 'row',
+    gap: 8,
+  },
+  statTile: {
+    flex: 1,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
+    gap: 2,
+  },
+  statValue: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  statValueSmall: {
+    fontSize: 13,
+    paddingTop: 3,
+  },
+  statUnit: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: colors.muted,
   },
   notes: {
     marginTop: 12,
@@ -806,13 +900,12 @@ const styles = calmSheet({
     color: colors.text,
   },
   dangerZone: {
-    marginTop: 18,
+    marginTop: 2,
     gap: 12,
   },
+  // Compact Profile: no divider; Delete account is a small text link.
   dangerDivider: {
-    height: 1,
-    backgroundColor: colors.border,
-    marginBottom: 6,
+    height: 0,
   },
   dangerTitle: {
     fontSize: 16,
@@ -829,16 +922,15 @@ const styles = calmSheet({
   },
   deleteButton: {
     alignSelf: 'center',
-    minHeight: 44,
-    paddingHorizontal: 22,
+    minHeight: 36,
+    paddingHorizontal: 12,
     borderRadius: radius.pill,
-    backgroundColor: colors.pink,
     alignItems: 'center',
     justifyContent: 'center',
   },
   deleteButtonText: {
-    fontSize: 14,
-    fontWeight: '600',
+    fontSize: 13,
+    fontWeight: '500',
     color: colors.danger,
   },
   dialogBackdrop: {

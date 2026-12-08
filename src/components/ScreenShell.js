@@ -16,6 +16,8 @@ export function ScreenShell({
   footer,
   disableContentScroll = false,
   variant = 'classic',
+  // Modern only: a short title shown in the top bar, between back and the right button.
+  topTitle,
   children,
 }) {
   // The bottom tab bar pads for the home indicator itself.
@@ -41,7 +43,11 @@ export function ScreenShell({
         ) : (
           <View style={styles.iconSpacer} />
         )}
-        {modern ? <View /> : <Brand />}
+        {modern ? (
+          topTitle ? <View style={styles.topTitle}>{topTitle}</View> : <View />
+        ) : (
+          <Brand />
+        )}
         {right ?? <View style={styles.iconSpacer} />}
       </View>
       ) : null}
@@ -88,6 +94,10 @@ const styles = StyleSheet.create({
   },
   rootModern: {
     backgroundColor: ui.page,
+  },
+  topTitle: {
+    flex: 1,
+    paddingHorizontal: 10,
   },
   iconButtonModern: {
     borderRadius: 999,

@@ -26,6 +26,7 @@ export function StepShell({
   onClose,
   topAction,
   footer,
+  showProgress = true,
   children,
 }) {
   const Entering = (direction < 0 ? SlideInLeft : SlideInRight).duration(260);
@@ -50,17 +51,23 @@ export function StepShell({
               >
                 <Text style={styles.iconButtonText}>✕</Text>
               </Pressable>
-              <Text style={styles.counter} accessibilityLabel={`Step ${step + 1} of ${total}`}>
-                {step + 1} / {total}
-              </Text>
+              {showProgress ? (
+                <Text style={styles.counter} accessibilityLabel={`Step ${step + 1} of ${total}`}>
+                  {step + 1} / {total}
+                </Text>
+              ) : null}
               {topAction ?? <View style={styles.iconSpacer} />}
             </View>
 
+            {showProgress ? (
             <View style={styles.progress} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
               {Array.from({ length: total }, (_, index) => (
                 <View key={index} style={[styles.segment, index <= step && styles.segmentDone]} />
               ))}
             </View>
+            ) : (
+              <View style={styles.progressSpacer} />
+            )}
 
             <Animated.View key={step} entering={Entering} style={styles.card}>
               <ScrollView
@@ -148,6 +155,9 @@ const styles = calmSheet({
     height: 6,
     borderRadius: 3,
     backgroundColor: colors.border,
+  },
+  progressSpacer: {
+    height: 14,
   },
   segmentDone: {
     backgroundColor: colors.focus,

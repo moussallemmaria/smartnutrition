@@ -10,6 +10,7 @@ import { Field, GhostButton, MessageBox, PrimaryButton } from '../../components/
 import { invalidateUserData } from '../../lib/apiCache';
 import { BUDGET_KEYBOARD_ACCESSORY_ID, selectBudgetCurrency } from '../../lib/keyboardUi';
 import { DEFAULT_ROUTE, resolveProfileStep, resolveReturnRoute } from '../../lib/profileReturn';
+import { PART_TITLES, PROFILE_SECTIONS, resolveProfileSection } from '../../lib/profileSections';
 import { emptyForm, formFromProfile, LIMITS, requestFromForm, validateProfile } from '../../profileForm';
 import { clearSession, loadSession } from '../../session';
 import { calmColors as colors, calmRadius as radius } from '../../theme';
@@ -111,13 +112,15 @@ const pick = (errors, fields) =>
   Object.fromEntries(Object.entries(errors).filter(([field]) => fields.includes(field)));
 
 export default function EditProfile() {
-  const { returnTo, step: stepParam } = useLocalSearchParams();
+  const { returnTo, step: stepParam, section: sectionParam } = useLocalSearchParams();
   const returnRoute = resolveReturnRoute(returnTo);
   const [status, setStatus] = useState('loading');
   const [options, setOptions] = useState(null);
   const [form, setForm] = useState(emptyForm());
   const [isNew, setIsNew] = useState(true);
   const [step, setStep] = useState(0);
+  // 2026-12-08: edit one section of an existing profile on a single page.
+  const [section, setSection] = useState(null);
   const [direction, setDirection] = useState(1);
   const [fieldErrors, setFieldErrors] = useState({});
   const [message, setMessage] = useState(null);
@@ -165,6 +168,7 @@ export default function EditProfile() {
     if (profileResult.ok) {
       setForm(formFromProfile(profileResult.profile));
       setIsNew(false);
+      setSection(resolveProfileSection(sectionParam, { hasExistingProfile: true }));
       const deepLinkStep = resolveProfileStep(stepParam, { hasExistingProfile: true });
       setStep(deepLinkStep ?? 0);
     } else {
@@ -174,7 +178,7 @@ export default function EditProfile() {
       setStep(0);
     }
     setStatus('ready');
-  }, [expire, stepParam]);
+  }, [expire, stepParam, sectionParam]);
 
   useEffect(() => {
     load();
@@ -195,6 +199,16 @@ export default function EditProfile() {
     setFieldErrors(errors);
     const firstInvalid = STEPS.findIndex((item) => item.fields.some((field) => errors[field]));
     if (firstInvalid >= 0) {
+      if (section) {
+        const inSection = PROFILE_SECTIONS[section].steps.includes(STEPS[firstInvalid].key);
+        setMessage({
+          kind: 'warning',
+          title: inSection
+            ? 'Check the highlighted fields, then save again.'
+            : `Please complete "${STEPS[firstInvalid].title}" in your profile first.`,
+        });
+        return;
+      }
       goTo(firstInvalid);
       return;
     }
@@ -217,7 +231,7 @@ export default function EditProfile() {
       const serverErrors = result.fieldErrors ?? {};
       setFieldErrors(serverErrors);
       const serverStep = STEPS.findIndex((item) => item.fields.some((field) => serverErrors[field]));
-      if (serverStep >= 0 && serverStep !== step) goTo(serverStep);
+      if (!section && serverStep >= 0 && serverStep !== step) goTo(serverStep);
       setMessage({ kind: result.kind, title: result.title, errors: result.errors });
     } finally {
       setSaving(false);
@@ -255,9 +269,41 @@ export default function EditProfile() {
     );
   }
 
+  const busy = saving;
+
+  if (section) {
+    const info = PROFILE_SECTIONS[section];
+    const sectionSteps = STEPS.filter((item) => info.steps.includes(item.key));
+    return (
+      <StepShell
+        step={0}
+        total={1}
+        direction={1}
+        icon={info.icon}
+        tint={sectionSteps[0]?.tint}
+        title={info.title}
+        description={info.description}
+        onClose={close}
+        showProgress={false}
+        footer={
+          <>
+            {message ? <View style={styles.message}><MessageBox {...message} /></View> : null}
+            <PrimaryButton title="Save changes" onPress={save} loading={saving} showArrow={false} />
+          </>
+        }
+      >
+        {sectionSteps.map((item) => (
+          <View key={item.key} style={styles.sectionPart}>
+            {sectionSteps.length > 1 ? <Text style={styles.sectionPartTitle}>{PART_TITLES[item.key] ?? item.title}</Text> : null}
+            {renderStep(item.key)}
+          </View>
+        ))}
+      </StepShell>
+    );
+  }
+
   const current = STEPS[step];
   const last = step === STEPS.length - 1;
-  const busy = saving;
 
   const footer = (
     <>
@@ -602,6 +648,15 @@ const styles = calmSheet({
   row: {
     flexDirection: 'row',
     gap: 10,
+  },
+  sectionPart: {
+    gap: 8,
+    marginBottom: 14,
+  },
+  sectionPartTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+    color: colors.text,
   },
   flex1: {
     flex: 1,

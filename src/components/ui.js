@@ -120,7 +120,7 @@ const MESSAGE_COLORS = {
 const CALM_MESSAGE_COLORS = {
   success: { background: ui.sage, text: ui.sageInk },
   warning: { background: ui.sand, text: ui.sandInk },
-  danger: { background: ui.blush, text: ui.blushInk },
+  danger: { background: ui.alert, text: ui.alertInk },
 };
 
 export function MessageBox({ kind, title, errors = [] }) {
@@ -265,8 +265,8 @@ const calmStyles = calmSheet({
   label: { fontSize: 13, fontWeight: '500', color: ui.inkSoft },
   input: { borderRadius: 14, borderColor: ui.lineStrong, backgroundColor: ui.card, fontSize: 15, color: ui.ink, fontWeight: '400' },
   inputFocused: { borderColor: ui.ink, borderWidth: 1.5 },
-  inputError: { borderColor: ui.blushInk },
-  fieldError: { fontSize: 13, color: ui.blushInk },
+  inputError: { borderColor: ui.alertInk },
+  fieldError: { fontSize: 13, color: ui.alertInk },
   hint: { fontSize: 13, color: ui.muted },
   message: { borderRadius: 16, marginTop: 0 },
   messageTitle: { fontSize: 14, fontWeight: '600' },

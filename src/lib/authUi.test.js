@@ -22,15 +22,16 @@ const validationSource = fs.readFileSync(path.join(repoRoot, 'src/validation.js'
 
 test('auth design tokens follow the active onboarding palette', () => {
   assert.equal(ACTIVE_PALETTE, 'videoWarmPastel');
-  // 2026-12-08: auth uses the calm app palette (same page color as Home, white fields).
-  assert.equal(AUTH_COLORS.background, '#F7F7F4');
+  // 2026-12-08: auth uses the app's active palette (lib/palette.js): same page as Home, white fields.
+  const palette = require('./palette').activeUiPalette();
+  assert.equal(AUTH_COLORS.background, palette.page);
   assert.equal(AUTH_COLORS.butterYellow, ONBOARDING_TOKENS.butterYellow);
   assert.equal(AUTH_COLORS.butterYellow, '#FFDC95');
-  assert.equal(AUTH_COLORS.glow, '#F4EEDD');
-  assert.equal(AUTH_COLORS.peach, '#F6E4E8');
+  assert.equal(AUTH_COLORS.glow, palette.sand);
+  assert.equal(AUTH_COLORS.peach, palette.blush);
   assert.equal(AUTH_COLORS.inputSurface, '#FFFFFF');
-  assert.equal(AUTH_COLORS.inputBorder, '#D6D6CF');
-  assert.equal(AUTH_COLORS.focus, '#2F5A3F');
+  assert.equal(AUTH_COLORS.inputBorder, palette.lineStrong);
+  assert.equal(AUTH_COLORS.focus, palette.sageInk);
   assert.equal(AUTH_COLORS.charcoal, ONBOARDING_TOKENS.charcoal);
   assert.equal(AUTH_COLORS.charcoal, '#252022');
   assert.equal(AUTH_COLORS.primaryButton, ONBOARDING_TOKENS.primaryButton);

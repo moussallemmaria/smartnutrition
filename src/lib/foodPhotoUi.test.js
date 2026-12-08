@@ -205,10 +205,50 @@ test('food photo screen wires FR-042 correction save path', () => {
   const path = require('node:path');
   const source = fs.readFileSync(path.join(__dirname, '../app/food-photo/index.js'), 'utf8');
   assert.match(source, /correctFoodPhotoItems/);
-  assert.match(source, /Save corrections/);
+  // 2026-12-08: each food is saved on its own with a Save button (still saveCorrections).
+  assert.match(source, /Save corrections|saveCorrections/);
   assert.match(source, /validateCorrectionDrafts/);
   assert.match(source, /correctionDraftsAreDirty/);
   const api = fs.readFileSync(path.join(__dirname, '../api/foodPhoto.js'), 'utf8');
   assert.match(api, /\/items/);
   assert.match(api, /method:\s*'PUT'/);
+});
+
+// ---- Food photo redesign (2026-12-08) ----------------------------------------------------
+const { allowanceChip, analysisTotals, portionPresets, stepGrams, historyStatusChip } = require('./foodPhotoUi');
+
+test('allowance chip shows what is left this month, or Premium', () => {
+  assert.equal(allowanceChip({ isUnlimited: true }), 'Premium');
+  assert.equal(allowanceChip({ usageLimit: 5, remaining: 2 }), '2 of 5 left');
+  assert.equal(allowanceChip({ usageLimit: 5, usedCount: 5, remaining: null }), '0 of 5 left');
+  assert.equal(allowanceChip({ usageLimit: null }), null);
+  assert.equal(allowanceChip(null), null);
+});
+
+test('totals add up the detected foods', () => {
+  assert.deepEqual(
+    analysisTotals([
+      { estimatedCalories: 250.4, proteinG: 30, carbsG: 0, fatG: 12 },
+      { estimatedCalories: 230, proteinG: 4, carbsG: 50.6, fatG: null },
+    ]),
+    { calories: 480, proteinG: 34, carbsG: 51, fatG: 12 },
+  );
+  assert.deepEqual(analysisTotals(null), { calories: 0, proteinG: 0, carbsG: 0, fatG: 0 });
+});
+
+test('portion presets and the minus / plus step', () => {
+  assert.deepEqual(
+    portionPresets(180).map((size) => [size.label, size.grams]),
+    [['Small', 135], ['Medium', 180], ['Large', 225]],
+  );
+  assert.deepEqual(portionPresets(null), []);
+  assert.equal(stepGrams('180', 10), '190');
+  assert.equal(stepGrams('5', -10), '1');
+  assert.equal(stepGrams('', 10), '10');
+});
+
+test('recent list chips', () => {
+  assert.deepEqual(historyStatusChip('Confirmed'), { label: 'Logged', tone: 'sage' });
+  assert.deepEqual(historyStatusChip('PendingConfirmation'), { label: 'Not logged', tone: 'sand' });
+  assert.equal(historyStatusChip('Discarded').label, 'Discarded');
 });

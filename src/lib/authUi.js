@@ -8,21 +8,8 @@ const butter = ONBOARDING_TOKENS.butterYellow || ONBOARDING_TOKENS.accent;
 const sage = ONBOARDING_TOKENS.green;
 const charcoal = ONBOARDING_TOKENS.charcoal;
 
-// 2026-12-08: sign-in and sign-up use the same calm palette as the app inside
-// (values mirror `ui` in src/theme.js, which this CommonJS module cannot import).
-const CALM = Object.freeze({
-  page: '#F7F7F4',
-  card: '#FFFFFF',
-  ink: '#1B1F1D',
-  muted: '#5F6662',
-  faint: '#8C928E',
-  line: '#ECECE7',
-  lineStrong: '#D6D6CF',
-  sage: '#DCEBDD',
-  sageInk: '#2F5A3F',
-  sand: '#F4EEDD',
-  blush: '#F6E4E8',
-});
+// 2026-12-08: sign-in and sign-up use the same palette as the app inside (lib/palette.js).
+const CALM = require('./palette').activeUiPalette();
 
 const AUTH_COLORS = Object.freeze({
   cream: CALM.card,

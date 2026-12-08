@@ -279,6 +279,8 @@ const MENU_SECTIONS = Object.freeze([
     links: [
       { key: 'assistant', iconName: 'chatbubble-ellipses-outline', label: 'Ask AI', tone: 'lavender', href: '/assistant' },
       { key: 'dietitians', iconName: 'medkit-outline', label: 'Dietitians', tone: 'mist', href: '/dietitians' },
+      // Moved here from Profile (2026-12-08): replays the five introduction cards.
+      { key: 'intro', iconName: 'sparkles-outline', label: 'Replay App Introduction', tone: 'sand', href: '/app-introduction?mode=replay' },
     ],
   },
 ]);

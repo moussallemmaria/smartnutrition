@@ -13,7 +13,8 @@ export const TONES = Object.freeze({
   blush: { bg: ui.blush, ink: ui.blushInk },
   sand: { bg: ui.sand, ink: ui.sandInk },
   mist: { bg: ui.mist, ink: ui.mistInk },
-  white: { bg: ui.card, ink: ui.muted },
+  // Icons on white badges use the same dark icon green as the other tones.
+  white: { bg: ui.card, ink: ui.sageInk },
 });
 
 const tone = (name) => TONES[name] ?? TONES.white;
@@ -263,6 +264,56 @@ export function TextLinks({ children }) {
   return <View style={styles.textLinks}>{children}</View>;
 }
 
+// A white card holding rows separated by thin lines (settings-style), with an optional
+// small caps label above it.
+export function RowGroup({ label, children }) {
+  const rows = (Array.isArray(children) ? children : [children]).filter(Boolean);
+  return (
+    <View style={styles.groupWrap}>
+      {label ? <Text style={styles.groupLabel}>{label}</Text> : null}
+      <View style={styles.group}>
+        {rows.map((row, index) => (
+          <View key={row.key ?? index} style={index > 0 && styles.groupDivider}>
+            {row}
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+// A row with an icon, title and one-line summary. Tapping it shows the details in place;
+// tapping again hides them. Used to keep long screens short.
+export function FoldRow({ iconName, tone: toneName = 'sage', title, summary, children, defaultOpen = false }) {
+  const [open, setOpen] = useState(defaultOpen);
+  const colors = tone(toneName);
+  return (
+    <View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ expanded: open }}
+        accessibilityLabel={`${title}${summary ? `, ${summary}` : ''}. ${open ? 'Hide' : 'Show'} details`}
+        onPress={() => setOpen((value) => !value)}
+        style={({ pressed }) => [styles.foldHead, pressed && styles.pressed]}
+      >
+        <View style={[styles.foldIcon, { backgroundColor: colors.bg }]}>
+          <Ionicons name={iconName} size={17} color={colors.ink} />
+        </View>
+        <View style={styles.rowText}>
+          <Text style={styles.rowTitle}>{title}</Text>
+          {summary && !open ? (
+            <Text style={styles.rowSubtitle} numberOfLines={1}>
+              {summary}
+            </Text>
+          ) : null}
+        </View>
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={ui.faint} />
+      </Pressable>
+      {open ? <View style={styles.foldBody}>{children}</View> : null}
+    </View>
+  );
+}
+
 // Two or three options in one rounded track; the chosen one is dark.
 export function PillToggle({ options, value, onChange, disabled = false }) {
   return (
@@ -280,7 +331,12 @@ export function PillToggle({ options, value, onChange, disabled = false }) {
             }}
             style={[styles.toggleItem, selected && styles.toggleItemOn]}
           >
-            <Text style={[styles.toggleText, selected && styles.toggleTextOn]}>{option.label}</Text>
+            <View style={styles.toggleInner}>
+              {option.iconName ? (
+                <Ionicons name={option.iconName} size={15} color={selected ? ui.card : ui.muted} />
+              ) : null}
+              <Text style={[styles.toggleText, selected && styles.toggleTextOn]}>{option.label}</Text>
+            </View>
           </Pressable>
         );
       })}
@@ -344,6 +400,26 @@ const styles = StyleSheet.create({
   pillText: { fontFamily: font.semibold, fontSize: 15 },
   pillTextLight: { color: ui.card },
   pillTextDark: { color: ui.ink },
+  groupWrap: { gap: 6 },
+  groupLabel: {
+    fontFamily: font.semibold,
+    fontSize: 11,
+    color: ui.faint,
+    letterSpacing: 0.6,
+    textTransform: 'uppercase',
+    paddingHorizontal: 4,
+  },
+  group: {
+    backgroundColor: ui.card,
+    borderRadius: uiRadius.row,
+    borderWidth: 1,
+    borderColor: ui.line,
+    overflow: 'hidden',
+  },
+  groupDivider: { borderTopWidth: 1, borderTopColor: ui.line },
+  foldHead: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: 12 },
+  foldIcon: { width: 32, height: 32, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  foldBody: { paddingLeft: 56, paddingRight: 14, paddingBottom: 12, gap: 4 },
   infoNote: { gap: 6, paddingVertical: 2 },
   infoHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   infoTitle: { flexShrink: 1, fontFamily: font.medium, fontSize: 12, color: ui.muted },
@@ -359,6 +435,7 @@ const styles = StyleSheet.create({
   },
   toggleItem: { flex: 1, borderRadius: uiRadius.pill, paddingVertical: 9, alignItems: 'center' },
   toggleItemOn: { backgroundColor: ui.ink },
+  toggleInner: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   toggleText: { fontFamily: font.medium, fontSize: 13, color: ui.muted },
   toggleTextOn: { color: ui.card, fontFamily: font.semibold },
 });

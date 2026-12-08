@@ -53,8 +53,9 @@ function pickSlot(raw) {
 
 // FR-034. Cook a meal at home, or order it from a restaurant.
 const PREPARATION_MODES = Object.freeze([
-  { value: 'Home', label: '🏠 Cook at home' },
-  { value: 'Restaurant', label: '🍽️ Order out' },
+  // 2026-12-08: line icons (Ionicons) instead of emojis.
+  { value: 'Home', label: 'Cook at home', iconName: 'home-outline' },
+  { value: 'Restaurant', label: 'Order out', iconName: 'storefront-outline' },
 ]);
 
 function isRestaurantSlot(slot) {

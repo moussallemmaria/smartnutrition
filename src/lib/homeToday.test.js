@@ -116,7 +116,7 @@ test('no plan day or assessment gives a safe empty summary; free days are flagge
 test('side menu links are unique, point at app screens, and keep every old shortcut', () => {
   const links = MENU_SECTIONS.flatMap((section) => section.links);
   assert.equal(new Set(links.map((link) => link.key)).size, links.length);
-  for (const link of links) assert.match(link.href, /^\/[a-z-]+$/);
+  for (const link of links) assert.match(link.href, /^\/[a-z-]+(\?[a-z]+=[a-z-]+)?$/);
   for (const href of ['/assistant', '/food-photo', '/grocery', '/restaurants', '/budget', '/favorites', '/progress', '/weekly-report', '/dietitians']) {
     assert.ok(links.some((link) => link.href === href), href);
   }
