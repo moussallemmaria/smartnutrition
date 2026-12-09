@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, Switch, Text, useWindowDimensions, View } from 'react-native';
 import { getActivityTrackingSummary, syncActivitySteps } from '../../api/activityTracking';
 import { TONES } from '../../components/modern';
 import { ScreenShell } from '../../components/ScreenShell';
@@ -9,8 +9,6 @@ import { MessageBox } from '../../components/ui';
 import {
   buildSyncPayload,
   canSyncSteps,
-  describePermissionStatus,
-  describeProviderAvailability,
   formatSteps,
   pickSummary,
 } from '../../lib/activityTracking';
@@ -25,6 +23,8 @@ import { loadActivityConnection, saveActivityConnection } from '../../lib/activi
 import { connectionLine, formatNumber, weekBars, weekStats } from '../../lib/activityUi';
 import { loadSession } from '../../session';
 import { font, ui } from '../../theme';
+
+const RUNNER_PHOTO = require('../../../assets/images/workouts/cardio.jpg');
 
 export default function ActivityTrackingScreen() {
   const { height } = useWindowDimensions();
@@ -98,8 +98,9 @@ export default function ActivityTrackingScreen() {
       if (nextConnected) {
         const nextAvailability = await getStepSensorAvailability();
         setAvailability(nextAvailability);
+        // Turning phone steps on shows no message: the Phone steps row and the Today card
+        // already say what happened (no sensor, motion access blocked, no steps yet).
         if (nextAvailability !== 'available') {
-          setNotice(describeProviderAvailability(nextAvailability));
           setConnected(false);
           await saveActivityConnection(userId, { connected: false });
           return;
@@ -111,7 +112,6 @@ export default function ActivityTrackingScreen() {
         }
         setPermissionStatus(permission);
         if (permission !== 'granted') {
-          setNotice(describePermissionStatus(permission));
           setConnected(false);
           await saveActivityConnection(userId, { connected: false });
           return;
@@ -122,14 +122,7 @@ export default function ActivityTrackingScreen() {
 
         const reading = await readTodayPhoneSteps();
         setLiveReading(reading);
-        if (!reading.ok) {
-          setNotice({
-            kind: 'warning',
-            title: 'Connected, but steps could not be read yet.',
-            detail: 'No invented totals were saved. Try Sync when the sensor has data.',
-          });
-          return;
-        }
+        if (!reading.ok) return;
 
         const synced = await syncActivitySteps(
           token,
@@ -147,7 +140,6 @@ export default function ActivityTrackingScreen() {
           setNotice(synced);
           return;
         }
-        setNotice({ kind: 'success', title: `Synced ${formatSteps(synced.day.steps)} for ${synced.day.activityDate}.` });
         const remote = await getActivityTrackingSummary(token, { days: 7 });
         if (remote.ok) setSummary(remote.summary);
         return;
@@ -262,9 +254,7 @@ export default function ActivityTrackingScreen() {
               <Text style={styles.syncText}>{busy ? 'Syncing…' : 'Sync now'}</Text>
             </Pressable>
           </View>
-          <View style={[styles.heroIcon, compact && styles.heroIconCompact]}>
-            <Ionicons name="walk" size={compact ? 34 : 44} color={TONES.sage.ink} />
-          </View>
+          <Image source={RUNNER_PHOTO} style={[styles.heroPhoto, compact && styles.heroPhotoCompact]} accessibilityIgnoresInvertColors />
         </View>
 
         <View style={styles.tileRow}>
@@ -386,8 +376,8 @@ const styles = StyleSheet.create({
   syncCompact: { marginTop: 4, paddingVertical: 7 },
   syncDisabled: { opacity: 0.35 },
   syncText: { fontFamily: font.semibold, fontSize: 13, color: ui.card },
-  heroIcon: { width: 88, height: 88, borderRadius: 44, backgroundColor: ui.card, alignItems: 'center', justifyContent: 'center' },
-  heroIconCompact: { width: 68, height: 68, borderRadius: 34 },
+  heroPhoto: { width: 92, height: 92, borderRadius: 46, borderWidth: 3, borderColor: ui.card },
+  heroPhotoCompact: { width: 70, height: 70, borderRadius: 35 },
   tileRow: { flexDirection: 'row', gap: 10 },
   tile: { flex: 1, borderRadius: 22, padding: 14, gap: 2 },
   tileCompact: { padding: 10 },

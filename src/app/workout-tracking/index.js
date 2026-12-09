@@ -1,48 +1,53 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useState } from 'react';
+import { ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   createWorkout,
   deleteWorkout,
   getWorkoutHistory,
   updateWorkout,
 } from '../../api/workouts';
-import { ChoiceChips } from '../../components/form';
+import { PillButton, TONES } from '../../components/modern';
 import { ScreenShell } from '../../components/ScreenShell';
-import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
+import { MessageBox } from '../../components/ui';
 import {
-  WORKOUT_DISCLAIMER,
   WORKOUT_TYPES,
   canSubmitWorkout,
   clampWorkoutIsoDate,
-  formatWorkoutDateLabel,
   isoDateLocal,
   parseIsoDateLocal,
   validateWorkoutForm,
   workoutDateBounds,
 } from '../../lib/workoutTracking';
+import { addDays, friendlyDate, weekDots } from '../../lib/workoutUi';
 import { loadSession } from '../../session';
-import { calmColors as colors, calmRadius as radius } from '../../theme';
-import { calmSheet } from '../../components/calm';
+import { font, ui } from '../../theme';
+
+// A photo, icon and soft color for each workout type.
+const TYPE_LOOK = {
+  Cardio: { icon: 'heart-outline', tone: 'blush', photo: require('../../../assets/images/workouts/cardio.jpg') },
+  Legs: { icon: 'walk-outline', tone: 'sand', photo: require('../../../assets/images/workouts/legs.jpg') },
+  UpperBody: { icon: 'barbell-outline', tone: 'lavender', photo: require('../../../assets/images/workouts/upper-body.jpg') },
+  FullBody: { icon: 'body-outline', tone: 'mist', photo: require('../../../assets/images/workouts/full-body.jpg') },
+};
+const lookFor = (type) => TYPE_LOOK[type] ?? TYPE_LOOK.FullBody;
 
 export default function WorkoutTrackingScreen() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState(null);
+  const [sheetNotice, setSheetNotice] = useState(null);
   const [token, setToken] = useState(null);
   const [history, setHistory] = useState({ workouts: [], today: isoDateLocal(), timeZoneId: 'UTC' });
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [workoutDate, setWorkoutDate] = useState(isoDateLocal());
   const [workoutType, setWorkoutType] = useState('Cardio');
   const [editingId, setEditingId] = useState(null);
   const [showDatePicker, setShowDatePicker] = useState(false);
 
   const todayIso = history.today || isoDateLocal();
-  const dateBounds = useMemo(() => workoutDateBounds(todayIso), [todayIso]);
-  const selectedDate = useMemo(
-    () => parseIsoDateLocal(workoutDate) || parseIsoDateLocal(todayIso) || new Date(),
-    [workoutDate, todayIso],
-  );
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -64,11 +69,8 @@ export default function WorkoutTrackingScreen() {
       return;
     }
     setHistory(remote.history);
-    if (!editingId) {
-      setWorkoutDate(remote.history.today || isoDateLocal());
-    }
     setLoading(false);
-  }, [editingId]);
+  }, []);
 
   useFocusEffect(
     useCallback(() => {
@@ -76,11 +78,28 @@ export default function WorkoutTrackingScreen() {
     }, [refresh]),
   );
 
-  const resetForm = (today = history.today || isoDateLocal()) => {
+  const openAdd = () => {
     setEditingId(null);
-    setWorkoutDate(today);
+    setWorkoutDate(todayIso);
     setWorkoutType('Cardio');
+    setSheetNotice(null);
     setShowDatePicker(false);
+    setSheetOpen(true);
+  };
+
+  const onEdit = (item) => {
+    setEditingId(item.activityId);
+    setWorkoutDate(item.workoutDate);
+    setWorkoutType(item.workoutType);
+    setSheetNotice(null);
+    setShowDatePicker(false);
+    setSheetOpen(true);
+  };
+
+  const closeSheet = () => {
+    if (saving) return;
+    setSheetOpen(false);
+    setEditingId(null);
   };
 
   const onDateChange = (_event, date) => {
@@ -91,15 +110,22 @@ export default function WorkoutTrackingScreen() {
     setWorkoutDate(clampWorkoutIsoDate(date, todayIso));
   };
 
+  // The date moves one day at a time, from today back to the oldest day the API accepts.
+  const bounds = workoutDateBounds(todayIso);
+  const selectedDate = parseIsoDateLocal(workoutDate) || parseIsoDateLocal(todayIso) || new Date();
+  const oldestIso = isoDateLocal(bounds.minimumDate);
+  const canGoBack = workoutDate > oldestIso;
+  const canGoForward = workoutDate < todayIso;
+
+  // Saving shows no success message: the list updates and the sheet closes.
   const onSave = async () => {
-    setNotice(null);
-    const today = history.today || isoDateLocal();
-    const validated = validateWorkoutForm({ workoutDate, workoutType, today });
+    setSheetNotice(null);
+    const validated = validateWorkoutForm({ workoutDate, workoutType, today: todayIso });
     if (!validated.ok) {
-      setNotice({ kind: 'warning', title: validated.title });
+      setSheetNotice({ kind: 'warning', title: validated.title });
       return;
     }
-    if (!canSubmitWorkout({ saving, workoutDate, workoutType, today })) return;
+    if (!canSubmitWorkout({ saving, workoutDate, workoutType, today: todayIso })) return;
 
     setSaving(true);
     try {
@@ -112,29 +138,16 @@ export default function WorkoutTrackingScreen() {
         return;
       }
       if (!result.ok) {
-        setNotice(result);
+        setSheetNotice(result);
         return;
       }
-      setNotice({
-        kind: 'success',
-        title: editingId
-          ? `Updated ${result.workout.workoutTypeLabel} on ${result.workout.workoutDate}.`
-          : `Saved ${result.workout.workoutTypeLabel} on ${result.workout.workoutDate}.`,
-      });
-      resetForm(today);
+      setSheetOpen(false);
+      setEditingId(null);
       const remote = await getWorkoutHistory(token, { days: 30 });
       if (remote.ok) setHistory(remote.history);
     } finally {
       setSaving(false);
     }
-  };
-
-  const onEdit = (item) => {
-    setEditingId(item.activityId);
-    setWorkoutDate(item.workoutDate);
-    setWorkoutType(item.workoutType);
-    setShowDatePicker(false);
-    setNotice({ kind: 'info', title: `Editing ${item.workoutTypeLabel} on ${item.workoutDate}.` });
   };
 
   const onDelete = async (item) => {
@@ -150,8 +163,6 @@ export default function WorkoutTrackingScreen() {
         setNotice(result);
         return;
       }
-      if (editingId === item.activityId) resetForm();
-      setNotice({ kind: 'success', title: `Removed ${item.workoutTypeLabel} on ${item.workoutDate}.` });
       const remote = await getWorkoutHistory(token, { days: 30 });
       if (remote.ok) setHistory(remote.history);
     } finally {
@@ -161,196 +172,240 @@ export default function WorkoutTrackingScreen() {
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/profile'));
 
+  // The page fits one screen; only the list scrolls inside it.
   if (loading) {
     return (
-      <ScreenShell variant="modern" title="Workout tracking" onBack={back}>
+      <ScreenShell variant="modern" title="Workouts" onBack={back} disableContentScroll>
         <View style={styles.center}>
-          <ActivityIndicator color={colors.buttonText} />
-          <Text style={styles.muted}>Loading workout history…</Text>
+          <ActivityIndicator color={ui.ink} />
+          <Text style={styles.muted}>Loading workouts…</Text>
         </View>
       </ScreenShell>
     );
   }
 
+  const week = weekDots(todayIso, history.workouts);
+  const total = history.workouts.length;
+
   return (
-    <ScreenShell variant="modern" title="Workout tracking" onBack={back}>
-      {notice ? <MessageBox {...notice} /> : null}
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>{editingId ? 'Edit workout' : 'Record a workout'}</Text>
-        <Text style={styles.muted}>{WORKOUT_DISCLAIMER}</Text>
-
-        <Text style={styles.label}>Workout date</Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Choose workout date"
-          disabled={saving}
-          onPress={() => setShowDatePicker((open) => (Platform.OS === 'ios' ? !open : true))}
-          style={[styles.dateButton, saving ? styles.dateButtonDisabled : null]}
-        >
-          <Text style={styles.datePrimary}>{formatWorkoutDateLabel(workoutDate)}</Text>
-          <Text style={styles.dateSecondary}>{workoutDate}</Text>
-        </Pressable>
-        {Platform.OS === 'ios' && showDatePicker ? (
-          <View style={styles.pickerWrap}>
-            <DateTimePicker
-              value={selectedDate}
-              mode="date"
-              display="spinner"
-              themeVariant="light"
-              maximumDate={dateBounds.maximumDate}
-              minimumDate={dateBounds.minimumDate}
-              onChange={onDateChange}
-            />
-            <GhostButton title="Done" onPress={() => setShowDatePicker(false)} disabled={saving} />
-          </View>
-        ) : null}
-        {Platform.OS === 'android' && showDatePicker ? (
-          <DateTimePicker
-            value={selectedDate}
-            mode="date"
-            display="default"
-            maximumDate={dateBounds.maximumDate}
-            minimumDate={dateBounds.minimumDate}
-            onChange={onDateChange}
-          />
-        ) : null}
-
-        <Text style={styles.label}>Workout type</Text>
-        <ChoiceChips
-          options={WORKOUT_TYPES}
-          value={workoutType}
-          onChange={setWorkoutType}
-          tint={colors.lavender}
-          disabled={saving}
-        />
-        <PrimaryButton
-          title={saving ? 'Saving…' : editingId ? 'Update workout' : 'Save workout'}
-          onPress={onSave}
-          disabled={saving || !canSubmitWorkout({
-            saving,
-            workoutDate,
-            workoutType,
-            today: history.today || isoDateLocal(),
-          })}
-          showArrow={false}
-        />
-        {editingId ? (
-          <GhostButton title="Cancel edit" onPress={() => resetForm()} disabled={saving} />
-        ) : null}
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Activity history</Text>
-        <Text style={styles.muted}>
-          Last 30 days · {history.timeZoneId} · today {history.today}
-        </Text>
-        {history.workouts.length === 0 ? (
-          <Text style={styles.muted}>No manual workouts recorded yet.</Text>
-        ) : (
-          history.workouts.map((item) => (
-            <View key={item.activityId} style={styles.row}>
-              <View style={styles.rowText}>
-                <Text style={styles.budgetLine}>
-                  {item.workoutDate}: {item.workoutTypeLabel}
-                </Text>
-                <Text style={styles.muted}>Source {item.source}</Text>
-              </View>
-              <View style={styles.rowActions}>
-                <GhostButton title="Edit" onPress={() => onEdit(item)} disabled={saving} />
-                <GhostButton title="Delete" onPress={() => onDelete(item)} disabled={saving} />
-              </View>
+    <ScreenShell variant="modern" title="Workouts" onBack={back} disableContentScroll>
+      <View style={styles.page}>
+        <View style={styles.hero}>
+          <View style={styles.heroText}>
+            <Text style={styles.kicker}>This week</Text>
+            <Text style={styles.big}>
+              {week.count} <Text style={styles.unit}>workout{week.count === 1 ? '' : 's'}</Text>
+            </Text>
+            <View style={styles.weekRow} accessibilityLabel={`${week.days.filter((d) => d.done).length} of 7 days with a workout this week`}>
+              {week.days.map((day) => (
+                <View key={day.date} style={styles.weekDay}>
+                  <View style={[styles.weekDot, day.done && styles.weekDotDone, day.future && styles.weekDotFuture]} />
+                  <Text style={[styles.tiny, day.isToday && styles.tinyToday]}>{day.letter}</Text>
+                </View>
+              ))}
             </View>
-          ))
-        )}
+          </View>
+          <Image source={TYPE_LOOK.UpperBody.photo} style={styles.heroPhoto} accessibilityIgnoresInvertColors />
+        </View>
+
+        <View style={styles.sectionRow}>
+          <Text style={styles.section}>Last 30 days</Text>
+          <Text style={styles.muted}>{total} workout{total === 1 ? '' : 's'}</Text>
+        </View>
+
+        {notice ? <MessageBox {...notice} /> : null}
+
+        <ScrollView style={styles.listScroll} contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}>
+          {total === 0 ? (
+            <View style={styles.empty}>
+              <Ionicons name="barbell-outline" size={26} color={ui.muted} />
+              <Text style={styles.muted}>No workouts yet. Add your first one below.</Text>
+            </View>
+          ) : (
+            <View style={styles.group}>
+              {history.workouts.map((item, index) => {
+                const look = lookFor(item.workoutType);
+                return (
+                  <View key={item.activityId}>
+                    {index ? <View style={styles.divider} /> : null}
+                    <View style={styles.row}>
+                      <View style={[styles.rowIcon, { backgroundColor: TONES[look.tone].bg }]}>
+                        <Ionicons name={look.icon} size={20} color={TONES[look.tone].ink} />
+                      </View>
+                      <View style={styles.rowText}>
+                        <Text style={styles.rowTitle}>{item.workoutTypeLabel}</Text>
+                        <Text style={styles.muted}>{friendlyDate(item.workoutDate, todayIso)}</Text>
+                      </View>
+                      <IconButton icon="create-outline" label={`Edit ${item.workoutTypeLabel} on ${item.workoutDate}`} disabled={saving} onPress={() => onEdit(item)} />
+                      <IconButton icon="trash-outline" label={`Delete ${item.workoutTypeLabel} on ${item.workoutDate}`} disabled={saving} onPress={() => onDelete(item)} />
+                    </View>
+                  </View>
+                );
+              })}
+            </View>
+          )}
+        </ScrollView>
+
+        <PillButton title="+ Add a workout" onPress={openAdd} disabled={saving} />
       </View>
 
-      <PrimaryButton
-        title="View progress analytics"
-        onPress={() => router.push('/progress')}
-        showArrow={false}
-      />
-      <GhostButton title="Activity tracking (steps)" onPress={() => router.push('/activity-tracking')} />
-      <GhostButton title="Refresh" onPress={refresh} disabled={saving} />
+      <Modal visible={sheetOpen} transparent animationType="slide" onRequestClose={closeSheet}>
+        <View style={styles.sheetWrap}>
+          <Pressable style={styles.sheetBackdrop} onPress={closeSheet} accessibilityLabel="Close" />
+          <View style={styles.sheet} accessibilityViewIsModal>
+            <View style={styles.sheetHandle} />
+            <Text style={styles.sheetTitle}>{editingId ? 'Edit workout' : 'Add a workout'}</Text>
+
+            <View style={styles.dateRow}>
+              <IconButton icon="chevron-back" label="One day earlier" disabled={!canGoBack || saving} onPress={() => setWorkoutDate(addDays(workoutDate, -1))} round />
+              {/* On a phone, tapping the date opens the system date picker. */}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Choose workout date"
+                disabled={saving}
+                onPress={() => setShowDatePicker((open) => (Platform.OS === 'ios' ? !open : true))}
+                style={styles.dateText}
+              >
+                <Text style={styles.dateMain}>{friendlyDate(workoutDate, todayIso)}</Text>
+                <Text style={styles.muted}>{workoutDate}</Text>
+              </Pressable>
+              <IconButton icon="chevron-forward" label="One day later" disabled={!canGoForward || saving} onPress={() => setWorkoutDate(addDays(workoutDate, 1))} round />
+            </View>
+            {Platform.OS === 'ios' && showDatePicker ? (
+              <DateTimePicker
+                value={selectedDate}
+                mode="date"
+                display="spinner"
+                themeVariant="light"
+                maximumDate={bounds.maximumDate}
+                minimumDate={bounds.minimumDate}
+                onChange={onDateChange}
+              />
+            ) : null}
+            {Platform.OS === 'android' && showDatePicker ? (
+              <DateTimePicker
+                value={selectedDate}
+                mode="date"
+                display="default"
+                maximumDate={bounds.maximumDate}
+                minimumDate={bounds.minimumDate}
+                onChange={onDateChange}
+              />
+            ) : null}
+
+            <View style={styles.grid}>
+              {WORKOUT_TYPES.map((type) => {
+                const look = lookFor(type.value);
+                const on = type.value === workoutType;
+                return (
+                  <Pressable
+                    key={type.value}
+                    accessibilityRole="radio"
+                    accessibilityState={{ checked: on, disabled: saving }}
+                    accessibilityLabel={type.label}
+                    disabled={saving}
+                    onPress={() => setWorkoutType(type.value)}
+                    style={[styles.typeTile, { backgroundColor: TONES[look.tone].bg }, on && styles.typeTileOn]}
+                  >
+                    {/* Color and icon lead; the photo is a small accent in the corner. */}
+                    <Ionicons name={look.icon} size={22} color={TONES[look.tone].ink} />
+                    <Text style={styles.typeText}>{type.label}</Text>
+                    <Image source={look.photo} style={styles.typePhoto} accessibilityIgnoresInvertColors />
+                    {on ? (
+                      <View style={styles.tick}>
+                        <Ionicons name="checkmark" size={13} color={ui.card} />
+                      </View>
+                    ) : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {sheetNotice ? <MessageBox {...sheetNotice} /> : null}
+            <PillButton title={editingId ? 'Update workout' : 'Save workout'} onPress={onSave} loading={saving} disabled={saving} />
+          </View>
+        </View>
+      </Modal>
     </ScreenShell>
   );
 }
 
-const styles = calmSheet({
-  center: {
-    paddingVertical: 80,
-    alignItems: 'center',
-    gap: 12,
+function IconButton({ icon, label, onPress, disabled, round = false }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      hitSlop={8}
+      style={({ pressed }) => [styles.iconButton, round && styles.iconRound, disabled && styles.disabled, pressed && { opacity: 0.6 }]}
+    >
+      <Ionicons name={icon} size={19} color={round ? ui.ink : ui.muted} />
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  center: { paddingVertical: 80, alignItems: 'center', gap: 12 },
+  muted: { fontFamily: font.regular, fontSize: 12, color: ui.muted },
+  page: { flex: 1, gap: 12, paddingBottom: 8 },
+  hero: { flexDirection: 'row', alignItems: 'center', backgroundColor: ui.lavender, borderRadius: 26, padding: 18, gap: 12 },
+  heroText: { flex: 1, gap: 4 },
+  kicker: { fontFamily: font.medium, fontSize: 13, color: ui.inkSoft },
+  big: { fontFamily: font.bold, fontSize: 28, color: ui.ink, letterSpacing: -0.5 },
+  unit: { fontFamily: font.regular, fontSize: 15, color: ui.inkSoft, letterSpacing: 0 },
+  weekRow: { flexDirection: 'row', gap: 8, marginTop: 6 },
+  weekDay: { alignItems: 'center', gap: 3 },
+  weekDot: { width: 16, height: 16, borderRadius: 8, backgroundColor: ui.card },
+  weekDotDone: { backgroundColor: TONES.lavender.ink },
+  weekDotFuture: { opacity: 0.55 },
+  tiny: { fontFamily: font.regular, fontSize: 11, color: ui.muted },
+  tinyToday: { fontFamily: font.bold, color: ui.ink },
+  heroPhoto: { width: 92, height: 92, borderRadius: 46 },
+  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  section: { fontFamily: font.bold, fontSize: 17, color: ui.ink },
+  listScroll: { flex: 1 },
+  listContent: { paddingBottom: 4 },
+  empty: { alignItems: 'center', gap: 8, paddingVertical: 28 },
+  group: { backgroundColor: ui.card, borderRadius: 22, borderWidth: 1, borderColor: ui.line, paddingHorizontal: 14 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10 },
+  rowIcon: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center' },
+  rowText: { flex: 1, gap: 1 },
+  rowTitle: { fontFamily: font.semibold, fontSize: 15, color: ui.ink },
+  divider: { height: 1, backgroundColor: ui.line },
+  iconButton: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
+  iconRound: { borderRadius: 17, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card },
+  disabled: { opacity: 0.35 },
+  sheetWrap: { flex: 1, justifyContent: 'flex-end' },
+  sheetBackdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(27,31,29,0.3)' },
+  sheet: {
+    gap: 14,
+    backgroundColor: ui.page,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 28,
   },
-  card: {
-    backgroundColor: colors.white,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.border,
+  sheetHandle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: ui.lineStrong, marginBottom: 4 },
+  sheetTitle: { fontFamily: font.bold, fontSize: 20, color: ui.ink },
+  dateRow: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: ui.card, borderRadius: 18, borderWidth: 1, borderColor: ui.line, padding: 10 },
+  dateText: { flex: 1, alignItems: 'center' },
+  dateMain: { fontFamily: font.semibold, fontSize: 16, color: ui.ink },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  typeTile: {
+    width: '48%',
+    flexGrow: 1,
+    minHeight: 96,
+    borderRadius: 20,
     padding: 14,
     gap: 8,
+    borderWidth: 2,
+    borderColor: 'transparent',
   },
-  cardTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: colors.text,
-  },
-  muted: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.muted,
-  },
-  label: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  dateButton: {
-    borderWidth: 1,
-    borderColor: colors.inputBorder,
-    borderRadius: radius.input,
-    backgroundColor: colors.lavender,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    gap: 2,
-  },
-  dateButtonDisabled: {
-    opacity: 0.55,
-  },
-  datePrimary: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  dateSecondary: {
-    fontSize: 13,
-    color: colors.muted,
-  },
-  pickerWrap: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.input,
-    backgroundColor: colors.white,
-    overflow: 'hidden',
-    paddingBottom: 4,
-  },
-  budgetLine: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  row: {
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-    paddingTop: 8,
-    gap: 6,
-  },
-  rowText: {
-    gap: 2,
-  },
-  rowActions: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
+  typeTileOn: { borderColor: ui.ink },
+  typeText: { fontFamily: font.semibold, fontSize: 15, color: ui.ink },
+  typePhoto: { position: 'absolute', right: 12, bottom: 12, width: 40, height: 40, borderRadius: 20, borderWidth: 2, borderColor: ui.card },
+  tick: { position: 'absolute', top: 10, right: 10, width: 22, height: 22, borderRadius: 11, backgroundColor: ui.ink, alignItems: 'center', justifyContent: 'center' },
 });
