@@ -1,8 +1,11 @@
 import { cacheKey, dedupe, invalidate, tokenPart } from '../lib/apiCache';
 import { pickDietitianList, pickDietitianProfile } from '../lib/dietitianBrowseUi';
+import { buildQuery, pickProfile, pickSearch } from '../lib/dietitianUi';
 import { describeFailure, networkFailure, request } from './http';
 
-// FR-060. Matches Controllers/DietitianBrowseController.cs. Never send a user id.
+// FR-060 browse (DietitianBrowseController at /api/account/dietitians) +
+// Maria's directory API (DietitianDirectoryController at /api/account/dietitian-directory).
+// Never send a user id.
 
 function unauthorized() {
   return {
@@ -15,7 +18,7 @@ function unauthorized() {
   };
 }
 
-function buildQuery(filters = {}) {
+function buildBrowseQuery(filters = {}) {
   const params = new URLSearchParams();
   const entries = [
     ['q', filters.q],
@@ -46,7 +49,7 @@ function buildQuery(filters = {}) {
 }
 
 export async function listDietitians(token, filters = {}, { force = false } = {}) {
-  const query = buildQuery(filters);
+  const query = buildBrowseQuery(filters);
   const key = cacheKey(['dietitians', tokenPart(token), query]);
   if (force) invalidate(key);
   return dedupe(key, async () => {
@@ -77,4 +80,40 @@ export async function getDietitian(token, dietitianId, { force = false } = {}) {
       ...describeFailure(status, body, 'That dietitian profile could not be loaded.'),
     };
   });
+}
+
+/** Maria's directory search (coexists with browse under a distinct route). */
+export async function searchDietitians(token, filters = {}) {
+  const { status, body, networkError } = await request(
+    `/api/account/dietitian-directory${buildQuery(filters)}`,
+    { token },
+  );
+  if (networkError) return networkFailure(networkError);
+  if (status === 401) return unauthorized();
+  if (status === 200) return { ok: true, result: pickSearch(body) };
+  return { ok: false, ...describeFailure(status, body, 'Dietitians could not be loaded.') };
+}
+
+/** Maria's directory profile. */
+export async function getDietitianProfile(token, dietitianId) {
+  const { status, body, networkError } = await request(
+    `/api/account/dietitian-directory/${encodeURIComponent(dietitianId)}`,
+    { token },
+  );
+  if (networkError) return networkFailure(networkError);
+  if (status === 401) return unauthorized();
+  if (status === 200) {
+    const profile = pickProfile(body);
+    if (profile) return { ok: true, profile };
+  }
+  if (status === 404) {
+    return {
+      ok: false,
+      kind: 'warning',
+      title: body?.title || 'That dietitian was not found.',
+      fieldErrors: {},
+      errors: [],
+    };
+  }
+  return { ok: false, ...describeFailure(status, body, 'This dietitian could not be loaded.') };
 }

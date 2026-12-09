@@ -8,24 +8,45 @@ namespace SmartNutrition.Assistant;
 /// </summary>
 public static class NutritionAssistantScope
 {
-    private static readonly string[] NutritionMarkers =
+    // Whole words; a trailing "s"/"es" is allowed, so "carb" matches "carbs" but "fat" never
+    // matches "father" and "bmi" never matches "submit".
+    private static readonly string[] NutritionWords =
     [
-        "nutrition", "nutrient", "calorie", "calories", "kcal", "protein", "carb", "carbs",
-        "carbohydrate", "fat", "macro", "micronutrient", "meal", "meals", "breakfast", "lunch",
-        "dinner", "snack", "recipe", "recipes", "ingredient", "diet", "dietary", "allergy",
-        "allergies", "allergen", "vegan", "vegetarian", "water", "hydrat", "drink", "fiber",
-        "fibre", "vitamin", "mineral", "weight", "bmi", "bmr", "tdee", "plan", "grocery",
-        "portion", "serving", "food", "foods", "hungry", "appetite", "sugar", "sodium",
-        "salt", "cholesterol", "iron", "calcium", "omega", "supplement", "fasting",
-        "gluten", "lactose", "keto", "mediterranean", "cooking", "cook", "bake"
+        "nutrition", "nutritional", "nutrient", "calorie", "kcal", "protein", "carb", "carbohydrate",
+        "fat", "macro", "macronutrient", "micronutrient", "meal", "breakfast", "lunch", "dinner",
+        "snack", "recipe", "ingredient", "diet", "dietary", "dietitian", "allergy", "allergies",
+        "allergen", "vegan", "vegetarian", "pescatarian", "water", "drink", "fiber", "fibre",
+        "vitamin", "mineral", "weight", "bmi", "bmr", "tdee", "grocery", "groceries", "portion",
+        "serving", "food", "hungry", "appetite", "sugar", "sodium", "salt", "cholesterol", "iron",
+        "calcium", "omega", "supplement", "fasting", "gluten", "lactose", "keto", "mediterranean",
+        "cooking", "cook", "bake", "eat", "eating", "ate", "fruit", "vegetable", "veggie",
+        "yogurt", "egg", "oat", "rice", "bean", "chicken", "fish", "meat", "milk", "cheese",
+        "smoothie", "juice", "coffee", "tea", "caffeine", "hydration", "hydrate", "hydrated"
     ];
 
+    // Phrases that only count together ("plan" alone could be a trip plan).
+    private static readonly string[] NutritionPhrases =
+    [
+        "meal plan", "my plan", "nutrition plan", "diet plan", "food plan", "next plan",
+        "plan my meals", "weight loss", "lose weight", "gain weight", "muscle gain"
+    ];
+
+    // Clear signals of a general-purpose request. These win over nutrition words and over
+    // an earlier nutrition question in the same conversation.
     private static readonly string[] OffTopicMarkers =
     [
-        "write code", "programming", "javascript", "python script", "stock market",
-        "cryptocurrency", "bitcoin", "politics", "election", "dating advice",
-        "homework essay", "write a poem", "joke about", "tell me a joke", "movie recommendation"
+        "write code", "programming", "javascript", "python", "java ", "c#", "sql", "html", "css",
+        "algorithm", "debug", "stock market", "stocks", "crypto", "bitcoin", "politics", "election",
+        "vote for", "president", "dating advice", "homework", "essay", "write a poem", "poem about",
+        "joke", "movie", "tv show", "song", "lyrics", "weather", "football", "soccer", "basketball",
+        "nba", "capital of", "translate", "math problem", "solve the equation", "video game",
+        "travel itinerary", "flight", "hotel", "mortgage", "loan", "invest", "news today",
+        "who won", "religion", "horoscope"
     ];
+
+    // A nutrition conversation may continue with a short follow-up ("and for dinner?"),
+    // but not with a long unrelated request.
+    public const int MaxFollowUpWords = 12;
 
     public const string RefusalMessage =
         "I can only help with nutrition topics such as food, calories, macronutrients, "
@@ -39,25 +60,52 @@ public static class NutritionAssistantScope
             return false;
         }
 
-        var text = message.Trim().ToLowerInvariant();
-        if (OffTopicMarkers.Any(marker => text.Contains(marker, StringComparison.Ordinal)))
+        var text = Normalize(message);
+        if (IsClearlyOffTopic(text))
         {
             return false;
         }
 
-        return NutritionMarkers.Any(marker => ContainsMarker(text, marker));
+        return NutritionPhrases.Any(phrase => text.Contains(phrase, StringComparison.Ordinal))
+            || NutritionWords.Any(word => ContainsWord(text, word));
     }
 
-    private static bool ContainsMarker(string text, string marker)
+    /// <summary>
+    /// FR-059. Whether a message may be answered in an ongoing conversation: either it is
+    /// about nutrition itself, or it is a short follow-up with no off-topic signal and the
+    /// conversation is already about nutrition.
+    /// </summary>
+    public static bool IsInScope(string? message, bool conversationIsAboutNutrition)
     {
-        if (marker.Contains(' ', StringComparison.Ordinal) || marker.Length <= 3)
+        if (IsNutritionRelated(message))
         {
-            return text.Contains(marker, StringComparison.Ordinal);
+            return true;
         }
 
-        return Regex.IsMatch(
-            text,
-            $@"\b{Regex.Escape(marker)}\b",
-            RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        if (!conversationIsAboutNutrition || string.IsNullOrWhiteSpace(message))
+        {
+            return false;
+        }
+
+        var text = Normalize(message);
+        if (IsClearlyOffTopic(text))
+        {
+            return false;
+        }
+
+        var words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
+        return words <= MaxFollowUpWords;
     }
+
+    private static bool IsClearlyOffTopic(string text) =>
+        OffTopicMarkers.Any(marker => text.Contains(marker, StringComparison.Ordinal));
+
+    private static string Normalize(string message) =>
+        " " + Regex.Replace(message.Trim().ToLowerInvariant(), @"\s+", " ") + " ";
+
+    private static bool ContainsWord(string text, string word) =>
+        Regex.IsMatch(
+            text,
+            $@"\b{Regex.Escape(word)}(s|es)?\b",
+            RegexOptions.CultureInvariant);
 }

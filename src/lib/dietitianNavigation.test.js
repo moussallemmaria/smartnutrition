@@ -51,7 +51,8 @@ test('regular User Home still loads sync Today path without dietitian hub', () =
   const home = fs.readFileSync(path.join(repoRoot, 'src/app/home.js'), 'utf8');
   assert.match(home, /getSync\(session\.accessToken,\s*\{\s*force:\s*true\s*\}\)/);
   assert.match(home, /buildProgressSnapshot/);
-  assert.match(home, /Open assistant/);
+  assert.match(home, /SideMenu/);
+  assert.match(home, /describeRenewReminder|pickNextStep/);
   // Dietitian hub is a separate branch; Regular Users with successful sync never enter it.
   assert.match(home, /if \(state\.status === 'dietitian'\)/);
 });

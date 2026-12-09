@@ -24,7 +24,9 @@ import {
   subscriptionPrompt,
 } from '../../lib/assistantUi';
 import { clearSession, loadSession } from '../../session';
-import { colors, radius } from '../../theme';
+import { calmColors as colors, calmRadius as radius } from '../../theme';
+import { calmSheet } from '../../components/calm';
+import { showDevTools } from '../../lib/devFlags';
 
 export default function AssistantScreen() {
   const [state, setState] = useState({ status: 'loading' });
@@ -164,7 +166,7 @@ export default function AssistantScreen() {
 
   if (state.status === 'loading') {
     return (
-      <ScreenShell title="AI nutrition assistant" onBack={back}>
+      <ScreenShell variant="modern" title="AI nutrition assistant" onBack={back}>
         <View style={styles.center}>
           <ActivityIndicator color={colors.buttonText} />
         </View>
@@ -174,7 +176,7 @@ export default function AssistantScreen() {
 
   if (state.status === 'error') {
     return (
-      <ScreenShell title="AI nutrition assistant" onBack={back}>
+      <ScreenShell variant="modern" title="AI nutrition assistant" onBack={back}>
         <MessageBox {...state.message} />
         <GhostButton title="Try again" onPress={load} />
       </ScreenShell>
@@ -186,7 +188,7 @@ export default function AssistantScreen() {
   // FlatList is the only vertical scroller. ScreenShell ScrollView stays off
   // (disableContentScroll) so VirtualizedList is not nested.
   return (
-    <ScreenShell title="AI nutrition assistant" onBack={back} disableContentScroll>
+    <ScreenShell variant="modern" title="AI nutrition assistant" onBack={back} disableContentScroll>
       <View style={styles.chatRoot}>
         <Text style={styles.lede}>
           Ask about nutrition, food, calories, meal planning, recipes, water, and your plan. This is not a
@@ -196,7 +198,12 @@ export default function AssistantScreen() {
         {!state.access.providerConfigured ? (
           <MessageBox
             kind="warning"
-            title="Live AI answers need a server provider. Scope refusals still work; nutrition answers return unavailable until NutritionAssistant is configured."
+            title="Live AI answers aren't available right now."
+            errors={
+              showDevTools()
+                ? ['Developer: configure NutritionAssistant on the server. Scope refusals still work.']
+                : []
+            }
           />
         ) : null}
         {prompt && state.blocked ? (
@@ -261,7 +268,7 @@ export default function AssistantScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = calmSheet({
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 48 },
   chatRoot: { flex: 1, gap: 8 },
   chatList: { flex: 1 },

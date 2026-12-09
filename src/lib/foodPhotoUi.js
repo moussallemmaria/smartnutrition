@@ -228,7 +228,63 @@ function formatMacro(value, unit) {
   return `${n % 1 ? n.toFixed(1) : n} ${unit}`;
 }
 
+
+// ---- Food photo redesign (2026-12-08): small helpers for the three-step screen ----------
+
+// Plan allowance as a short chip ("2 of 5 left", "Premium"), or null when unknown.
+function allowanceChip(access) {
+  if (!access) return null;
+  if (access.isUnlimited) return 'Premium';
+  if (access.usageLimit != null) {
+    const left = access.remaining ?? Math.max(0, access.usageLimit - (access.usedCount ?? 0));
+    return `${Math.max(0, left)} of ${access.usageLimit} left`;
+  }
+  return null;
+}
+
+// Total of the detected foods (missing values count as 0).
+function analysisTotals(items) {
+  const sum = (key) => (items ?? []).reduce((total, item) => total + (Number(item?.[key]) || 0), 0);
+  return {
+    calories: Math.round(sum('estimatedCalories')),
+    proteinG: Math.round(sum('proteinG')),
+    carbsG: Math.round(sum('carbsG')),
+    fatG: Math.round(sum('fatG')),
+  };
+}
+
+// Quick portion sizes around the estimated grams (never below 1 g).
+function portionPresets(estimatedGrams) {
+  const base = Number(estimatedGrams);
+  if (!Number.isFinite(base) || base <= 0) return [];
+  const size = (factor) => Math.max(1, Math.round((base * factor) / 5) * 5);
+  return [
+    { key: 'small', label: 'Small', grams: size(0.75) },
+    { key: 'medium', label: 'Medium', grams: size(1) },
+    { key: 'large', label: 'Large', grams: size(1.25) },
+  ];
+}
+
+// The − / + buttons: change grams by a step, never below 1 g.
+function stepGrams(value, delta) {
+  const current = Number(String(value ?? '').trim());
+  const start = Number.isFinite(current) && current > 0 ? current : 0;
+  return String(Math.max(1, Math.round(start + delta)));
+}
+
+// Recent list chip.
+function historyStatusChip(status) {
+  if (status === 'Confirmed') return { label: 'Logged', tone: 'sage' };
+  if (status === 'Discarded') return { label: 'Discarded', tone: 'white' };
+  return { label: 'Not logged', tone: 'sand' };
+}
+
 module.exports = {
+  allowanceChip,
+  analysisTotals,
+  portionPresets,
+  stepGrams,
+  historyStatusChip,
   pickAccess,
   pickItem,
   pickAnalysis,

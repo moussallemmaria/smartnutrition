@@ -1,9 +1,9 @@
 import { StyleSheet, View } from 'react-native';
-import { ONBOARDING_TOKENS } from '../lib/onboardingTheme';
+import { ui } from '../theme';
 
 /**
- * Calm Get Started backdrop matched to IntroSplash via onboardingTheme.
- * Soft wash — no large corner circles.
+ * Calm Get Started backdrop: the same page color and soft tones as Home and the
+ * startup splash (2026-12-08). Soft wash — no large corner circles.
  */
 export function WelcomeAtmosphere() {
   return (
@@ -19,12 +19,12 @@ export function WelcomeAtmosphere() {
 const styles = StyleSheet.create({
   base: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: ONBOARDING_TOKENS.background,
+    backgroundColor: ui.page,
   },
   wash: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: ONBOARDING_TOKENS.glow,
-    opacity: 0.28,
+    backgroundColor: ui.page,
+    opacity: 1,
   },
   glow: {
     position: 'absolute',
@@ -33,8 +33,8 @@ const styles = StyleSheet.create({
     right: '10%',
     height: '44%',
     borderRadius: 999,
-    backgroundColor: ONBOARDING_TOKENS.glow,
-    opacity: 0.48,
+    backgroundColor: ui.sand,
+    opacity: 0.55,
   },
   glowSoft: {
     position: 'absolute',
@@ -43,7 +43,7 @@ const styles = StyleSheet.create({
     right: '22%',
     height: '30%',
     borderRadius: 999,
-    backgroundColor: ONBOARDING_TOKENS.cream,
-    opacity: 0.4,
+    backgroundColor: ui.card,
+    opacity: 0.5,
   },
 });

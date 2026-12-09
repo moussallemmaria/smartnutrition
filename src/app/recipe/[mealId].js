@@ -12,7 +12,8 @@ import {
 } from '../../lib/homeCookingUi';
 import { formatNumber } from '../../lib/nutritionAssessmentUi';
 import { clearSession, loadSession } from '../../session';
-import { colors, radius } from '../../theme';
+import { calmColors as colors, calmRadius as radius } from '../../theme';
+import { calmSheet } from '../../components/calm';
 
 export default function RecipeScreen() {
   const { mealId, from } = useLocalSearchParams();
@@ -80,7 +81,7 @@ export default function RecipeScreen() {
 
   if (view === 'loading') {
     return (
-      <ScreenShell title="Recipe" onBack={back}>
+      <ScreenShell variant="modern" title="Recipe" onBack={back}>
         <View style={styles.center}>
           <ActivityIndicator color={colors.buttonText} />
           <Text style={styles.muted}>Loading recipe…</Text>
@@ -91,7 +92,7 @@ export default function RecipeScreen() {
 
   if (view === 'error') {
     return (
-      <ScreenShell title="Recipe" onBack={back}>
+      <ScreenShell variant="modern" title="Recipe" onBack={back}>
         <MessageBox {...(state.message || { title: 'Something went wrong.' })} />
         <GhostButton title="Try again" onPress={() => load({ force: true })} />
         <GhostButton title="Back to plan" onPress={() => router.replace('/plan')} />
@@ -101,7 +102,7 @@ export default function RecipeScreen() {
 
   if (view === 'unavailable' || view === 'empty') {
     return (
-      <ScreenShell title="Recipe" onBack={back}>
+      <ScreenShell variant="modern" title="Recipe" onBack={back}>
         <MessageBox
           kind="warning"
           title={
@@ -118,7 +119,7 @@ export default function RecipeScreen() {
   const arabicTitle = isArabicText(recipe.title);
 
   return (
-    <ScreenShell title="Cook at Home" onBack={back}>
+    <ScreenShell variant="modern" title="Cook at Home" onBack={back}>
       <View style={styles.hero}>
         <Text style={styles.eyebrow}>{recipe.mealType || 'Home cooking'}</Text>
         <Text style={[styles.title, arabicTitle && styles.rtl]} accessibilityRole="header">
@@ -180,7 +181,7 @@ export default function RecipeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = calmSheet({
   center: { alignItems: 'center', gap: 12, paddingVertical: 40 },
   muted: { color: colors.muted, fontSize: 14, lineHeight: 21 },
   hero: {

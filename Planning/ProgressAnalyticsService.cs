@@ -156,10 +156,11 @@ public sealed class ProgressAnalyticsService
                 && day.PlanDate >= windowStart
                 && day.PlanDate <= windowEnd
                 && day.PlanDate <= today
-            select new { day.PlanDayID, day.PlanDate, day.WaterTargetMl }
+            select new { day.PlanDayID, day.PlanDate, day.WaterTargetMl, day.IsFlexibleDay }
         ).ToListAsync(cancellationToken);
 
-        var planDayIds = planDayRows.Select(item => item.PlanDayID).ToList();
+        // FR-057. Free days have no meal schedule, so they never count as missed meals.
+        var planDayIds = planDayRows.Where(item => !item.IsFlexibleDay).Select(item => item.PlanDayID).ToList();
         var slotRows = planDayIds.Count == 0
             ? []
             : await db.MealSlots.AsNoTracking()

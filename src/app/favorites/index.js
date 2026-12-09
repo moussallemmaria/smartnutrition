@@ -13,7 +13,8 @@ import {
 } from '../../lib/favoritesUi';
 import { startTimer } from '../../lib/perf';
 import { clearSession, loadSession } from '../../session';
-import { colors, radius } from '../../theme';
+import { calmColors as colors, calmRadius as radius } from '../../theme';
+import { calmSheet } from '../../components/calm';
 
 export default function FavoritesScreen() {
   const [state, setState] = useState({ status: 'loading' });
@@ -102,7 +103,7 @@ export default function FavoritesScreen() {
 
   if (view === 'loading') {
     return (
-      <ScreenShell title="Favorites" onBack={back}>
+      <ScreenShell variant="modern" title="Favorites" onBack={back}>
         <View style={styles.center}>
           <ActivityIndicator color={colors.buttonText} />
           <Text style={styles.muted}>Loading your favorite meals…</Text>
@@ -113,7 +114,7 @@ export default function FavoritesScreen() {
 
   if (view === 'error') {
     return (
-      <ScreenShell title="Favorites" onBack={back}>
+      <ScreenShell variant="modern" title="Favorites" onBack={back}>
         <MessageBox {...(state.message || { title: 'Something went wrong.' })} />
         <GhostButton title="Try again" onPress={() => load({ soft: false, force: true })} />
         <GhostButton title="Back to home" onPress={() => router.replace('/home')} />
@@ -123,7 +124,7 @@ export default function FavoritesScreen() {
 
   if (view === 'empty') {
     return (
-      <ScreenShell title="Favorites" onBack={back}>
+      <ScreenShell variant="modern" title="Favorites" onBack={back}>
         <View style={styles.emptyCard}>
           <Text style={styles.emptyIcon}>♡</Text>
           <Text style={styles.emptyTitle}>No favorites yet</Text>
@@ -139,7 +140,7 @@ export default function FavoritesScreen() {
   }
 
   return (
-    <ScreenShell title="Favorites" onBack={back}>
+    <ScreenShell variant="modern" title="Favorites" onBack={back}>
       <Text style={styles.lead}>
         Meals you saved for later. Future plans may prefer these when they still match your calories, allergies, and
         preferences.
@@ -192,7 +193,7 @@ export default function FavoritesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = calmSheet({
   center: { alignItems: 'center', gap: 12, paddingVertical: 40 },
   lead: { color: colors.muted, fontSize: 15, lineHeight: 22, marginBottom: 8 },
   muted: { color: colors.muted, fontSize: 14, lineHeight: 21 },

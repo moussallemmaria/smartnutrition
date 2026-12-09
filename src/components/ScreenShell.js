@@ -1,8 +1,9 @@
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useOuterScrollView } from '../lib/screenShellLayout';
-import { colors } from '../theme';
+import { colors, font, ui } from '../theme';
 import { useBottomNavVisible } from './BottomNav';
+import { CalmContext } from './calm';
 import { Brand, PastelBackdrop } from './ui';
 
 // Signed-in screens: the same backdrop and brand as AuthShell, with room for several cards.
@@ -14,13 +15,20 @@ export function ScreenShell({
   right,
   footer,
   disableContentScroll = false,
+  variant = 'classic',
+  // Modern only: a short title shown in the top bar, between back and the right button.
+  topTitle,
   children,
 }) {
   // The bottom tab bar pads for the home indicator itself.
   const bottomNavVisible = useBottomNavVisible();
   const scrollOuter = useOuterScrollView(disableContentScroll);
+  // 'modern' = calm tiles: plain light page, no pastel backdrop; the top bar only when needed.
+  const modern = variant === 'modern';
+  const showTop = !modern || Boolean(onBack || right);
   const body = (
     <View style={[styles.inner, !scrollOuter && styles.innerFill]}>
+      {showTop ? (
       <View style={styles.top}>
         {onBack ? (
           <Pressable
@@ -28,44 +36,54 @@ export function ScreenShell({
             accessibilityRole="button"
             accessibilityLabel="Back"
             hitSlop={8}
-            style={({ pressed }) => [styles.iconButton, pressed && { opacity: 0.7 }]}
+            style={({ pressed }) => [styles.iconButton, modern && styles.iconButtonModern, pressed && { opacity: 0.7 }]}
           >
-            <Text style={styles.iconButtonText}>←</Text>
+            <Text style={[styles.iconButtonText, modern && styles.iconButtonTextModern]}>←</Text>
           </Pressable>
         ) : (
           <View style={styles.iconSpacer} />
         )}
-        <Brand />
+        {modern ? (
+          topTitle ? <View style={styles.topTitle}>{topTitle}</View> : <View />
+        ) : (
+          <Brand />
+        )}
         {right ?? <View style={styles.iconSpacer} />}
       </View>
+      ) : null}
 
       {title ? (
-        <Text style={styles.title} accessibilityRole="header">
+        <Text style={[styles.title, modern && styles.titleModern]} accessibilityRole="header">
           {title}
         </Text>
       ) : null}
-      {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+      {subtitle ? <Text style={[styles.subtitle, modern && styles.subtitleModern]}>{subtitle}</Text> : null}
 
       {children}
     </View>
   );
 
   return (
-    <View style={styles.root}>
-      <PastelBackdrop />
+    <CalmContext.Provider value={modern}>
+    <View style={[styles.root, modern && styles.rootModern]}>
+      {modern ? null : <PastelBackdrop />}
       <SafeAreaView style={styles.safe} edges={bottomNavVisible ? ['top'] : ['top', 'bottom']}>
         <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           {scrollOuter ? (
-            <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+            <ScrollView
+              contentContainerStyle={[styles.content, bottomNavVisible && styles.contentAboveShortcut]}
+              keyboardShouldPersistTaps="handled"
+            >
               {body}
             </ScrollView>
           ) : (
-            <View style={[styles.content, styles.contentFill]}>{body}</View>
+            <View style={[styles.content, styles.contentFill, bottomNavVisible && styles.contentAboveShortcut]}>{body}</View>
           )}
           {footer ? <View style={styles.footer}>{footer}</View> : null}
         </KeyboardAvoidingView>
       </SafeAreaView>
     </View>
+    </CalmContext.Provider>
   );
 }
 
@@ -74,6 +92,32 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.background,
   },
+  rootModern: {
+    backgroundColor: ui.page,
+  },
+  topTitle: {
+    flex: 1,
+    paddingHorizontal: 10,
+  },
+  iconButtonModern: {
+    borderRadius: 999,
+    borderColor: ui.line,
+    backgroundColor: ui.card,
+  },
+  iconButtonTextModern: {
+    color: ui.ink,
+  },
+  titleModern: {
+    fontFamily: font.heavy,
+    fontWeight: undefined,
+    fontSize: 28,
+    color: ui.ink,
+    letterSpacing: -0.6,
+  },
+  subtitleModern: {
+    fontFamily: font.regular,
+    color: ui.muted,
+  },
   safe: {
     flex: 1,
   },
@@ -81,6 +125,10 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     padding: 16,
     paddingBottom: 32,
+  },
+  // FR-058. Leaves room under the last item for the Ask AI shortcut above the tab bar.
+  contentAboveShortcut: {
+    paddingBottom: 64,
   },
   contentFill: {
     flex: 1,

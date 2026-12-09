@@ -82,7 +82,7 @@ test('Get Started preserves Sign Up; Sign In preserves Login destination', () =>
   assert.equal(introductionPathForDestination('sign-up'), '/app-introduction?next=sign-up');
   assert.equal(introductionPathForDestination('sign-in'), '/app-introduction?next=sign-in');
   assert.equal(welcomeActionHref('getStarted'), '/app-introduction?next=sign-up');
-  assert.equal(welcomeActionHref('signIn'), '/app-introduction?next=sign-in');
+  assert.equal(welcomeActionHref('signIn'), '/sign-in');
   assert.equal(WELCOME_ROUTES.accountChoice, '/sign-up');
 });
 
@@ -140,8 +140,8 @@ test('illustration module exports five distinct subjects', () => {
   assert.match(art, /no mascot character/i);
 });
 
-test('Profile replay remains available for authenticated users', () => {
-  const profile = fs.readFileSync(path.join(repoRoot, 'src/app/profile/index.js'), 'utf8');
+test('Replay remains available for authenticated users (side menu, 2026-12-08)', () => {
+  const profile = fs.readFileSync(path.join(repoRoot, 'src/lib/homeToday.js'), 'utf8');
   assert.match(profile, /Replay App Introduction/);
   assert.match(profile, /app-introduction\?mode=replay/);
 });

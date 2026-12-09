@@ -2,11 +2,20 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { BOTTOM_NAV_TABS, activeTabFor } = require('./bottomNav');
 
-test('tabs are Home, Nutrition, AI Assessment, Comparison, Profile in order', () => {
+test('tabs are Home, Nutrition, Body scan, Compare, Profile in order', () => {
   assert.deepEqual(
     BOTTOM_NAV_TABS.map((tab) => tab.label),
-    ['Home', 'Nutrition', 'AI Assessment', 'Comparison', 'Profile'],
+    ['Home', 'Nutrition', 'Body scan', 'Compare', 'Profile'],
   );
+});
+
+test('every tab has a line icon and a filled active icon; renamed tabs keep their full screen-reader name', () => {
+  for (const tab of BOTTOM_NAV_TABS) {
+    assert.match(tab.iconName, /-outline$/, tab.key);
+    assert.equal(tab.iconNameActive, tab.iconName.replace(/-outline$/, ''), tab.key);
+  }
+  assert.equal(BOTTOM_NAV_TABS.find((tab) => tab.key === 'assessment').accessibilityLabel, 'AI Assessment');
+  assert.equal(BOTTOM_NAV_TABS.find((tab) => tab.key === 'comparison').accessibilityLabel, 'Comparison');
 });
 
 test('each tab screen activates its own tab', () => {
@@ -20,4 +29,18 @@ test('auth screens and the profile editor hide the bar', () => {
   for (const path of ['/', '/welcome', '/sign-in', '/sign-up', '/app-introduction', '/profile/edit', '/dietitians', '/dietitians/abc', '/clients', '/clients/abc', '/availability', '/availability/edit', '/unknown', '', null, undefined]) {
     assert.equal(activeTabFor(path), null, String(path));
   }
+});
+
+// FR-058: the assistant is reachable from the navigation.
+const { ASSISTANT_SHORTCUT, showAssistantShortcut } = require('./bottomNav');
+
+test('Ask AI shortcut opens the assistant on every tab screen only', () => {
+  assert.equal(ASSISTANT_SHORTCUT.href, '/assistant');
+  for (const tab of BOTTOM_NAV_TABS) {
+    assert.equal(showAssistantShortcut(tab.href), true, tab.href);
+  }
+  for (const path of ['/assistant', '/sign-in', '/profile/edit', '/plan', null]) {
+    assert.equal(showAssistantShortcut(path), false, String(path));
+  }
+  assert.equal(BOTTOM_NAV_TABS.length, 5);
 });

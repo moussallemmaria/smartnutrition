@@ -1,4 +1,6 @@
 import { describeFailure, networkFailure, request } from './http';
+import { invalidateUserData } from '../lib/apiCache';
+import { clearMainAppLockCache } from '../lib/mainAppLock';
 import {
   pickAdaptivePlan,
   pickQuestionnaire,
@@ -64,6 +66,12 @@ export async function generateNextAdaptivePlan(token) {
   });
   if (networkError) return networkFailure(networkError);
   if (status === 401) return unauthorized();
-  if (status === 201 || status === 200) return { ok: true, result: pickAdaptivePlan(body) };
+  if (status === 201 || status === 200) {
+    // FR-054. The new plan unlocks the main app right away.
+    clearMainAppLockCache();
+    // FR-055. Cached plan, home and grocery data still describe the previous plan.
+    invalidateUserData();
+    return { ok: true, result: pickAdaptivePlan(body) };
+  }
   return { ok: false, ...describeFailure(status, body, 'The next adaptive plan could not be generated.') };
 }

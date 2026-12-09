@@ -1,9 +1,9 @@
 import { StyleSheet, View } from 'react-native';
-import { ONBOARDING_TOKENS } from '../lib/onboardingTheme';
+import { ui } from '../theme';
 
 /**
- * Soft warm-pastel depth for authentication screens.
- * Matched to Intro / Get Started lightness (WelcomeAtmosphere), with gentle accent washes.
+ * Soft backdrop for authentication screens: the same calm page color and tones as
+ * Home, Intro and Get Started (2026-12-08), with gentle accent washes.
  * Export name kept for compatibility with older AuthLayout imports/tests.
  */
 export function ButterYellowAtmosphere() {
@@ -21,12 +21,12 @@ export function ButterYellowAtmosphere() {
 const styles = StyleSheet.create({
   base: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: ONBOARDING_TOKENS.background,
+    backgroundColor: ui.page,
   },
   wash: {
     ...StyleSheet.absoluteFillObject,
-    backgroundColor: ONBOARDING_TOKENS.glow,
-    opacity: 0.28,
+    backgroundColor: ui.page,
+    opacity: 1,
   },
   glow: {
     position: 'absolute',
@@ -35,8 +35,8 @@ const styles = StyleSheet.create({
     right: '8%',
     height: '42%',
     borderRadius: 999,
-    backgroundColor: ONBOARDING_TOKENS.accent,
-    opacity: 0.26,
+    backgroundColor: ui.sand,
+    opacity: 0.45,
   },
   glowSoft: {
     position: 'absolute',
@@ -45,8 +45,8 @@ const styles = StyleSheet.create({
     right: '18%',
     height: '28%',
     borderRadius: 999,
-    backgroundColor: ONBOARDING_TOKENS.cream,
-    opacity: 0.42,
+    backgroundColor: ui.card,
+    opacity: 0.45,
   },
   peachHint: {
     position: 'absolute',
@@ -55,7 +55,7 @@ const styles = StyleSheet.create({
     width: 120,
     height: 120,
     borderRadius: 999,
-    backgroundColor: ONBOARDING_TOKENS.peach,
-    opacity: 0.2,
+    backgroundColor: ui.sage,
+    opacity: 0.35,
   },
 });

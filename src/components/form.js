@@ -1,19 +1,22 @@
 import { useState } from 'react';
 import { Keyboard, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { colors, radius } from '../theme';
+import { colors, radius, ui } from '../theme';
+import { calmSheet, useCalm } from './calm';
 
-export function Section({ icon, tint = colors.green, title, description, children }) {
+export function Section({ icon, tint, title, description, children }) {
+  const calm = useCalm();
+  const tileTint = tint ?? (calm ? ui.sage : colors.green);
   return (
-    <View style={styles.section}>
+    <View style={[styles.section, calm && c.section]}>
       <View style={styles.sectionHeader}>
-        <View style={[styles.tile, { backgroundColor: tint }]}>
+        <View style={[styles.tile, calm && c.tile, { backgroundColor: tileTint }]}>
           <Text style={styles.tileEmoji}>{icon}</Text>
         </View>
         <View style={styles.sectionHeading}>
-          <Text style={styles.sectionTitle} accessibilityRole="header">
+          <Text style={[styles.sectionTitle, calm && c.sectionTitle]} accessibilityRole="header">
             {title}
           </Text>
-          {description ? <Text style={styles.sectionDescription}>{description}</Text> : null}
+          {description ? <Text style={[styles.sectionDescription, calm && c.sectionDescription]}>{description}</Text> : null}
         </View>
       </View>
       {children}
@@ -22,33 +25,49 @@ export function Section({ icon, tint = colors.green, title, description, childre
 }
 
 export function FieldLabel({ children, optional = false }) {
+  const calm = useCalm();
   return (
-    <Text style={styles.label}>
+    <Text style={[styles.label, calm && c.label]}>
       {children}
-      {optional ? <Text style={styles.optional}>  optional</Text> : null}
+      {optional ? <Text style={[styles.optional, calm && c.optional]}>  optional</Text> : null}
     </Text>
   );
 }
 
 export function FieldError({ message }) {
+  const calm = useCalm();
   if (!message) return null;
   return (
-    <Text style={styles.error} accessibilityLiveRegion="polite">
+    <Text style={[styles.error, calm && c.error]} accessibilityLiveRegion="polite">
       {message}
     </Text>
   );
 }
 
-export function Chip({ label, selected = false, onPress, onRemove, tint = colors.green, disabled = false }) {
+export function Chip({ label, selected = false, onPress, onRemove, tint, disabled = false }) {
+  const calm = useCalm();
+  const fill = tint ?? (calm ? ui.sage : colors.green);
+  // Calm look: a chosen option is dark, like the pill toggles.
+  const calmSelected = calm && selected && !onRemove;
   const content = (
     <>
-      <Text style={[styles.chipText, selected && styles.chipTextSelected]}>{label}</Text>
-      {onRemove ? <Text style={styles.chipRemove}>×</Text> : null}
+      <Text
+        style={[
+          styles.chipText,
+          calm && c.chipText,
+          selected && styles.chipTextSelected,
+          selected && calm && c.chipTextSelected,
+          calmSelected && c.chipTextOn,
+        ]}
+      >
+        {label}
+      </Text>
+      {onRemove ? <Text style={[styles.chipRemove, calm && c.chipRemove]}>×</Text> : null}
     </>
   );
 
   if (!onPress && !onRemove) {
-    return <View style={[styles.chip, { backgroundColor: tint, borderColor: tint }]}>{content}</View>;
+    return <View style={[styles.chip, calm && c.chip, { backgroundColor: fill, borderColor: fill }]}>{content}</View>;
   }
 
   return (
@@ -61,7 +80,9 @@ export function Chip({ label, selected = false, onPress, onRemove, tint = colors
       hitSlop={4}
       style={({ pressed }) => [
         styles.chip,
-        (selected || onRemove) && { backgroundColor: tint, borderColor: tint },
+        calm && c.chip,
+        (selected || onRemove) && { backgroundColor: fill, borderColor: fill },
+        calmSelected && c.chipOn,
         pressed && styles.pressed,
       ]}
     >
@@ -111,6 +132,7 @@ export function ChoiceChips({
 
 // Single choice with long labels, shown as full-width rows.
 export function OptionList({ options, value, onChange, disabled }) {
+  const calm = useCalm();
   return (
     <View style={styles.options} accessibilityRole="radiogroup">
       {options.map((option) => {
@@ -123,12 +145,17 @@ export function OptionList({ options, value, onChange, disabled }) {
             accessibilityLabel={option.label}
             disabled={disabled}
             onPress={() => onChange(option.value)}
-            style={({ pressed }) => [styles.option, selected && styles.optionSelected, pressed && styles.pressed]}
+            style={({ pressed }) => [
+              styles.option,
+              calm && c.option,
+              selected && (calm ? c.optionSelected : styles.optionSelected),
+              pressed && styles.pressed,
+            ]}
           >
-            <View style={[styles.radio, selected && styles.radioSelected]}>
-              {selected ? <View style={styles.radioDot} /> : null}
+            <View style={[styles.radio, calm && c.radio, selected && (calm ? c.radioSelected : styles.radioSelected)]}>
+              {selected ? <View style={[styles.radioDot, calm && c.radioDot]} /> : null}
             </View>
-            <Text style={styles.optionText}>{option.label}</Text>
+            <Text style={[styles.optionText, calm && c.optionText]}>{option.label}</Text>
           </Pressable>
         );
       })}
@@ -140,6 +167,7 @@ export function OptionList({ options, value, onChange, disabled }) {
 export function TagInput({ label, values, onChange, placeholder, maxLength, maxCount, tint, disabled, error, hint }) {
   const [draft, setDraft] = useState('');
   const [focused, setFocused] = useState(false);
+  const calm = useCalm();
   const full = values.length >= maxCount;
 
   const add = () => {
@@ -168,16 +196,27 @@ export function TagInput({ label, values, onChange, placeholder, maxLength, maxC
           returnKeyType="done"
           blurOnSubmit={false}
           accessibilityLabel={label}
-          style={[styles.input, styles.tagInput, focused && styles.inputFocused, error && styles.inputError]}
+          style={[
+            styles.input,
+            calm && c.input,
+            styles.tagInput,
+            focused && (calm ? c.inputFocused : styles.inputFocused),
+            error && (calm ? c.inputError : styles.inputError),
+          ]}
         />
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Add to ${label}`}
           disabled={disabled || full || !draft.trim()}
           onPress={add}
-          style={({ pressed }) => [styles.addButton, (!draft.trim() || full) && styles.addButtonDisabled, pressed && styles.pressed]}
+          style={({ pressed }) => [
+            styles.addButton,
+            calm && c.addButton,
+            (!draft.trim() || full) && styles.addButtonDisabled,
+            pressed && styles.pressed,
+          ]}
         >
-          <Text style={styles.addButtonText}>Add</Text>
+          <Text style={[styles.addButtonText, calm && c.addButtonText]}>Add</Text>
         </Pressable>
       </View>
       {values.length > 0 ? (
@@ -194,24 +233,26 @@ export function TagInput({ label, values, onChange, placeholder, maxLength, maxC
           ))}
         </ScrollView>
       ) : null}
-      {error ? <FieldError message={error} /> : hint ? <Text style={styles.hint}>{hint}</Text> : null}
+      {error ? <FieldError message={error} /> : hint ? <Text style={[styles.hint, calm && c.hint]}>{hint}</Text> : null}
     </View>
   );
 }
 
 export function InfoRow({ label, value }) {
+  const calm = useCalm();
   return (
-    <View style={styles.infoRow}>
-      <Text style={styles.infoLabel}>{label}</Text>
-      <Text style={[styles.infoValue, !value && styles.infoEmpty]}>{value || 'Not set'}</Text>
+    <View style={[styles.infoRow, calm && c.infoRow]}>
+      <Text style={[styles.infoLabel, calm && c.infoLabel]}>{label}</Text>
+      <Text style={[styles.infoValue, calm && c.infoValue, !value && styles.infoEmpty, !value && calm && c.infoEmpty]}>{value || 'Not set'}</Text>
     </View>
   );
 }
 
 export function ChipList({ label, items, tint }) {
+  const calm = useCalm();
   return (
     <View style={styles.block}>
-      <Text style={styles.infoLabel}>{label}</Text>
+      <Text style={[styles.infoLabel, calm && c.infoLabel]}>{label}</Text>
       {items.length > 0 ? (
         <View style={[styles.chips, { marginTop: 8 }]}>
           {items.map((item) => (
@@ -219,7 +260,7 @@ export function ChipList({ label, items, tint }) {
           ))}
         </View>
       ) : (
-        <Text style={[styles.infoValue, styles.infoEmpty, { marginTop: 4, textAlign: 'left' }]}>None</Text>
+        <Text style={[styles.infoValue, styles.infoEmpty, calm && c.infoEmpty, { marginTop: 4, textAlign: 'left' }]}>None</Text>
       )}
     </View>
   );
@@ -432,4 +473,37 @@ const styles = StyleSheet.create({
     fontWeight: '400',
     color: colors.muted,
   },
+});
+
+// Inside the app (modern ScreenShell / StepShell): calm tiles look.
+const c = calmSheet({
+  section: { backgroundColor: ui.card, borderRadius: 20, borderColor: ui.line, padding: 16 },
+  tile: { width: 40, height: 40, borderRadius: 12 },
+  sectionTitle: { fontSize: 17, fontWeight: '700', color: ui.ink },
+  sectionDescription: { fontSize: 13, color: ui.muted },
+  label: { fontSize: 13, fontWeight: '500', color: ui.inkSoft },
+  optional: { fontSize: 13, fontWeight: '400', color: ui.faint },
+  error: { fontSize: 13, color: ui.alertInk },
+  hint: { fontSize: 13, color: ui.muted },
+  chip: { minHeight: 36, borderColor: ui.lineStrong, backgroundColor: ui.card },
+  chipOn: { backgroundColor: ui.ink, borderColor: ui.ink },
+  chipText: { fontSize: 13, fontWeight: '500', color: ui.ink },
+  chipTextSelected: { fontSize: 13, fontWeight: '600', color: ui.ink },
+  chipTextOn: { color: ui.card },
+  chipRemove: { fontSize: 16, color: ui.ink },
+  option: { borderRadius: 16, borderColor: ui.line, backgroundColor: ui.card },
+  optionSelected: { borderColor: ui.sageInk, backgroundColor: ui.sage },
+  radio: { borderWidth: 1.5, borderColor: ui.lineStrong },
+  radioSelected: { borderColor: ui.ink },
+  radioDot: { backgroundColor: ui.ink },
+  optionText: { fontSize: 14, color: ui.ink },
+  input: { borderRadius: 14, borderColor: ui.lineStrong, fontSize: 15, color: ui.ink, fontWeight: '400' },
+  inputFocused: { borderColor: ui.ink, borderWidth: 1.5 },
+  inputError: { borderColor: ui.alertInk },
+  addButton: { borderRadius: 999, backgroundColor: ui.ink },
+  addButtonText: { fontSize: 14, fontWeight: '600', color: ui.card },
+  infoRow: { borderBottomColor: ui.line },
+  infoLabel: { fontSize: 13, color: ui.muted },
+  infoValue: { fontSize: 14, fontWeight: '600', color: ui.ink },
+  infoEmpty: { fontWeight: '400', color: ui.faint },
 });

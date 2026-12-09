@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { barHeights, linePositions } from '../lib/progressVisualization';
-import { colors, radius } from '../theme';
+import { calmColors as colors, calmRadius as radius } from '../theme';
+import { calmSheet } from './calm';
 
 function ChartShell({ title, subtitle, children }) {
   return (
@@ -279,9 +280,9 @@ export function WaterHistoryChart({ state, formatValue }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = calmSheet({
   card: {
-    backgroundColor: 'rgba(255,255,255,0.92)',
+    backgroundColor: colors.white,
     borderRadius: radius.card,
     borderWidth: 1,
     borderColor: colors.border,

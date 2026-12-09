@@ -416,14 +416,14 @@ public sealed class GroceryListService
         var selectedMealIds = await (
             from slot in db.MealSlots.AsNoTracking()
             join day in db.PlanDays.AsNoTracking() on slot.PlanDayID equals day.PlanDayID
-            where day.PlanID == planId && slot.PreparationMode == "Home" && slot.SelectedMealID != null
+            where day.PlanID == planId && !day.IsFlexibleDay && slot.PreparationMode == "Home" && slot.SelectedMealID != null
             select slot.SelectedMealID!.Value)
             .ToListAsync(cancellationToken);
 
         var homeSlots = await (
             from slot in db.MealSlots.AsNoTracking()
             join day in db.PlanDays.AsNoTracking() on slot.PlanDayID equals day.PlanDayID
-            where day.PlanID == planId && slot.PreparationMode == "Home"
+            where day.PlanID == planId && !day.IsFlexibleDay && slot.PreparationMode == "Home"
             select slot.SlotID)
             .CountAsync(cancellationToken);
 

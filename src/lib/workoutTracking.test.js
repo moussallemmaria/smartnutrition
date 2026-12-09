@@ -86,7 +86,8 @@ test('FR-048 screen API profile and progress wiring exist', () => {
   assert.doesNotMatch(screen, /ActivityType\s*=\s*['\"]Steps['\"]/);
   const api = fs.readFileSync(path.join(__dirname, '../api/workouts.js'), 'utf8');
   assert.match(api, /\/api\/account\/workouts/);
-  const profile = fs.readFileSync(path.join(__dirname, '../app/profile/index.js'), 'utf8');
+  // 2026-12-08: the entry point moved from Profile to the Home side menu.
+  const profile = fs.readFileSync(path.join(__dirname, 'homeToday.js'), 'utf8');
   assert.match(profile, /workout-tracking/);
   const progress = fs.readFileSync(path.join(__dirname, '../app/progress/index.js'), 'utf8');
   assert.match(progress, /workout-tracking/);

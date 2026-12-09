@@ -4,7 +4,9 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { compareBodyAssessments, listComparableBodyAssessments } from '../../api/comparison';
 import { Section } from '../../components/form';
 import { ScreenShell } from '../../components/ScreenShell';
-import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
+import { InfoNote, TextLink, TextLinks } from '../../components/modern';
+import { MessageBox, PrimaryButton } from '../../components/ui';
+import { showDevTools } from '../../lib/devFlags';
 import { DEMO_SCENARIOS } from '../../lib/comparisonSample';
 import {
   assessmentOptionLabel,
@@ -18,9 +20,11 @@ import {
   toComparisonOption,
 } from '../../lib/comparisonUi';
 import { clearSession, loadSession } from '../../session';
-import { colors, radius } from '../../theme';
+import { calmColors as colors, calmRadius as radius } from '../../theme';
+import { calmSheet } from '../../components/calm';
 
-const SHOW_SAMPLE_PREVIEW = typeof __DEV__ !== 'undefined' && __DEV__;
+// Developer-only sample scenarios: hidden unless EXPO_PUBLIC_SHOW_DEV_TOOLS=1.
+const SHOW_SAMPLE_PREVIEW = showDevTools();
 
 function AssessmentPicker({ title, tint, options, selectedId, onSelect, disabled }) {
   return (
@@ -224,17 +228,16 @@ export default function ComparisonScreen() {
   }, [comparable, earlierId, newerId, previewSampleId, signOut]);
 
   return (
-    <ScreenShell
+    <ScreenShell variant="modern"
       title="Comparison"
       subtitle="Compare an earlier completed body assessment with a newer one using saved results."
       onBack={() => router.back()}
     >
-      <MessageBox
-        kind="warning"
+      <InfoNote
         title="Summaries only"
-        errors={[
+        details={[
           'Comparison shows stored assessment result text side by side.',
-          'It does not invent numerical changes, and it never shows body photographs or Storage URLs.',
+          'It does not invent numerical changes, and it never shows body photographs.',
         ]}
       />
 
@@ -356,10 +359,9 @@ export default function ComparisonScreen() {
           ))}
 
           {(comparison?.limitationNotice || !previewSampleId) ? (
-            <MessageBox
-              kind="warning"
+            <InfoNote
               title="What Comparison can show today"
-              errors={[
+              details={[
                 comparison?.limitationNotice
                   || 'Body assessments currently store a text estimate summary only. Numerical comparisons need structured measurement fields that are not in the database yet.',
               ]}
@@ -375,13 +377,14 @@ export default function ComparisonScreen() {
         </Section>
       ) : null}
 
-      <GhostButton title="AI Assessment" onPress={() => router.push('/assessment')} tint={colors.lavender} />
-      <GhostButton title="Back to profile" onPress={() => router.replace('/profile')} />
+      <TextLinks>
+        <TextLink title="Go to AI Assessment" onPress={() => router.push('/assessment')} />
+      </TextLinks>
     </ScreenShell>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = calmSheet({
   scenarioRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',

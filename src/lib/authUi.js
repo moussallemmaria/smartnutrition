@@ -1,45 +1,46 @@
 // Shared authentication UI tokens, copy, and navigation helpers.
-// Colors come from the active onboarding palette so auth stays continuous with Intro + Get Started.
+// Colors use the calm app palette (2026-12-08), matching Intro, Get Started and Home.
 // Auth surfaces use slightly richer applications of the same palette for form readability.
 
 const { ONBOARDING_TOKENS, hexToRgba } = require('./onboardingTheme');
 
 const butter = ONBOARDING_TOKENS.butterYellow || ONBOARDING_TOKENS.accent;
-const pale = ONBOARDING_TOKENS.glow || ONBOARDING_TOKENS.accentSoft;
-const peach = ONBOARDING_TOKENS.peach;
 const sage = ONBOARDING_TOKENS.green;
 const charcoal = ONBOARDING_TOKENS.charcoal;
 
+// 2026-12-08: sign-in and sign-up use the same palette as the app inside (lib/palette.js).
+const CALM = require('./palette').activeUiPalette();
+
 const AUTH_COLORS = Object.freeze({
-  cream: ONBOARDING_TOKENS.cream,
-  // Same light warm canvas as Intro Splash / Get Started.
-  background: ONBOARDING_TOKENS.background,
+  cream: CALM.card,
+  // Same calm page color as Home and the rest of the app.
+  background: CALM.page,
   butterYellow: butter,
-  accent: butter,
-  accentSoft: pale,
-  glow: pale,
-  peach,
+  accent: CALM.sageInk,
+  accentSoft: CALM.sand,
+  glow: CALM.sand,
+  peach: CALM.blush,
   charcoal,
-  muted: ONBOARDING_TOKENS.muted || '#6B655C',
-  softGreen: sage,
-  softYellow: pale,
+  muted: CALM.muted,
+  softGreen: CALM.sage,
+  softYellow: CALM.sand,
   buttonText: ONBOARDING_TOKENS.primaryButtonText || ONBOARDING_TOKENS.background,
   primaryButton: charcoal,
-  // Light pale-yellow fields — readable without darkening the screen.
-  inputSurface: pale,
-  inputBorder: hexToRgba(charcoal, 0.14),
-  focus: butter,
-  focusRing: hexToRgba(butter, 0.4),
-  placeholder: '#9A948A',
+  // White fields with a thin border, like the forms inside the app.
+  inputSurface: CALM.card,
+  inputBorder: CALM.lineStrong,
+  focus: CALM.sageInk,
+  focusRing: hexToRgba(CALM.sageInk, 0.18),
+  placeholder: CALM.faint,
   danger: '#9B2C3F',
   white: '#FFFFFF',
-  glassFill: hexToRgba(ONBOARDING_TOKENS.background, 0.88),
-  glassBorder: hexToRgba(butter, 0.28),
-  shadow: ONBOARDING_TOKENS.shadow || butter,
+  glassFill: hexToRgba(CALM.card, 0.92),
+  glassBorder: CALM.line,
+  shadow: CALM.ink,
   markCore: ONBOARDING_TOKENS.markCore || butter,
   markLeaf: ONBOARDING_TOKENS.markLeaf || sage,
   secondaryAction: charcoal,
-  linkAccent: butter,
+  linkAccent: CALM.sageInk,
 });
 
 const AUTH_RADIUS = Object.freeze({

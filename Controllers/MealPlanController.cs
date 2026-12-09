@@ -56,6 +56,19 @@ public sealed class MealPlanController : ControllerBase
     public Task<IActionResult> Select(Guid slotId, [FromBody] SelectMealRequest request, CancellationToken cancellationToken) =>
         RunAsync(userId => _plans.SelectAsync(userId, slotId, request.MealId, cancellationToken), field: "mealId");
 
+    // FR-057. Make a day a free day (no meal schedule; tracking continues), or undo it.
+    [HttpPut("days/{planDayId:guid}/flexible")]
+    [ProducesResponseType<MealPlanResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<MealPlanProblem>(StatusCodes.Status402PaymentRequired)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
+    public Task<IActionResult> SetFlexibleDay(
+        Guid planDayId,
+        [FromBody] SetFlexibleDayRequest request,
+        CancellationToken cancellationToken) =>
+        RunAsync(userId => _plans.SetFlexibleDayAsync(userId, planDayId, request.IsFlexible, cancellationToken), field: "isFlexible");
+
     // FR-034. Cook this meal at home, or order it from a restaurant. Not a meal change.
     [HttpPut("slots/{slotId:guid}/preparation-mode")]
     [ProducesResponseType<SelectMealResponse>(StatusCodes.Status200OK)]

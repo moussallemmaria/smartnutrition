@@ -4,13 +4,13 @@ import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import { IntroSplash } from '../components/IntroSplash';
 import {
-  INTRO_TOKENS,
   hasIntroPlayedThisSession,
   introHoldMs,
   markIntroPlayed,
   resolveIntroDestination,
 } from '../lib/introSplashUi';
 import { loadSession } from '../session';
+import { ui } from '../theme';
 
 /**
  * Cold-start animated intro. Plays once per app JS session, then routes to
@@ -73,8 +73,9 @@ export default function IntroEntry() {
 }
 
 const styles = StyleSheet.create({
+  // Same calm page color as Home.
   root: {
     flex: 1,
-    backgroundColor: INTRO_TOKENS.background,
+    backgroundColor: ui.page,
   },
 });

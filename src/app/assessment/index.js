@@ -12,7 +12,9 @@ import {
   uploadBodyPhoto,
 } from '../../api/bodyAssessment';
 import { ScreenShell } from '../../components/ScreenShell';
+import { InfoNote } from '../../components/modern';
 import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
+import { showDevTools } from '../../lib/devFlags';
 import {
   bumpAssessmentEpoch,
   shouldAcceptAssessmentRefresh,
@@ -27,7 +29,10 @@ import {
   normalizeNativePickMime,
 } from '../../lib/nativePickMime';
 import { clearSession, loadSession } from '../../session';
-import { colors, radius } from '../../theme';
+import { calmColors as colors, calmRadius as radius } from '../../theme';
+import { calmSheet } from '../../components/calm';
+
+const DEV_TOOLS = showDevTools();
 
 const VIEWS = ['Front', 'Side', 'Back'];
 const MAX_BYTES = 5 * 1024 * 1024;
@@ -564,22 +569,27 @@ export default function AssessmentScreen() {
     || Boolean(analysis && retention?.photoRetentionDecisionRequired);
 
   return (
-    <ScreenShell
+    <ScreenShell variant="modern"
       title="AI Assessment"
-      subtitle="Upload Front, Side, and Back photos for a simulated demonstration. This is not a real body analysis."
+      subtitle="Add front, side and back photos for a simulated demo."
       onBack={() => router.back()}
     >
-      <MessageBox
-        kind="warning"
-        title="Results are simulated demonstrations only. Photos are not medically or nutritionally analyzed. Personalized nutrition guidance should come from your profile and questionnaires."
+      <InfoNote
+        title="Simulated demo, not a real body analysis"
+        details={[
+          'Results are simulated demonstrations only. Photos are not medically or nutritionally analyzed. Personalized nutrition guidance should come from your profile and questionnaires.',
+          'Photos up to 5 MB · JPEG, PNG or WebP.',
+        ]}
       />
 
-      <Text style={styles.hint}>
-        Use non-personal sample images for development. Maximum 5 MB. JPEG, PNG, or WebP. Previews load from private Storage with short-lived signed URLs.
-        {Platform.OS !== 'web'
-          ? ' On Android, choose an image from your library. The phone talks to the API through the Metro host on port 5228 unless EXPO_PUBLIC_API_URL is set.'
-          : ''}
-      </Text>
+      {DEV_TOOLS ? (
+        <Text style={styles.hint}>
+          Developer: use non-personal sample images. Previews load from private Storage with short-lived signed URLs.
+          {Platform.OS !== 'web'
+            ? ' On Android, choose an image from your library. The phone talks to the API through the Metro host on port 5228 unless EXPO_PUBLIC_API_URL is set.'
+            : ''}
+        </Text>
+      ) : null}
 
       {pendingCleanups.length > 0 ? (
         <MessageBox
@@ -791,13 +801,11 @@ export default function AssessmentScreen() {
       ) : null}
 
       {notice ? <MessageBox {...notice} /> : null}
-
-      <GhostButton title="Back to profile" onPress={() => router.replace('/profile')} />
     </ScreenShell>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = calmSheet({
   hint: {
     marginTop: 12,
     color: colors.muted,

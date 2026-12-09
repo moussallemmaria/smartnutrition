@@ -53,8 +53,9 @@ function pickSlot(raw) {
 
 // FR-034. Cook a meal at home, or order it from a restaurant.
 const PREPARATION_MODES = Object.freeze([
-  { value: 'Home', label: '🏠 Cook at home' },
-  { value: 'Restaurant', label: '🍽️ Order out' },
+  // 2026-12-08: line icons (Ionicons) instead of emojis.
+  { value: 'Home', label: 'Cook at home', iconName: 'home-outline' },
+  { value: 'Restaurant', label: 'Order out', iconName: 'storefront-outline' },
 ]);
 
 function isRestaurantSlot(slot) {
@@ -151,6 +152,8 @@ function pickPlan(raw) {
       planDayId: day.planDayId ?? null,
       date: day.date ?? null,
       waterTargetMl: toNumber(day.waterTargetMl),
+      // FR-057. A free day has no meal schedule; tracking continues.
+      isFlexibleDay: day.isFlexibleDay === true,
       slots: (day.slots ?? []).map(pickSlot),
       water: pickDayWater(day.water),
     })),
@@ -261,7 +264,46 @@ function dietitianNotice(plan) {
   };
 }
 
+// FR-056 Review/Modifying. What the user can change on the selected day, following the
+// free and paid modification rules (FR-016 / FR-020 to FR-022) and FR-057 free days.
+function describeDayModification(day, status, relation) {
+  if (relation === 'past') {
+    return {
+      title: 'Past day · view only',
+      lines: ['Past days can\'t be changed. You can still review what was planned.'],
+      canToggleFreeDay: false,
+      freeDayLocked: false,
+    };
+  }
+
+  const premiumOtherDays = relation === 'future' && !status?.canEditOtherDays;
+  const lines = [];
+  if (day?.isFlexibleDay) {
+    lines.push('This is a free day: no meal schedule. Water, food photos and activity are still tracked.');
+  } else {
+    lines.push('Choosing among the options shown is free and can be changed any time.');
+    lines.push('Switch any meal between cooking at home and ordering out.');
+    if (premiumOtherDays) {
+      lines.push('New meal options on other days need Premium.');
+    } else if (status?.hasUnlimitedSwaps) {
+      lines.push('New meal options: unlimited with Premium.');
+    } else if (status?.freeSwapAvailable) {
+      lines.push('New meal options: 1 free change left today.');
+    } else {
+      lines.push("New meal options: today's free change is used.");
+    }
+  }
+
+  return {
+    title: relation === 'today' ? 'Review & modify today' : 'Review & modify this day',
+    lines,
+    canToggleFreeDay: !premiumOtherDays,
+    freeDayLocked: premiumOtherDays,
+  };
+}
+
 module.exports = {
+  describeDayModification,
   dietitianNotice,
   PREPARATION_MODES,
   isRestaurantSlot,

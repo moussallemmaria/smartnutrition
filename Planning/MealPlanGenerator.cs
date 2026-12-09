@@ -69,7 +69,12 @@ public sealed record AdaptationHints(
     IReadOnlySet<Guid> PreviousSelectedMealIds,
     bool StrongerVariety,
     bool EmphasizeCuisineMatch,
-    IReadOnlyList<string> Reasons);
+    IReadOnlyList<string> Reasons,
+    // FR-051. Meals completed / skipped in the previous period, and FR-053 requested meals.
+    IReadOnlySet<Guid>? CompletedMealIds = null,
+    IReadOnlySet<Guid>? SkippedMealIds = null,
+    IReadOnlySet<Guid>? DesiredMealIds = null,
+    bool EmphasizeProtein = false);
 
 public sealed record GeneratedSlot(string SlotType, decimal TargetCalories, IReadOnlyList<Guid> OptionMealIds);
 
@@ -118,6 +123,11 @@ public static class MealPlanGenerator
     private const decimal PriorPlanPenalty = 0.35m;
     private const decimal StrongPriorPlanPenalty = 0.7m;
     private const decimal ProteinWeight = 0.3m;
+    // FR-051 / FR-053 history and questionnaire signals. Soft: hard filtering still applies.
+    private const decimal CompletedBonus = 0.3m;
+    private const decimal SkippedPenalty = 0.5m;
+    private const decimal DesiredBonus = 0.35m;
+    private const decimal ProteinEmphasis = 1.5m;
     private const decimal JitterWeight = 0.05m;
 
     public static MealPlanGeneration Generate(
@@ -314,7 +324,8 @@ public static class MealPlanGenerator
             score = Math.Abs(meal.Calories - targetCalories) / targetCalories;
             if (proteinTarget > 0 && meal.ProteinG < proteinTarget)
             {
-                score += ProteinWeight * (proteinTarget - meal.ProteinG) / proteinTarget;
+                var proteinWeight = adaptation?.EmphasizeProtein == true ? ProteinWeight * ProteinEmphasis : ProteinWeight;
+                score += proteinWeight * (proteinTarget - meal.ProteinG) / proteinTarget;
             }
         }
         else
@@ -350,6 +361,22 @@ public static class MealPlanGenerator
         if (adaptation?.PreviousSelectedMealIds.Contains(meal.MealId) == true)
         {
             score += adaptation.StrongerVariety ? StrongPriorPlanPenalty : PriorPlanPenalty;
+        }
+
+        // FR-051. A meal the user completed eases the variety penalty; one they skipped
+        // (and never completed) is offered less. FR-053: requested meals are favored.
+        if (adaptation?.CompletedMealIds?.Contains(meal.MealId) == true)
+        {
+            score -= CompletedBonus;
+        }
+        else if (adaptation?.SkippedMealIds?.Contains(meal.MealId) == true)
+        {
+            score += SkippedPenalty;
+        }
+
+        if (adaptation?.DesiredMealIds?.Contains(meal.MealId) == true)
+        {
+            score -= DesiredBonus;
         }
 
         score += JitterWeight * Jitter(meal.MealId, dayIndex, seed);

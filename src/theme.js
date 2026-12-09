@@ -1,3 +1,5 @@
+import { activeUiPalette } from './lib/palette';
+
 // Mirrors the design tokens in wwwroot/css/sn-design.css.
 export const colors = {
   yellow: '#FFF4C7',
@@ -24,4 +26,54 @@ export const radius = {
   card: 28,
   input: 14,
   pill: 999,
+};
+
+// Modern "calm tiles" design (2026-12). Big soft tiles for numbers, white rows for
+// lists, near-black for main actions. Existing `colors` stay for screens not yet moved
+// (sign-in and sign-out screens keep the original design).
+// The active palette lives in lib/palette.js (calm or greens).
+export const ui = { ...activeUiPalette() };
+
+export const uiRadius = {
+  tile: 20,
+  row: 16,
+  pill: 999,
+};
+
+// Poppins is loaded once in app/_layout.js.
+export const font = {
+  regular: 'Poppins_400Regular',
+  medium: 'Poppins_500Medium',
+  semibold: 'Poppins_600SemiBold',
+  bold: 'Poppins_700Bold',
+  heavy: 'Poppins_800ExtraBold',
+};
+
+// The classic `colors` keys mapped onto the calm palette, so inner screens can move to
+// the modern look without rewriting every style. Sign-in, sign-up and welcome keep `colors`.
+export const calmColors = {
+  yellow: ui.sand,
+  blue: ui.mist,
+  green: ui.sage,
+  pink: ui.blush,
+  lavender: ui.lavender,
+  peach: ui.blush,
+  background: ui.page,
+  text: ui.ink,
+  muted: ui.muted,
+  border: ui.line,
+  inputBorder: ui.lineStrong,
+  focus: ui.sageInk,
+  buttonText: ui.ink,
+  white: ui.card,
+  danger: ui.alertInk,
+  success: ui.sageInk,
+  warning: ui.sandInk,
+};
+
+export const calmRadius = {
+  tile: uiRadius.tile,
+  card: uiRadius.tile,
+  input: 14,
+  pill: uiRadius.pill,
 };

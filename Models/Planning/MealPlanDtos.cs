@@ -14,6 +14,12 @@ public sealed class SelectMealRequest
     public Guid MealId { get; init; }
 }
 
+// FR-057. Mark a plan day as a free (flexible) day, or give it its meal schedule back.
+public sealed class SetFlexibleDayRequest
+{
+    public bool IsFlexible { get; init; }
+}
+
 // FR-034. "Home" (cook it) or "Restaurant" (order it) for one meal.
 public sealed class SetPreparationModeRequest
 {
@@ -102,6 +108,10 @@ public sealed class PlanDayResponse
 {
     public required Guid PlanDayId { get; init; }
     public required DateOnly Date { get; init; }
+
+    // FR-057. A free day has no meal schedule (Slots is empty) but water, food photos and
+    // activity are still tracked. The hidden meals come back if the day is switched back.
+    public bool IsFlexibleDay { get; init; }
     public int? WaterTargetMl { get; init; }
     public required IReadOnlyList<MealSlotResponse> Slots { get; init; }
 

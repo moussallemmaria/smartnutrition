@@ -145,12 +145,17 @@ namespace SmartNutrition
             builder.Services.AddScoped<WeeklyNutritionReportService>();
             builder.Services.AddScoped<FavoriteMealService>();
             builder.Services.AddScoped<HomeCookingService>();
+            // FR-060 (browse) + FR-061–063 booking/clients/availability.
             builder.Services.AddScoped<SmartNutrition.Professional.DietitianBrowseService>();
             builder.Services.AddScoped<SmartNutrition.Professional.DietitianClientManagementService>();
             builder.Services.AddScoped<SmartNutrition.Professional.DietitianAvailabilityService>();
             builder.Services.Configure<SmartNutrition.Professional.AppointmentBookingOptions>(
                 builder.Configuration.GetSection(SmartNutrition.Professional.AppointmentBookingOptions.SectionName));
             builder.Services.AddScoped<SmartNutrition.Professional.AppointmentBookingService>();
+            // Maria's FR-060 directory (names via public.dietitian_public_names).
+            // Routed at api/account/dietitian-directory to avoid clashing with browse.
+            builder.Services.AddScoped<SmartNutrition.Dietitians.IDietitianNameSource, SmartNutrition.Dietitians.PostgresDietitianNameSource>();
+            builder.Services.AddScoped<SmartNutrition.Dietitians.DietitianDirectoryService>();
             builder.Services.Configure<RestaurantCatalogOptions>(
                 builder.Configuration.GetSection(RestaurantCatalogOptions.SectionName));
             builder.Services.Configure<ApifyOptions>(

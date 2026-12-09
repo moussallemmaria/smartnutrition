@@ -522,6 +522,15 @@ public sealed class MealPlanService
             return MealPlanResult<SelectMealResponse>.Fail(access.Value, NotFoundMessage(access.Value));
         }
 
+        // FR-057. A free day has no meal schedule to change.
+        if (await IsOnFlexibleDayAsync(db, slot!, cancellationToken))
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<SelectMealResponse>.Fail(
+                MealPlanOutcome.InvalidRequest,
+                "This day is a free day with no meal schedule. Switch it back to planned meals first.");
+        }
+
         if (IsRestaurantMode(slot!))
         {
             await scope.CommitAsync(cancellationToken);
@@ -690,6 +699,15 @@ public sealed class MealPlanService
         {
             await scope.CommitAsync(cancellationToken);
             return MealPlanResult<SelectMealResponse>.Fail(access.Value, NotFoundMessage(access.Value));
+        }
+
+        // FR-057. A free day has no meal schedule to change.
+        if (await IsOnFlexibleDayAsync(db, slot!, cancellationToken))
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<SelectMealResponse>.Fail(
+                MealPlanOutcome.InvalidRequest,
+                "This day is a free day with no meal schedule. Switch it back to planned meals first.");
         }
 
         if (string.Equals(slot!.Status, normalized, StringComparison.Ordinal))
@@ -900,6 +918,15 @@ public sealed class MealPlanService
             return MealPlanResult<SelectMealResponse>.Fail(access.Value, NotFoundMessage(access.Value));
         }
 
+        // FR-057. A free day has no meal schedule to change.
+        if (await IsOnFlexibleDayAsync(db, slot!, cancellationToken))
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<SelectMealResponse>.Fail(
+                MealPlanOutcome.InvalidRequest,
+                "This day is a free day with no meal schedule. Switch it back to planned meals first.");
+        }
+
         var timeZone = await db.UserProfiles.AsNoTracking()
             .Where(item => item.UserID == userId)
             .Select(item => item.TimeZone)
@@ -972,6 +999,15 @@ public sealed class MealPlanService
         {
             await scope.CommitAsync(cancellationToken);
             return MealPlanResult<SelectMealResponse>.Fail(access.Value, NotFoundMessage(access.Value));
+        }
+
+        // FR-057. A free day has no meal schedule to change.
+        if (await IsOnFlexibleDayAsync(db, slot!, cancellationToken))
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<SelectMealResponse>.Fail(
+                MealPlanOutcome.InvalidRequest,
+                "This day is a free day with no meal schedule. Switch it back to planned meals first.");
         }
 
         // FR-034. New home options would use a meal change for a meal being ordered.
@@ -1228,6 +1264,94 @@ public sealed class MealPlanService
         CancellationToken cancellationToken) =>
         db.MedicalConditions.AsNoTracking()
             .AnyAsync(item => item.UserID == userId && !item.AutomaticPlanningAllowed, cancellationToken);
+
+    /// <summary>
+    /// FR-057 Free Day. Marks an eligible plan day as a free (flexible) day: it shows no meal
+    /// schedule, its meal choices are cleared, and water, food-photo and activity tracking
+    /// continue. Switching back restores the same meal options (they are kept, not deleted).
+    /// Eligibility follows the modification rules (FR-022 / FR-056): today for every user,
+    /// other upcoming days with multi-day editing (Premium), never past days, and never a day
+    /// with a meal already marked completed. Not a meal change: no swap quota is used.
+    /// </summary>
+    public async Task<MealPlanResult<MealPlanResponse>> SetFlexibleDayAsync(
+        Guid userId,
+        Guid planDayId,
+        bool isFlexible,
+        CancellationToken cancellationToken)
+    {
+        await using var scope = await _database.BeginAsync(userId, cancellationToken);
+        var db = scope.Db;
+
+        var access = await EnsureUserAsync(db, userId, cancellationToken);
+        if (access is not null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<MealPlanResponse>.Fail(access.Value);
+        }
+
+        var match = await (
+            from planDay in db.PlanDays
+            join plan in db.MealPlans on planDay.PlanID equals plan.PlanID
+            where planDay.PlanDayID == planDayId && plan.UserID == userId && plan.Status == "Active"
+            select new { Day = planDay, Plan = plan }).SingleOrDefaultAsync(cancellationToken);
+        if (match is null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<MealPlanResponse>.Fail(MealPlanOutcome.NotFound, "That day was not found in your plan.");
+        }
+
+        var timeZone = await db.UserProfiles.AsNoTracking()
+            .Where(item => item.UserID == userId)
+            .Select(item => item.TimeZone)
+            .SingleOrDefaultAsync(cancellationToken);
+        var status = await GetSwapStatusAsync(db, userId, timeZone, cancellationToken);
+        var day = match.Day;
+        if (day.PlanDate < status.Today)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<MealPlanResponse>.Fail(MealPlanOutcome.InvalidRequest, "Past days can't be changed.");
+        }
+
+        if (day.PlanDate > status.Today && !status.CanEditOtherDays)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<MealPlanResponse>.Fail(
+                MealPlanOutcome.SubscriptionRequired,
+                "Making another day of your plan a free day is a Premium feature. You can make today a free day.");
+        }
+
+        if (day.IsFlexibleDay != isFlexible)
+        {
+            var slots = await db.MealSlots.Where(slot => slot.PlanDayID == day.PlanDayID).ToListAsync(cancellationToken);
+            if (isFlexible && slots.Any(slot => slot.Status == "Completed"))
+            {
+                await scope.CommitAsync(cancellationToken);
+                return MealPlanResult<MealPlanResponse>.Fail(
+                    MealPlanOutcome.InvalidRequest,
+                    "You already completed a meal on this day, so it can't become a free day.");
+            }
+
+            day.IsFlexibleDay = isFlexible;
+            if (isFlexible)
+            {
+                foreach (var slot in slots)
+                {
+                    slot.SelectedMealID = null;
+                    slot.SelectedDishID = null;
+                    slot.Status = "Planned";
+                }
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        var response = await BuildResponseAsync(db, match.Plan, timeZone, cancellationToken);
+        await scope.CommitAsync(cancellationToken);
+        return MealPlanResult<MealPlanResponse>.Ok(response);
+    }
+
+    private static Task<bool> IsOnFlexibleDayAsync(ApplicationDbContext db, MealSlot slot, CancellationToken cancellationToken) =>
+        db.PlanDays.AsNoTracking().AnyAsync(day => day.PlanDayID == slot.PlanDayID && day.IsFlexibleDay, cancellationToken);
 
     private static bool IsRestaurantMode(MealSlot slot) =>
         string.Equals(slot.PreparationMode, "Restaurant", StringComparison.Ordinal);
@@ -1635,8 +1759,11 @@ public sealed class MealPlanService
                 {
                     PlanDayId = day.PlanDayID,
                     Date = day.PlanDate,
+                    IsFlexibleDay = day.IsFlexibleDay,
                     WaterTargetMl = day.WaterTargetMl,
-                    Slots = slotsByDay[day.PlanDayID]
+                    Slots = day.IsFlexibleDay
+                        ? []
+                        : slotsByDay[day.PlanDayID]
                         .OrderBy(slot => SlotOrder(slot.SlotType))
                         .ThenBy(slot => options.GetValueOrDefault(slot.SlotID)?.FirstOrDefault()?.Name)
                         .Select(slot => ToSlotResponse(slot, options))

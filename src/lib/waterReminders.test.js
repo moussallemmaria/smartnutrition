@@ -76,7 +76,8 @@ test('FR-046 screen API and profile wiring exist', () => {
   assert.doesNotMatch(screen, /WaterLog/);
   const api = fs.readFileSync(path.join(__dirname, '../api/waterReminders.js'), 'utf8');
   assert.match(api, /\/api\/account\/water-reminders/);
-  const profile = fs.readFileSync(path.join(__dirname, '../app/profile\/index.js'), 'utf8');
+  // 2026-12-08: the entry point moved from Profile to the Home side menu.
+  const profile = fs.readFileSync(path.join(__dirname, 'homeToday.js'), 'utf8');
   assert.match(profile, /water-reminders/);
   const layout = fs.readFileSync(path.join(__dirname, '../app/_layout.js'), 'utf8');
   assert.match(layout, /refreshWaterReminderScheduleForSession/);

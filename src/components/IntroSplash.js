@@ -21,6 +21,7 @@ import {
   shouldSkipEntrance,
 } from '../lib/introSplashUi';
 import { FoodIllustration } from './intro/FoodIllustrations';
+import { ui } from '../theme';
 
 /**
  * Premium cold-start intro: brand center, orbital rings, staggered food settle,
@@ -94,7 +95,7 @@ export function IntroSplash({ reduceMotion = false, alreadyPlayed = false }) {
   return (
     <View style={styles.root} accessibilityLabel="SmartNutrition introduction">
       <Animated.View style={[StyleSheet.absoluteFill, bgStyle]} pointerEvents="none">
-        <View style={[styles.wash, { backgroundColor: INTRO_TOKENS.background }]} />
+        <View style={[styles.wash, { backgroundColor: ui.page }]} />
         <View style={[styles.blob, styles.blobTL]} />
         <View style={[styles.blob, styles.blobTR]} />
         <View style={[styles.blob, styles.blobBL]} />
@@ -227,9 +228,10 @@ function OrbitFood({ food, stage, skip, reduceMotion }) {
 }
 
 const styles = StyleSheet.create({
+  // Same calm page and tones as Home (2026-12-08); logo and animation unchanged.
   root: {
     flex: 1,
-    backgroundColor: INTRO_TOKENS.background,
+    backgroundColor: ui.page,
   },
   wash: {
     ...StyleSheet.absoluteFillObject,
@@ -243,15 +245,15 @@ const styles = StyleSheet.create({
     left: -90,
     width: 260,
     height: 260,
-    backgroundColor: INTRO_TOKENS.blobA,
-    opacity: 0.95,
+    backgroundColor: ui.sand,
+    opacity: 0.9,
   },
   blobTR: {
     top: 60,
     right: -110,
     width: 240,
     height: 240,
-    backgroundColor: INTRO_TOKENS.blobB,
+    backgroundColor: ui.sage,
     opacity: 0.55,
   },
   blobBL: {
@@ -259,16 +261,16 @@ const styles = StyleSheet.create({
     left: -120,
     width: 250,
     height: 250,
-    backgroundColor: INTRO_TOKENS.blobC,
-    opacity: 0.45,
+    backgroundColor: ui.lavender,
+    opacity: 0.5,
   },
   blobBR: {
     bottom: -90,
     right: -80,
     width: 280,
     height: 280,
-    backgroundColor: INTRO_TOKENS.blobD,
-    opacity: 0.5,
+    backgroundColor: ui.mist,
+    opacity: 0.55,
   },
   safe: {
     flex: 1,
