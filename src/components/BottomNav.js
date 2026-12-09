@@ -51,7 +51,7 @@ export function BottomNav() {
                 <Ionicons
                   name={selected ? tab.iconNameActive : tab.iconName}
                   size={21}
-                  color={ui.sageInk}
+                  color={selected ? ui.sageInk : ui.muted}
                 />
               </View>
               <Text

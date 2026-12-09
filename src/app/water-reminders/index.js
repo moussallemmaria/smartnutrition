@@ -1,11 +1,12 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, useWindowDimensions, View } from 'react-native';
 import { getCurrentMealPlan } from '../../api/mealPlan';
 import { getWaterReminders, saveWaterReminders } from '../../api/waterReminders';
-import { ChoiceChips } from '../../components/form';
+import { PillButton, PillToggle, Ring, TONES } from '../../components/modern';
 import { ScreenShell } from '../../components/ScreenShell';
-import { Field, GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
+import { MessageBox } from '../../components/ui';
 import {
   cancelScheduledWaterReminders,
   getWaterReminderPermissionStatus,
@@ -18,7 +19,6 @@ import {
   DEFAULT_END,
   DEFAULT_INTERVAL_MINUTES,
   DEFAULT_START,
-  SUGGESTED_INTERVALS,
   canClaimRemindersActive,
   describeSchedule,
   normalizePreferences,
@@ -26,15 +26,28 @@ import {
   validatePreferences,
 } from '../../lib/waterReminders';
 import {
+  TIME_STEP_MINUTES,
+  endBounds,
+  intervalOptions,
+  nextReminderLine,
+  reminderDots,
+  shiftTime,
+  startBounds,
+} from '../../lib/waterReminderUi';
+import {
   loadLocalWaterReminders,
   mergeWaterReminderPreferences,
   saveLocalWaterReminders,
 } from '../../lib/waterReminderStore';
 import { loadSession } from '../../session';
-import { calmColors as colors, calmRadius as radius } from '../../theme';
-import { calmSheet } from '../../components/calm';
+import { font, ui } from '../../theme';
+
+// More reminders than this would not fit as dots; a thin day bar is shown instead.
+const MAX_DOTS = 16;
 
 export default function WaterRemindersScreen() {
+  const { height } = useWindowDimensions();
+  const compact = height < 720;
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState(null);
@@ -49,6 +62,7 @@ export default function WaterRemindersScreen() {
   );
   const [userId, setUserId] = useState(null);
   const [skipTodayComplete, setSkipTodayComplete] = useState(false);
+  const [todayWater, setTodayWater] = useState(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -77,12 +91,17 @@ export default function WaterRemindersScreen() {
 
     const plan = await getCurrentMealPlan(session.accessToken);
     let skipToday = false;
+    let water = null;
     if (plan.ok && plan.plan) {
       const todayIso = isoDate();
       const day = plan.plan.days?.find((item) => item.date === todayIso) || null;
       skipToday = Boolean(day?.water && day.water.remainingMl === 0 && day.water.targetMl > 0);
+      if (day?.water && day.water.totalCount > 0) {
+        water = { done: day.water.completedCount ?? 0, total: day.water.totalCount };
+      }
     }
     setSkipTodayComplete(skipToday);
+    setTodayWater(water);
 
     if (next.enabled && permission === 'granted') {
       await syncWaterReminderSchedule(next, { skipTodayBecauseComplete: skipToday, daysAhead: 2 });
@@ -176,140 +195,222 @@ export default function WaterRemindersScreen() {
     });
   };
 
+  // The page fits one screen (no scrolling), like Home.
   if (loading) {
     return (
-      <ScreenShell variant="modern" title="Water reminders" onBack={() => router.back()}>
-        <ActivityIndicator color={colors.text} />
+      <ScreenShell variant="modern" title="Water reminders" onBack={() => router.back()} disableContentScroll>
+        <ActivityIndicator color={ui.ink} />
       </ScreenShell>
     );
   }
 
+  const setTime = (key, time) => {
+    setNotice(null);
+    setPrefs((current) => ({ ...current, [key]: time }));
+  };
+  const dots = reminderDots(prefs);
+  const pastCount = dots.filter((dot) => dot.past).length;
+  const waterPercent = todayWater ? (todayWater.done / todayWater.total) * 100 : 0;
+  const ringSize = compact ? 64 : 78;
+
   return (
-    <ScreenShell variant="modern" title="Water reminders" onBack={() => router.back()}>
-      <Text style={styles.lead}>
-        Get gentle prompts to drink water during the hours you choose. Reminders never mark a glass as
-        completed.
-      </Text>
-
-      <View style={styles.card}>
-        <View style={styles.row}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.cardTitle}>Enable water reminders</Text>
-            <Text style={styles.muted}>{describeSchedule(prefs)}</Text>
+    <ScreenShell variant="modern" title="Water reminders" onBack={() => router.back()} disableContentScroll>
+      <View style={[styles.page, compact && styles.pageCompact]}>
+        {/* Today: glasses drunk, the next reminder, and the switch. */}
+        <View style={[styles.today, compact && styles.todayCompact]}>
+          <View style={styles.todayTop}>
+            <View style={{ width: ringSize, height: ringSize }}>
+              <Ring percent={waterPercent} size={ringSize} stroke={compact ? 8 : 9} color={TONES.mist.ink} track={ui.card} />
+              <View style={styles.ringIcon} pointerEvents="none">
+                <Ionicons name="water-outline" size={compact ? 20 : 24} color={TONES.mist.ink} />
+              </View>
+            </View>
+            <View style={styles.todayText}>
+              {todayWater ? (
+                <Text style={[styles.big, compact && styles.bigCompact]}>
+                  {todayWater.done} <Text style={styles.bigUnit}>/ {todayWater.total} glasses</Text>
+                </Text>
+              ) : (
+                <Text style={[styles.big, styles.bigNoPlan]}>Stay hydrated</Text>
+              )}
+              <Text style={styles.todayMeta} numberOfLines={2}>
+                {nextReminderLine(prefs, new Date(), { skipToday: skipTodayComplete })}
+              </Text>
+            </View>
+            <Switch
+              value={prefs.enabled}
+              onValueChange={onToggle}
+              trackColor={{ false: ui.line, true: TONES.mist.ink }}
+              thumbColor={ui.card}
+              activeThumbColor={ui.card}
+              accessibilityLabel="Water reminders on or off"
+            />
           </View>
-          <Switch
-            value={prefs.enabled}
-            onValueChange={onToggle}
-            trackColor={{ false: '#E5E0D8', true: colors.green }}
-            accessibilityLabel="Enable water reminders"
-          />
+
+          {dots.length ? (
+            <View style={!prefs.enabled && styles.faded}>
+              {dots.length <= MAX_DOTS ? (
+                <View style={styles.dots} accessibilityLabel={`${pastCount} of ${dots.length} reminder times have passed today`}>
+                  {dots.map((dot) => (
+                    <View key={dot.time} style={[styles.dot, dot.past && styles.dotPast]} />
+                  ))}
+                </View>
+              ) : (
+                <View style={styles.dayBar}>
+                  <View style={[styles.dayBarFill, { width: `${(pastCount / dots.length) * 100}%` }]} />
+                </View>
+              )}
+              <View style={styles.dotsLegend}>
+                <Text style={styles.small}>{prefs.startTime}</Text>
+                <Text style={styles.small}>{dots.length} reminders a day</Text>
+                <Text style={styles.small}>{prefs.endTime}</Text>
+              </View>
+            </View>
+          ) : null}
         </View>
-      </View>
 
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Reminder window</Text>
-        <Field
-          label="Start time (HH:mm)"
-          value={prefs.startTime}
-          onChangeText={(startTime) => setPrefs((current) => ({ ...current, startTime }))}
-          autoCapitalize="none"
-          placeholder={DEFAULT_START}
-        />
-        <Field
-          label="End time (HH:mm)"
-          value={prefs.endTime}
-          onChangeText={(endTime) => setPrefs((current) => ({ ...current, endTime }))}
-          autoCapitalize="none"
-          placeholder={DEFAULT_END}
-        />
-        <Text style={styles.label}>Interval</Text>
-        <ChoiceChips
-          options={SUGGESTED_INTERVALS.map((minutes) => ({
-            value: String(minutes),
-            label: `${minutes} min`,
-          }))}
-          value={String(prefs.intervalMinutes)}
-          onChange={(value) =>
-            setPrefs((current) => ({ ...current, intervalMinutes: Number(value) }))
-          }
-        />
-      </View>
+        {/* Settings: the window and how often. */}
+        <View style={styles.group}>
+          <TimeRow
+            icon="sunny-outline"
+            tone="sand"
+            title="Start"
+            value={prefs.startTime}
+            bounds={startBounds(prefs.endTime)}
+            onChange={(time) => setTime('startTime', time)}
+            compact={compact}
+          />
+          <View style={styles.divider} />
+          <TimeRow
+            icon="moon-outline"
+            tone="lavender"
+            title="End"
+            value={prefs.endTime}
+            bounds={endBounds(prefs.startTime)}
+            onChange={(time) => setTime('endTime', time)}
+            compact={compact}
+          />
+          <View style={styles.divider} />
+          <View style={[styles.everyBlock, compact && styles.rowCompact]}>
+            <View style={styles.rowStart}>
+              <RowIcon icon="repeat-outline" tone="sage" />
+              <Text style={styles.rowTitle}>Remind me every</Text>
+            </View>
+            <PillToggle
+              options={intervalOptions(prefs.intervalMinutes)}
+              value={String(prefs.intervalMinutes)}
+              onChange={(value) => {
+                setNotice(null);
+                setPrefs((current) => ({ ...current, intervalMinutes: Number(value) }));
+              }}
+              green
+            />
+          </View>
+        </View>
 
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Notification permission</Text>
-        <Text style={styles.muted}>{permissionStatusLabel(permissionStatus)}</Text>
-        {permissionStatus === 'denied' ? (
-          <GhostButton title="Open system settings" onPress={openSystemNotificationSettings} />
-        ) : null}
-        {skipTodayComplete ? (
-          <Text style={[styles.muted, { marginTop: 8 }]}>
-            Today’s water target is already met — remaining today reminders are skipped until tomorrow.
+        <View style={styles.status}>
+          <Text style={styles.footnote}>
+            {permissionStatusLabel(permissionStatus).replace(/\.$/, '')} · reminders never mark a glass as done
           </Text>
-        ) : null}
+          {permissionStatus === 'denied' ? (
+            <Pressable accessibilityRole="button" onPress={openSystemNotificationSettings} hitSlop={8}>
+              <Text style={styles.link}>Open settings</Text>
+            </Pressable>
+          ) : null}
+        </View>
+
+        {notice ? <MessageBox {...notice} /> : null}
+
+        <View style={styles.spacer} />
+        <PillButton title="Save reminders" onPress={onSave} loading={saving} disabled={saving} />
       </View>
-
-      {notice ? <MessageBox {...notice} /> : null}
-
-      <PrimaryButton
-        title={saving ? 'Saving…' : 'Save reminder preferences'}
-        onPress={onSave}
-        loading={saving}
-        disabled={saving}
-        showArrow={false}
-      />
-      <Pressable onPress={() => router.back()} accessibilityRole="button">
-        <Text style={styles.backLink}>Back to profile</Text>
-      </Pressable>
     </ScreenShell>
   );
 }
 
-const styles = calmSheet({
-  lead: {
-    fontFamily: 'Poppins_400Regular',
-    fontSize: 14,
-    color: colors.muted,
-    marginBottom: 16,
-    lineHeight: 22,
-  },
-  card: {
-    backgroundColor: colors.white,
-    borderRadius: radius.card,
+function RowIcon({ icon, tone }) {
+  return (
+    <View style={[styles.rowIcon, { backgroundColor: TONES[tone].bg }]}>
+      <Ionicons name={icon} size={18} color={TONES[tone].ink} />
+    </View>
+  );
+}
+
+// A time with − and + buttons that move it by 30 minutes.
+function TimeRow({ icon, tone, title, value, bounds, onChange, compact }) {
+  const earlier = shiftTime(value, -TIME_STEP_MINUTES, bounds);
+  const later = shiftTime(value, TIME_STEP_MINUTES, bounds);
+  return (
+    <View style={[styles.row, compact && styles.rowCompact]}>
+      <RowIcon icon={icon} tone={tone} />
+      <Text style={styles.rowTitle}>{title}</Text>
+      <StepButton icon="remove" label={`${title} 30 minutes earlier`} disabled={earlier === value} onPress={() => onChange(earlier)} />
+      <Text style={styles.time} accessibilityLabel={`${title} time ${value}`}>
+        {value}
+      </Text>
+      <StepButton icon="add" label={`${title} 30 minutes later`} disabled={later === value} onPress={() => onChange(later)} />
+    </View>
+  );
+}
+
+function StepButton({ icon, label, disabled, onPress }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      hitSlop={8}
+      style={({ pressed }) => [styles.stepButton, disabled && styles.stepDisabled, pressed && { opacity: 0.6 }]}
+    >
+      <Ionicons name={icon} size={18} color={ui.ink} />
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, gap: 12, paddingBottom: 8 },
+  pageCompact: { gap: 8 },
+  today: { backgroundColor: ui.mist, borderRadius: 26, padding: 16, gap: 12 },
+  todayCompact: { padding: 12, gap: 8 },
+  todayTop: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  ringIcon: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
+  todayText: { flex: 1, gap: 2 },
+  big: { fontFamily: font.bold, fontSize: 26, color: ui.ink },
+  bigCompact: { fontSize: 22 },
+  bigNoPlan: { fontSize: 18 },
+  bigUnit: { fontFamily: font.regular, fontSize: 14, color: ui.inkSoft },
+  todayMeta: { fontFamily: font.regular, fontSize: 13, color: ui.inkSoft },
+  faded: { opacity: 0.45 },
+  dots: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: 4 },
+  dot: { width: 12, height: 12, borderRadius: 6, backgroundColor: ui.card },
+  dotPast: { backgroundColor: TONES.mist.ink },
+  dayBar: { height: 8, borderRadius: 4, backgroundColor: ui.card, overflow: 'hidden' },
+  dayBarFill: { height: 8, backgroundColor: TONES.mist.ink },
+  dotsLegend: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 },
+  small: { fontFamily: font.regular, fontSize: 11, color: ui.inkSoft },
+  group: { backgroundColor: ui.card, borderRadius: 22, borderWidth: 1, borderColor: ui.line, paddingHorizontal: 14 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 },
+  rowCompact: { paddingVertical: 8 },
+  rowStart: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  everyBlock: { gap: 10, paddingVertical: 12 },
+  rowIcon: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  rowTitle: { flex: 1, fontFamily: font.semibold, fontSize: 15, color: ui.ink },
+  time: { fontFamily: font.bold, fontSize: 18, color: ui.ink, minWidth: 58, textAlign: 'center' },
+  stepButton: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: colors.border,
-    padding: 16,
-    marginBottom: 14,
-  },
-  cardTitle: {
-    fontFamily: 'Poppins_600SemiBold',
-    fontSize: 16,
-    color: colors.text,
-    marginBottom: 6,
-  },
-  muted: {
-    fontFamily: 'Poppins_400Regular',
-    fontSize: 13,
-    color: colors.muted,
-    lineHeight: 20,
-  },
-  row: {
-    flexDirection: 'row',
+    borderColor: ui.line,
     alignItems: 'center',
-    gap: 12,
+    justifyContent: 'center',
   },
-  label: {
-    fontFamily: 'Poppins_500Medium',
-    fontSize: 13,
-    color: colors.text,
-    marginBottom: 8,
-    marginTop: 4,
-  },
-  backLink: {
-    fontFamily: 'Poppins_500Medium',
-    fontSize: 14,
-    color: colors.muted,
-    textAlign: 'center',
-    marginTop: 16,
-    marginBottom: 24,
-  },
+  stepDisabled: { opacity: 0.35 },
+  divider: { height: 1, backgroundColor: ui.line },
+  status: { alignItems: 'center', gap: 4 },
+  footnote: { fontFamily: font.regular, fontSize: 12, color: ui.muted, textAlign: 'center' },
+  link: { fontFamily: font.semibold, fontSize: 13, color: ui.sageInk },
+  spacer: { flex: 1, minHeight: 4 },
 });

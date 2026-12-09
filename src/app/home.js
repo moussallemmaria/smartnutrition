@@ -1,42 +1,29 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { getPlanningReviewStatus } from '../api/adaptivePlan';
 import { getCurrentMealPlan, setWaterIntakeStatus } from '../api/mealPlan';
 import { schedulePlanPeriodReminder } from '../lib/planPeriodReminderScheduler';
 import { getNutritionAssessmentReadiness } from '../api/nutritionAssessment';
 import { getSync } from '../api/sync';
 import { ScreenShell } from '../components/ScreenShell';
-import {
-  TONES,
-  BigNumber,
-  Chip,
-  IconBadge,
-  MealRow,
-  PillButton,
-  Ring,
-  RoundButton,
-  SectionHeader,
-  Tile,
-  TileLabel,
-} from '../components/modern';
+import { PillButton, Ring, TONES } from '../components/modern';
+import { dishPhotoFor, otherMealPhotoFor } from '../components/mealPhotos';
 import { SideMenu } from '../components/SideMenu';
 import { MessageBox } from '../components/ui';
 import {
-  buildProgressSnapshot,
   buildTodaySummary,
   countMealsDone,
   describeRenewReminder,
   describeWaterReminder,
   displayFirstName,
-  formatToday,
+  greetingFor,
   pickNextMeal,
   pickNextStep,
 } from '../lib/homeToday';
 import { todayIndex } from '../lib/mealPlanUi';
 import { showDevTools } from '../lib/devFlags';
-import { formatNumber } from '../lib/nutritionAssessmentUi';
 import { startTimer } from '../lib/perf';
 import { clearSession, loadSession } from '../session';
 import { font, ui } from '../theme';
@@ -49,6 +36,9 @@ export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false);
   const [waterBusy, setWaterBusy] = useState(false);
   const [notice, setNotice] = useState(null);
+  // Home never scrolls (2026-12-09). Shorter phones (iPhone SE and similar) get a tighter layout.
+  const { height } = useWindowDimensions();
+  const compact = height < 760;
 
   const load = useCallback(async () => {
     const timer = startTimer('home.load');
@@ -215,12 +205,22 @@ export default function Home() {
   const water = describeWaterReminder(today?.water);
   const nextMeal = pickNextMeal(summary.meals);
   const mealsDone = countMealsDone(summary.meals);
-  const progress = buildProgressSnapshot(sync);
   const openPlan = () => router.push('/plan');
+  const dayLabel = plan ? `Day ${dayIndex + 1} of ${plan.days.length}` : null;
+  const heroMeta = summary.isFreeDay
+    ? `Free day · ${dayLabel}`
+    : [summary.hasTargets ? `${summary.calories.target.toLocaleString('en-US')} kcal` : null, dayLabel].filter(Boolean).join(' · ');
+  const protein = summary.macros.find((macro) => macro.key === 'protein');
+  const waterDone = Number(today?.water?.completedCount) || 0;
+  const waterTotal = Number(today?.water?.totalCount) || 0;
+  // When the plan period has ended, the plan card becomes the renew reminder (no extra row).
+  const heroRenew = plan && renew ? renew : null;
+  const ringSize = compact ? 80 : 116;
 
   return (
-    <ScreenShell variant="modern">
+    <ScreenShell variant="modern" disableContentScroll>
       <View style={styles.topBar}>
+        {/* The menu button sits on the left, the same side the menu slides in from. */}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Open menu"
@@ -230,22 +230,18 @@ export default function Home() {
         >
           <Ionicons name="menu" size={22} color={ui.ink} />
         </Pressable>
-        <View style={styles.dateChip}>
-          <Text style={styles.dateText}>{plan ? `Day ${dayIndex + 1} of ${plan.days.length}` : formatToday()}</Text>
+        <View style={styles.greeting}>
+          <Text style={styles.hello} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
+            {greetingFor()}
+            {firstName ? `, ${firstName}` : ''} 👋
+          </Text>
+          {compact ? null : <Text style={styles.helloSub}>Stay consistent with your goals.</Text>}
         </View>
       </View>
 
-      <View>
-        <Text style={styles.hello}>{firstName ? `Hi ${firstName} 👋` : 'Welcome back 👋'}</Text>
-        <Text style={styles.title} accessibilityRole="header">
-          Today
-        </Text>
-      </View>
-
-      {renew ? (
+      {renew && !plan ? (
         <ReminderRow
-          tone="sand"
-          iconName="notifications-outline"
+          iconName="refresh-outline"
           title={renew.title}
           body={renew.body}
           actionLabel={renew.actionLabel}
@@ -255,7 +251,6 @@ export default function Home() {
 
       {nextStep ? (
         <ReminderRow
-          tone={TILE_TONE[nextStep.tint] ?? 'sage'}
           iconName="arrow-forward-circle-outline"
           title={nextStep.title}
           body={nextStep.body}
@@ -264,123 +259,156 @@ export default function Home() {
         />
       ) : null}
 
-      {water ? (
-        <Tile tone="mist" style={styles.waterTile}>
-          <IconBadge iconName="water-outline" tone="white" size={38} />
-          <View style={styles.rowText}>
-            <Text style={styles.rowTitle}>{water.title}</Text>
-            <Text style={styles.rowBody}>{water.subtitle}</Text>
+      {plan ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={heroRenew ? `${heroRenew.title}. ${heroRenew.actionLabel}` : `Today's plan, ${heroMeta}. View meal plan`}
+          onPress={heroRenew ? () => router.push(heroRenew.href) : openPlan}
+          style={({ pressed }) => [styles.hero, compact && styles.heroCompact, pressed && { opacity: 0.92 }]}
+        >
+          <View style={styles.heroShape} />
+          <View style={styles.heroText}>
+            <Text style={[styles.heroTitle, (compact || heroRenew) && styles.heroTitleSmall]} numberOfLines={2}>
+              {heroRenew ? heroRenew.title : "Today's plan"}
+            </Text>
+            <Text style={[styles.heroMeta, compact && styles.heroMetaCompact]} numberOfLines={heroRenew ? 3 : 2}>
+              {heroRenew ? heroRenew.body : heroMeta}
+            </Text>
+            <View style={[styles.heroButton, compact && styles.heroButtonCompact]}>
+              <Text style={styles.heroButtonText}>{heroRenew ? heroRenew.actionLabel : 'View meal plan'}</Text>
+              <Ionicons name="arrow-forward" size={15} color={ui.card} />
+            </View>
           </View>
-          {water.done ? (
-            <Chip label="Done" tone="white" />
-          ) : waterBusy ? (
-            <ActivityIndicator color={ui.mistInk} />
-          ) : (
-            <RoundButton
-              label="+"
-              size={36}
-              accessibilityLabel="Log a glass of water"
-              onPress={() => logGlass(today.planDayId, water.next)}
-            />
-          )}
-        </Tile>
+          <Image source={otherMealPhotoFor(nextMeal?.label)} style={[styles.heroPhoto, compact && styles.heroPhotoCompact]} resizeMode="cover" />
+        </Pressable>
       ) : null}
-      {notice ? <MessageBox {...notice} /> : null}
 
       {summary.hasTargets ? (
         <>
-          <SectionHeader title="Today's progress" />
-          <Tile tone="sage" style={styles.calorieTile} onPress={openPlan} accessibilityLabel="Open today's plan">
-            <View style={styles.calorieText}>
-              <BigNumber value={summary.calories.remaining.toLocaleString('en-US')} unit="kcal left" size={34} tone="sage" />
-              <Text style={styles.calorieMeta}>
-                {summary.calories.eaten.toLocaleString('en-US')} eaten of {summary.calories.target.toLocaleString('en-US')}
-              </Text>
+          {compact ? null : (
+            <Text style={styles.section} accessibilityRole="header">
+              Your progress today
+            </Text>
+          )}
+          <View style={[styles.progressCard, compact && styles.cardCompact]}>
+            <View style={[styles.ringWrap, { width: ringSize, height: ringSize }]}>
+              <Ring percent={summary.calories.percent} size={ringSize} stroke={compact ? 9 : 11} color={ui.sageInk} track={ui.sageTrack} />
+              <View style={styles.ringCenter} pointerEvents="none">
+                <Text style={[styles.ringValue, compact && styles.ringValueCompact]}>{summary.calories.eaten.toLocaleString('en-US')}</Text>
+                <Text style={styles.ringUnit}>/ {summary.calories.target.toLocaleString('en-US')} kcal</Text>
+              </View>
+            </View>
+            <View style={[styles.statList, compact && styles.statListCompact]}>
+              {protein ? (
+                <StatBar tone="blush" iconName="restaurant-outline" label="Protein" value={`${protein.eaten} / ${protein.target} g`} part={protein.eaten} whole={protein.target} />
+              ) : null}
+              {waterTotal ? (
+                <StatBar
+                  tone="mist"
+                  iconName="water-outline"
+                  label="Water"
+                  value={`${waterDone} / ${waterTotal}`}
+                  part={waterDone}
+                  whole={waterTotal}
+                  action={
+                    water && !water.done ? (
+                      waterBusy ? (
+                        <ActivityIndicator size="small" color={ui.mistInk} />
+                      ) : (
+                        <Pressable
+                          accessibilityRole="button"
+                          accessibilityLabel="Log a glass of water"
+                          hitSlop={8}
+                          onPress={() => logGlass(today.planDayId, water.next)}
+                        >
+                          <Ionicons name="add-circle" size={20} color={ui.mistInk} />
+                        </Pressable>
+                      )
+                    ) : null
+                  }
+                />
+              ) : null}
               {summary.meals.length ? (
-                <Text style={styles.calorieMeta}>
-                  {mealsDone} of {summary.meals.length} meals done
-                </Text>
+                <StatBar tone="sand" iconName="checkmark-done-outline" label="Meals" value={`${mealsDone} / ${summary.meals.length}`} part={mealsDone} whole={summary.meals.length} />
               ) : null}
             </View>
-            <Ring percent={summary.calories.percent} size={80} label={`${summary.calories.percent}%`} />
-          </Tile>
-
-          <View style={styles.macroRow}>
-            {summary.macros.map((macro) => {
-              const percent = macro.target ? Math.min(100, Math.round((macro.eaten / macro.target) * 100)) : 0;
-              return (
-                <Tile key={macro.key} tone={macro.tone} style={styles.macroTile}>
-                  <TileLabel tone={macro.tone}>{macro.label}</TileLabel>
-                  <Text style={styles.macroValue}>
-                    {macro.eaten}
-                    <Text style={styles.macroTarget}> / {macro.target} g</Text>
-                  </Text>
-                  <View style={styles.bar}>
-                    <View style={[styles.barFill, { width: `${percent}%`, backgroundColor: TONES[macro.tone]?.ink ?? ui.ink }]} />
-                  </View>
-                </Tile>
-              );
-            })}
           </View>
           {assessment?.isOutdated ? (
             <Text style={styles.note}>Your targets need an update after your last profile change.</Text>
           ) : null}
         </>
       ) : null}
-
-      {plan ? (
-        <>
-          <SectionHeader title="Up next" actionLabel="Open plan" onAction={openPlan} />
-          {summary.isFreeDay ? (
-            <Tile tone="mist">
-              <Text style={styles.rowTitle}>🌿 Free day</Text>
-              <Text style={styles.rowBody}>No meal schedule today. Keep tracking water, food photos and activity.</Text>
-            </Tile>
-          ) : nextMeal ? (
-            <MealRow
-              iconName={nextMeal.iconName}
-              iconTone={nextMeal.tone}
-              title={nextMeal.label}
-              subtitle={nextMeal.subtitle}
-              onPress={openPlan}
-              accessibilityLabel={`Next: ${nextMeal.label}, ${nextMeal.subtitle}`}
-              right={<MealState state={nextMeal.state} />}
-            />
-          ) : summary.meals.length ? (
-            <MealRow
-              iconName="checkmark-done-outline"
-              iconTone="sage"
-              title="All meals done today"
-              subtitle="Nice work. See you tomorrow."
-              onPress={openPlan}
-            />
-          ) : null}
-        </>
-      ) : null}
+      {notice ? <MessageBox {...notice} /> : null}
 
       {hasProfile ? (
-        <Tile style={styles.progressTile} onPress={() => router.push('/progress')} accessibilityLabel="Open progress">
-          <View style={styles.progressItem}>
-            <View style={styles.progressLabel}>
-              <Ionicons name="scale-outline" size={14} color={ui.muted} />
-              <TileLabel>Weight</TileLabel>
+        <View style={styles.quickRow}>
+          {QUICK_ACTIONS.map((action) => (
+            <Pressable
+              key={action.key}
+              accessibilityRole="button"
+              accessibilityLabel={action.label}
+              onPress={() => router.push(action.href)}
+              style={({ pressed }) => [styles.quick, { backgroundColor: TONES[action.tone].bg }, compact && styles.quickCompact, pressed && { opacity: 0.75 }]}
+            >
+              <Ionicons name={action.iconName} size={compact ? 20 : 24} color={TONES[action.tone].ink} />
+              <Text style={[styles.quickLabel, compact && styles.quickLabelCompact]} numberOfLines={2}>
+                {action.label}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
+
+      {plan && !summary.isFreeDay && summary.meals.length ? (
+        <>
+          {compact ? null : (
+            <View style={styles.sectionRow}>
+              <Text style={styles.section} accessibilityRole="header">
+                Your next meal
+              </Text>
+              <Pressable accessibilityRole="button" accessibilityLabel="Open meal plan" onPress={openPlan} hitSlop={8} style={styles.sectionLink}>
+                <Text style={styles.sectionLinkText}>{nextMeal ? nextMeal.label : 'Plan'}</Text>
+                <Ionicons name="chevron-forward" size={15} color={ui.muted} />
+              </Pressable>
             </View>
-            <Text style={styles.progressValue}>
-              {progress.weightKg !== null ? `${formatNumber(progress.weightKg, progress.weightKg % 1 ? 1 : 0)} kg` : '—'}
-            </Text>
-          </View>
-          <View style={styles.progressDivider} />
-          <View style={styles.progressItem}>
-            <View style={styles.progressLabel}>
-              <Ionicons name="flag-outline" size={14} color={ui.muted} />
-              <TileLabel>Goal</TileLabel>
-            </View>
-            <Text style={styles.goalValue} numberOfLines={1}>
-              {progress.goal ?? '—'}
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={16} color={ui.faint} />
-        </Tile>
+          )}
+          {nextMeal ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Next: ${nextMeal.label}, ${nextMeal.subtitle}`}
+              onPress={openPlan}
+              style={({ pressed }) => [styles.mealCard, compact && styles.cardCompact, pressed && { opacity: 0.85 }]}
+            >
+              <Image source={dishPhotoFor(nextMeal.dish?.name, nextMeal.label)} style={[styles.mealPhoto, compact && styles.mealPhotoCompact]} resizeMode="cover" />
+              <View style={styles.mealText}>
+                <Text style={styles.mealName} numberOfLines={1}>
+                  {nextMeal.dish?.name ?? nextMeal.label}
+                </Text>
+                <Text style={styles.mealMeta} numberOfLines={1}>
+                  {compact ? `Up next · ${nextMeal.label} · ` : ''}
+                  {nextMeal.dish ? `${nextMeal.dish.calories} kcal` : nextMeal.subtitle}
+                </Text>
+                {nextMeal.dish ? (
+                  <View style={styles.chipRow}>
+                    <MacroChip tone="blush" letter="P" grams={nextMeal.dish.proteinG} />
+                    <MacroChip tone="lavender" letter="C" grams={nextMeal.dish.carbsG} />
+                    <MacroChip tone="sand" letter="F" grams={nextMeal.dish.fatG} />
+                  </View>
+                ) : null}
+              </View>
+            </Pressable>
+          ) : (
+            <Pressable accessibilityRole="button" onPress={openPlan} style={styles.mealCard}>
+              <View style={[styles.mealPhoto, styles.doneBadge]}>
+                <Ionicons name="checkmark-done" size={28} color={ui.sageInk} />
+              </View>
+              <View style={styles.mealText}>
+                <Text style={styles.mealName}>All meals done today</Text>
+                <Text style={styles.mealMeta}>Nice work. See you tomorrow.</Text>
+              </View>
+            </Pressable>
+          )}
+        </>
       ) : null}
 
       <SideMenu visible={menuOpen} onClose={() => setMenuOpen(false)} name={firstName} />
@@ -388,14 +416,24 @@ export default function Home() {
   );
 }
 
-// Old pastel names from pickNextStep → calm tile tones.
-const TILE_TONE = { yellow: 'sand', green: 'sage', peach: 'blush', pink: 'blush', lavender: 'lavender', blue: 'mist' };
+// Home look (2026-12-09): the layout of the photo design, in the calm tile colors:
+// pastel tiles (sage, sand, blush, mist, lavender), dark ink buttons, meal-type photos.
+const ACCENT = ui.ink;
 
-// A slim reminder: icon, short text, and a small dark button on the right.
-function ReminderRow({ tone, iconName, title, body, actionLabel, onAction }) {
+const QUICK_ACTIONS = [
+  { key: 'food', iconName: 'restaurant-outline', label: 'Log food', href: '/food-photo', tone: 'blush' },
+  { key: 'water', iconName: 'water-outline', label: 'Water reminder', href: '/water-reminders', tone: 'mist' },
+  { key: 'activity', iconName: 'barbell-outline', label: 'Activity', href: '/activity-tracking', tone: 'sage' },
+  { key: 'weight', iconName: 'scale-outline', label: 'Weight', href: '/progress', tone: 'lavender' },
+];
+
+// A slim reminder: icon, short text, and a small green button on the right.
+function ReminderRow({ iconName, title, body, actionLabel, onAction }) {
   return (
-    <Tile tone={tone} style={styles.reminder} accessibilityLabel={title}>
-      <IconBadge iconName={iconName} tone="white" size={38} />
+    <View style={styles.reminder} accessibilityLabel={title}>
+      <View style={styles.reminderIcon}>
+        <Ionicons name={iconName} size={18} color={ui.sandInk} />
+      </View>
       <View style={styles.rowText}>
         <Text style={styles.rowTitle}>{title}</Text>
         {body ? <Text style={styles.rowBody}>{body}</Text> : null}
@@ -411,63 +449,177 @@ function ReminderRow({ tone, iconName, title, body, actionLabel, onAction }) {
           <Text style={styles.smallButtonText}>{actionLabel}</Text>
         </Pressable>
       ) : null}
-    </Tile>
+    </View>
   );
 }
 
-function MealState({ state }) {
-  if (state === 'done') return <Chip label="Done" tone="sage" />;
-  if (state === 'skipped') return <Chip label="Skipped" tone="blush" />;
-  if (state === 'ordering') return <Chip label="Order out" tone="sand" />;
-  if (state === 'chosen') return <RoundButton label="✓" variant="outline" />;
-  return <RoundButton label="+" />;
+function StatBar({ tone = 'sage', iconName, label, value, part, whole, action }) {
+  const percent = whole ? Math.min(100, Math.round((part / whole) * 100)) : 0;
+  const colors = TONES[tone] ?? TONES.sage;
+  return (
+    <View style={styles.stat}>
+      <View style={styles.statIcon}>
+        <Ionicons name={iconName} size={15} color={colors.ink} />
+      </View>
+      <View style={styles.statBody}>
+        <View style={styles.statHead}>
+          <Text style={styles.statLabel}>{label}</Text>
+          <View style={styles.statValueRow}>
+            <Text style={styles.statValue}>{value}</Text>
+            {action}
+          </View>
+        </View>
+        <View style={styles.bar}>
+          <View style={[styles.barFill, { width: `${percent}%`, backgroundColor: colors.ink }]} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function MacroChip({ tone, letter, grams }) {
+  const colors = TONES[tone] ?? TONES.sage;
+  return (
+    <View style={[styles.chip, { backgroundColor: colors.bg }]}>
+      <Text style={styles.chipText}>
+        <Text style={[styles.chipLetter, { color: colors.ink }]}>{letter}</Text> {grams} g
+      </Text>
+    </View>
+  );
 }
 
 const styles = StyleSheet.create({
   center: { paddingVertical: 80, alignItems: 'center' },
-  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  greeting: { flex: 1, gap: 2 },
+  hello: { fontFamily: font.bold, fontSize: 22, color: ui.ink, letterSpacing: -0.4 },
+  helloSub: { fontFamily: font.regular, fontSize: 13, color: ui.muted },
   menuButton: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 44,
+    height: 44,
+    borderRadius: 14,
     backgroundColor: ui.card,
     borderWidth: 1,
     borderColor: ui.line,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dateChip: {
-    backgroundColor: ui.card,
-    borderWidth: 1,
-    borderColor: ui.line,
-    borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+  reminder: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    backgroundColor: ui.sand,
+    borderRadius: 18,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
   },
-  dateText: { fontFamily: font.medium, fontSize: 12, color: ui.muted },
-  hello: { fontFamily: font.medium, fontSize: 14, color: ui.muted },
-  title: { fontFamily: font.heavy, fontSize: 30, color: ui.ink, letterSpacing: -0.8, lineHeight: 36 },
-  reminder: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
+  reminderIcon: { width: 34, height: 34, borderRadius: 11, backgroundColor: ui.card, alignItems: 'center', justifyContent: 'center' },
   rowText: { flex: 1, gap: 2 },
   rowTitle: { fontFamily: font.semibold, fontSize: 14, color: ui.ink },
   rowBody: { fontFamily: font.regular, fontSize: 12, lineHeight: 17, color: ui.inkSoft },
-  smallButton: { backgroundColor: ui.ink, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  smallButton: { backgroundColor: ACCENT, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
   smallButtonText: { fontFamily: font.semibold, fontSize: 13, color: ui.card },
-  waterTile: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
-  calorieTile: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 16 },
-  calorieText: { flex: 1, gap: 2 },
-  calorieMeta: { fontFamily: font.medium, fontSize: 12, color: ui.sageInk },
-  macroRow: { flexDirection: 'row', gap: 8 },
-  macroTile: { flex: 1, paddingVertical: 12, paddingHorizontal: 12, gap: 4 },
-  macroValue: { fontFamily: font.bold, fontSize: 18, color: ui.ink },
-  macroTarget: { fontFamily: font.medium, fontSize: 11, color: ui.muted },
-  bar: { height: 5, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.7)', overflow: 'hidden', marginTop: 2 },
-  barFill: { height: 5, borderRadius: 3 },
+  heroCompact: { minHeight: 0, paddingVertical: 12 },
+  heroMetaCompact: { fontSize: 12, lineHeight: 16 },
+  quickLabelCompact: { fontSize: 10 },
+  heroTitleSmall: { fontSize: 18, letterSpacing: -0.3 },
+  heroButtonCompact: { marginTop: 8, paddingVertical: 8 },
+  heroPhotoCompact: { width: 80, height: 80, borderRadius: 40 },
+  cardCompact: { padding: 10 },
+  ringValueCompact: { fontSize: 17 },
+  statListCompact: { gap: 7 },
+  quickCompact: { paddingVertical: 8, gap: 3, borderRadius: 14 },
+  mealPhotoCompact: { width: 52, height: 52, borderRadius: 12 },
+  hero: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: ui.sand,
+    borderRadius: 26,
+    paddingVertical: 18,
+    paddingLeft: 20,
+    paddingRight: 14,
+    overflow: 'hidden',
+    minHeight: 140,
+  },
+  heroShape: {
+    position: 'absolute',
+    right: -60,
+    top: -40,
+    width: 240,
+    height: 260,
+    borderRadius: 130,
+    backgroundColor: 'rgba(255,255,255,0.45)',
+  },
+  heroText: { flex: 1, gap: 4 },
+  heroTitle: { fontFamily: font.bold, fontSize: 24, color: ui.ink, letterSpacing: -0.5 },
+  heroMeta: { fontFamily: font.regular, fontSize: 13, color: ui.inkSoft },
+  heroButton: {
+    marginTop: 10,
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    backgroundColor: ACCENT,
+    borderRadius: 999,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+  },
+  heroButtonText: { fontFamily: font.semibold, fontSize: 13, color: ui.card },
+  heroPhoto: { width: 112, height: 112, borderRadius: 56, borderWidth: 4, borderColor: ui.card },
+  section: { fontFamily: font.bold, fontSize: 17, color: ui.ink, letterSpacing: -0.3, marginBottom: -6 },
+  sectionRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: -6 },
+  sectionLink: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  sectionLinkText: { fontFamily: font.medium, fontSize: 13, color: ui.muted },
+  progressCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 16,
+    backgroundColor: ui.sage,
+    borderRadius: 24,
+    padding: 16,
+  },
+  ringWrap: { alignItems: 'center', justifyContent: 'center' },
+  ringCenter: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, alignItems: 'center', justifyContent: 'center' },
+  ringValue: { fontFamily: font.bold, fontSize: 24, color: ui.ink, letterSpacing: -0.6 },
+  ringUnit: { fontFamily: font.regular, fontSize: 11, color: ui.muted },
+  statList: { flex: 1, gap: 14, borderLeftWidth: 1, borderLeftColor: ui.sageTrack, paddingLeft: 14 },
+  stat: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  statIcon: { width: 28, height: 28, borderRadius: 14, backgroundColor: ui.card, alignItems: 'center', justifyContent: 'center' },
+  statBody: { flex: 1, gap: 6 },
+  statHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
+  statLabel: { fontFamily: font.semibold, fontSize: 12, color: ui.ink },
+  statValueRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  statValue: { fontFamily: font.medium, fontSize: 11, color: ui.inkSoft },
+  bar: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.75)', overflow: 'hidden' },
+  barFill: { height: 6, borderRadius: 3 },
   note: { fontFamily: font.regular, fontSize: 12, color: ui.muted },
-  progressTile: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  progressItem: { flex: 1, gap: 2 },
-  progressLabel: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  progressDivider: { width: 1, alignSelf: 'stretch', backgroundColor: ui.line },
-  progressValue: { fontFamily: font.bold, fontSize: 18, color: ui.ink },
-  goalValue: { fontFamily: font.semibold, fontSize: 15, color: ui.ink },
+  quickRow: { flexDirection: 'row', gap: 10 },
+  quick: {
+    flex: 1,
+    alignItems: 'center',
+    gap: 8,
+    borderRadius: 18,
+    paddingVertical: 14,
+    paddingHorizontal: 4,
+  },
+  quickLabel: { fontFamily: font.medium, fontSize: 11, color: ui.ink, textAlign: 'center' },
+  mealCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    backgroundColor: ui.card,
+    borderWidth: 1,
+    borderColor: ui.line,
+    borderRadius: 22,
+    padding: 12,
+  },
+  mealPhoto: { width: 72, height: 72, borderRadius: 16, backgroundColor: ui.line },
+  doneBadge: { alignItems: 'center', justifyContent: 'center' },
+  mealText: { flex: 1, gap: 3 },
+  mealName: { fontFamily: font.semibold, fontSize: 15, color: ui.ink },
+  mealMeta: { fontFamily: font.regular, fontSize: 12, color: ui.muted },
+  chipRow: { flexDirection: 'row', gap: 6, marginTop: 4 },
+  chip: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
+  chipText: { fontFamily: font.medium, fontSize: 11, color: ui.inkSoft },
+  chipLetter: { fontFamily: font.bold },
 });

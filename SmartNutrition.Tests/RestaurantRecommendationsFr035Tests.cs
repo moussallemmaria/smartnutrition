@@ -24,7 +24,7 @@ public class RestaurantRecommendationsFr035Tests
         var slot = await OrderedSlotAsync(database);
         var source = Catalog(
             Restaurant(Kitchen, "Sample Kitchen", null,
-                Dish("Labneh Plate", 500m, estimates: [Estimate("dairy", "Milk")]),
+                Dish("Cheese Plate", 500m, estimates: [Estimate("dairy", "Milk")]),
                 Dish("Halloumi Wrap", 500m, ingredientAllergen: Estimate("halloumi cheese", "Milk")),
                 Dish("Grilled Fish", 500m),
                 Dish("Lentil Soup", 450m),
@@ -35,7 +35,7 @@ public class RestaurantRecommendationsFr035Tests
         Assert.Equal(MealPlanOutcome.Success, result.Outcome);
         Assert.Equal(2, result.Value!.ExcludedAllergenDishCount);
         Assert.Equal(3, result.Value.Dishes.Count);
-        Assert.DoesNotContain(result.Value.Dishes, dish => dish.DishName is "Labneh Plate" or "Halloumi Wrap");
+        Assert.DoesNotContain(result.Value.Dishes, dish => dish.DishName is "Cheese Plate" or "Halloumi Wrap");
     }
 
     [Fact]
@@ -159,6 +159,31 @@ public class RestaurantRecommendationsFr035Tests
         Assert.Equal(0m, RestaurantMealScorer.Closeness(10m, 0m));
     }
 
+    [Fact]
+    public async Task A_main_meal_is_never_offered_desserts_drinks_or_sauces_even_when_their_calories_fit()
+    {
+        var database = await TestDb.CreateAsync();
+        var slot = await OrderedSlotAsync(database);
+        var probe = await database.CreateService(Now, Catalog(Restaurant(Kitchen, "Probe", null, Dish("Probe", 500m))))
+            .RecommendForSlotAsync(database.UserId, slot, CancellationToken.None);
+        var target = probe.Value!.MealCalorieTarget!.Value;
+        var source = Catalog(
+            Restaurant(Kitchen, "Sample Kitchen", null,
+                Dish("Rice Pudding", target),
+                Dish("Chocolate Cake", target),
+                Dish("Almaza", target),
+                Dish("Garlic paste", target),
+                Dish("Chich Taouk", target * 1.4m),
+                Dish("Kafta", target * 1.5m),
+                Dish("Salad Large", target * 0.6m)));
+
+        var result = await database.CreateService(Now, source).RecommendForSlotAsync(database.UserId, slot, CancellationToken.None);
+
+        var names = result.Value!.Dishes.Select(dish => dish.DishName).ToList();
+        Assert.Equal(3, names.Count);
+        Assert.DoesNotContain(names, name => name is "Rice Pudding" or "Chocolate Cake" or "Almaza" or "Garlic paste");
+    }
+
     private static async Task<Guid> OrderedSlotAsync(TestDb database)
     {
         var clock = new FixedTimeProvider(Now);
@@ -173,7 +198,8 @@ public class RestaurantRecommendationsFr035Tests
         }
 
         var plan = (await plans.GetCurrentAsync(database.UserId, CancellationToken.None)).Value!;
-        var slotId = plan.Days.OrderBy(day => day.Date).First().Slots[0].SlotId;
+        // Lunch: the sample dishes are midday plates, not breakfast dishes.
+        var slotId = plan.Days.OrderBy(day => day.Date).First().Slots.First(item => item.SlotType == "Lunch").SlotId;
         Assert.Equal(
             MealPlanOutcome.Success,
             (await plans.SetPreparationModeAsync(database.UserId, slotId, "Restaurant", CancellationToken.None)).Outcome);

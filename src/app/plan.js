@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { getPlanningReviewStatus } from '../api/adaptivePlan';
 import { toggleFavorite } from '../api/favorites';
 import {
@@ -18,7 +18,8 @@ import {
 import { getSlotRestaurantDishes } from '../api/restaurants';
 import { schedulePlanPeriodReminder } from '../lib/planPeriodReminderScheduler';
 import { ScreenShell } from '../components/ScreenShell';
-import { Chip, InfoNote, PillButton, PillToggle, Ring, TextLink, TextLinks, TONES, Tile } from '../components/modern';
+import { dishPhotoFor, restaurantDishPhotoFor } from '../components/mealPhotos';
+import { Chip, InfoNote, MealThumb, PillButton, PillToggle, SHEET_ACCENT, SHEET_ACCENT_INK, SHEET_ACCENT_LINE, TextLink, TextLinks, TONES, Tile } from '../components/modern';
 import { MessageBox } from '../components/ui';
 import { shouldLockMainApp } from '../lib/adaptivePlanUi';
 import { favoriteHeartGlyph, favoriteHeartLabel } from '../lib/favoritesUi';
@@ -435,14 +436,19 @@ export default function PlanScreen() {
 
   // Compact Meal plan (2026-12-08): tapping an option saves it straight away (choosing among
   // the options shown is free and can be changed any time), so there is no Confirm step.
+  // Choosing closes the sheet after a short moment, so the tick is seen first.
+  const closeSheetSoon = (slotId) =>
+    setTimeout(() => setSheetSlotId((open) => (open === slotId ? null : open)), 300);
+
   const chooseAndSave = async (slot, option) => {
     if (!option?.mealId) return;
     const shown = pendingBySlotId[slot.slotId] ?? slot.selectedMealId;
     if (option.mealId === shown) return;
     if (confirmingSlotId || trackingSlotId || busy) return;
-    // Tick the circle straight away; the server confirms in the background.
+    // Tick the circle straight away and close the sheet; the server confirms in the background.
     setPendingBySlotId((current) => ({ ...current, [slot.slotId]: option.mealId }));
     setNotice(null);
+    closeSheetSoon(slot.slotId);
     const session = await loadSession();
     if (!session) {
       await expired();
@@ -458,8 +464,9 @@ export default function PlanScreen() {
       return;
     }
     if (!result.ok) {
-      // Undo the tick and say why (shown inside the sheet).
+      // Undo the tick, reopen the sheet and say why there.
       setPendingBySlotId((current) => clearPendingSlot(current, slot.slotId));
+      setSheetSlotId(slot.slotId);
       setNotice({
         ...result,
         title: result.title || `Your ${slotLabel(slot.slotType).toLowerCase()} choice could not be saved. Try again.`,
@@ -476,8 +483,10 @@ export default function PlanScreen() {
     if (!record) return;
     setPicksBySlotId((picks) => ({ ...picks, [slot.slotId]: record }));
     setPendingDishBySlotId((current) => clearPendingSlot(current, slot.slotId));
+    closeSheetSoon(slot.slotId);
     const saved = await saveRestaurantPick(slot.slotId, record);
     if (!saved) {
+      setSheetSlotId(slot.slotId);
       setNotice({
         kind: 'warning',
         title: 'Your dish is chosen for now, but this device could not remember it after you leave the plan.',
@@ -601,9 +610,14 @@ export default function PlanScreen() {
   );
 
   const headerTitle = (
-    <Text style={styles.headerTitle} numberOfLines={1}>
-      Meal plan <Text style={styles.headerDates}>{formatPlanRange(plan)}</Text>
-    </Text>
+    <View>
+      <Text style={styles.headerTitle} numberOfLines={1}>
+        Meal plan
+      </Text>
+      <Text style={styles.headerDates} numberOfLines={1}>
+        {formatPlanRange(plan)}
+      </Text>
+    </View>
   );
 
   return (
@@ -660,22 +674,29 @@ export default function PlanScreen() {
           onPress={() => setInfoPanel((value) => (value === 'macros' ? null : 'macros'))}
           style={({ pressed }) => [styles.halfTile, styles.kcalTile, pressed && { opacity: 0.85 }]}
         >
-          <View style={styles.halfText}>
+          <View style={styles.halfHead}>
+            <View style={styles.halfIcon}>
+              <Ionicons name="restaurant-outline" size={15} color={ui.sageInk} />
+            </View>
             <Text style={styles.halfValue} numberOfLines={1}>
               {formatNumber(totals.calories, 0)}
-              <Text style={styles.kcalUnit}> / {formatNumber(plan.targets.calorieTarget, 0)}</Text>
-            </Text>
-            <Text style={styles.kcalMeta} numberOfLines={1}>
-              kcal · {completedTotals.completed} of {completedTotals.slots} eaten
+              <Text style={styles.kcalUnit}> / {formatNumber(plan.targets.calorieTarget, 0)} kcal</Text>
             </Text>
           </View>
-          <Ring percent={chosenPercent} size={34} stroke={5} />
+          <View style={styles.kcalBar}>
+            <View style={[styles.kcalBarFill, { width: `${chosenPercent}%` }]} />
+          </View>
         </Pressable>
         <View style={[styles.halfTile, styles.waterHalf]}>
-          <Text style={styles.halfValue} numberOfLines={1}>
-            {waterDoneL}
-            <Text style={styles.waterUnit}> / {waterTargetL} L</Text>
-          </Text>
+          <View style={styles.halfHead}>
+            <View style={styles.halfIcon}>
+              <Ionicons name="water-outline" size={15} color={ui.mistInk} />
+            </View>
+            <Text style={styles.halfValue} numberOfLines={1}>
+              {waterDoneL}
+              <Text style={styles.waterUnit}> / {waterTargetL} L</Text>
+            </Text>
+          </View>
           {glasses.length ? (
             <View style={styles.glassRow}>
               {glasses.map((intake) => {
@@ -719,15 +740,55 @@ export default function PlanScreen() {
         </Tile>
       ) : (
         <>
+          <View style={styles.mealsHead}>
+            <Text style={styles.mealsTitle} accessibilityRole="header">
+              Your meals
+            </Text>
+            <View style={styles.donePill}>
+              <Ionicons name="checkmark-circle-outline" size={14} color={ui.sageInk} />
+              <Text style={styles.donePillText}>
+                {completedTotals.completed} of {completedTotals.slots} completed
+              </Text>
+            </View>
+          </View>
           <View style={styles.checklist}>
-            {day.slots.map((item, index) => {
+            {day.slots.map((item) => {
               const row = rowFor(item);
               const label = slotLabel(item.slotType);
               const eaten = row.state === 'eaten';
               const canTick = canMarkCompleted(item) && relation !== 'future';
               const ticking = trackingSlotId === item.slotId;
+              // The chosen dish's own photo (home meal or restaurant dish), or the meal-type photo before a choice.
+              const chosenId = pendingBySlotId[item.slotId] ?? item.selectedMealId;
+              const rowPhoto =
+                isRestaurantSlot(item)
+                  ? restaurantDishPhotoFor(picksBySlotId[item.slotId]) ?? dishPhotoFor(null, item.slotType)
+                  : dishPhotoFor(item.options?.find((o) => o.mealId === chosenId)?.name, item.slotType);
               return (
-                <View key={item.slotId} style={[styles.checkRow, index > 0 && styles.checkDivider]}>
+                <View key={item.slotId} style={[styles.checkRow, eaten && styles.checkRowDone]}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`${label}, ${row.subtitle}. Open to choose`}
+                    onPress={() => setSheetSlotId(item.slotId)}
+                    style={({ pressed }) => [styles.checkMain, pressed && { opacity: 0.7 }]}
+                  >
+                    {rowPhoto ? (
+                      <View style={eaten && styles.thumbDone}>
+                        <MealThumb source={rowPhoto} size={60} />
+                      </View>
+                    ) : null}
+                    <View style={styles.optionText}>
+                      <Text style={[styles.mealTitle, styles.mealCardTitle, eaten && styles.mealTitleDone]}>{label}</Text>
+                      <Text style={[styles.mealSubtitle, needsChoice(row) && styles.needsText]} numberOfLines={1}>
+                        {needsChoice(row)
+                          ? row.state === 'chooseDish'
+                            ? 'Choose a dish'
+                            : `Choose your ${label.toLowerCase()}`
+                          : row.subtitle}
+                      </Text>
+                    </View>
+                    {row.state === 'ordered' ? <Chip label="Order out" tone="sand" /> : null}
+                  </Pressable>
                   <Pressable
                     accessibilityRole="checkbox"
                     accessibilityState={{ checked: eaten, disabled: !(canTick || eaten) }}
@@ -741,7 +802,7 @@ export default function PlanScreen() {
                       <ActivityIndicator size="small" color={ui.sageInk} />
                     ) : eaten ? (
                       <View style={[styles.check, styles.checkOn]}>
-                        <Ionicons name="checkmark" size={14} color={ui.card} />
+                        <Ionicons name="checkmark" size={14} color={SHEET_ACCENT_INK} />
                       </View>
                     ) : row.state === 'skipped' ? (
                       <View style={[styles.check, styles.checkSkipped]}>
@@ -751,26 +812,14 @@ export default function PlanScreen() {
                       <View style={[styles.check, needsChoice(row) && styles.checkNeeds]} />
                     )}
                   </Pressable>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`${label}, ${row.subtitle}. Open to choose`}
-                    onPress={() => setSheetSlotId(item.slotId)}
-                    style={({ pressed }) => [styles.checkMain, pressed && { opacity: 0.7 }]}
-                  >
-                    <View style={styles.optionText}>
-                      <Text style={[styles.mealTitle, eaten && styles.mealTitleDone]}>{label}</Text>
-                      <Text style={[styles.mealSubtitle, needsChoice(row) && styles.needsText]} numberOfLines={1}>
-                        {needsChoice(row) ? (row.state === 'chooseDish' ? 'Tap to choose a dish' : 'Tap to choose') : row.subtitle}
-                      </Text>
-                    </View>
-                    {row.state === 'ordered' ? <Chip label="Order out" tone="sand" /> : null}
-                    <Ionicons name="chevron-forward" size={16} color={ui.faint} />
-                  </Pressable>
                 </View>
               );
             })}
           </View>
-          <Text style={styles.footnote}>Tick a meal when you eat it. Tap a meal to choose or change it.</Text>
+          <View style={styles.footRow}>
+            <Ionicons name="information-circle-outline" size={14} color={ui.muted} />
+            <Text style={[styles.footnote, styles.footText]}>Tick a meal when you eat it. Tap a meal to choose or change it.</Text>
+          </View>
 
           <Modal
             visible={Boolean(sheetSlot)}
@@ -782,9 +831,11 @@ export default function PlanScreen() {
               <Pressable style={styles.sheetBackdrop} onPress={() => setSheetSlotId(null)} accessibilityLabel="Close" />
               <View style={styles.sheet} accessibilityViewIsModal>
                 <View style={styles.sheetHandle} />
-                {sheetSlot ? renderMealPanel(sheetSlot) : null}
-                {notice ? <MessageBox {...notice} /> : null}
-                <PillButton title="Done" onPress={() => setSheetSlotId(null)} />
+                {/* The options scroll inside the sheet. Choosing one closes it; tapping outside closes it too. */}
+                <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetScrollContent} showsVerticalScrollIndicator={false}>
+                  {sheetSlot ? renderMealPanel(sheetSlot) : null}
+                  {notice ? <MessageBox {...notice} /> : null}
+                </ScrollView>
               </View>
             </View>
           </Modal>
@@ -868,6 +919,9 @@ export default function PlanScreen() {
     return (
       <View style={styles.panel}>
         <View style={styles.panelHead}>
+          <View style={styles.panelIcon}>
+            <Ionicons name="restaurant-outline" size={18} color={SHEET_ACCENT_INK} />
+          </View>
           <View style={styles.optionText}>
             <Text style={styles.panelTitle}>{title}</Text>
             {!needsChoice(row) ? (
@@ -882,17 +936,6 @@ export default function PlanScreen() {
             <Chip label="Eaten" tone="sage" />
           ) : row.state === 'skipped' ? (
             <Chip label="Skipped" tone="blush" />
-          ) : canMarkCompleted(current) && relation !== 'future' ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Mark ${label.toLowerCase()} as eaten`}
-              onPress={() => setSlotCompletion(current, 'Completed')}
-              disabled={busy || trackingSlotId != null}
-              hitSlop={6}
-              style={({ pressed }) => [styles.smallButton, pressed && { opacity: 0.8 }]}
-            >
-              <Text style={styles.smallButtonText}>Mark eaten</Text>
-            </Pressable>
           ) : null}
         </View>
 
@@ -902,6 +945,7 @@ export default function PlanScreen() {
             value={current.preparationMode}
             onChange={(mode) => switchMode(current, mode)}
             disabled={busy || saving || tracking || modeSlotId != null}
+            green
           />
         )}
 
@@ -915,23 +959,37 @@ export default function PlanScreen() {
             onClear={() => clearDish(current)}
           />
         ) : (
-          current.options.map((option) => {
+          current.options.map((option, optionIndex) => {
             const isChosen = (pendingBySlotId[current.slotId] ?? current.selectedMealId) === option.mealId;
             const isSaving = savingMealId === option.mealId && saving;
             const favoriteBusy = favoriteBusyMealId === option.mealId;
+            // One soft color per option (no repeated photo on the same screen).
+            const optionTone = TONES[OPTION_TONES[optionIndex % OPTION_TONES.length]];
+            const optionPhoto = dishPhotoFor(option.name);
             return (
-              <View key={option.mealId} style={styles.option}>
+              <View key={option.mealId} style={[styles.option, styles.optionCard]}>
+                {optionPhoto ? (
+                  <Image source={optionPhoto} resizeMode="cover" accessibilityIgnoresInvertColors style={styles.optionArt} />
+                ) : (
+                  <View style={[styles.optionArt, { backgroundColor: optionTone.bg }]}>
+                    <Ionicons name={SLOT_ICONS[current.slotType] ?? 'restaurant-outline'} size={24} color={optionTone.ink} />
+                  </View>
+                )}
                 {/* Only the circle chooses the meal; the name is just text. */}
                 <View style={styles.optionMain}>
                   <View style={styles.optionText}>
-                    <Text style={styles.optionName} numberOfLines={1}>
+                    <Text style={styles.optionName} numberOfLines={2}>
                       {option.name}
                     </Text>
-                    <Text style={styles.optionMeta}>
-                      {formatNumber(option.calories, 0)} kcal · {macroLine(option)}
-                    </Text>
+                    <Text style={styles.optionMeta}>{formatNumber(option.calories, 0)} kcal</Text>
+                    <View style={styles.macroChips}>
+                      <Text style={styles.macroChip}>P {formatNumber(option.proteinG, 0)} g</Text>
+                      <Text style={styles.macroChip}>C {formatNumber(option.carbsG, 0)} g</Text>
+                      <Text style={styles.macroChip}>F {formatNumber(option.fatG, 0)} g</Text>
+                    </View>
                   </View>
                 </View>
+                <View style={styles.optionSide}>
                 {option.hasRecipe ? (
                   <Pressable
                     accessibilityRole="button"
@@ -961,6 +1019,7 @@ export default function PlanScreen() {
                     <Ionicons name={option.isFavorite ? 'heart' : 'heart-outline'} size={18} color={ui.blushInk} />
                   )}
                 </Pressable>
+                </View>
                 <Pressable
                   accessibilityRole="radio"
                   accessibilityLabel={`Choose ${option.name}`}
@@ -974,7 +1033,7 @@ export default function PlanScreen() {
                     {isSaving ? (
                       <ActivityIndicator size="small" color={ui.card} />
                     ) : isChosen ? (
-                      <Ionicons name="checkmark" size={13} color={ui.card} />
+                      <Ionicons name="checkmark" size={13} color={SHEET_ACCENT_INK} />
                     ) : null}
                   </View>
                 </Pressable>
@@ -999,13 +1058,20 @@ export default function PlanScreen() {
               }}
               hitSlop={6}
             >
-              <Text style={styles.link}>
-                {plan.requiresDietitianConsultation
-                  ? '🔒 New options after dietitian review'
-                  : newOptionsLocked
-                    ? '🔒 New options · Premium'
-                    : '↻ New options'}
-              </Text>
+              <View style={styles.newOptions}>
+                <Ionicons
+                  name={plan.requiresDietitianConsultation || newOptionsLocked ? 'lock-closed-outline' : 'refresh-outline'}
+                  size={15}
+                  color={ui.sageInk}
+                />
+                <Text style={styles.link}>
+                  {plan.requiresDietitianConsultation
+                    ? 'New options after dietitian review'
+                    : newOptionsLocked
+                      ? 'New options · Premium'
+                      : 'New options'}
+                </Text>
+              </View>
             </Pressable>
           )}
           {canUndoCompletion(current) ? (
@@ -1018,7 +1084,7 @@ export default function PlanScreen() {
               <Text style={styles.link}>Undo {isSlotCompleted(current) ? 'eaten' : 'skipped'}</Text>
             </Pressable>
           ) : relation !== 'past' && !restaurant ? (
-            <Text style={styles.footnote}>{describeSwapStatus(plan.swapStatus)}</Text>
+            <Text style={[styles.footnote, styles.swapText]} numberOfLines={2}>{describeSwapStatus(plan.swapStatus)}</Text>
           ) : null}
         </View>
       </View>
@@ -1026,8 +1092,21 @@ export default function PlanScreen() {
   }
 }
 
+// Choice sheet: a soft color tile per option when a dish has no photo (icon from SLOT_ICONS above).
+const OPTION_TONES = ['sand', 'blush', 'lavender'];
+
 // FR-034. Up to three suitable restaurant dishes for a meal that is set to ordering.
 // Tapping a dish saves it on this device straight away.
+// Restaurant dish photo, or a plain tile when the dish has none.
+function DishArt({ photo }) {
+  if (photo) return <Image source={photo} resizeMode="cover" accessibilityIgnoresInvertColors style={styles.optionArt} />;
+  return (
+    <View style={[styles.optionArt, { backgroundColor: TONES.sand.bg }]}>
+      <Ionicons name="restaurant-outline" size={24} color={TONES.sand.ink} />
+    </View>
+  );
+}
+
 function RestaurantDishes({ label, entry, onLoad, pick, onTap, onClear }) {
   const status = entry?.status;
   useEffect(() => {
@@ -1059,7 +1138,8 @@ function RestaurantDishes({ label, entry, onLoad, pick, onTap, onClear }) {
   return (
     <View style={styles.dishList}>
       {pick && !pickShown ? (
-        <View style={styles.option}>
+        <View style={[styles.option, styles.optionCard]}>
+          <DishArt photo={restaurantDishPhotoFor(pick)} />
           <View style={styles.optionText}>
             <Text style={styles.optionName}>{pick.name}</Text>
             <Text style={styles.optionMeta}>
@@ -1068,7 +1148,7 @@ function RestaurantDishes({ label, entry, onLoad, pick, onTap, onClear }) {
           </View>
           <View style={styles.radioHit}>
             <View style={[styles.radio, styles.radioOn]}>
-              <Ionicons name="checkmark" size={13} color={ui.card} />
+              <Ionicons name="checkmark" size={13} color={SHEET_ACCENT_INK} />
             </View>
           </View>
         </View>
@@ -1079,7 +1159,8 @@ function RestaurantDishes({ label, entry, onLoad, pick, onTap, onClear }) {
         result.dishes.map((dish) => {
           const chosen = pick?.dishId === dish.dishId;
           return (
-            <View key={dish.dishId} style={styles.option}>
+            <View key={dish.dishId} style={[styles.option, styles.optionCard]}>
+              <DishArt photo={restaurantDishPhotoFor(dish)} />
               <View style={styles.optionText}>
                 <Text style={styles.optionName}>{dishPrimaryTitle(dish)}</Text>
                 <Text style={styles.optionMeta}>
@@ -1101,7 +1182,7 @@ function RestaurantDishes({ label, entry, onLoad, pick, onTap, onClear }) {
                 style={({ pressed }) => [styles.radioHit, pressed && { opacity: 0.7 }]}
               >
                 <View style={[styles.radio, chosen && styles.radioOn]}>
-                  {chosen ? <Ionicons name="checkmark" size={13} color={ui.card} /> : null}
+                  {chosen ? <Ionicons name="checkmark" size={13} color={SHEET_ACCENT_INK} /> : null}
                 </View>
               </Pressable>
             </View>
@@ -1147,8 +1228,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  headerTitle: { fontFamily: font.heavy, fontSize: 20, color: ui.ink, letterSpacing: -0.4 },
-  headerDates: { fontFamily: font.regular, fontSize: 12, color: ui.muted, letterSpacing: 0 },
+  headerTitle: { fontFamily: font.heavy, fontSize: 22, color: ui.ink, letterSpacing: -0.5, lineHeight: 26 },
+  headerDates: { fontFamily: font.regular, fontSize: 12, color: ui.muted },
 
   // Header menu and info panel
   menuBackdrop: { flex: 1, backgroundColor: 'rgba(27,31,29,0.15)', alignItems: 'flex-end', paddingTop: 96, paddingHorizontal: 16 },
@@ -1176,14 +1257,16 @@ const styles = StyleSheet.create({
   infoLine: { fontFamily: font.regular, fontSize: 12, lineHeight: 17, color: ui.inkSoft },
 
   // Calories and water, side by side
-  summaryRow: { flexDirection: 'row', gap: 8 },
-  halfTile: { flex: 1, borderRadius: uiRadius.row, paddingVertical: 8, paddingHorizontal: 10 },
-  kcalTile: { backgroundColor: ui.sage, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  waterHalf: { backgroundColor: ui.mist, gap: 3 },
-  halfText: { flex: 1 },
+  summaryRow: { flexDirection: 'row', gap: 10 },
+  halfTile: { flex: 1, borderRadius: 20, paddingVertical: 12, paddingHorizontal: 12, gap: 10 },
+  kcalTile: { backgroundColor: ui.sage },
+  waterHalf: { backgroundColor: ui.mist },
+  halfHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  halfIcon: { width: 28, height: 28, borderRadius: 14, backgroundColor: ui.card, alignItems: 'center', justifyContent: 'center' },
+  kcalBar: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.75)', overflow: 'hidden' },
+  kcalBarFill: { height: 6, borderRadius: 3, backgroundColor: ui.sageInk },
   halfValue: { fontFamily: font.bold, fontSize: 16, color: ui.ink },
   kcalUnit: { fontFamily: font.medium, fontSize: 11, color: ui.sageInk },
-  kcalMeta: { fontFamily: font.medium, fontSize: 11, color: ui.sageInk },
   waterUnit: { fontFamily: font.medium, fontSize: 11, color: ui.mistInk },
 
   // Meal tabs and the selected meal
@@ -1204,15 +1287,24 @@ const styles = StyleSheet.create({
   tabDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: ui.lineStrong, marginVertical: 3 },
   tabDotOn: { backgroundColor: ui.sage },
   panel: { gap: 8 },
-  checklist: {
+  mealsHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 2 },
+  mealsTitle: { fontFamily: font.bold, fontSize: 18, color: ui.ink, letterSpacing: -0.3 },
+  donePill: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: ui.sage, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
+  donePillText: { fontFamily: font.medium, fontSize: 11, color: ui.sageInk },
+  checklist: { gap: 10 },
+  checkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
     backgroundColor: ui.card,
-    borderRadius: uiRadius.row,
+    borderRadius: 20,
     borderWidth: 1,
     borderColor: ui.line,
-    overflow: 'hidden',
+    paddingRight: 14,
   },
-  checkRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: 12 },
-  checkDivider: { borderTopWidth: 1, borderTopColor: ui.line },
+  checkRowDone: { backgroundColor: ui.page },
+  mealCardTitle: { fontSize: 15 },
+  footRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6 },
+  footText: { flex: 1 },
   checkHit: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
   check: {
     width: 24,
@@ -1223,11 +1315,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  checkOn: { backgroundColor: ui.sageInk, borderColor: ui.sageInk },
+  checkOn: { backgroundColor: SHEET_ACCENT, borderColor: SHEET_ACCENT_LINE },
   checkSkipped: { backgroundColor: ui.blush, borderColor: ui.blush },
   checkNeeds: { borderStyle: 'dashed', borderColor: ui.lavenderInk },
-  checkMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12, paddingLeft: 10, paddingRight: 12 },
+  checkMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 10, paddingLeft: 10, paddingRight: 8 },
   mealTitleDone: { color: ui.muted },
+  thumbDone: { opacity: 0.55 },
   needsText: { color: ui.lavenderInk, fontFamily: font.medium },
   sheetWrap: { flex: 1, justifyContent: 'flex-end' },
   sheetBackdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(27,31,29,0.3)' },
@@ -1239,20 +1332,40 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 8,
     paddingBottom: 28,
-    maxHeight: '85%',
+    minHeight: '70%',
+    maxHeight: '92%',
   },
+  sheetScroll: { flexGrow: 0, flexShrink: 1 },
+  sheetScrollContent: { gap: 12, paddingBottom: 8 },
   sheetHandle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: ui.lineStrong, marginBottom: 12 },
-  panelHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  panelTitle: { fontFamily: font.bold, fontSize: 16, color: ui.ink },
+  panelHead: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 2 },
+  panelIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: SHEET_ACCENT, alignItems: 'center', justifyContent: 'center' },
+  panelTitle: { fontFamily: font.bold, fontSize: 20, color: ui.ink, letterSpacing: -0.3 },
+  optionCard: { alignItems: 'stretch', gap: 12, borderRadius: 18, padding: 10 },
+  optionArt: { width: 70, height: 70, borderRadius: 14, alignItems: 'center', justifyContent: 'center', alignSelf: 'center', backgroundColor: ui.line },
+  optionSide: { position: 'absolute', right: 6, bottom: 6, flexDirection: 'row' },
+  macroChips: { flexDirection: 'row', gap: 5, marginTop: 4, flexWrap: 'wrap' },
+  macroChip: {
+    fontFamily: font.medium,
+    fontSize: 11,
+    color: ui.inkSoft,
+    backgroundColor: ui.line,
+    borderRadius: 7,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    overflow: 'hidden',
+  },
+  newOptions: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  swapText: { flex: 1, textAlign: 'right', borderLeftWidth: 1, borderLeftColor: ui.line, paddingLeft: 10 },
 
   // Day picker
-  dayRowFit: { flexDirection: 'row', gap: 5 },
+  dayRowFit: { flexDirection: 'row', gap: 6 },
   dayChipFit: { flex: 1 },
   dayChipFixed: { width: 48 },
   dayRow: { gap: 8, paddingVertical: 2 },
   dayChip: {
-    paddingVertical: 6,
-    borderRadius: uiRadius.row,
+    paddingVertical: 9,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: ui.line,
     backgroundColor: ui.card,
@@ -1262,7 +1375,7 @@ const styles = StyleSheet.create({
   dayChipPast: { opacity: 0.55 },
   dayChipSelected: { backgroundColor: ui.ink, borderColor: ui.ink },
   dayWeekday: { fontFamily: font.medium, fontSize: 11, color: ui.muted },
-  dayNumber: { fontFamily: font.bold, fontSize: 16, color: ui.ink },
+  dayNumber: { fontFamily: font.bold, fontSize: 18, color: ui.ink },
   dayTextSelected: { color: ui.card },
   todayDot: { width: 5, height: 5, borderRadius: 3, backgroundColor: ui.sageInk, marginTop: 3, marginBottom: 3 },
   todayDotSelected: { backgroundColor: ui.sage },
@@ -1290,8 +1403,6 @@ const styles = StyleSheet.create({
   mealSubtitle: { fontFamily: font.regular, fontSize: 12, color: ui.muted },
   mealBody: { paddingHorizontal: 12, paddingBottom: 12, gap: 8 },
   mealFoot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 2 },
-  smallButton: { backgroundColor: ui.ink, borderRadius: uiRadius.pill, paddingHorizontal: 12, paddingVertical: 7 },
-  smallButtonText: { fontFamily: font.semibold, fontSize: 12, color: ui.card },
   option: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1306,7 +1417,7 @@ const styles = StyleSheet.create({
   optionChosen: { borderColor: ui.sageInk, backgroundColor: ui.sage },
   optionMain: { flex: 1 },
   optionText: { flex: 1, gap: 2 },
-  optionName: { fontFamily: font.semibold, fontSize: 14, color: ui.ink },
+  optionName: { fontFamily: font.semibold, fontSize: 15, color: ui.ink },
   optionMeta: { fontFamily: font.regular, fontSize: 12, color: ui.inkSoft },
   iconHit: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   radio: {
@@ -1319,7 +1430,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  radioOn: { borderColor: ui.sageInk, backgroundColor: ui.sageInk },
+  radioOn: { borderColor: SHEET_ACCENT_LINE, backgroundColor: SHEET_ACCENT },
   radioHit: { width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
 
   // Restaurant dishes
