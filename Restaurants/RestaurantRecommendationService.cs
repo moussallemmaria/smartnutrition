@@ -394,8 +394,48 @@ public sealed class RestaurantRecommendationService
         };
 
     /// <summary>
+    /// This meal's share of the daily targets, from the plan's own layout for that many meals
+    /// (drinks excluded). Several snacks share the first snack's share. Unknown types split evenly.
+    /// </summary>
+    public static decimal SlotShare(string slotType, IReadOnlyList<string> slotTypesThatDay)
+    {
+        if (slotType == "Drink")
+        {
+            return 0m;
+        }
+
+        var meals = slotTypesThatDay.Count(type => type != "Drink");
+        if (meals <= 0)
+        {
+            return 0m;
+        }
+
+        foreach (var (type, share) in MealPlanRules.LayoutFor(meals))
+        {
+            if (type == slotType)
+            {
+                return share;
+            }
+        }
+
+        return 1m / meals;
+    }
+
+    private static string SlotKindLabel(string slotType) => slotType switch
+    {
+        "Drink" => "non-alcoholic drinks",
+        "Snack" => "light sides or sweets",
+        "Breakfast" => "breakfast dishes",
+        "Lunch" => "lunch dishes",
+        "Dinner" => "dinner dishes",
+        _ => "main dishes",
+    };
+
+    /// <summary>
     /// FR-034 / FR-035. Up to <see cref="DishesPerMeal"/> suitable dishes for one meal of the
-    /// caller's plan that is set to Restaurant. Excludes recorded allergens (including AI
+    /// caller's plan that is set to Restaurant. Offers only dishes of the right kind for the meal
+    /// (<see cref="RestaurantDishCourse"/>) and ranks against that meal's own share of the day.
+    /// Excludes recorded allergens (including AI
     /// estimates), dislikes, dietary types that conflict with Vegetarian/Vegan/Pescatarian
     /// preferences, and dishes whose recorded price is above the daily budget in the same
     /// currency (FR-028; never converted). Ranks by closeness to the meal's calorie and
@@ -456,11 +496,16 @@ public sealed class RestaurantRecommendationService
             .SingleOrDefaultAsync(item => item.UserID == userId, cancellationToken);
         var assessment = await db.NutritionAssessments.AsNoTracking()
             .SingleOrDefaultAsync(item => item.AssessmentID == owned.AssessmentID, cancellationToken);
-        var mealsThatDay = await db.MealSlots.AsNoTracking()
-            .CountAsync(item => item.PlanDayID == owned.PlanDayID, cancellationToken);
+        // This meal's share of the day, as the plan splits it (e.g. lunch 30%, a snack 10%,
+        // the drink none), so a snack is not matched against a full meal's calories.
+        var slotTypesThatDay = await db.MealSlots.AsNoTracking()
+            .Where(item => item.PlanDayID == owned.PlanDayID)
+            .Select(item => item.SlotType)
+            .ToListAsync(cancellationToken);
+        var slotShare = SlotShare(owned.Slot.SlotType, slotTypesThatDay);
         decimal? MealShare(decimal? daily, int digits) =>
-            daily is decimal value && mealsThatDay > 0
-                ? decimal.Round(value / mealsThatDay, digits, MidpointRounding.AwayFromZero)
+            daily is decimal value && slotShare > 0
+                ? decimal.Round(value * slotShare, digits, MidpointRounding.AwayFromZero)
                 : null;
         var mealCalories = MealShare(assessment?.CalorieTarget, 0);
         var targets = new RestaurantMealScorer.MealTargets(
@@ -506,11 +551,21 @@ public sealed class RestaurantRecommendationService
         var excludedDislike = 0;
         var excludedDiet = 0;
         var excludedBudget = 0;
+        var excludedCourse = 0;
         var eligible = new List<(RestaurantCatalogEntry Restaurant, RestaurantCatalogDishEntry Dish)>();
         foreach (var dish in catalog.Dishes)
         {
             if (!restaurantById.TryGetValue(dish.RestaurantId, out var restaurant))
             {
+                continue;
+            }
+
+            // Only dishes of the right kind and time of day for this meal (breakfast dishes for
+            // breakfast, no desserts for lunch, no beer for the drink).
+            if (!RestaurantDishCourse.FitsMeal(dish.Name, dish.DisplayName, dish.Description, owned.Slot.SlotType)
+                || RestaurantDishCourse.IsAlcoholic(dish.Name, dish.DisplayName))
+            {
+                excludedCourse++;
                 continue;
             }
 
@@ -583,6 +638,10 @@ public sealed class RestaurantRecommendationService
         if (catalog.Dishes.Count == 0)
         {
             notes.Add("No restaurant menus are loaded yet, so no dishes can be suggested.");
+        }
+        else if (dishes.Count == 0 && excludedCourse > 0 && excludedAllergen + excludedDislike + excludedDiet + excludedBudget == 0)
+        {
+            notes.Add($"The loaded menus have no {SlotKindLabel(owned.Slot.SlotType)} to suggest for this meal.");
         }
         else if (dishes.Count == 0)
         {

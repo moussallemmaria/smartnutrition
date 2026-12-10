@@ -7,7 +7,7 @@
 const ALERT = Object.freeze({ alert: '#F6E4E8', alertInk: '#8A2F3F' });
 
 const CALM = Object.freeze({
-  page: '#F7F7F4',
+  page: '#FFFFFF',
   ink: '#1B1F1D',
   inkSoft: '#3A403C',
   muted: '#5F6662',
@@ -67,7 +67,7 @@ const GREENS = Object.freeze({
 
 const UI_PALETTES = Object.freeze({ calm: CALM, greens: GREENS });
 
-const ACTIVE_UI_PALETTE = 'greens';
+const ACTIVE_UI_PALETTE = 'calm';
 
 function activeUiPalette(name = ACTIVE_UI_PALETTE) {
   return UI_PALETTES[name] ?? CALM;

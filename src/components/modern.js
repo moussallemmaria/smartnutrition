@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';
 import { font, ui, uiRadius } from '../theme';
 
@@ -14,7 +14,7 @@ export const TONES = Object.freeze({
   sand: { bg: ui.sand, ink: ui.sandInk },
   mist: { bg: ui.mist, ink: ui.mistInk },
   // Icons on white badges use the same dark icon green as the other tones.
-  white: { bg: ui.card, ink: ui.sageInk },
+  white: { bg: ui.card, ink: ui.muted },
 });
 
 const tone = (name) => TONES[name] ?? TONES.white;
@@ -118,10 +118,14 @@ export function IconBadge({ icon, iconName, tone: toneName = 'sand', size = 36 }
 }
 
 // A white list row: icon, title and subtitle, and something on the right.
-export function MealRow({ icon, iconName, iconTone, title, subtitle, right, onPress, selected = false, accessibilityLabel }) {
+export function MealRow({ icon, iconName, iconTone, photo, title, subtitle, right, onPress, selected = false, accessibilityLabel }) {
   const content = (
     <>
-      {icon || iconName ? <IconBadge icon={icon} iconName={iconName} tone={iconTone} /> : null}
+      {photo ? (
+        <MealThumb source={photo} />
+      ) : icon || iconName ? (
+        <IconBadge icon={icon} iconName={iconName} tone={iconTone} />
+      ) : null}
       <View style={styles.rowText}>
         <Text style={styles.rowTitle} numberOfLines={1}>
           {title}
@@ -146,6 +150,18 @@ export function MealRow({ icon, iconName, iconTone, title, subtitle, right, onPr
     >
       {content}
     </Pressable>
+  );
+}
+
+// Rounded square food photo used in meal rows.
+export function MealThumb({ source, size = 48 }) {
+  return (
+    <Image
+      source={source}
+      resizeMode="cover"
+      accessibilityIgnoresInvertColors
+      style={[styles.thumb, { width: size, height: size, borderRadius: Math.round(size * 0.28) }]}
+    />
   );
 }
 
@@ -315,9 +331,10 @@ export function FoldRow({ iconName, tone: toneName = 'sage', title, summary, chi
 }
 
 // Two or three options in one rounded track; the chosen one is dark.
-export function PillToggle({ options, value, onChange, disabled = false }) {
+// `green` gives the selected option the light green (used in the meal choice sheet).
+export function PillToggle({ options, value, onChange, disabled = false, green = false }) {
   return (
-    <View style={styles.toggle} accessibilityRole="tablist">
+    <View style={[styles.toggle, green && styles.toggleWhite]} accessibilityRole="tablist">
       {options.map((option) => {
         const selected = option.value === value;
         return (
@@ -329,13 +346,13 @@ export function PillToggle({ options, value, onChange, disabled = false }) {
             onPress={() => {
               if (!selected) onChange(option.value);
             }}
-            style={[styles.toggleItem, selected && styles.toggleItemOn]}
+            style={[styles.toggleItem, selected && (green ? styles.toggleItemGreen : styles.toggleItemOn)]}
           >
             <View style={styles.toggleInner}>
               {option.iconName ? (
-                <Ionicons name={option.iconName} size={15} color={selected ? ui.card : ui.muted} />
+                <Ionicons name={option.iconName} size={15} color={selected ? (green ? SHEET_ACCENT_INK : ui.card) : ui.muted} />
               ) : null}
-              <Text style={[styles.toggleText, selected && styles.toggleTextOn]}>{option.label}</Text>
+              <Text style={[styles.toggleText, selected && styles.toggleTextOn, selected && green && styles.toggleTextGreen]}>{option.label}</Text>
             </View>
           </Pressable>
         );
@@ -343,6 +360,11 @@ export function PillToggle({ options, value, onChange, disabled = false }) {
     </View>
   );
 }
+
+// Meal choice sheet accent (selected toggle, chosen circles, ticks): the soft green of Home's progress card.
+export const SHEET_ACCENT = ui.sage;
+export const SHEET_ACCENT_INK = ui.sageInk;
+export const SHEET_ACCENT_LINE = ui.sageTrack;
 
 const styles = StyleSheet.create({
   pressed: { opacity: 0.85 },
@@ -374,6 +396,7 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 12,
   },
+  thumb: { backgroundColor: ui.line },
   rowSelected: { borderColor: ui.ink, borderWidth: 1.5 },
   rowText: { flex: 1, gap: 1 },
   rowTitle: { fontFamily: font.semibold, fontSize: 14, color: ui.ink },
@@ -435,7 +458,10 @@ const styles = StyleSheet.create({
   },
   toggleItem: { flex: 1, borderRadius: uiRadius.pill, paddingVertical: 9, alignItems: 'center' },
   toggleItemOn: { backgroundColor: ui.ink },
+  toggleItemGreen: { backgroundColor: SHEET_ACCENT },
+  toggleWhite: { backgroundColor: ui.card, borderWidth: 1, borderColor: ui.line },
   toggleInner: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   toggleText: { fontFamily: font.medium, fontSize: 13, color: ui.muted },
   toggleTextOn: { color: ui.card, fontFamily: font.semibold },
+  toggleTextGreen: { color: SHEET_ACCENT_INK },
 });

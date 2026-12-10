@@ -194,7 +194,8 @@ public class RestaurantModeTests
         }
 
         var plan = (await plans.GetCurrentAsync(database.UserId, CancellationToken.None)).Value!;
-        var slot = plan.Days.OrderBy(day => day.Date).First().Slots[0];
+        // Lunch: the sample dishes are midday plates, not breakfast dishes.
+        var slot = plan.Days.OrderBy(day => day.Date).First().Slots.First(item => item.SlotType == "Lunch");
         var select = await plans.SelectAsync(database.UserId, slot.SlotId, slot.Options[0].MealId, CancellationToken.None);
         Assert.Equal(MealPlanOutcome.Success, select.Outcome);
         return slot.SlotId;

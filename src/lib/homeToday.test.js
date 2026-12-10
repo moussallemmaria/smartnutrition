@@ -191,3 +191,30 @@ test('next meal skips done and skipped meals; done count', () => {
   assert.equal(pickNextMeal([{ state: 'done' }]), null);
   assert.equal(countMealsDone(meals), 1);
 });
+
+test('Home greeting follows the time of day', () => {
+  const { greetingFor } = require('./homeToday');
+  assert.equal(greetingFor(new Date(2026, 11, 9, 8, 0)), 'Good morning');
+  assert.equal(greetingFor(new Date(2026, 11, 9, 13, 30)), 'Good afternoon');
+  assert.equal(greetingFor(new Date(2026, 11, 9, 20, 15)), 'Good evening');
+  assert.equal(greetingFor(new Date('not a date')), 'Good afternoon');
+});
+
+test('Home next meal carries the chosen dish with rounded macros', () => {
+  const { buildTodaySummary, pickNextMeal } = require('./homeToday');
+  const day = {
+    slots: [
+      {
+        slotId: 'l',
+        slotType: 'Lunch',
+        status: 'Planned',
+        selectedMealId: 'm',
+        options: [{ mealId: 'm', name: 'Chicken fattoush', calories: 519.6, proteinG: 41.6, carbsG: 47.9, fatG: 13.7 }],
+      },
+      { slotId: 'd', slotType: 'Dinner', status: 'Planned', selectedMealId: null, options: [{ mealId: 'x', name: 'Soup' }] },
+    ],
+  };
+  const meals = buildTodaySummary(day, null).meals;
+  assert.deepEqual(pickNextMeal(meals).dish, { name: 'Chicken fattoush', calories: 520, proteinG: 42, carbsG: 48, fatG: 14 });
+  assert.equal(meals[1].dish, null);
+});

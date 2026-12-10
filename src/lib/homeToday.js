@@ -174,6 +174,16 @@ function describeTodayMeal(slot) {
     tone: look.tone,
   };
   const chosen = chosenOption(slot);
+  // The chosen dish, for the next-meal card (name, kcal and P/C/F chips).
+  base.dish = chosen
+    ? {
+        name: chosen.name,
+        calories: round(chosen.calories),
+        proteinG: round(chosen.proteinG),
+        carbsG: round(chosen.carbsG),
+        fatG: round(chosen.fatG),
+      }
+    : null;
   if (slot?.status === 'Completed') {
     return {
       ...base,
@@ -323,6 +333,14 @@ function describeWaterReminder(water) {
   return { done: false, title: 'Time for a glass of water', subtitle: `${done} of ${total} glasses${toGo}`, next };
 }
 
+// Home greeting by time of day: before noon, before 6 pm, then evening.
+function greetingFor(date = new Date()) {
+  const hour = date instanceof Date && !Number.isNaN(date.getTime()) ? date.getHours() : 12;
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
+}
+
 // The first meal of today that is not done or skipped yet.
 function pickNextMeal(meals) {
   return (meals ?? []).find((meal) => meal.state !== 'done' && meal.state !== 'skipped') ?? null;
@@ -361,6 +379,7 @@ function describeRenewReminder(review) {
 }
 
 module.exports = {
+  greetingFor,
   describeRenewReminder,
   MENU_SECTIONS,
   displayFirstName,

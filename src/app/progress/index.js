@@ -1,16 +1,18 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { getProgressAnalytics } from '../../api/progress';
+import { PillButton, PillToggle, TONES } from '../../components/modern';
 import {
   AdherenceStackChart,
   BarHistoryChart,
   WaterHistoryChart,
   WeightTrendChart,
 } from '../../components/ProgressCharts';
-import { ChoiceChips } from '../../components/form';
 import { ScreenShell } from '../../components/ScreenShell';
-import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
+import { MessageBox } from '../../components/ui';
+import { chartBars, heroLine, summaryTiles } from '../../lib/progressPageUi';
 import {
   PROGRESS_WINDOW_OPTIONS,
   describeProgressState,
@@ -25,12 +27,27 @@ import {
 import { buildProgressVisualizations } from '../../lib/progressVisualization';
 import { startTimer } from '../../lib/perf';
 import { clearSession, loadSession } from '../../session';
-import { calmColors as colors, calmRadius as radius } from '../../theme';
-import { calmSheet } from '../../components/calm';
+import { calmColors as colors, font, ui } from '../../theme';
+
+const HERO_PHOTO = require('../../../assets/images/progress/hero.jpg');
+
+// One chart at a time; each tab has its own soft color.
+const CHART_TABS = [
+  { value: 'weight', label: 'Weight', tone: 'sage', relative: true },
+  { value: 'calories', label: 'Calories', tone: 'blush' },
+  { value: 'water', label: 'Water', tone: 'mist' },
+  { value: 'steps', label: 'Steps', tone: 'sand' },
+];
+
+const RANGE_OPTIONS = PROGRESS_WINDOW_OPTIONS.map((option) => ({ value: String(option.value), label: option.label }));
 
 export default function ProgressAnalyticsScreen() {
+  const { height } = useWindowDimensions();
+  const compact = height < 720;
   const [state, setState] = useState({ status: 'loading' });
   const [windowDays, setWindowDays] = useState(7);
+  const [chartTab, setChartTab] = useState('weight');
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const hasReadyRef = useRef(false);
 
   const expired = useCallback(async () => {
@@ -102,11 +119,12 @@ export default function ProgressAnalyticsScreen() {
     [state.analytics],
   );
 
+  // The page fits one screen (no scrolling), like Home.
   if (view === 'loading') {
     return (
-      <ScreenShell variant="modern" title="Progress Analytics" onBack={back}>
+      <ScreenShell variant="modern" title="Progress" onBack={back} disableContentScroll>
         <View style={styles.center}>
-          <ActivityIndicator color={colors.buttonText} />
+          <ActivityIndicator color={ui.ink} />
           <Text style={styles.muted}>Loading progress…</Text>
         </View>
       </ScreenShell>
@@ -115,98 +133,145 @@ export default function ProgressAnalyticsScreen() {
 
   if (view === 'error') {
     return (
-      <ScreenShell variant="modern" title="Progress Analytics" onBack={back}>
-        <MessageBox {...(state.message || { title: 'Something went wrong.' })} />
-        <GhostButton title="Try again" onPress={() => load({ soft: false })} />
-        <GhostButton title="Back to home" onPress={() => router.replace('/home')} />
+      <ScreenShell variant="modern" title="Progress" onBack={back} disableContentScroll>
+        <View style={styles.page}>
+          <MessageBox {...(state.message || { title: 'Something went wrong.' })} />
+          <PillButton title="Try again" onPress={() => load({ soft: false })} />
+        </View>
       </ScreenShell>
     );
   }
 
   const analytics = state.analytics;
+  const tiles = summaryTiles(analytics);
+  const tab = CHART_TABS.find((item) => item.value === chartTab) ?? CHART_TABS[0];
+  const series = viz?.[tab.value];
+  const bars = chartBars(series, { relative: tab.relative });
+  const chartHeight = compact ? 52 : 96;
+
+  return (
+    <ScreenShell variant="modern" title="Progress" onBack={back} disableContentScroll>
+      <View style={[styles.page, compact && styles.pageCompact]}>
+        <View style={[styles.hero, compact && styles.heroCompact]}>
+          <View style={styles.heroText}>
+            <Text style={styles.kicker}>{analytics.goalLabel ? 'Your goal' : 'No goal set yet'}</Text>
+            <Text style={[styles.heroTitle, compact && styles.heroTitleCompact]} numberOfLines={2}>
+              {analytics.goalLabel || 'Set a goal on your profile'}
+            </Text>
+            <Text style={styles.heroMeta} numberOfLines={2}>{heroLine(analytics)}</Text>
+          </View>
+          <Image source={HERO_PHOTO} style={[styles.heroPhoto, compact && styles.heroPhotoCompact]} accessibilityIgnoresInvertColors />
+        </View>
+
+        <PillToggle options={RANGE_OPTIONS} value={String(windowDays)} onChange={onChangeWindow} green />
+
+        <View style={styles.grid}>
+          {tiles.map((tile) => (
+            <View key={tile.key} style={[styles.tile, { backgroundColor: TONES[tile.tone].bg }, compact && styles.tileCompact]}>
+              <View style={styles.tileHead}>
+                <Ionicons name={tile.icon} size={15} color={TONES[tile.tone].ink} />
+                <Text style={styles.kicker}>{tile.label}</Text>
+              </View>
+              <Text style={[styles.tileValue, compact && styles.tileValueCompact]}>
+                {tile.value} {tile.unit ? <Text style={styles.tileUnit}>{tile.unit}</Text> : null}
+              </Text>
+              {compact ? null : <Text style={styles.muted} numberOfLines={1}>{tile.meta}</Text>}
+            </View>
+          ))}
+        </View>
+
+        <View style={[styles.card, compact && styles.cardCompact]}>
+          <View style={styles.tabs} accessibilityRole="tablist">
+            {CHART_TABS.map((item) => {
+              const on = item.value === tab.value;
+              return (
+                <Pressable
+                  key={item.value}
+                  accessibilityRole="tab"
+                  accessibilityState={{ selected: on }}
+                  onPress={() => setChartTab(item.value)}
+                  style={[styles.tab, on && { backgroundColor: TONES[item.tone].bg }]}
+                >
+                  <Text style={[styles.tabText, on && { color: TONES[item.tone].ink, fontFamily: font.semibold }]}>{item.label}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          {bars.length ? (
+            <View style={[styles.chart, { height: chartHeight + 20 }]}>
+              {bars.map((bar) => (
+                <View key={bar.key} style={styles.barCol} accessible accessibilityLabel={`${bar.label}: ${bar.value}`}>
+                  <View style={[styles.barTrack, { height: chartHeight }]}>
+                    <View
+                      style={[
+                        styles.barFill,
+                        { height: bar.fraction * chartHeight, backgroundColor: bar.isLast ? TONES[tab.tone].ink : `${TONES[tab.tone].ink}55` },
+                      ]}
+                    />
+                  </View>
+                  <Text style={[styles.barLabel, bar.isLast && styles.barLabelLast]} numberOfLines={1}>
+                    {bar.showLabel ? bar.label : ''}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          ) : (
+            <View style={[styles.chartEmpty, { height: chartHeight + 20 }]}>
+              <Text style={[styles.muted, styles.centerText]}>{series?.message || 'Nothing recorded in this window yet.'}</Text>
+            </View>
+          )}
+        </View>
+
+        <Pressable accessibilityRole="button" onPress={() => setDetailsOpen(true)} hitSlop={8} style={styles.detailsLink}>
+          <Text style={styles.detailsText}>See all details</Text>
+          <Ionicons name="chevron-forward" size={15} color={ui.sageInk} />
+        </Pressable>
+
+        {analytics.upgradePrompt ? (
+          <Text style={[styles.muted, styles.centerText]} numberOfLines={2}>{analytics.upgradePrompt}</Text>
+        ) : null}
+
+        <View style={styles.spacer} />
+        <View style={styles.linkRow}>
+          <LinkPill icon="body-outline" title="Body scans" onPress={() => router.push('/assessment')} compact={compact} />
+          <LinkPill icon="git-compare-outline" title="Compare" onPress={() => router.push('/comparison')} compact={compact} />
+        </View>
+      </View>
+
+      <Modal visible={detailsOpen} transparent animationType="slide" onRequestClose={() => setDetailsOpen(false)}>
+        <View style={styles.sheetWrap}>
+          <Pressable style={styles.sheetBackdrop} onPress={() => setDetailsOpen(false)} accessibilityLabel="Close" />
+          <View style={styles.sheet} accessibilityViewIsModal>
+            <View style={styles.sheetHandle} />
+            <Text style={styles.sheetTitle}>All details</Text>
+            <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetContent} showsVerticalScrollIndicator={false}>
+              <ProgressDetails analytics={analytics} viz={viz} onNavigate={(href) => { setDetailsOpen(false); router.push(href); }} />
+            </ScrollView>
+          </View>
+        </View>
+      </Modal>
+    </ScreenShell>
+  );
+}
+
+// Everything the progress API returns, for people who want the full picture.
+// Charts use recorded values in the selected window only; missing categories stay empty.
+function ProgressDetails({ analytics, viz, onNavigate }) {
   const basic = analytics.basic;
   const tracking = analytics.tracking;
   const detailed = analytics.detailed;
   const bars = weightBarWidths(tracking?.weightHistory ?? []);
+  const meals = tracking.mealAdherence;
 
   return (
-    <ScreenShell variant="modern" title="Progress Analytics" onBack={back}>
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Progress overview</Text>
-        <Text style={styles.muted}>
-          {analytics.goalLabel
-            ? `Goal: ${analytics.goalLabel}`
-            : 'No nutrition goal is set on your profile yet.'}
-        </Text>
-        <Text style={styles.muted}>
-          Window: {analytics.windowStart} → {analytics.windowEnd} ({analytics.windowDays} days · {analytics.timeZone})
-        </Text>
-        <Text style={styles.label}>Date range</Text>
-        <ChoiceChips
-          options={PROGRESS_WINDOW_OPTIONS}
-          value={windowDays}
-          onChange={onChangeWindow}
-          tint={colors.lavender}
-        />
-        {analytics.upgradePrompt ? (
-          <View style={styles.hintBox}>
-            <Text style={styles.hintTitle}>Premium Detailed</Text>
-            <Text style={styles.hintText}>{analytics.upgradePrompt}</Text>
-          </View>
-        ) : null}
-      </View>
+    <>
+      <Text style={styles.muted}>
+        {analytics.windowStart} → {analytics.windowEnd} · {analytics.windowDays} days
+      </Text>
 
-      {view === 'empty' ? (
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>No progress data yet</Text>
-          <Text style={styles.muted}>
-            Progress appears after you record weight, complete meals, log water or activity, or generate a nutrition
-            assessment. Nothing is invented when those records are missing.
-          </Text>
-          <PrimaryButton title="Open profile" onPress={() => router.push('/profile')} showArrow={false} />
-        </View>
-      ) : null}
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Snapshot</Text>
-        <Text style={styles.budgetLine}>Latest weight: {formatKg(basic.latestWeightKg) || 'Not recorded'}</Text>
-        {basic.weightRecordedOn ? (
-          <Text style={styles.muted}>Recorded {basic.weightRecordedOn} ({basic.weightSource})</Text>
-        ) : null}
-        {basic.weightChangeKg != null ? (
-          <Text style={styles.muted}>Change vs earliest progress weight: {formatKg(basic.weightChangeKg)}</Text>
-        ) : null}
-        <Text style={styles.muted}>
-          Tracking totals: {basic.trackingCounts.foodLogCount} food, {basic.trackingCounts.waterLogCount} water,{' '}
-          {basic.trackingCounts.activityLogCount} activity, {basic.trackingCounts.progressRecordCount} progress
-        </Text>
-        <Text style={styles.muted}>
-          Meal adherence in window: {basic.mealAdherence.completedSlots} completed, {basic.mealAdherence.skippedSlots}{' '}
-          skipped, {basic.mealAdherence.plannedSlots} planned
-          {basic.mealAdherence.completionRatePercent != null
-            ? ` (${formatPercent(basic.mealAdherence.completionRatePercent)} completed)`
-            : ''}
-        </Text>
-        {basic.latestAssessment ? (
-          <Text style={styles.muted}>
-            Targets: {basic.latestAssessment.calorieTarget ?? '—'} kcal · P {basic.latestAssessment.proteinTargetG ?? '—'}g · C{' '}
-            {basic.latestAssessment.carbTargetG ?? '—'}g · F {basic.latestAssessment.fatTargetG ?? '—'}g · Water{' '}
-            {formatMl(basic.latestAssessment.waterTargetMl) || '—'}
-          </Text>
-        ) : null}
-        {basic.notes.map((note) => (
-          <Text key={note} style={styles.missing}>
-            {note}
-          </Text>
-        ))}
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Visualizations</Text>
-        <Text style={styles.muted}>
-          Charts use recorded values in the selected window only. Missing categories stay empty — nothing is invented.
-        </Text>
-      </View>
+      <Section title="Visualizations">
+        <Text style={styles.muted}>Charts use recorded values only. Missing days stay empty.</Text>
+      </Section>
       {viz ? (
         <>
           <WeightTrendChart state={viz.weight} formatValue={(value) => formatKg(value) || `${value} kg`} />
@@ -229,7 +294,7 @@ export default function ProgressAnalyticsScreen() {
           />
           <BarHistoryChart
             title="Workouts by day"
-            subtitle="Manual workout counts (multiple same-day workouts stay counted)"
+            subtitle="Manual workout counts"
             state={viz.workouts}
             accent={colors.lavender}
             formatValue={(value) => `${value} workout${value === 1 ? '' : 's'}`}
@@ -237,7 +302,7 @@ export default function ProgressAnalyticsScreen() {
           <AdherenceStackChart state={viz.adherence} />
           <BarHistoryChart
             title="Daily calories"
-            subtitle="Countable completed / confirmed intake only"
+            subtitle="Completed or confirmed intake only"
             state={viz.calories}
             accent={colors.focus}
             formatValue={(value) => `${value} kcal`}
@@ -256,61 +321,49 @@ export default function ProgressAnalyticsScreen() {
         </>
       ) : null}
 
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Weight and body measurements</Text>
+      <Section title="Weight and body measurements">
         {bars.length === 0 ? (
           <Text style={styles.muted}>No recorded progress weights.</Text>
         ) : (
           bars.map((bar) => (
-            <View key={`${bar.recordedOn}-${bar.weightKg}`} style={styles.barRow}>
-              <Text style={styles.barLabel}>{bar.recordedOn}</Text>
-              <View style={styles.barTrack}>
-                <View style={[styles.barFill, { width: `${bar.widthPercent}%` }]} />
+            <View key={`${bar.recordedOn}-${bar.weightKg}`} style={styles.hBarRow}>
+              <Text style={styles.hBarLabel}>{bar.recordedOn}</Text>
+              <View style={styles.hBarTrack}>
+                <View style={[styles.hBarFill, { width: `${bar.widthPercent}%` }]} />
               </View>
-              <Text style={styles.barValue}>{formatKg(bar.weightKg)}</Text>
+              <Text style={styles.hBarValue}>{formatKg(bar.weightKg)}</Text>
             </View>
           ))
         )}
-        {tracking.measurements.length === 0 ? (
-          <Text style={styles.muted}>No body measurements recorded.</Text>
-        ) : (
-          tracking.measurements.slice(0, 12).map((item) => (
-            <Text key={`${item.recordedOn}-${item.measurementName}`} style={styles.muted}>
-              {item.recordedOn}: {item.measurementName} {item.valueCm} cm
-            </Text>
-          ))
-        )}
-      </View>
+        {tracking.measurements.slice(0, 12).map((item) => (
+          <Text key={`${item.recordedOn}-${item.measurementName}`} style={styles.muted}>
+            {item.recordedOn}: {item.measurementName} {item.valueCm} cm
+          </Text>
+        ))}
+      </Section>
 
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Body assessment history</Text>
+      <Section title="Body assessment history">
         {tracking.bodyAssessments.length === 0 ? (
           <Text style={styles.muted}>No body assessments in this window. Photos stay private in AI Assessment.</Text>
         ) : (
           tracking.bodyAssessments.map((item) => (
-            <View key={item.bodyAssessmentId} style={styles.listBlock}>
-              <Text style={styles.budgetLine}>{formatShortDateTime(item.createdAt) || 'Assessment'}</Text>
+            <View key={item.bodyAssessmentId} style={styles.detailItem}>
+              <Text style={styles.detailStrong}>{formatShortDateTime(item.createdAt) || 'Assessment'}</Text>
               <Text style={styles.muted}>
-                Status {item.photoRetentionStatus}
-                {item.hasBodyPhotos ? ` · ${item.photoCount} photo(s)` : ' · no photos retained'}
+                {item.hasBodyPhotos ? `${item.photoCount} photo(s)` : 'No photos kept'}
                 {item.isSimulated ? ' · simulated AI' : ''}
               </Text>
               {item.estimateSummary ? (
                 <Text style={[styles.muted, isArabicText(item.estimateSummary) ? styles.rtl : null]} numberOfLines={3}>
                   {item.estimateSummary}
                 </Text>
-              ) : (
-                <Text style={styles.muted}>No assessment summary stored yet.</Text>
-              )}
+              ) : null}
             </View>
           ))
         )}
-        <GhostButton title="Open body assessment" onPress={() => router.push('/assessment')} />
-        <GhostButton title="Compare assessments" onPress={() => router.push('/comparison')} />
-      </View>
+      </Section>
 
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Nutrition assessments</Text>
+      <Section title="Nutrition assessments">
         {tracking.nutritionAssessments.length === 0 ? (
           <Text style={styles.muted}>No nutrition assessments in this window.</Text>
         ) : (
@@ -323,229 +376,175 @@ export default function ProgressAnalyticsScreen() {
             </Text>
           ))
         )}
-      </View>
+      </Section>
 
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Activity and workouts</Text>
-        <Text style={styles.muted}>
-          {tracking.activity.stepDayCount} step day(s) · {tracking.activity.totalSteps} steps ·{' '}
-          {tracking.activity.workoutCount} workout(s)
+      <Section title="Meal adherence">
+        <Text style={styles.detailStrong}>
+          {meals.completedSlots} done · {meals.skippedSlots} skipped · {meals.plannedSlots} planned
+          {meals.completionRatePercent != null ? ` (${formatPercent(meals.completionRatePercent)})` : ''}
         </Text>
-        {tracking.activity.recentSteps.length === 0 ? (
-          <Text style={styles.muted}>No phone step days in this window.</Text>
-        ) : (
-          tracking.activity.recentSteps.slice(0, 6).map((item) => (
-            <Text key={`step-${item.activityDate}-${item.source ?? ''}-${item.steps ?? 0}`} style={styles.muted}>
-              {item.activityDate}: {item.steps ?? 0} steps
-              {item.source ? ` · ${item.source}` : ''}
-            </Text>
-          ))
-        )}
-        {tracking.activity.recentWorkouts.length === 0 ? (
-          <Text style={styles.muted}>No manual workouts in this window.</Text>
-        ) : (
-          tracking.activity.recentWorkouts.slice(0, 8).map((item, index) => (
-            <Text key={`wo-${item.activityDate}-${item.activityType}-${index}`} style={styles.muted}>
-              {item.activityDate}: {item.activityType}
-              {item.source ? ` · ${item.source}` : ''}
-              {item.durationMinutes != null ? ` · ${item.durationMinutes} min` : ''}
-            </Text>
-          ))
-        )}
-        <GhostButton title="Manage activity tracking" onPress={() => router.push('/activity-tracking')} />
-        <GhostButton title="Record workouts" onPress={() => router.push('/workout-tracking')} />
-      </View>
+        {tracking.mealAdherenceByDay.map((day) => (
+          <Text key={day.planDate} style={styles.muted}>
+            {day.planDate}: {day.completedSlots} done · {day.skippedSlots} skipped · {day.plannedSlots} planned
+          </Text>
+        ))}
+      </Section>
 
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Meal adherence</Text>
-        <Text style={styles.budgetLine}>
-          {tracking.mealAdherence.completedSlots} completed · {tracking.mealAdherence.skippedSlots} skipped ·{' '}
-          {tracking.mealAdherence.plannedSlots} planned
-          {tracking.mealAdherence.completionRatePercent != null
-            ? ` (${formatPercent(tracking.mealAdherence.completionRatePercent)})`
-            : ''}
-        </Text>
-        {tracking.mealAdherenceByDay.length === 0 ? (
-          <Text style={styles.muted}>No meal-plan slots in this window.</Text>
-        ) : (
-          tracking.mealAdherenceByDay.map((day) => (
-            <Text key={day.planDate} style={styles.muted}>
-              {day.planDate}: {day.completedSlots} completed · {day.skippedSlots} skipped · {day.plannedSlots} planned
-            </Text>
-          ))
-        )}
-        <GhostButton title="Open meal plan" onPress={() => router.push('/plan')} />
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Nutrition intake</Text>
+      <Section title="Nutrition intake">
         {tracking.nutrition.foodLogCount === 0 ? (
           <Text style={styles.muted}>No countable food intake in this window.</Text>
         ) : (
           <>
+            <Text style={styles.detailStrong}>
+              Average a day: {tracking.nutrition.averageCalories ?? '—'} kcal · P {tracking.nutrition.averageProteinG ?? '—'} g · C{' '}
+              {tracking.nutrition.averageCarbsG ?? '—'} g · F {tracking.nutrition.averageFatG ?? '—'} g
+            </Text>
             <Text style={styles.muted}>
               {tracking.nutrition.foodLogCount} food log(s) across {tracking.nutrition.daysWithLogs} day(s)
-            </Text>
-            <Text style={styles.budgetLine}>
-              Total {tracking.nutrition.totalCalories ?? '—'} kcal · P {tracking.nutrition.totalProteinG ?? '—'}g · C{' '}
-              {tracking.nutrition.totalCarbsG ?? '—'}g · F {tracking.nutrition.totalFatG ?? '—'}g
-            </Text>
-            <Text style={styles.muted}>
-              Avg/day {tracking.nutrition.averageCalories ?? '—'} kcal · P {tracking.nutrition.averageProteinG ?? '—'}g · C{' '}
-              {tracking.nutrition.averageCarbsG ?? '—'}g · F {tracking.nutrition.averageFatG ?? '—'}g
             </Text>
           </>
         )}
         {tracking.nutrition.hasIncompleteNutritionData ? (
-          <Text style={styles.missing}>Some nutrition fields are missing from logged meals.</Text>
+          <Text style={styles.muted}>Some nutrition fields are missing from logged meals.</Text>
         ) : null}
-      </View>
+      </Section>
 
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Water intake</Text>
+      <Section title="Water intake">
         {tracking.water.isEmpty ? (
           <Text style={styles.muted}>No completed water intake in this window.</Text>
         ) : (
-          <Text style={styles.budgetLine}>
-            Total {formatMl(tracking.water.totalMl) || '0 ml'} · Avg/day {formatMl(tracking.water.averageMl) || '—'}
+          <Text style={styles.detailStrong}>
+            Total {formatMl(tracking.water.totalMl) || '0 ml'} · average {formatMl(tracking.water.averageMl) || '—'} a day
           </Text>
         )}
-        <Text style={styles.muted}>
-          Personalized target {formatMl(tracking.water.waterTargetMl) || 'not set'}
-        </Text>
-        {tracking.waterByDay.length === 0 ? null : (
-          tracking.waterByDay.slice(-10).map((day) => (
-            <Text key={day.date} style={styles.muted}>
-              {day.date}: {formatMl(day.consumedMl) || '0 ml'}
-              {day.targetMl != null ? ` / ${formatMl(day.targetMl)}` : ''}
-              {day.remainingMl != null ? ` · remaining ${formatMl(day.remainingMl)}` : ''}
-            </Text>
-          ))
-        )}
-      </View>
+        <Text style={styles.muted}>Your target: {formatMl(tracking.water.waterTargetMl) || 'not set'}</Text>
+      </Section>
 
-      {detailed?.goalProgress ? (
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Goal progress</Text>
+      <Section title="Activity and workouts">
+        <Text style={styles.muted}>
+          {tracking.activity.stepDayCount} step day(s) · {tracking.activity.totalSteps} steps · {tracking.activity.workoutCount} workout(s)
+        </Text>
+      </Section>
+
+      {detailed?.goalProgress?.interpretation ? (
+        <Section title="Goal progress">
           <Text style={[styles.muted, isArabicText(detailed.goalProgress.interpretation) ? styles.rtl : null]}>
-            {detailed.goalProgress.interpretation || 'No goal-progress interpretation available.'}
+            {detailed.goalProgress.interpretation}
           </Text>
-        </View>
+        </Section>
       ) : null}
 
-      {(tracking.notes || []).map((note) => (
-        <Text key={note} style={styles.footnote}>
-          {note}
-        </Text>
-      ))}
-      {analytics.notes.map((note) => (
-        <Text key={`top-${note}`} style={styles.footnote}>
-          {note}
-        </Text>
+      {[...(basic.notes || []), ...(tracking.notes || []), ...(analytics.notes || [])].map((note) => (
+        <Text key={note} style={styles.muted}>{note}</Text>
       ))}
 
-      <GhostButton title="Refresh" onPress={() => load({ soft: false })} />
-    </ScreenShell>
+      <View style={styles.linkRow}>
+        <LinkPill icon="walk-outline" title="Activity" onPress={() => onNavigate('/activity-tracking')} />
+        <LinkPill icon="barbell-outline" title="Workouts" onPress={() => onNavigate('/workout-tracking')} />
+      </View>
+      <LinkPill icon="restaurant-outline" title="Meal plan" onPress={() => onNavigate('/plan')} />
+    </>
   );
 }
 
-const styles = calmSheet({
-  center: {
-    paddingVertical: 80,
-    alignItems: 'center',
-    gap: 12,
-  },
-  card: {
-    backgroundColor: colors.white,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 14,
-    gap: 8,
-  },
-  cardTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: colors.text,
-  },
-  label: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  muted: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.muted,
-  },
-  budgetLine: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  hintBox: {
-    backgroundColor: colors.lavender,
-    borderRadius: radius.pill,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    gap: 4,
-  },
-  hintTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  hintText: {
-    fontSize: 13,
-    lineHeight: 18,
-    color: colors.muted,
-  },
-  missing: {
-    fontSize: 12,
-    lineHeight: 17,
-    color: colors.muted,
-  },
-  footnote: {
-    fontSize: 12,
-    lineHeight: 17,
-    color: colors.muted,
-  },
-  listBlock: {
-    gap: 2,
-    paddingTop: 4,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
-  },
-  barRow: {
+function Section({ title, children }) {
+  return (
+    <View style={styles.section}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      {children}
+    </View>
+  );
+}
+
+function LinkPill({ icon, title, onPress, compact }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      style={({ pressed }) => [styles.linkPill, compact && styles.linkPillCompact, pressed && { opacity: 0.7 }]}
+    >
+      <Ionicons name={icon} size={16} color={ui.ink} />
+      <Text style={styles.linkText}>{title}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  center: { paddingVertical: 80, alignItems: 'center', gap: 12 },
+  centerText: { textAlign: 'center' },
+  muted: { fontFamily: font.regular, fontSize: 12, color: ui.muted },
+  page: { flex: 1, gap: 12, paddingBottom: 8 },
+  pageCompact: { gap: 8 },
+  hero: { flexDirection: 'row', alignItems: 'center', backgroundColor: ui.sage, borderRadius: 26, paddingVertical: 14, paddingHorizontal: 18, gap: 12 },
+  heroCompact: { paddingVertical: 10 },
+  heroText: { flex: 1, gap: 2 },
+  kicker: { fontFamily: font.medium, fontSize: 13, color: ui.inkSoft },
+  heroTitle: { fontFamily: font.bold, fontSize: 22, color: ui.ink, letterSpacing: -0.4 },
+  heroTitleCompact: { fontSize: 18 },
+  heroMeta: { fontFamily: font.regular, fontSize: 13, color: ui.inkSoft },
+  heroPhoto: { width: 76, height: 76, borderRadius: 38 },
+  heroPhotoCompact: { width: 60, height: 60, borderRadius: 30 },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  tile: { width: '48%', flexGrow: 1, borderRadius: 20, padding: 12, gap: 2 },
+  tileCompact: { padding: 9 },
+  tileHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  tileValue: { fontFamily: font.bold, fontSize: 22, color: ui.ink },
+  tileValueCompact: { fontSize: 19 },
+  tileUnit: { fontFamily: font.regular, fontSize: 12, color: ui.inkSoft },
+  card: { backgroundColor: ui.card, borderRadius: 22, borderWidth: 1, borderColor: ui.line, padding: 14, gap: 10 },
+  cardCompact: { padding: 10, gap: 6 },
+  tabs: { flexDirection: 'row', gap: 4 },
+  tab: { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: 999 },
+  tabText: { fontFamily: font.medium, fontSize: 12, color: ui.muted },
+  chart: { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
+  chartEmpty: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  barCol: { flex: 1, alignItems: 'center', gap: 4 },
+  barTrack: { width: '100%', maxWidth: 18, borderRadius: 9, backgroundColor: ui.line, justifyContent: 'flex-end', overflow: 'hidden' },
+  barFill: { width: '100%', borderRadius: 9 },
+  barLabel: { fontFamily: font.regular, fontSize: 10, color: ui.muted },
+  barLabelLast: { fontFamily: font.bold, color: ui.ink },
+  spacer: { flex: 1, minHeight: 4 },
+  linkRow: { flexDirection: 'row', gap: 10 },
+  linkPill: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-  },
-  barLabel: {
-    width: 92,
-    fontSize: 12,
-    color: colors.muted,
-  },
-  barTrack: {
-    flex: 1,
-    height: 10,
+    justifyContent: 'center',
+    gap: 6,
     borderRadius: 999,
-    backgroundColor: colors.border,
-    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: ui.line,
+    backgroundColor: ui.card,
+    paddingVertical: 14,
   },
-  barFill: {
-    height: '100%',
-    backgroundColor: colors.focus,
+  linkPillCompact: { paddingVertical: 10 },
+  detailsLink: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 2 },
+  detailsText: { fontFamily: font.semibold, fontSize: 13, color: ui.sageInk },
+  sheetWrap: { flex: 1, justifyContent: 'flex-end' },
+  sheetBackdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(27,31,29,0.3)' },
+  sheet: {
+    gap: 10,
+    backgroundColor: ui.page,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingHorizontal: 16,
+    paddingTop: 8,
+    paddingBottom: 20,
+    height: '90%',
   },
-  barValue: {
-    width: 56,
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.text,
-    textAlign: 'right',
-  },
-  rtl: {
-    textAlign: 'right',
-    writingDirection: 'rtl',
-  },
+  sheetHandle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: ui.lineStrong, marginBottom: 4 },
+  sheetTitle: { fontFamily: font.bold, fontSize: 20, color: ui.ink },
+  sheetScroll: { flex: 1 },
+  sheetContent: { gap: 12, paddingBottom: 16 },
+  section: { backgroundColor: ui.card, borderRadius: 20, borderWidth: 1, borderColor: ui.line, padding: 14, gap: 6 },
+  sectionTitle: { fontFamily: font.bold, fontSize: 15, color: ui.ink },
+  detailItem: { gap: 2, paddingTop: 6, borderTopWidth: 1, borderTopColor: ui.line },
+  detailStrong: { fontFamily: font.semibold, fontSize: 13, color: ui.ink },
+  rtl: { textAlign: 'right', writingDirection: 'rtl' },
+  hBarRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  hBarLabel: { width: 84, fontFamily: font.regular, fontSize: 11, color: ui.muted },
+  hBarTrack: { flex: 1, height: 8, borderRadius: 4, backgroundColor: ui.line, overflow: 'hidden' },
+  hBarFill: { height: '100%', backgroundColor: TONES.sage.ink },
+  hBarValue: { width: 56, fontFamily: font.semibold, fontSize: 11, color: ui.ink, textAlign: 'right' },
+  linkText: { fontFamily: font.semibold, fontSize: 14, color: ui.ink },
 });
