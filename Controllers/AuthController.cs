@@ -131,7 +131,8 @@ public sealed class AuthController : ControllerBase
     [HttpGet("oauth/readiness")]
     [AllowAnonymous]
     [ProducesResponseType<OAuthReadinessResponse>(StatusCodes.Status200OK)]
-    public IActionResult OAuthReadiness() => Ok(_auth.GetOAuthReadiness());
+    public async Task<IActionResult> OAuthReadiness(CancellationToken cancellationToken) =>
+        Ok(await _auth.GetOAuthReadinessAsync(cancellationToken));
 
     [HttpPost("oauth/exchange")]
     [ProducesResponseType<AuthSessionResponse>(StatusCodes.Status200OK)]

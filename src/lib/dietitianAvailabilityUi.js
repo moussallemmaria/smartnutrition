@@ -59,6 +59,11 @@ function pickAvailabilitySlot(raw) {
     modeLabel: modeLabel(mode),
     status,
     hasBlockingAppointment: hasBlocking,
+    availabilityStateLabel: hasBlocking
+      ? 'Unavailable — overlapping pending or booked appointment'
+      : status === 'Open'
+        ? 'Open'
+        : status,
     canEdit,
     canRemove,
     clinicName: textOrNull(raw.clinicName ?? raw.ClinicName),

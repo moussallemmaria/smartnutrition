@@ -1,6 +1,84 @@
 // FR-050. Pure presentation helpers for progress charts.
 // Never invents historical points. Missing values stay absent (not fabricated zeros).
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+// A 90-day window plus out-of-window records never needs more; guards against bad input.
+const MAX_AXIS_DAYS = 400;
+
+// yyyy-mm-dd is a calendar day already resolved in the profile time zone by the server.
+// Arithmetic stays in UTC so the device time zone can never shift a day.
+function parseIsoDay(iso) {
+  if (typeof iso !== 'string') return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) return null;
+  const ms = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  return Number.isFinite(ms) ? ms : null;
+}
+
+function formatIsoDay(ms) {
+  const date = new Date(ms);
+  const pad = (value) => String(value).padStart(2, '0');
+  return `${date.getUTCFullYear()}-${pad(date.getUTCMonth() + 1)}-${pad(date.getUTCDate())}`;
+}
+
+// Every calendar day from the window start to its end. Recorded dates outside the
+// window widen the axis instead of being dropped.
+function buildDateAxis(windowStart, windowEnd, recordedDates = []) {
+  let start = parseIsoDay(windowStart);
+  let end = parseIsoDay(windowEnd);
+  for (const iso of recordedDates) {
+    const ms = parseIsoDay(iso);
+    if (ms == null) continue;
+    if (start == null || ms < start) start = ms;
+    if (end == null || ms > end) end = ms;
+  }
+  if (start == null || end == null || end < start) return [];
+  const days = Math.round((end - start) / DAY_MS) + 1;
+  if (days > MAX_AXIS_DAYS) return [];
+  return Array.from({ length: days }, (_, index) => formatIsoDay(start + index * DAY_MS));
+}
+
+// One slot per axis day. A slot without records keeps its position with point = null.
+function alignToDateAxis(points, axis) {
+  const byDate = new Map();
+  for (const item of Array.isArray(points) ? points : []) {
+    if (!item?.date) continue;
+    if (!byDate.has(item.date)) byDate.set(item.date, []);
+    byDate.get(item.date).push(item);
+  }
+  const slots = (Array.isArray(axis) ? axis : []).map((date) => {
+    const recorded = byDate.get(date) || [];
+    return {
+      key: date,
+      date,
+      label: shortDateLabel(date),
+      point: recorded.length ? recorded[recorded.length - 1] : null,
+      points: recorded,
+    };
+  });
+  const dense = applyLabelDensity(slots);
+  // The last label is pinned to the right edge; drop the regular one less than a full step before it.
+  const step = labelStepForCount(dense.length);
+  const last = dense.length - 1;
+  return dense.map((slot, index) => (
+    slot.showLabel && index > 0 && index < last && last - index < step
+      ? { ...slot, showLabel: false }
+      : slot
+  ));
+}
+
+function withDateAxis(state, windowStart, windowEnd) {
+  if (!state || state.kind === 'empty') return state;
+  const axis = buildDateAxis(windowStart, windowEnd, state.points.map((item) => item.date));
+  if (!axis.length) return state;
+  return {
+    ...state,
+    axisStart: axis[0],
+    axisEnd: axis[axis.length - 1],
+    slots: alignToDateAxis(state.points, axis),
+  };
+}
+
 function inWindow(isoDate, windowStart, windowEnd) {
   if (!isoDate) return false;
   if (windowStart && isoDate < windowStart) return false;
@@ -60,10 +138,10 @@ function describeSeriesState(points, { emptyMessage, singleMessage }) {
 
 function buildWeightChart(tracking, windowStart, windowEnd) {
   const points = filterWeightSeries(tracking?.weightHistory, windowStart, windowEnd);
-  return describeSeriesState(points, {
+  return withDateAxis(describeSeriesState(points, {
     emptyMessage: 'No recorded progress weights in this window. Profile weight alone is not shown as a historical series.',
     singleMessage: 'Only one recorded progress weight in this window. More records are needed to show a trend.',
-  });
+  }), windowStart, windowEnd);
 }
 
 function buildMeasurementCharts(tracking, windowStart, windowEnd) {
@@ -95,14 +173,14 @@ function buildMeasurementCharts(tracking, windowStart, windowEnd) {
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([measurementName, points]) => ({
       measurementName,
-      ...describeSeriesState(points, {
+      ...withDateAxis(describeSeriesState(points, {
         emptyMessage: `No ${measurementName} measurements in this window.`,
         singleMessage: `Only one ${measurementName} measurement in this window. More records are needed to show a trend.`,
-      }),
+      }), windowStart, windowEnd),
     }));
 }
 
-function buildStepChart(tracking) {
+function buildStepChart(tracking, windowStart = null, windowEnd = null) {
   const rows = Array.isArray(tracking?.activity?.recentSteps) ? tracking.activity.recentSteps : [];
   const byDate = new Map();
   for (const item of rows) {
@@ -119,13 +197,13 @@ function buildStepChart(tracking) {
       value,
       unit: 'steps',
     }));
-  return describeSeriesState(points, {
+  return withDateAxis(describeSeriesState(points, {
     emptyMessage: 'No phone step days in this window.',
     singleMessage: 'Only one step day in this window.',
-  });
+  }), windowStart, windowEnd);
 }
 
-function buildWorkoutChart(tracking) {
+function buildWorkoutChart(tracking, windowStart = null, windowEnd = null) {
   const rows = Array.isArray(tracking?.activity?.recentWorkouts) ? tracking.activity.recentWorkouts : [];
   const byDate = new Map();
   for (const item of rows) {
@@ -143,13 +221,13 @@ function buildWorkoutChart(tracking) {
       unit: 'workouts',
       detail: `${value} workout${value === 1 ? '' : 's'}`,
     }));
-  return describeSeriesState(points, {
+  return withDateAxis(describeSeriesState(points, {
     emptyMessage: 'No manual workouts in this window.',
     singleMessage: 'Only one workout day in this window.',
-  });
+  }), windowStart, windowEnd);
 }
 
-function buildAdherenceChart(tracking) {
+function buildAdherenceChart(tracking, windowStart = null, windowEnd = null) {
   const rows = Array.isArray(tracking?.mealAdherenceByDay) ? tracking.mealAdherenceByDay : [];
   const points = rows
     .filter((item) => item?.planDate)
@@ -171,13 +249,13 @@ function buildAdherenceChart(tracking) {
     })
     .filter((item) => item.total > 0)
     .sort((a, b) => a.date.localeCompare(b.date));
-  return describeSeriesState(points, {
+  return withDateAxis(describeSeriesState(points, {
     emptyMessage: 'No meal-plan slots in this window to visualize.',
     singleMessage: 'Only one adherence day in this window.',
-  });
+  }), windowStart, windowEnd);
 }
 
-function buildCalorieChart(tracking) {
+function buildCalorieChart(tracking, windowStart = null, windowEnd = null) {
   const rows = Array.isArray(tracking?.nutritionByDay) ? tracking.nutritionByDay : [];
   const points = rows
     .filter((item) => item?.date && item.calories != null && Number.isFinite(Number(item.calories)))
@@ -189,13 +267,13 @@ function buildCalorieChart(tracking) {
       unit: 'kcal',
     }))
     .sort((a, b) => a.date.localeCompare(b.date));
-  return describeSeriesState(points, {
+  return withDateAxis(describeSeriesState(points, {
     emptyMessage: 'No countable calorie totals in this window.',
     singleMessage: 'Only one calorie day in this window.',
-  });
+  }), windowStart, windowEnd);
 }
 
-function buildMacroCharts(tracking) {
+function buildMacroCharts(tracking, windowStart = null, windowEnd = null) {
   const rows = Array.isArray(tracking?.nutritionByDay) ? tracking.nutritionByDay : [];
   const macros = [
     { key: 'proteinG', title: 'Protein', unit: 'g' },
@@ -217,15 +295,15 @@ function buildMacroCharts(tracking) {
       macroKey: macro.key,
       title: macro.title,
       unit: macro.unit,
-      ...describeSeriesState(points, {
+      ...withDateAxis(describeSeriesState(points, {
         emptyMessage: `No recorded ${macro.title.toLowerCase()} totals in this window.`,
         singleMessage: `Only one ${macro.title.toLowerCase()} day in this window.`,
-      }),
+      }), windowStart, windowEnd),
     };
   });
 }
 
-function buildWaterChart(tracking) {
+function buildWaterChart(tracking, windowStart = null, windowEnd = null) {
   const rows = Array.isArray(tracking?.waterByDay) ? tracking.waterByDay : [];
   const points = rows
     .filter((item) => item?.date && (Number(item.consumedMl || 0) > 0 || item.targetMl != null))
@@ -253,10 +331,10 @@ function buildWaterChart(tracking) {
       points: [],
     };
   }
-  return describeSeriesState(points.filter((item) => item.hasRecordedIntake), {
+  return withDateAxis(describeSeriesState(points.filter((item) => item.hasRecordedIntake), {
     emptyMessage: 'No completed water intake in this window.',
     singleMessage: 'Only one water day in this window.',
-  });
+  }), windowStart, windowEnd);
 }
 
 function barHeights(points, { minPercent = 8 } = {}) {
@@ -277,7 +355,30 @@ function barHeights(points, { minPercent = 8 } = {}) {
   });
 }
 
-function linePositions(points) {
+// Bar heights over date-axis slots. Empty days keep heightPercent null (drawn as gaps).
+function slotBarHeights(slots, { minPercent = 8 } = {}) {
+  const list = Array.isArray(slots) ? slots : [];
+  const values = list
+    .map((slot) => (slot.point ? Number(slot.point.value) : NaN))
+    .filter((value) => Number.isFinite(value) && value >= 0);
+  if (!values.length) return list.map((slot) => ({ ...slot, heightPercent: null }));
+  const max = Math.max(...values, 0);
+  return list.map((slot) => {
+    if (!slot.point) return { ...slot, heightPercent: null };
+    const value = Number(slot.point.value);
+    const ratio = max > 0 && Number.isFinite(value) ? value / max : 0;
+    return { ...slot, heightPercent: Math.max(minPercent, Math.round(ratio * 100)) };
+  });
+}
+
+// Center of day `index` among `count` equal-width day slots, matching bar columns and ticks.
+function slotCenterPercent(index, count) {
+  if (!count) return 50;
+  return ((index + 0.5) / count) * 100;
+}
+
+// With `axis` (the chart's date slots), X follows the calendar date; otherwise points are evenly spaced.
+function linePositions(points, { axis } = {}) {
   const list = Array.isArray(points) ? points : [];
   if (list.length < 2) return [];
   const values = list.map((item) => Number(item.value)).filter((value) => Number.isFinite(value));
@@ -286,10 +387,18 @@ function linePositions(points) {
   const max = Math.max(...values);
   const span = max - min || 1;
   const dense = applyLabelDensity(list);
+  const axisIndex = Array.isArray(axis) && axis.length
+    ? new Map(axis.map((date, index) => [date, index]))
+    : null;
   return dense.map((item, index) => {
     const value = Number(item.value);
     const yPercent = Number.isFinite(value) ? ((value - min) / span) * 100 : 0;
-    const xPercent = dense.length === 1 ? 50 : (index / (dense.length - 1)) * 100;
+    let xPercent;
+    if (axisIndex && axisIndex.has(item.date)) {
+      xPercent = slotCenterPercent(axisIndex.get(item.date), axis.length);
+    } else {
+      xPercent = dense.length === 1 ? 50 : (index / (dense.length - 1)) * 100;
+    }
     return {
       ...item,
       xPercent,
@@ -308,16 +417,22 @@ function buildProgressVisualizations(analytics) {
     windowDays: Number(analytics?.windowDays || 0),
     weight: buildWeightChart(tracking, windowStart, windowEnd),
     measurements: buildMeasurementCharts(tracking, windowStart, windowEnd),
-    steps: buildStepChart(tracking),
-    workouts: buildWorkoutChart(tracking),
-    adherence: buildAdherenceChart(tracking),
-    calories: buildCalorieChart(tracking),
-    macros: buildMacroCharts(tracking),
-    water: buildWaterChart(tracking),
+    steps: buildStepChart(tracking, windowStart, windowEnd),
+    workouts: buildWorkoutChart(tracking, windowStart, windowEnd),
+    adherence: buildAdherenceChart(tracking, windowStart, windowEnd),
+    calories: buildCalorieChart(tracking, windowStart, windowEnd),
+    macros: buildMacroCharts(tracking, windowStart, windowEnd),
+    water: buildWaterChart(tracking, windowStart, windowEnd),
   };
 }
 
 module.exports = {
+  parseIsoDay,
+  buildDateAxis,
+  alignToDateAxis,
+  withDateAxis,
+  slotBarHeights,
+  slotCenterPercent,
   shortDateLabel,
   labelStepForCount,
   applyLabelDensity,

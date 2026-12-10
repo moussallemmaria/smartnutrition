@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using SmartNutrition.Data;
@@ -26,7 +26,6 @@ public sealed class AppointmentBookingOptions
 /// </summary>
 public sealed class AppointmentBookingService
 {
-    private static readonly string[] BlockingStatuses = ["PendingDeposit", "Booked"];
     private static readonly TimeSpan DefaultHold = TimeSpan.FromMinutes(30);
 
     private readonly IUserDatabase _database;
@@ -113,16 +112,19 @@ public sealed class AppointmentBookingService
             .OrderBy(item => item.StartsAt)
             .ToListAsync(cancellationToken);
 
-        var blocking = await LoadBlockingAsync(db, dietitianId, cancellationToken);
+        var blocking = await AvailabilityEligibility.LoadBlockingIntervalsForEligibilityAsync(
+            _trusted, db, dietitianId, cancellationToken);
         var items = new List<BookableAvailabilitySlotResponse>();
         foreach (var window in windows)
         {
-            if (!WindowSupportsMode(window.Mode, appointmentMode))
-            {
-                continue;
-            }
-
-            if (OverlapsAny(window.StartsAt, window.EndsAt, blocking))
+            if (!AvailabilityEligibility.IsEligibleOpenWindow(
+                    window.Status,
+                    window.StartsAt,
+                    window.EndsAt,
+                    now,
+                    blocking,
+                    window.Mode,
+                    appointmentMode))
             {
                 continue;
             }
@@ -137,11 +139,22 @@ public sealed class AppointmentBookingService
             });
         }
 
+        string? clinicAddress = null;
+        if (dietitian.ClinicID is Guid clinicId)
+        {
+            var clinic = await db.Clinics.AsNoTracking()
+                .FirstOrDefaultAsync(item => item.ClinicID == clinicId, cancellationToken);
+            clinicAddress = EmptyToNull(clinic?.Address);
+        }
+
         await scope.CommitAsync(cancellationToken);
         return MealPlanResult<BookableAvailabilityListResponse>.Ok(new BookableAvailabilityListResponse
         {
             DietitianId = dietitianId,
             Mode = appointmentMode,
+            OffersOnline = dietitian.OffersOnline,
+            OffersInPerson = dietitian.OffersInPerson,
+            ClinicAddress = clinicAddress,
             ConsultationPrice = price.Price,
             ConsultationCurrency = price.Currency,
             RequiredDepositAmount = DepositOf(price.Price.Value),
@@ -188,7 +201,7 @@ public sealed class AppointmentBookingService
             var existing = await FindIdempotentAsync(db, userId, request.IdempotencyKey, cancellationToken);
             if (existing is not null)
             {
-                var mapped = await MapAppointmentAsync(db, existing, cancellationToken);
+                var mapped = await MapAppointmentAsync(db, existing, forDietitian: false, cancellationToken);
                 await scope.CommitAsync(cancellationToken);
                 return MealPlanResult<AppointmentBookingResponse>.Ok(mapped);
             }
@@ -246,7 +259,7 @@ public sealed class AppointmentBookingService
                 "That availability is in the past.");
         }
 
-        if (!WindowSupportsMode(window.Mode, appointmentMode))
+        if (!AvailabilityEligibility.WindowSupportsMode(window.Mode, appointmentMode))
         {
             await scope.CommitAsync(cancellationToken);
             return MealPlanResult<AppointmentBookingResponse>.Fail(
@@ -254,8 +267,16 @@ public sealed class AppointmentBookingService
                 "That availability does not support the selected appointment type.");
         }
 
-        var blocking = await LoadBlockingAsync(db, request.DietitianId, cancellationToken);
-        if (OverlapsAny(window.StartsAt, window.EndsAt, blocking))
+        var blocking = await AvailabilityEligibility.LoadBlockingIntervalsForEligibilityAsync(
+            _trusted, db, request.DietitianId, cancellationToken);
+        if (!AvailabilityEligibility.IsEligibleOpenWindow(
+                window.Status,
+                window.StartsAt,
+                window.EndsAt,
+                now,
+                blocking,
+                window.Mode,
+                appointmentMode))
         {
             await scope.CommitAsync(cancellationToken);
             return MealPlanResult<AppointmentBookingResponse>.Fail(
@@ -294,10 +315,22 @@ public sealed class AppointmentBookingService
                         "That booking request conflicts with an existing appointment.");
                 }
 
-                var mappedPrior = await MapAppointmentAsync(db, prior, cancellationToken);
+                var mappedPrior = await MapAppointmentAsync(db, prior, forDietitian: false, cancellationToken);
                 await scope.CommitAsync(cancellationToken);
                 return MealPlanResult<AppointmentBookingResponse>.Ok(mappedPrior);
             }
+        }
+
+        // Re-check blockers immediately before insert. Prefer trusted (cross-user) visibility;
+        // without a DB exclusion constraint this remains best-effort under true races.
+        var blockingAgain = await AvailabilityEligibility.LoadBlockingIntervalsForEligibilityAsync(
+            _trusted, db, request.DietitianId, cancellationToken);
+        if (AvailabilityEligibility.OverlapsAnyBlocking(window.StartsAt, window.EndsAt, blockingAgain))
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<AppointmentBookingResponse>.Fail(
+                MealPlanOutcome.Conflict,
+                "That time is no longer available.");
         }
 
         db.Appointments.Add(appointment);
@@ -313,7 +346,7 @@ public sealed class AppointmentBookingService
                 "That time is no longer available.");
         }
 
-        var response = await MapAppointmentAsync(db, appointment, cancellationToken);
+        var response = await MapAppointmentAsync(db, appointment, forDietitian: false, cancellationToken);
         await scope.CommitAsync(cancellationToken);
         return MealPlanResult<AppointmentBookingResponse>.Ok(response);
     }
@@ -340,7 +373,41 @@ public sealed class AppointmentBookingService
         var items = new List<AppointmentBookingResponse>();
         foreach (var row in rows)
         {
-            items.Add(await MapAppointmentAsync(db, row, cancellationToken));
+            items.Add(await MapAppointmentAsync(db, row, forDietitian: false, cancellationToken));
+        }
+
+        await scope.CommitAsync(cancellationToken);
+        return MealPlanResult<AppointmentBookingListResponse>.Ok(
+            new AppointmentBookingListResponse { Items = items });
+    }
+
+    /// <summary>
+    /// FR-063 dietitian inbox: appointments where the caller is the DietitianID.
+    /// Does not require an Active client assignment. Never returns another dietitian's rows.
+    /// </summary>
+    public async Task<MealPlanResult<AppointmentBookingListResponse>> ListForDietitianAsync(
+        Guid dietitianId,
+        CancellationToken cancellationToken)
+    {
+        await using var scope = await _database.BeginAsync(dietitianId, cancellationToken);
+        var db = scope.Db;
+
+        var gate = await EnsureDietitianAsync(db, dietitianId, cancellationToken);
+        if (gate is not null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<AppointmentBookingListResponse>.Fail(gate.Value);
+        }
+
+        var rows = await db.Appointments.AsNoTracking()
+            .Where(item => item.DietitianID == dietitianId)
+            .OrderByDescending(item => item.StartsAt)
+            .ToListAsync(cancellationToken);
+
+        var items = new List<AppointmentBookingResponse>();
+        foreach (var row in rows)
+        {
+            items.Add(await MapAppointmentAsync(db, row, forDietitian: true, cancellationToken));
         }
 
         await scope.CommitAsync(cancellationToken);
@@ -375,7 +442,43 @@ public sealed class AppointmentBookingService
                 "That appointment was not found.");
         }
 
-        var response = await MapAppointmentAsync(db, row, cancellationToken);
+        var response = await MapAppointmentAsync(db, row, forDietitian: false, cancellationToken);
+        await scope.CommitAsync(cancellationToken);
+        return MealPlanResult<AppointmentBookingResponse>.Ok(response);
+    }
+
+    /// <summary>
+    /// FR-064 dietitian detail: a single appointment owned by the authenticated dietitian.
+    /// Never returns another dietitian's appointment.
+    /// </summary>
+    public async Task<MealPlanResult<AppointmentBookingResponse>> GetForDietitianAsync(
+        Guid dietitianId,
+        Guid appointmentId,
+        CancellationToken cancellationToken)
+    {
+        await using var scope = await _database.BeginAsync(dietitianId, cancellationToken);
+        var db = scope.Db;
+
+        var gate = await EnsureDietitianAsync(db, dietitianId, cancellationToken);
+        if (gate is not null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<AppointmentBookingResponse>.Fail(gate.Value);
+        }
+
+        var row = await db.Appointments.AsNoTracking()
+            .FirstOrDefaultAsync(
+                item => item.AppointmentID == appointmentId && item.DietitianID == dietitianId,
+                cancellationToken);
+        if (row is null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<AppointmentBookingResponse>.Fail(
+                MealPlanOutcome.NotFound,
+                "That appointment was not found.");
+        }
+
+        var response = await MapAppointmentAsync(db, row, forDietitian: true, cancellationToken);
         await scope.CommitAsync(cancellationToken);
         return MealPlanResult<AppointmentBookingResponse>.Ok(response);
     }
@@ -417,7 +520,7 @@ public sealed class AppointmentBookingService
 
         row.Status = "Cancelled";
         await db.SaveChangesAsync(cancellationToken);
-        var response = await MapAppointmentAsync(db, row, cancellationToken);
+        var response = await MapAppointmentAsync(db, row, forDietitian: false, cancellationToken);
         await scope.CommitAsync(cancellationToken);
         return MealPlanResult<AppointmentBookingResponse>.Ok(response);
     }
@@ -478,7 +581,7 @@ public sealed class AppointmentBookingService
                 if (string.Equals(owned.Status, "Booked", StringComparison.Ordinal))
                 {
                     await using var read = await _database.BeginAsync(userId, cancellationToken);
-                    var mapped = await MapAppointmentAsync(read.Db, owned, cancellationToken);
+                    var mapped = await MapAppointmentAsync(read.Db, owned, forDietitian: false, cancellationToken);
                     await read.CommitAsync(cancellationToken);
                     return MealPlanResult<AppointmentBookingResponse>.Ok(mapped with { IsolatedTestDeposit = true });
                 }
@@ -505,7 +608,7 @@ public sealed class AppointmentBookingService
 
         if (string.Equals(appointment.Status, "Booked", StringComparison.Ordinal))
         {
-            var already = await MapAppointmentAsync(db, appointment, cancellationToken);
+            var already = await MapAppointmentAsync(db, appointment, forDietitian: false, cancellationToken);
             await trusted.CommitAsync(cancellationToken);
             return MealPlanResult<AppointmentBookingResponse>.Ok(already with { IsolatedTestDeposit = true });
         }
@@ -572,7 +675,7 @@ public sealed class AppointmentBookingService
         await using var after = await _database.BeginAsync(userId, cancellationToken);
         var fresh = await after.Db.Appointments.AsNoTracking()
             .FirstAsync(item => item.AppointmentID == appointmentId, cancellationToken);
-        var response = await MapAppointmentAsync(after.Db, fresh, cancellationToken);
+        var response = await MapAppointmentAsync(after.Db, fresh, forDietitian: false, cancellationToken);
         await after.CommitAsync(cancellationToken);
         return MealPlanResult<AppointmentBookingResponse>.Ok(response with { IsolatedTestDeposit = true });
     }
@@ -645,6 +748,7 @@ public sealed class AppointmentBookingService
     private async Task<AppointmentBookingResponse> MapAppointmentAsync(
         ApplicationDbContext db,
         Appointment row,
+        bool forDietitian,
         CancellationToken cancellationToken)
     {
         var payment = await db.Payments.AsNoTracking()
@@ -655,27 +759,62 @@ public sealed class AppointmentBookingService
             .FirstOrDefaultAsync(cancellationToken);
 
         string? dietitianName = null;
-        // Display name may be blocked by users_select; leave null when unseen.
+        string? clientName = null;
+        // Display names may be blocked by users_select; leave null when unseen.
         try
         {
-            var user = await db.Users.AsNoTracking()
-                .FirstOrDefaultAsync(item => item.UserID == row.DietitianID, cancellationToken);
-            dietitianName = EmptyToNull(user?.FullName);
+            if (!forDietitian)
+            {
+                var dietitian = await db.Users.AsNoTracking()
+                    .FirstOrDefaultAsync(item => item.UserID == row.DietitianID, cancellationToken);
+                dietitianName = EmptyToNull(dietitian?.FullName);
+            }
+            else
+            {
+                var client = await db.Users.AsNoTracking()
+                    .FirstOrDefaultAsync(item => item.UserID == row.UserID, cancellationToken);
+                clientName = EmptyToNull(client?.FullName);
+            }
         }
         catch
         {
             dietitianName = null;
+            clientName = null;
         }
 
         var deposit = row.RequiredDepositAmount > 0
             ? row.RequiredDepositAmount
             : DepositOf(row.ConsultationPriceSnapshot);
 
+        string? clinicAddress = null;
+        try
+        {
+            var dietitian = await db.Dietitians.AsNoTracking()
+                .FirstOrDefaultAsync(item => item.DietitianID == row.DietitianID, cancellationToken);
+            if (dietitian?.ClinicID is Guid clinicId)
+            {
+                var clinic = await db.Clinics.AsNoTracking()
+                    .FirstOrDefaultAsync(item => item.ClinicID == clinicId, cancellationToken);
+                clinicAddress = EmptyToNull(clinic?.Address);
+            }
+        }
+        catch
+        {
+            clinicAddress = null;
+        }
+
+        var isInPerson = string.Equals(row.Mode, "InPerson", StringComparison.OrdinalIgnoreCase);
+        // FR-064: only expose clinic address when the persisted appointment is InPerson.
+        var applicableClinic = isInPerson ? clinicAddress : null;
+        var consultationDetail = BuildConsultationDetail(row.Mode, applicableClinic);
+
         return new AppointmentBookingResponse
         {
             AppointmentId = row.AppointmentID,
             DietitianId = row.DietitianID,
             DietitianDisplayName = dietitianName,
+            ClientUserId = forDietitian ? row.UserID : null,
+            ClientDisplayName = forDietitian ? clientName : null,
             StartsAt = ToOffset(row.StartsAt),
             EndsAt = ToOffset(row.EndsAt),
             Mode = row.Mode,
@@ -687,37 +826,27 @@ public sealed class AppointmentBookingService
             PaymentStatus = payment?.Status,
             PaymentMethod = payment?.Method,
             IsolatedTestDeposit = string.Equals(payment?.Provider, "IsolatedTest", StringComparison.Ordinal),
+            ClinicAddress = applicableClinic,
+            ConsultationDetail = consultationDetail,
         };
     }
 
-    private static async Task<IReadOnlyList<(DateTime StartsAt, DateTime EndsAt)>> LoadBlockingAsync(
-        ApplicationDbContext db,
-        Guid dietitianId,
-        CancellationToken cancellationToken)
+    /// <summary>FR-064 consultation detail from persisted mode. Never invents meeting links.</summary>
+    private static string? BuildConsultationDetail(string? mode, string? clinicAddress)
     {
-        var rows = await db.Appointments.AsNoTracking()
-            .Where(item =>
-                item.DietitianID == dietitianId
-                && BlockingStatuses.Contains(item.Status))
-            .Select(item => new { item.StartsAt, item.EndsAt })
-            .ToListAsync(cancellationToken);
-        return rows.Select(item => (item.StartsAt, item.EndsAt)).ToList();
-    }
-
-    private static bool OverlapsAny(
-        DateTime startsAt,
-        DateTime endsAt,
-        IReadOnlyList<(DateTime StartsAt, DateTime EndsAt)> rows) =>
-        rows.Any(item => item.StartsAt < endsAt && item.EndsAt > startsAt);
-
-    private static bool WindowSupportsMode(string windowMode, string appointmentMode)
-    {
-        if (string.Equals(windowMode, "Either", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(mode, "Online", StringComparison.OrdinalIgnoreCase))
         {
-            return true;
+            return "Online consultation";
         }
 
-        return string.Equals(windowMode, appointmentMode, StringComparison.OrdinalIgnoreCase);
+        if (string.Equals(mode, "InPerson", StringComparison.OrdinalIgnoreCase))
+        {
+            return string.IsNullOrWhiteSpace(clinicAddress)
+                ? "In-person consultation"
+                : $"In-person consultation · {clinicAddress.Trim()}";
+        }
+
+        return null;
     }
 
     private static bool ModeOffered(Dietitian dietitian, string appointmentMode) =>
@@ -824,6 +953,26 @@ public sealed class AppointmentBookingService
         if (!string.Equals(user.Role, DomainRules.Roles.User, StringComparison.Ordinal))
         {
             return MealPlanOutcome.NotRegularUser;
+        }
+
+        return null;
+    }
+
+    private static async Task<MealPlanOutcome?> EnsureDietitianAsync(
+        ApplicationDbContext db,
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        var user = await db.Users.AsNoTracking()
+            .FirstOrDefaultAsync(item => item.UserID == userId, cancellationToken);
+        if (user is null)
+        {
+            return MealPlanOutcome.NotFound;
+        }
+
+        if (!string.Equals(user.Role, DomainRules.Roles.Dietitian, StringComparison.Ordinal))
+        {
+            return MealPlanOutcome.NotDietitian;
         }
 
         return null;

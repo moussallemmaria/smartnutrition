@@ -100,7 +100,7 @@ function formatSlot(iso, now = new Date()) {
 }
 
 function describeAvailability(dietitian, now = new Date()) {
-  if (!dietitian?.nextAvailableAt) return 'No open times in the next 2 weeks';
+  if (!dietitian?.nextAvailableAt) return 'No free open times in the next 2 weeks';
   const next = formatSlot(dietitian.nextAvailableAt, now);
   const count = dietitian.openSlotsNextTwoWeeks;
   return `Next: ${next} · ${count} open time${count === 1 ? '' : 's'} in 2 weeks`;

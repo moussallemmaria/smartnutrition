@@ -1,6 +1,12 @@
 // Same limits as the data annotations in Models/Auth/AuthDtos.cs.
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
+/** Trim + lowercase so client and Supabase Auth agree on email identity. */
+export function normalizeAuthEmail(email) {
+  if (email == null) return '';
+  return String(email).trim().toLowerCase();
+}
+
 function validateEmail(email) {
   if (!email) return 'Enter your email address.';
   if (email.length > 254 || !EMAIL_PATTERN.test(email)) return 'Enter a valid email address.';

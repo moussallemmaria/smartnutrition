@@ -32,7 +32,7 @@ Supabase **automatically links** a Google identity to an existing user when the 
 |-----|---------|
 | `Authentication:SupabaseAuth:PublishableKey` | Lab/dev publishable or anon key (never secret/service_role) |
 | `Authentication:SupabaseAuth:AllowedOAuthRedirectUris` | Exact redirect URIs allowed for OAuth exchange/link. Defaults to `smartnutrition://auth/callback` |
-| `Authentication:SupabaseAuth:OAuth:GoogleEnabled` | Operator certifies Google is configured for this Auth project |
+| `Authentication:SupabaseAuth:OAuth:GoogleEnabled` | Optional. Unset or `true`: follow the Auth project's live Google provider status (`GET /auth/v1/settings`, cached 60 s). `false`: keep Google off on this API. Google is never offered while the Auth project reports the provider disabled. |
 | `Authentication:SupabaseAuth:OAuth:ManualLinkingEnabled` | Operator certifies Dashboard Manual Linking (beta) is on |
 
 Expo (public only):
@@ -50,7 +50,11 @@ Expo (public only):
    A `redirect_uri_mismatch` from Google almost always means this URI is missing or mistyped in the Web client.
 4. Supabase Dashboard â†’ Authentication â†’ Providers â†’ Google â†’ enable; paste Client ID + Client Secret (server-side only).
 5. Supabase Redirect URLs include the **app** deep link `smartnutrition://auth/callback` (this is `redirect_to`, not Googleâ€™s `redirect_uri`).
-6. On a **non-production** API host, set `OAuth:GoogleEnabled=true` only after the above works.
+6. No API flag is needed: `/api/auth/oauth/readiness` reads the provider status from the Auth project, and the start script prints it (`Google sign-in: …`). Set `OAuth:GoogleEnabled=false` only to keep Google off on a specific API host.
+
+Readiness reports `google.providerEnabled` and, when unavailable, `google.unavailableReason`: `provider_disabled` (turn on Google in the Dashboard for that project), `disabled_by_config`, `provider_status_unknown` (Supabase settings unreadable), or `auth_not_configured`. The sign-in screen shows the matching explanation instead of a Google button.
+
+**Shared Development (`punnhqbwgvprdjrvtwpf`), 2026-12-10:** the Google provider is not enabled on this project (`/auth/v1/authorize?provider=google` → `Unsupported provider: provider is not enabled`). Google has only ever worked against the isolated project `oyfkgluxjnflnppkijyb` (OAuthLab / Fr060Isolated). Enabling it for shared accounts requires steps 1–5 for the shared project.
 7. App env: `EXPO_PUBLIC_SUPABASE_URL=https://<project-ref>.supabase.co`
 
 Flow: app â†’ Supabase `/auth/v1/authorize?redirect_to=smartnutrition://auth/callback` â†’ Google (`redirect_uri` = Supabase `/auth/v1/callback`) â†’ Supabase â†’ app deep link.

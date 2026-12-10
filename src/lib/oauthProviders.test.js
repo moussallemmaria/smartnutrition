@@ -8,6 +8,8 @@ const {
   canShowOAuthButtons,
   resolveSupabaseProjectUrl,
   supabaseAuthCallbackUri,
+  GOOGLE_UNAVAILABLE_REASONS,
+  projectRefFromUrl,
 } = require('./oauthProviders');
 
 const repoRoot = path.resolve(__dirname, '../..');
@@ -22,6 +24,65 @@ test('provider buttons stay unavailable without server readiness', () => {
   assert.equal(readiness.configured, false);
   assert.equal(canShowOAuthButtons(readiness), false);
   assert.equal(readiness.google.available, false);
+  assert.match(readiness.google.unavailableReason || '', /not available from the API right now/i);
+});
+
+test('shared project with the Google provider off explains the real cause', () => {
+  const readiness = describeProviderReadiness(
+    { EXPO_PUBLIC_API_URL: 'http://192.168.10.45:5228', EXPO_PUBLIC_SUPABASE_URL: 'https://punnhqbwgvprdjrvtwpf.supabase.co' },
+    {
+      manualLinkingPolicyReady: false,
+      supabaseProjectUrl: 'https://punnhqbwgvprdjrvtwpf.supabase.co',
+      google: { signInAvailable: false, linkAvailable: false, providerEnabled: false, unavailableReason: 'provider_disabled' },
+    },
+  );
+  assert.equal(readiness.google.available, false);
+  assert.equal(canShowOAuthButtons(readiness), false);
+  const reason = readiness.google.unavailableReason;
+  assert.match(reason, /not enabled for Supabase project punnhqbwgvprdjrvtwpf/);
+  assert.match(reason, /Supabase Dashboard/);
+  assert.match(reason, /Email and password still work/);
+  // The old advice pointed at local flags, which cannot fix a disabled provider.
+  assert.equal(/User Secrets|Fr060Isolated|GoogleEnabled=false;/.test(reason), false);
+});
+
+test('each server reason code maps to its own explanation', () => {
+  const base = { EXPO_PUBLIC_API_URL: 'http://192.168.10.45:5228' };
+  const reasonFor = (code) => describeProviderReadiness(base, {
+    supabaseProjectUrl: 'https://punnhqbwgvprdjrvtwpf.supabase.co',
+    google: { signInAvailable: false, linkAvailable: false, unavailableReason: code },
+  }).google;
+  assert.match(reasonFor(GOOGLE_UNAVAILABLE_REASONS.disabledByConfig).unavailableReason, /switched off on this API/);
+  assert.match(reasonFor(GOOGLE_UNAVAILABLE_REASONS.providerStatusUnknown).unavailableReason, /could not be confirmed with Supabase project punnhqbwgvprdjrvtwpf/);
+  assert.match(reasonFor(GOOGLE_UNAVAILABLE_REASONS.authNotConfigured).unavailableReason, /needs Supabase Auth settings/);
+  assert.match(reasonFor(GOOGLE_UNAVAILABLE_REASONS.providerDisabled).linkUnavailableReason, /Google linking is not enabled/);
+});
+
+test('project ref is read only from supabase.co URLs', () => {
+  assert.equal(projectRefFromUrl('https://punnhqbwgvprdjrvtwpf.supabase.co'), 'punnhqbwgvprdjrvtwpf');
+  assert.equal(projectRefFromUrl('https://oyfkgluxjnflnppkijyb.supabase.co/auth/v1'), 'oyfkgluxjnflnppkijyb');
+  assert.equal(projectRefFromUrl('https://example.com'), null);
+  assert.equal(projectRefFromUrl(null), null);
+});
+
+test('missing API URL yields a configuration diagnostic instead of a silent hide', () => {
+  const readiness = describeProviderReadiness(
+    { EXPO_PUBLIC_SUPABASE_URL: 'https://oyfkgluxjnflnppkijyb.supabase.co' },
+    { google: { signInAvailable: true, linkAvailable: true }, manualLinkingPolicyReady: true },
+  );
+  assert.equal(readiness.google.available, false);
+  assert.match(readiness.google.unavailableReason || '', /EXPO_PUBLIC_API_URL|start-smartnutrition-dev/i);
+});
+
+test('Google button is available when server certifies Google and env is complete', () => {
+  const readiness = describeProviderReadiness(env, {
+    manualLinkingPolicyReady: true,
+    supabaseProjectUrl: 'https://oyfkgluxjnflnppkijyb.supabase.co',
+    google: { signInAvailable: true, linkAvailable: true },
+  });
+  assert.equal(readiness.google.available, true);
+  assert.equal(readiness.google.unavailableReason, null);
+  assert.equal(canShowOAuthButtons(readiness), true);
 });
 
 test('provider readiness requires server-certified flags, not URL alone', () => {

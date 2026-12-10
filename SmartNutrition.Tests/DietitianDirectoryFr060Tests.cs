@@ -128,6 +128,75 @@ public class DietitianDirectoryFr060Tests
     }
 
     [Fact]
+    public async Task Occupied_open_availability_is_excluded_from_directory_and_profile()
+    {
+        var database = await SeedAsync();
+        var now = Now.UtcDateTime;
+        var occupiedStart = now.AddDays(1);
+        await using (var db = database.CreateContext())
+        {
+            db.Appointments.Add(new Appointment
+            {
+                AppointmentID = Guid.NewGuid(),
+                UserID = database.UserId,
+                DietitianID = Rana,
+                StartsAt = occupiedStart,
+                EndsAt = occupiedStart.AddMinutes(45),
+                Mode = "Online",
+                Status = "Booked",
+                ConsultationPriceSnapshot = 40m,
+                ConsultationCurrency = "USD",
+                RequiredDepositAmount = 20m,
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var service = Service(database);
+        var search = await service.SearchAsync(database.UserId, new DietitianSearchRequest(), CancellationToken.None);
+        var rana = search.Value!.Dietitians.Single(item => item.DietitianId == Rana);
+        Assert.Equal(1, rana.OpenSlotsNextTwoWeeks);
+        Assert.Equal(now.AddDays(3), rana.NextAvailableAt);
+        Assert.Contains(search.Value.Dietitians, item => item.DietitianId == Rana);
+
+        var profile = await service.GetProfileAsync(database.UserId, Rana, CancellationToken.None);
+        Assert.DoesNotContain(
+            profile.Value!.UpcomingAvailability,
+            slot => slot.StartsAt == occupiedStart);
+        Assert.Single(profile.Value.UpcomingAvailability);
+    }
+
+    [Fact]
+    public async Task Cancelled_appointments_do_not_hide_directory_availability()
+    {
+        var database = await SeedAsync();
+        var now = Now.UtcDateTime;
+        var cancelledStart = now.AddDays(1);
+        await using (var db = database.CreateContext())
+        {
+            db.Appointments.Add(new Appointment
+            {
+                AppointmentID = Guid.NewGuid(),
+                UserID = database.UserId,
+                DietitianID = Rana,
+                StartsAt = cancelledStart,
+                EndsAt = cancelledStart.AddMinutes(45),
+                Mode = "Online",
+                Status = "Cancelled",
+                ConsultationPriceSnapshot = 40m,
+                ConsultationCurrency = "USD",
+                RequiredDepositAmount = 20m,
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var search = await Service(database).SearchAsync(
+            database.UserId, new DietitianSearchRequest(), CancellationToken.None);
+        var rana = search.Value!.Dietitians.Single(item => item.DietitianId == Rana);
+        Assert.Equal(2, rana.OpenSlotsNextTwoWeeks);
+        Assert.Equal(cancelledStart, rana.NextAvailableAt);
+    }
+
+    [Fact]
     public async Task Missing_names_are_explained_not_invented()
     {
         var database = await SeedAsync();

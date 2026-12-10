@@ -43,6 +43,8 @@ test('pick list maps availability slots without inventing clinic data', () => {
   assert.equal(items[0].clinicName, 'Demo Clinic');
   assert.equal(items[1].modeLabel, 'In person');
   assert.equal(items[1].hasBlockingAppointment, true);
+  assert.equal(items[1].availabilityStateLabel, 'Unavailable — overlapping pending or booked appointment');
+  assert.equal(items[0].availabilityStateLabel, 'Open');
   assert.equal(items[1].canEdit, false);
 });
 

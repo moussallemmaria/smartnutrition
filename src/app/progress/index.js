@@ -198,10 +198,15 @@ export default function ProgressAnalyticsScreen() {
             })}
           </View>
           {bars.length ? (
-            <View style={[styles.chart, { height: chartHeight + 20 }]}>
+            <View style={[styles.chart, bars.length > 31 && styles.chartDense, { height: chartHeight + 20 }]}>
               {bars.map((bar) => (
-                <View key={bar.key} style={styles.barCol} accessible accessibilityLabel={`${bar.label}: ${bar.value}`}>
-                  <View style={[styles.barTrack, { height: chartHeight }]}>
+                <View
+                  key={bar.key}
+                  style={styles.barCol}
+                  accessible
+                  accessibilityLabel={bar.empty ? `${bar.label}: nothing recorded` : `${bar.label}: ${bar.value}`}
+                >
+                  <View style={[styles.barTrack, bar.empty && styles.barTrackEmpty, { height: chartHeight }]}>
                     <View
                       style={[
                         styles.barFill,
@@ -497,11 +502,14 @@ const styles = StyleSheet.create({
   tab: { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: 999 },
   tabText: { fontFamily: font.medium, fontSize: 12, color: ui.muted },
   chart: { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
+  chartDense: { gap: 0 },
   chartEmpty: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
   barCol: { flex: 1, alignItems: 'center', gap: 4 },
   barTrack: { width: '100%', maxWidth: 18, borderRadius: 9, backgroundColor: ui.line, justifyContent: 'flex-end', overflow: 'hidden' },
+  barTrackEmpty: { backgroundColor: 'transparent' },
   barFill: { width: '100%', borderRadius: 9 },
-  barLabel: { fontFamily: font.regular, fontSize: 10, color: ui.muted },
+  // Wider than a 30/90-day column on purpose; the date axis spaces shown labels apart.
+  barLabel: { width: 36, textAlign: 'center', fontFamily: font.regular, fontSize: 10, color: ui.muted },
   barLabelLast: { fontFamily: font.bold, color: ui.ink },
   spacer: { flex: 1, minHeight: 4 },
   linkRow: { flexDirection: 'row', gap: 10 },

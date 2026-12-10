@@ -67,6 +67,19 @@ test('profile pick includes upcoming availability windows', () => {
   assert.equal(profile.modesLabel, 'Online · In person');
 });
 
+test('profile empty upcoming availability stays empty without fabricating slots', () => {
+  const profile = pickDietitianProfile({
+    dietitianId: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+    fullName: 'Dr Example',
+    verificationStatus: 'Verified',
+    languages: ['English'],
+    offersOnline: true,
+    offersInPerson: true,
+    upcomingAvailability: [],
+  });
+  assert.equal(profile.upcomingAvailability.length, 0);
+});
+
 test('browse state covers loading empty error and ready', () => {
   assert.equal(describeDietitianBrowseState({ loading: true }).kind, 'loading');
   assert.equal(
@@ -101,6 +114,42 @@ test('temporary selection can be set changed and cleared without booking wording
   assert.equal(selectionLabel(getSelectedDietitian()), 'Sports');
   clearSelectedDietitian();
   assert.equal(getSelectedDietitian(), null);
+});
+
+test('empty browse state distinguishes catalog gap from filter misses', () => {
+  const catalog = describeDietitianBrowseState({
+    items: [],
+    query: {},
+    totalVerified: 0,
+  });
+  assert.equal(catalog.kind, 'empty');
+  assert.equal(catalog.catalogEmpty, true);
+  assert.match(catalog.title, /No verified dietitians/i);
+  assert.match(catalog.hint || '', /no Verified dietitian profiles/i);
+
+  const filtered = describeDietitianBrowseState({
+    items: [],
+    query: { specialty: 'Sports' },
+    totalVerified: 3,
+  });
+  assert.equal(filtered.kind, 'empty');
+  assert.equal(filtered.catalogEmpty, false);
+  assert.match(filtered.title, /match these filters/i);
+
+  const list = pickDietitianList({
+    totalVerified: 2,
+    items: [
+      {
+        dietitianId: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+        fullName: 'Verified One',
+        offersOnline: true,
+        offersInPerson: false,
+        languages: ['English'],
+      },
+    ],
+  });
+  assert.equal(list.totalVerified, 2);
+  assert.equal(list.items.length, 1);
 });
 
 test('public display name is preferred over specialty fallback', () => {

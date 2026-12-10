@@ -4,8 +4,10 @@ using Npgsql;
 namespace SmartNutrition.Data;
 
 /// <summary>
-/// FR-063. Bypass-RLS login for payment settlement and Booked transitions only.
-/// Never use for ordinary user reads. ConnectionStrings:TrustedConnection.
+/// Bypass-RLS login (<c>smartnutrition_trusted</c>). Used for FR-063 payment settlement /
+/// Booked transitions, and for read-only cross-user appointment conflict intervals when
+/// availability eligibility cannot see other clients' PendingDeposit/Booked rows under RLS.
+/// Never use for ordinary profile or directory field reads. ConnectionStrings:TrustedConnection.
 /// </summary>
 public interface ITrustedDatabase
 {

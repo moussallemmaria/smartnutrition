@@ -237,6 +237,14 @@ export default function Home() {
           </Text>
           <PillButton title="Open My clients" onPress={() => router.push('/clients')} />
         </Tile>
+        <Tile tone="lavender" style={styles.card}>
+          <TileLabel tone="lavender">My appointments</TileLabel>
+          <Text style={styles.cardBody}>
+            Open every booking for your dietitian account — Booked, PendingDeposit, and other
+            statuses — without opening a client first.
+          </Text>
+          <PillButton title="Open My appointments" onPress={() => router.push('/appointments')} />
+        </Tile>
         <Tile tone="mist" style={styles.card}>
           <TileLabel tone="mist">My availability</TileLabel>
           <Text style={styles.cardBody}>

@@ -4,7 +4,8 @@ import { OAUTH_PROVIDERS } from '../lib/oauthProviders';
 
 /**
  * Reusable Google OAuth button for Sign In, Sign Up, and Profile linking.
- * Hidden entirely when Google is not certified available (never fake-functional).
+ * Button renders only when Google is certified available (never fake-functional).
+ * Pair with AuthOAuthUnavailableNote so missing config shows a diagnostic, not a silent blank.
  */
 export function AuthOAuthButtons({
   readiness,
@@ -63,11 +64,16 @@ export function AuthOAuthUnavailableNote({ readiness, mode = 'sign-in' }) {
   const googleReady =
     mode === 'link' ? Boolean(readiness?.google?.linkAvailable) : Boolean(readiness?.google?.available);
   if (googleReady) return null;
+  const reason =
+    mode === 'link'
+      ? readiness?.google?.linkUnavailableReason
+      : readiness?.google?.unavailableReason;
   return (
-    <Text style={styles.note}>
-      {mode === 'link'
-        ? 'Google linking appears here after Manual Linking is enabled on the Auth project and Google is turned on for this environment.'
-        : 'Google sign-in appears here once an admin enables it for this environment.'}
+    <Text style={styles.note} accessibilityRole="text">
+      {reason ||
+        (mode === 'link'
+          ? 'Google linking appears here after Manual Linking is enabled on the Auth project and Google is turned on for this environment.'
+          : 'Google sign-in appears here once an admin enables it for this environment.')}
     </Text>
   );
 }

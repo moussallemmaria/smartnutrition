@@ -351,30 +351,158 @@ public class SupabaseAuthServiceTests
         Assert.Equal(SupabaseAuthFailure.ManualLinkingDisabled, failure);
     }
 
+    private const string GoogleOnSettings = "{\"external\":{\"email\":true,\"google\":true}}";
+    private const string GoogleOffSettings = "{\"external\":{\"email\":true,\"google\":false}}";
+
     [Fact]
-    public void OAuth_readiness_defaults_to_unavailable_until_flags_are_set()
+    public async Task OAuth_readiness_config_false_keeps_google_off_without_asking_supabase()
     {
-        var (service, _) = Service(
+        var (service, handler) = Service(
             HttpStatusCode.OK,
-            "{}",
+            GoogleOnSettings,
             Settings(google: false, manualLinking: false));
 
-        var readiness = service.GetOAuthReadiness();
+        var readiness = await service.GetOAuthReadinessAsync(CancellationToken.None);
         Assert.False(readiness.ManualLinkingPolicyReady);
         Assert.False(readiness.AutomaticSameEmailLinkingCanBeDisabled);
         Assert.False(readiness.Google.SignInAvailable);
         Assert.False(readiness.Google.LinkAvailable);
+        Assert.Null(readiness.Google.ProviderEnabled);
+        Assert.Equal(OAuthUnavailableReasons.DisabledByConfig, readiness.Google.UnavailableReason);
         Assert.Equal("https://project.example", readiness.SupabaseProjectUrl);
+        Assert.Equal(0, handler.Calls);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(true)]
+    public async Task OAuth_readiness_shows_google_when_the_auth_project_reports_it_enabled(bool? configured)
+    {
+        var (service, handler) = Service(HttpStatusCode.OK, GoogleOnSettings, GoogleSettings(configured));
+
+        var readiness = await service.GetOAuthReadinessAsync(CancellationToken.None);
+
+        Assert.True(readiness.Google.SignInAvailable);
+        Assert.True(readiness.Google.LinkAvailable);
+        Assert.True(readiness.Google.ProviderEnabled);
+        Assert.Null(readiness.Google.UnavailableReason);
+        Assert.Equal("https://project.example", readiness.SupabaseProjectUrl);
+        Assert.Equal("https://project.example/auth/v1/settings", handler.RequestUri);
+        Assert.Equal(PublishableKey, handler.ApiKey);
+        Assert.False(handler.HadAuthorizationHeader);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(true)]
+    public async Task OAuth_readiness_hides_google_when_the_auth_project_has_it_disabled(bool? configured)
+    {
+        var (service, _) = Service(HttpStatusCode.OK, GoogleOffSettings, GoogleSettings(configured));
+
+        var readiness = await service.GetOAuthReadinessAsync(CancellationToken.None);
+
+        Assert.False(readiness.Google.SignInAvailable);
+        Assert.False(readiness.Google.LinkAvailable);
+        Assert.False(readiness.Google.ProviderEnabled);
+        Assert.Equal(OAuthUnavailableReasons.ProviderDisabled, readiness.Google.UnavailableReason);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "{}")]
+    [InlineData(HttpStatusCode.OK, "not json")]
+    [InlineData(HttpStatusCode.OK, "{\"external\":{}}")]
+    public async Task OAuth_readiness_reports_unknown_status_instead_of_guessing(HttpStatusCode status, string body)
+    {
+        var (service, _) = Service(status, body, GoogleSettings(null));
+
+        var readiness = await service.GetOAuthReadinessAsync(CancellationToken.None);
+
+        Assert.False(readiness.Google.SignInAvailable);
+        Assert.Null(readiness.Google.ProviderEnabled);
+        Assert.Equal(OAuthUnavailableReasons.ProviderStatusUnknown, readiness.Google.UnavailableReason);
     }
 
     [Fact]
-    public void OAuth_readiness_exposes_project_url_when_google_is_enabled()
+    public async Task OAuth_readiness_reports_unknown_when_supabase_is_unreachable()
     {
-        var (service, _) = Service(HttpStatusCode.OK, "{}", Settings(google: true, manualLinking: true));
-        var readiness = service.GetOAuthReadiness();
-        Assert.True(readiness.Google.SignInAvailable);
-        Assert.True(readiness.Google.LinkAvailable);
-        Assert.Equal("https://project.example", readiness.SupabaseProjectUrl);
+        var service = new SupabaseAuthService(
+            new HttpClient(new ThrowingHandler()),
+            NullLogger<SupabaseAuthService>.Instance,
+            GoogleSettings(null));
+
+        var readiness = await service.GetOAuthReadinessAsync(CancellationToken.None);
+
+        Assert.False(readiness.Google.SignInAvailable);
+        Assert.Equal(OAuthUnavailableReasons.ProviderStatusUnknown, readiness.Google.UnavailableReason);
+    }
+
+    [Fact]
+    public async Task OAuth_readiness_without_auth_settings_says_auth_is_not_configured()
+    {
+        var service = new SupabaseAuthService(new HttpClient(new ThrowingHandler()), NullLogger<SupabaseAuthService>.Instance);
+
+        var readiness = await service.GetOAuthReadinessAsync(CancellationToken.None);
+
+        Assert.False(readiness.Google.SignInAvailable);
+        Assert.Equal(OAuthUnavailableReasons.AuthNotConfigured, readiness.Google.UnavailableReason);
+    }
+
+    [Fact]
+    public async Task OAuth_provider_status_is_cached_and_refreshed_after_it_expires()
+    {
+        var clock = new ManualClock(DateTimeOffset.Parse("2026-12-10T12:00:00Z"));
+        var cache = new SupabaseProviderStatusCache(clock);
+        var handler = new FakeHandler(HttpStatusCode.OK, GoogleOnSettings);
+        SupabaseAuthService NewService() => new(
+            new HttpClient(handler),
+            NullLogger<SupabaseAuthService>.Instance,
+            GoogleSettings(null),
+            cache);
+
+        Assert.True((await NewService().GetOAuthReadinessAsync(CancellationToken.None)).Google.SignInAvailable);
+        Assert.True((await NewService().GetOAuthReadinessAsync(CancellationToken.None)).Google.SignInAvailable);
+        Assert.Equal(1, handler.Calls);
+
+        clock.Advance(SupabaseProviderStatusCache.KnownStatusLifetime + TimeSpan.FromSeconds(1));
+        await NewService().GetOAuthReadinessAsync(CancellationToken.None);
+        Assert.Equal(2, handler.Calls);
+    }
+
+    [Fact]
+    public void GoogleEnabled_config_is_optional_and_tri_state()
+    {
+        static bool? Read(string? value)
+        {
+            var configuration = new ConfigurationBuilder()
+                .AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    [SupabaseAuthSettings.PublishableKeyName] = PublishableKey,
+                    [$"{SupabaseJwtSettings.SectionName}:Issuer"] = Issuer,
+                    [$"{SupabaseAuthSettings.SectionName}:OAuth:GoogleEnabled"] = value
+                })
+                .Build();
+            return SupabaseAuthSettings.FromConfiguration(configuration)!.GoogleEnabled;
+        }
+
+        Assert.Null(Read(null));
+        Assert.True(Read("true"));
+        Assert.False(Read("false"));
+    }
+
+    private static SupabaseAuthSettings GoogleSettings(bool? google) => new()
+    {
+        AuthBaseUri = new Uri(Issuer + "/"),
+        PublishableKey = PublishableKey,
+        AllowedOAuthRedirectUris = [SupabaseAuthSettings.DefaultAllowedRedirectUri],
+        GoogleEnabled = google,
+        ManualLinkingEnabled = true
+    };
+
+    private sealed class ManualClock(DateTimeOffset start) : TimeProvider
+    {
+        private DateTimeOffset _now = start;
+        public void Advance(TimeSpan by) => _now += by;
+        public override DateTimeOffset GetUtcNow() => _now;
     }
 
     [Fact]
@@ -455,6 +583,26 @@ public class SupabaseAuthServiceTests
         var result = await service.SignInAsync(SignIn(), CancellationToken.None);
 
         Assert.Equal(expected, result.Failure);
+    }
+
+    [Fact]
+    public void NormalizeAuthEmail_trims_and_lowercases()
+    {
+        Assert.Equal("user@example.com", SupabaseAuthService.NormalizeAuthEmail("  User@Example.COM "));
+        Assert.Equal("", SupabaseAuthService.NormalizeAuthEmail("   "));
+    }
+
+    [Fact]
+    public async Task Sign_in_sends_normalized_email_to_supabase()
+    {
+        var (service, handler) = Service(HttpStatusCode.OK, SessionJson());
+
+        await service.SignInAsync(
+            new SignInRequest { Email = "  User@Example.COM ", Password = "password1" },
+            CancellationToken.None);
+
+        Assert.Contains("\"email\":\"user@example.com\"", handler.RequestBody, StringComparison.Ordinal);
+        Assert.DoesNotContain("User@Example.COM", handler.RequestBody, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -562,11 +710,13 @@ public class SupabaseAuthServiceTests
         public string? ApiKey { get; private set; }
         public bool HadAuthorizationHeader { get; private set; }
         public string? RequestBody { get; private set; }
+        public int Calls { get; private set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request,
             CancellationToken cancellationToken)
         {
+            Calls++;
             RequestUri = request.RequestUri?.AbsoluteUri;
             ApiKey = request.Headers.TryGetValues("apikey", out var values) ? values.Single() : null;
             HadAuthorizationHeader = request.Headers.Authorization is not null;
@@ -675,14 +825,15 @@ public class SupabaseAuthServiceTests
             CancellationToken cancellationToken) =>
             Task.FromResult<SupabaseAuthFailure?>(SupabaseAuthFailure.Unavailable);
 
-        public OAuthReadinessResponse GetOAuthReadiness() => new()
-        {
-            ManualLinkingPolicyReady = false,
-            ManualLinkingEnabled = false,
-            AllowedRedirectUri = SupabaseAuthSettings.DefaultAllowedRedirectUri,
-            SupabaseProjectUrl = null,
-            Google = new OAuthProviderReadinessItem { SignInAvailable = false, LinkAvailable = false }
-        };
+        public Task<OAuthReadinessResponse> GetOAuthReadinessAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(new OAuthReadinessResponse
+            {
+                ManualLinkingPolicyReady = false,
+                ManualLinkingEnabled = false,
+                AllowedRedirectUri = SupabaseAuthSettings.DefaultAllowedRedirectUri,
+                SupabaseProjectUrl = null,
+                Google = new OAuthProviderReadinessItem { SignInAvailable = false, LinkAvailable = false }
+            });
     }
 
     private sealed class ThrowingHandler : HttpMessageHandler

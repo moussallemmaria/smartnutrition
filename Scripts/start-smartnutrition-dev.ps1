@@ -17,6 +17,8 @@
 [CmdletBinding()]
 param(
   [string]$LanIp,
+  # When omitted: Development (shared Auth via User Secrets). Pass Fr060Isolated for the isolated lab.
+  [string]$AspNetEnvironment = '',
   [switch]$SkipExpo,
   [switch]$SkipApiStart,
   [switch]$SkipProxyStart,
@@ -55,7 +57,8 @@ function Invoke-Health([string]$Url, [int]$TimeoutSec = 2) {
   try {
     $response = Invoke-WebRequest -Uri $Url -UseBasicParsing -TimeoutSec $TimeoutSec
     return [pscustomobject]@{
-      Ok         = $response.StatusCode -ge 200 -and $response.StatusCode -lt 500
+      # Treat 5xx as unhealthy so a proxy with a dead upstream (HTTP 503) is not reused.
+      Ok         = $response.StatusCode -ge 200 -and $response.StatusCode -lt 400
       StatusCode = [int]$response.StatusCode
       Body       = $response.Content
       Error      = $null
@@ -177,6 +180,29 @@ $LanHealthUrl = "$ApiUrlForPhone/__health"
 Write-Host "LAN IP: $($lan.ip) ($($lan.interfaceAlias))"
 Write-Host "Phone API URL: $ApiUrlForPhone"
 
+# Default Development restores long-lived personal accounts on shared Auth (User Secrets).
+# Isolated FR-060–063 lab work requires an explicit -AspNetEnvironment Fr060Isolated.
+$isolatedRef = 'oyfkgluxjnflnppkijyb'
+$sharedRef = 'punnhqbwgvprdjrvtwpf'
+$hasFr060Isolated = Test-Path (Join-Path $Root 'appsettings.Fr060Isolated.json')
+if ([string]::IsNullOrWhiteSpace($AspNetEnvironment)) {
+  $AspNetEnvironment = 'Development'
+}
+Write-Step "ASP.NET environment: $AspNetEnvironment"
+if ($AspNetEnvironment -eq 'Fr060Isolated' -and -not $hasFr060Isolated) {
+  Write-Host "appsettings.Fr060Isolated.json is missing; cannot start Fr060Isolated." -ForegroundColor Red
+  exit 1
+}
+if ($AspNetEnvironment -eq 'Development') {
+  Write-Host "Development uses shared Auth project $sharedRef via User Secrets (personal test accounts)." -ForegroundColor Green
+  if ($hasFr060Isolated) {
+    Write-Host "Isolated lab remains available: -AspNetEnvironment Fr060Isolated (project $isolatedRef)." -ForegroundColor Yellow
+  }
+} elseif ($AspNetEnvironment -eq 'Fr060Isolated') {
+  Write-Host "Fr060Isolated uses isolated Auth/DB project $isolatedRef (not shared)." -ForegroundColor Yellow
+  Write-Host "Personal shared accounts will not authenticate in this mode." -ForegroundColor Yellow
+}
+
 Write-Step "Writing Expo .env (EXPO_PUBLIC_API_URL + preserved Supabase public URLs)"
 $envPath = Join-Path $Root '.env'
 $existingEnv = if (Test-Path $envPath) { Get-Content $envPath -Raw } else { '' }
@@ -185,10 +211,50 @@ function Read-EnvKey([string]$text, [string]$key) {
   if (-not $m.Success) { return $null }
   return ($m.Groups[1].Value.Trim() -replace '^["'']|["'']$', '')
 }
+function Project-RefFromUrl([string]$url) {
+  if ([string]::IsNullOrWhiteSpace($url)) { return $null }
+  try {
+    $hostName = ([Uri]$url).Host.ToLowerInvariant()
+    if ($hostName -match '^([a-z0-9]+)\.supabase\.co$') { return $Matches[1] }
+  } catch { }
+  return $null
+}
 $supabaseUrl = Read-EnvKey $existingEnv 'EXPO_PUBLIC_SUPABASE_URL'
 $supabaseIssuer = Read-EnvKey $existingEnv 'EXPO_PUBLIC_SUPABASE_AUTH_ISSUER'
-# Prefer isolated/lab public project URL when present in sibling env templates.
-if (-not $supabaseUrl) {
+# Prefer isolated/lab public project URL from sibling env files.
+$fr060EnvPath = Join-Path $Root '.env.fr060'
+$oauthLabEnvPath = Join-Path $Root '.env.oauthlab'
+$fr060Env = if (Test-Path $fr060EnvPath) { Get-Content $fr060EnvPath -Raw } else { '' }
+$oauthLabEnv = if (Test-Path $oauthLabEnvPath) { Get-Content $oauthLabEnvPath -Raw } else { '' }
+$existingRef = Project-RefFromUrl $supabaseUrl
+if ($AspNetEnvironment -eq 'Fr060Isolated') {
+  if (-not $supabaseUrl -or $existingRef -eq $sharedRef -or $existingRef -ne $isolatedRef) {
+    $fromFr060 = Read-EnvKey $fr060Env 'EXPO_PUBLIC_SUPABASE_URL'
+    if ($fromFr060) {
+      $supabaseUrl = $fromFr060
+      $supabaseIssuer = Read-EnvKey $fr060Env 'EXPO_PUBLIC_SUPABASE_AUTH_ISSUER'
+    } elseif (-not $supabaseUrl) {
+      foreach ($candidate in @('.env.oauthlab', '.env.fr060.example', '.env.oauthlab.example')) {
+        $p = Join-Path $Root $candidate
+        if (-not (Test-Path $p)) { continue }
+        $supabaseUrl = Read-EnvKey (Get-Content $p -Raw) 'EXPO_PUBLIC_SUPABASE_URL'
+        if ($supabaseUrl) {
+          $supabaseIssuer = Read-EnvKey (Get-Content $p -Raw) 'EXPO_PUBLIC_SUPABASE_AUTH_ISSUER'
+          break
+        }
+      }
+    }
+    if (-not $supabaseUrl) {
+      $supabaseUrl = "https://$isolatedRef.supabase.co"
+    }
+  }
+} elseif ($AspNetEnvironment -eq 'Development') {
+  # Keep Expo on shared Auth — never leave a stale isolated URL from a prior Fr060Isolated run.
+  if (-not $supabaseUrl -or $existingRef -ne $sharedRef) {
+    $supabaseUrl = "https://$sharedRef.supabase.co"
+    $supabaseIssuer = "https://$sharedRef.supabase.co/auth/v1"
+  }
+} elseif (-not $supabaseUrl) {
   foreach ($candidate in @('.env.fr060', '.env.oauthlab', '.env.fr060.example', '.env.oauthlab.example')) {
     $p = Join-Path $Root $candidate
     if (-not (Test-Path $p)) { continue }
@@ -215,18 +281,125 @@ $env:EXPO_PUBLIC_API_ENV = 'development'
 $env:EXPO_PUBLIC_API_URL = $ApiUrlForPhone
 if ($supabaseUrl) { $env:EXPO_PUBLIC_SUPABASE_URL = $supabaseUrl }
 if ($supabaseIssuer) { $env:EXPO_PUBLIC_SUPABASE_AUTH_ISSUER = $supabaseIssuer }
+$writtenRef = Project-RefFromUrl $supabaseUrl
+if ($writtenRef) {
+  Write-Host "Expo Supabase project ref: $writtenRef"
+}
+if ($AspNetEnvironment -eq 'Fr060Isolated' -and $writtenRef -eq $sharedRef) {
+  Write-Host "Refusing to write shared Supabase URLs while starting Fr060Isolated." -ForegroundColor Red
+  exit 1
+}
+if ($AspNetEnvironment -eq 'Development' -and $writtenRef -eq $isolatedRef) {
+  Write-Host "Refusing to write isolated Supabase URLs while starting Development (shared Auth)." -ForegroundColor Red
+  exit 1
+}
 
 # Ownership is for this run only: stop script must not kill reused API/proxy/Expo.
 $state = New-PidState
 $state.lanIp = $lan.ip
 $state.apiUrl = $ApiUrlForPhone
 
-Write-Step "ASP.NET Core API on port $ApiPort"
+Write-Step "ASP.NET Core API on port $ApiPort ($AspNetEnvironment)"
 $startedApiPid = $null
+function Test-ApiAuthAlignment {
+  param([string]$BaseUrl, [string]$ExpectedEnvironment)
+  try {
+    $ready = Invoke-WebRequest -Uri "$BaseUrl/api/auth/oauth/readiness" -UseBasicParsing -TimeoutSec 5
+    $json = $ready.Content | ConvertFrom-Json
+    $projectUrl = [string]($json.supabaseProjectUrl)
+    $googleOn = [bool]($json.google.signInAvailable)
+    $ref = Project-RefFromUrl $projectUrl
+    return [pscustomobject]@{
+      Ok = $true
+      ProjectRef = $ref
+      GoogleSignInAvailable = $googleOn
+      GoogleProviderEnabled = $json.google.providerEnabled
+      GoogleUnavailableReason = [string]($json.google.unavailableReason)
+      ProjectUrlPresent = -not [string]::IsNullOrWhiteSpace($projectUrl)
+    }
+  } catch {
+    return [pscustomobject]@{
+      Ok = $false
+      ProjectRef = $null
+      GoogleSignInAvailable = $false
+      ProjectUrlPresent = $false
+      Error = $_.Exception.Message
+    }
+  }
+}
+
+# Google availability comes from the Auth project's live provider status (API readiness),
+# not from a local flag, so the same message holds for every environment.
+function Describe-GoogleStatus($Align) {
+  switch ($Align.GoogleUnavailableReason) {
+    'provider_disabled' { return "Google provider is NOT enabled in Supabase project $($Align.ProjectRef) (Dashboard > Authentication > Sign In / Providers > Google)" }
+    'disabled_by_config' { return 'switched off on this API by Authentication:SupabaseAuth:OAuth:GoogleEnabled=false' }
+    'provider_status_unknown' { return "could not read provider settings from Supabase project $($Align.ProjectRef); check connectivity" }
+    'auth_not_configured' { return 'Supabase Auth settings (publishable key/issuer) are missing on this API' }
+    default { if ($Align.GoogleSignInAvailable) { return 'available' } return 'unavailable (API did not report a reason; is it an older build?)' }
+  }
+}
+
+# Lab leftovers often listen on 5257 while the phone proxy always targets :5227.
+# Development must not leave that orphan running — it confuses Auth and leaves the proxy 503.
+if ($AspNetEnvironment -eq 'Development') {
+  $labPort = 5257
+  if (Test-PortListen -Port $labPort) {
+    $labPid = Get-ListenerPid -Port $labPort
+    $labAlign = Test-ApiAuthAlignment -BaseUrl "http://127.0.0.1:$labPort" -ExpectedEnvironment 'Fr060Isolated'
+    if ($labAlign.Ok -and $labAlign.ProjectRef -eq $isolatedRef) {
+      Write-Host "Stopping leftover Fr060Isolated API on :$labPort (pid $labPid) so Development/:${ApiPort} owns the phone stack." -ForegroundColor Yellow
+      if ($labPid) {
+        & taskkill.exe /PID $labPid /T /F 2>$null | Out-Null
+        Start-Sleep -Milliseconds 600
+      }
+    } elseif ($labPid) {
+      Write-Host "Port $labPort is in use (pid $labPid) but is not the isolated Auth API — leaving it alone." -ForegroundColor Yellow
+    }
+  }
+}
+
 if (Test-PortListen -Port $ApiPort) {
   $state.api = Get-ListenerPid -Port $ApiPort
   $state.owned.api = $false
-  Write-Host "Already listening on $ApiPort — reusing existing process (pid $($state.api); not owned by this script)."
+  Write-Host "Already listening on $ApiPort — checking Auth alignment (pid $($state.api))."
+  $align = Test-ApiAuthAlignment -BaseUrl "http://127.0.0.1:$ApiPort" -ExpectedEnvironment $AspNetEnvironment
+  if (-not $align.Ok) {
+    Write-Host "Could not read /api/auth/oauth/readiness from the reused API." -ForegroundColor Red
+    Write-Host "Stop it with Scripts/stop-smartnutrition-dev.ps1, then re-run this start script." -ForegroundColor Yellow
+    exit 1
+  }
+  if ($AspNetEnvironment -eq 'Fr060Isolated') {
+    if ($align.ProjectRef -eq $sharedRef) {
+      Write-Host "Reused API authenticates against the SHARED Supabase project ($sharedRef)." -ForegroundColor Red
+      Write-Host "Isolated test accounts and GoogleEnabled=true live under Fr060Isolated ($isolatedRef)." -ForegroundColor Yellow
+      Write-Host "Stop the API (Scripts/stop-smartnutrition-dev.ps1) and re-run with -AspNetEnvironment Fr060Isolated." -ForegroundColor Yellow
+      exit 1
+    }
+    if ($align.ProjectRef -ne $isolatedRef) {
+      Write-Host "Reused API Auth project ref '$($align.ProjectRef)' does not match isolated '$isolatedRef'." -ForegroundColor Red
+      Write-Host "Stop the API and re-run this start script." -ForegroundColor Yellow
+      exit 1
+    }
+    if (-not $align.GoogleSignInAvailable) {
+      Write-Host "Reused API reports Google sign-in unavailable ($(Describe-GoogleStatus $align))." -ForegroundColor Red
+      Write-Host "Stop the API (Scripts/stop-smartnutrition-dev.ps1) and re-run with -AspNetEnvironment Fr060Isolated." -ForegroundColor Yellow
+      exit 1
+    }
+  } elseif ($AspNetEnvironment -eq 'Development') {
+    if ($align.ProjectRef -eq $isolatedRef) {
+      Write-Host "Reused API authenticates against ISOLATED Auth ($isolatedRef)." -ForegroundColor Red
+      Write-Host "Development (personal accounts on shared $sharedRef) needs a Development API process." -ForegroundColor Yellow
+      Write-Host "Stop the API (Scripts/stop-smartnutrition-dev.ps1) and re-run the start script (default Development)." -ForegroundColor Yellow
+      exit 1
+    }
+    if ($align.ProjectRef -and $align.ProjectRef -ne $sharedRef) {
+      Write-Host "Reused API Auth project ref '$($align.ProjectRef)' does not match shared '$sharedRef'." -ForegroundColor Red
+      Write-Host "Stop the API and re-run this start script." -ForegroundColor Yellow
+      exit 1
+    }
+  }
+  Write-Host "Reusing API (pid $($state.api); Auth ref=$($align.ProjectRef); Google sign-in: $(Describe-GoogleStatus $align))."
 } elseif ($SkipApiStart) {
   throw "API is not listening on $ApiPort and -SkipApiStart was set."
 } else {
@@ -236,13 +409,20 @@ if (Test-PortListen -Port $ApiPort) {
     Write-Host "dotnet build failed." -ForegroundColor Red
     exit 1
   }
-  # Avoid launchSettings launchBrowser=true (hangs headless redirected starts).
-  Write-Host "Starting API (dotnet run --no-build --no-launch-profile on 0.0.0.0:$ApiPort)..."
+  # Prefer `dotnet exec` of the built DLL over `dotnet run --no-build`.
+  # `dotnet run` can hang indefinitely under redirected Start-Process on Windows
+  # (MSBuild/host lock), which left phones talking to a dead port and Auth mismatched.
+  $apiDll = Join-Path $Root 'bin\Debug\net9.0\SmartNutrition.dll'
+  if (-not (Test-Path $apiDll)) {
+    Write-Host "Built API DLL missing at $apiDll" -ForegroundColor Red
+    exit 1
+  }
+  Write-Host "Starting API (dotnet exec SmartNutrition.dll on 0.0.0.0:$ApiPort, env=$AspNetEnvironment)..."
   Remove-Item $ApiOutLog, $ApiErrLog -Force -ErrorAction SilentlyContinue
-  $env:ASPNETCORE_ENVIRONMENT = 'Development'
+  $env:ASPNETCORE_ENVIRONMENT = $AspNetEnvironment
   $env:ASPNETCORE_URLS = "http://0.0.0.0:$ApiPort"
   $apiProc = Start-Process -FilePath 'dotnet' `
-    -ArgumentList @('run', '--no-build', '--no-launch-profile') `
+    -ArgumentList @('exec', $apiDll) `
     -WorkingDirectory $Root `
     -RedirectStandardOutput $ApiOutLog `
     -RedirectStandardError $ApiErrLog `
@@ -263,17 +443,40 @@ if (-not $apiProbe.Ok) {
   exit 1
 }
 Write-Host "API health OK ($($apiProbe.StatusCode))" -ForegroundColor Green
+$alignStarted = Test-ApiAuthAlignment -BaseUrl "http://127.0.0.1:$ApiPort" -ExpectedEnvironment $AspNetEnvironment
+if ($alignStarted.Ok) {
+  Write-Host "API Auth project ref: $($alignStarted.ProjectRef)"
+  $googleColor = if ($alignStarted.GoogleSignInAvailable) { 'Green' } else { 'Yellow' }
+  Write-Host "Google sign-in: $(Describe-GoogleStatus $alignStarted)" -ForegroundColor $googleColor
+  if ($AspNetEnvironment -eq 'Fr060Isolated') {
+    if ($alignStarted.ProjectRef -ne $isolatedRef) {
+      Write-Host "Fr060Isolated API is not using isolated Auth project $isolatedRef (got $($alignStarted.ProjectRef))." -ForegroundColor Red
+      Write-PidState $state
+      exit 1
+    }
+    if (-not $alignStarted.GoogleSignInAvailable) {
+      Write-Host "Fr060Isolated is the Google lab, but Google sign-in is unavailable: $(Describe-GoogleStatus $alignStarted)." -ForegroundColor Red
+      Write-PidState $state
+      exit 1
+    }
+  } elseif ($AspNetEnvironment -eq 'Development') {
+    if ($alignStarted.ProjectRef -ne $sharedRef) {
+      Write-Host "Development API is not using shared Auth project $sharedRef (got $($alignStarted.ProjectRef))." -ForegroundColor Red
+      Write-PidState $state
+      exit 1
+    }
+    if (-not $alignStarted.GoogleSignInAvailable) {
+      Write-Host "Email/password sign-in works; the app shows this reason under the sign-in form instead of a Google button." -ForegroundColor Yellow
+    }
+  }
+} else {
+  Write-Host "Warning: could not verify /api/auth/oauth/readiness after start." -ForegroundColor Yellow
+}
 
 Write-Step "Node LAN proxy on port $ProxyPort"
 $startedProxyPid = $null
-if (Test-PortListen -Port $ProxyPort) {
-  $state.proxy = Get-ListenerPid -Port $ProxyPort
-  $state.owned.proxy = $false
-  Write-Host "Already listening on $ProxyPort — reusing existing process (pid $($state.proxy); not owned by this script)."
-} elseif ($SkipProxyStart) {
-  throw "Proxy is not listening on $ProxyPort and -SkipProxyStart was set."
-} else {
-  Write-Host "Starting proxy (Scripts/dev-api-proxy.js)..."
+function Start-DevApiProxy {
+  Write-Host "Starting proxy (Scripts/dev-api-proxy.js) upstream http://127.0.0.1:$ApiPort ..."
   Remove-Item $ProxyOutLog, $ProxyErrLog -Force -ErrorAction SilentlyContinue
   $env:SMARTNUTRITION_API_UPSTREAM = "http://127.0.0.1:$ApiPort"
   $env:SMARTNUTRITION_PROXY_PORT = "$ProxyPort"
@@ -287,8 +490,33 @@ if (Test-PortListen -Port $ProxyPort) {
     -WindowStyle Hidden
   $state.proxy = $proxyProc.Id
   $state.owned.proxy = $true
-  $startedProxyPid = $proxyProc.Id
+  $script:startedProxyPid = $proxyProc.Id
   Write-Host "Proxy started (pid $($proxyProc.Id)). Logs: $ProxyOutLog / $ProxyErrLog"
+}
+
+if (Test-PortListen -Port $ProxyPort) {
+  $existingProxyPid = Get-ListenerPid -Port $ProxyPort
+  $existingProxyHealth = Invoke-Health "http://127.0.0.1:$ProxyPort/__health"
+  $upstreamDead = -not $existingProxyHealth.Ok -or ($existingProxyHealth.Body -match '"upstreamReachable"\s*:\s*false')
+  if ($upstreamDead) {
+    Write-Host "Existing proxy on :$ProxyPort cannot reach API upstream — restarting it." -ForegroundColor Yellow
+    if ($existingProxyPid) {
+      & taskkill.exe /PID $existingProxyPid /T /F 2>$null | Out-Null
+      Start-Sleep -Milliseconds 500
+    }
+    if ($SkipProxyStart) {
+      throw "Proxy on $ProxyPort was unhealthy and -SkipProxyStart was set."
+    }
+    Start-DevApiProxy
+  } else {
+    $state.proxy = $existingProxyPid
+    $state.owned.proxy = $false
+    Write-Host "Already listening on $ProxyPort — reusing existing process (pid $existingProxyPid; not owned by this script)."
+  }
+} elseif ($SkipProxyStart) {
+  throw "Proxy is not listening on $ProxyPort and -SkipProxyStart was set."
+} else {
+  Start-DevApiProxy
 }
 
 $proxyProbe = Wait-HttpOk "http://127.0.0.1:$ProxyPort/__health" -Attempts 40 -DelayMs 250 -ProcessId $startedProxyPid
@@ -301,7 +529,10 @@ if (-not $proxyProbe.Ok) {
 }
 Write-Host "Proxy health OK via 127.0.0.1 ($($proxyProbe.StatusCode))" -ForegroundColor Green
 if ($proxyProbe.Body -match '"upstreamReachable"\s*:\s*false') {
-  Write-Host "Proxy is up but reports upstreamReachable=false." -ForegroundColor Yellow
+  Write-Host "Proxy is up but still reports upstreamReachable=false after restart." -ForegroundColor Red
+  Write-Host "Confirm the API is healthy on http://127.0.0.1:$ApiPort/health" -ForegroundColor Yellow
+  Write-PidState $state
+  exit 1
 }
 
 $lanProxy = Invoke-Health $LanHealthUrl
@@ -317,11 +548,12 @@ if ($lanProxy.Ok) {
 Write-PidState $state
 
 Write-Host ""
-Write-Host "Development endpoints" -ForegroundColor Green
+Write-Host "Development endpoints ($AspNetEnvironment)" -ForegroundColor Green
 Write-Host "  Local API:     http://127.0.0.1:$ApiPort/health"
 Write-Host "  Proxy health:  http://127.0.0.1:$ProxyPort/__health"
 Write-Host "  Phone URL:     $ApiUrlForPhone"
 Write-Host "  Phone check:   open $LanHealthUrl in Safari on the iPhone"
+Write-Host "  Auth project:  $(if ($writtenRef) { $writtenRef } else { '(set EXPO_PUBLIC_SUPABASE_URL)' })"
 Write-Host ""
 Write-Host "Stop later with:" -ForegroundColor Green
 Write-Host "  powershell -ExecutionPolicy Bypass -File .\Scripts\stop-smartnutrition-dev.ps1"

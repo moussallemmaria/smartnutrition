@@ -231,10 +231,109 @@ function hasStaleHardcodedLanFallback(sourceText) {
     || /DEV_API_URL\s*=\s*['"]https?:\/\/10\.\d+\.\d+\.\d+/i.test(sourceText);
 }
 
+/** Isolated FR-060 Auth/DB project ref — never the shared production project. */
+const ISOLATED_SUPABASE_PROJECT_REF = 'oyfkgluxjnflnppkijyb';
+const SHARED_SUPABASE_PROJECT_REF = 'punnhqbwgvprdjrvtwpf';
+
+/**
+ * Choose ASP.NET environment for local phone/dev startup.
+ * Default is Development (shared Auth via User Secrets) so long-lived personal
+ * test accounts keep working. Pass explicit Fr060Isolated for the isolated lab.
+ * The presence of appsettings.Fr060Isolated.json alone must not silently switch Auth.
+ */
+function resolveDevAspNetEnvironment({
+  explicit = null,
+  hasFr060IsolatedAppsettings = false,
+} = {}) {
+  const named = String(explicit || '').trim();
+  if (named) return named;
+  void hasFr060IsolatedAppsettings;
+  return 'Development';
+}
+
+function sharedSupabasePublicUrl() {
+  return `https://${SHARED_SUPABASE_PROJECT_REF}.supabase.co`;
+}
+
+function isolatedSupabasePublicUrl() {
+  return `https://${ISOLATED_SUPABASE_PROJECT_REF}.supabase.co`;
+}
+
+function projectRefFromUrl(url) {
+  const text = trimUrl(url);
+  if (!text) return null;
+  try {
+    const host = new URL(text).hostname.toLowerCase();
+    const match = /^([a-z0-9]+)\.supabase\.co$/i.exec(host);
+    return match ? match[1] : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Pick Supabase public URL/issuer for generated .env.
+ * Expo and the API must share the same project for the selected AspNet environment.
+ * Development → shared; Fr060Isolated → isolated (.env.fr060), never the other way around.
+ */
+function resolveSupabasePublicEnvForStartup({
+  aspNetEnvironment,
+  existingEnvText = null,
+  fr060EnvText = null,
+  oauthlabEnvText = null,
+} = {}) {
+  const from = (text) => ({
+    url: trimUrl(readEnvValue(text, 'EXPO_PUBLIC_SUPABASE_URL')),
+    issuer: trimUrl(readEnvValue(text, 'EXPO_PUBLIC_SUPABASE_AUTH_ISSUER')),
+  });
+
+  const existing = from(existingEnvText);
+  const fr060 = from(fr060EnvText);
+  const oauthLab = from(oauthlabEnvText);
+  const envName = String(aspNetEnvironment || '').trim();
+  const preferIsolated = envName === 'Fr060Isolated';
+  const preferShared = !preferIsolated;
+
+  let url = existing.url;
+  let issuer = existing.issuer;
+  if (preferIsolated) {
+    const existingRef = projectRefFromUrl(url);
+    if (!url || existingRef === SHARED_SUPABASE_PROJECT_REF || existingRef !== ISOLATED_SUPABASE_PROJECT_REF) {
+      url = fr060.url || oauthLab.url || isolatedSupabasePublicUrl();
+      issuer = fr060.issuer || oauthLab.issuer || issuer;
+    }
+  } else if (preferShared) {
+    const existingRef = projectRefFromUrl(url);
+    if (!url || existingRef === ISOLATED_SUPABASE_PROJECT_REF || existingRef !== SHARED_SUPABASE_PROJECT_REF) {
+      // Shared project URL is public (not a secret). Keep Expo aligned with Development Auth.
+      url = sharedSupabasePublicUrl();
+      issuer = `${sharedSupabasePublicUrl()}/auth/v1`;
+    }
+  } else if (!url) {
+    url = fr060.url || oauthLab.url || null;
+    issuer = fr060.issuer || oauthLab.issuer || issuer;
+  }
+
+  if (url && !issuer) {
+    issuer = `${url.replace(/\/+$/, '')}/auth/v1`;
+  }
+  return { supabaseUrl: url, supabaseAuthIssuer: issuer, projectRef: projectRefFromUrl(url) };
+}
+
+function isSharedSupabaseProjectUrl(url) {
+  return projectRefFromUrl(url) === SHARED_SUPABASE_PROJECT_REF;
+}
+
+function isIsolatedSupabaseProjectUrl(url) {
+  return projectRefFromUrl(url) === ISOLATED_SUPABASE_PROJECT_REF;
+}
+
 module.exports = {
   DEFAULTS,
   EXCLUDED_INTERFACE_PATTERN,
   PREFERRED_INTERFACE_PATTERN,
+  ISOLATED_SUPABASE_PROJECT_REF,
+  SHARED_SUPABASE_PROJECT_REF,
   trimUrl,
   isLoopbackHost,
   isPrivateLanIpv4,
@@ -244,4 +343,11 @@ module.exports = {
   resolveApiBaseUrl,
   buildEnvFileContents,
   hasStaleHardcodedLanFallback,
+  resolveDevAspNetEnvironment,
+  resolveSupabasePublicEnvForStartup,
+  projectRefFromUrl,
+  isSharedSupabaseProjectUrl,
+  isIsolatedSupabaseProjectUrl,
+  sharedSupabasePublicUrl,
+  isolatedSupabasePublicUrl,
 };

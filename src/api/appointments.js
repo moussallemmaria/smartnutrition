@@ -43,6 +43,7 @@ function notFound(body, fallback) {
 function invalidateAppointmentCaches(token) {
   const part = tokenPart(token);
   invalidate(cacheKey(['appointments-mine', part]));
+  invalidate(cacheKey(['appointments-dietitian', part]));
   invalidate(cacheKey(['appointments-bookable', part]));
 }
 
@@ -75,7 +76,35 @@ export async function listMyAppointments(token, { force = false } = {}) {
     if (networkError) return networkFailure(networkError);
     if (status === 401) return unauthorized();
     if (status === 403) return forbidden(body);
-    if (status === 200) return { ok: true, ...pickBookingList(body) };
+    if (status === 200) return { ok: true, role: 'user', ...pickBookingList(body) };
+    return {
+      ok: false,
+      ...describeFailure(status, body, 'Appointments could not be loaded.'),
+    };
+  });
+}
+
+/** Dietitian inbox: appointments where the caller is the dietitian (FR-063). */
+export async function listDietitianAppointments(token, { force = false } = {}) {
+  const key = cacheKey(['appointments-dietitian', tokenPart(token)]);
+  if (force) invalidate(key);
+  return dedupe(key, async () => {
+    const { status, body, networkError } = await request('/api/account/dietitian/appointments', {
+      token,
+    });
+    if (networkError) return networkFailure(networkError);
+    if (status === 401) return unauthorized();
+    if (status === 403) {
+      return {
+        ok: false,
+        forbidden: true,
+        kind: 'warning',
+        title: body?.title || 'Dietitian appointments are for dietitian accounts.',
+        fieldErrors: {},
+        errors: [],
+      };
+    }
+    if (status === 200) return { ok: true, role: 'dietitian', ...pickBookingList(body) };
     return {
       ok: false,
       ...describeFailure(status, body, 'Appointments could not be loaded.'),
@@ -92,7 +121,33 @@ export async function getMyAppointment(token, appointmentId) {
   if (status === 401) return unauthorized();
   if (status === 403) return forbidden(body);
   if (status === 404) return notFound(body, 'That appointment was not found.');
-  if (status === 200) return { ok: true, booking: pickBooking(body) };
+  if (status === 200) return { ok: true, role: 'user', booking: pickBooking(body) };
+  return {
+    ok: false,
+    ...describeFailure(status, body, 'Appointment details could not be loaded.'),
+  };
+}
+
+/** FR-064. Dietitian detail for an appointment they own. */
+export async function getDietitianAppointment(token, appointmentId) {
+  const { status, body, networkError } = await request(
+    `/api/account/dietitian/appointments/${encodeURIComponent(appointmentId)}`,
+    { token },
+  );
+  if (networkError) return networkFailure(networkError);
+  if (status === 401) return unauthorized();
+  if (status === 403) {
+    return {
+      ok: false,
+      forbidden: true,
+      kind: 'warning',
+      title: body?.title || 'Dietitian appointments are for dietitian accounts.',
+      fieldErrors: {},
+      errors: [],
+    };
+  }
+  if (status === 404) return notFound(body, 'That appointment was not found.');
+  if (status === 200) return { ok: true, role: 'dietitian', booking: pickBooking(body) };
   return {
     ok: false,
     ...describeFailure(status, body, 'Appointment details could not be loaded.'),

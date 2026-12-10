@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { signIn } from '../../api/auth';
 import { cancelDeletion, requestDeletion } from '../../api/deletion';
+import { listDietitianClients } from '../../api/dietitianClients';
 import { getProfileOptions } from '../../api/profile';
 import { getSubscription } from '../../api/subscription';
 import { getSync } from '../../api/sync';
@@ -206,16 +207,19 @@ export default function Profile() {
       return;
     }
 
-    setState((current) => (current.status === 'ready' || current.status === 'empty' ? current : { status: 'loading' }));
+    setState((current) =>
+      current.status === 'ready' || current.status === 'empty' || current.status === 'dietitian'
+        ? current
+        : { status: 'loading' },
+    );
     // FR-003: force-refresh sync whenever Profile gains focus (server is source of truth).
-    const [syncResult, optionsResult, subscriptionResult, identitiesResult] = await Promise.all([
+    // Dietitian JWTs are rejected by sync — load a role-aware account profile instead.
+    const [syncResult, identitiesResult] = await Promise.all([
       getSync(session.accessToken, { force: true }),
-      getProfileOptions(session.accessToken),
-      getSubscription(session.accessToken),
       fetchAuthIdentities(session.accessToken),
     ]);
 
-    if (syncResult.unauthorized || optionsResult.unauthorized || identitiesResult.unauthorized) {
+    if (syncResult.unauthorized || identitiesResult.unauthorized) {
       await signOut(true);
       return;
     }
@@ -225,7 +229,32 @@ export default function Profile() {
     }
 
     if (!syncResult.ok) {
+      if (syncResult.forbidden || syncResult.regularUserOnly) {
+        const clientsResult = await listDietitianClients(session.accessToken, { force: true });
+        if (clientsResult.unauthorized) {
+          await signOut(true);
+          return;
+        }
+        if (clientsResult.ok) {
+          setState({
+            status: 'dietitian',
+            session,
+            clientCount: Array.isArray(clientsResult.items) ? clientsResult.items.length : 0,
+          });
+          return;
+        }
+      }
       setState({ status: 'error', message: syncResult });
+      return;
+    }
+
+    const [optionsResult, subscriptionResult] = await Promise.all([
+      getProfileOptions(session.accessToken),
+      getSubscription(session.accessToken),
+    ]);
+
+    if (optionsResult.unauthorized) {
+      await signOut(true);
       return;
     }
 
@@ -508,8 +537,116 @@ export default function Profile() {
       <ScreenShell variant="modern" title="Your profile" right={signOutButton}>
         <MessageBox {...state.message} />
         <GhostButton title="Try again" onPress={load} />
-        <PrimaryButton title="My clients" onPress={() => router.push('/clients')} showArrow={false} />
-        <PrimaryButton title="My availability" onPress={() => router.push('/availability')} showArrow={false} />
+      </ScreenShell>
+    );
+  }
+
+  if (state.status === 'dietitian') {
+    const name = state.session?.user?.fullName || state.session?.user?.FullName || null;
+    const email = state.session?.user?.email || state.session?.user?.Email || null;
+    const firstName = name?.split(/\s+/)[0] || null;
+    return (
+      <ScreenShell variant="modern" title="Your profile" right={signOutButton}>
+        <View style={styles.welcome}>
+          <Text style={styles.welcomeEmoji}>🩺</Text>
+          <Text style={styles.welcomeTitle} accessibilityRole="header">
+            {firstName ? `${firstName}'s dietitian account` : 'Dietitian account'}
+          </Text>
+          <Text style={styles.welcomeText}>
+            This Profile shows your dietitian account and sign-in methods. Client nutrition data stays
+            under My clients — it is not loaded here.
+          </Text>
+        </View>
+        <RowGroup label="Account">
+          <FoldRow
+            key="account"
+            iconName="person-outline"
+            tone="mist"
+            title={name || 'Dietitian'}
+            summary={email || 'Signed in'}
+          >
+            <InfoRow label="Name" value={name} />
+            <InfoRow label="Email" value={email} />
+            <InfoRow
+              label="Active clients"
+              value={
+                typeof state.clientCount === 'number' ? String(state.clientCount) : null
+              }
+            />
+          </FoldRow>
+          <FoldRow
+            key="signin"
+            iconName="lock-closed-outline"
+            tone="lavender"
+            title="Sign-in methods"
+            summary={summarizeSignIn(identities)}
+          >
+            <InfoNote
+              title="Link Google to this account only"
+              details={[
+                'SmartNutrition never merges accounts. Matching verified emails may still be linked automatically by Supabase during Google sign-in.',
+              ]}
+            />
+            {identities.length > 0 ? (
+              identities.map((identity) => {
+                const id = identity.identityId || identity.id;
+                const canUnlink = canUnlinkIdentity(identities, id).ok;
+                return (
+                  <View key={id} style={styles.identityRow}>
+                    <View style={{ flex: 1 }}>
+                      <InfoRow label={identity.provider} value={identity.email || 'Connected'} />
+                    </View>
+                    {canUnlink ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Unlink ${identity.provider}`}
+                        disabled={linkBusy}
+                        onPress={() => unlinkProvider(identity)}
+                        style={styles.unlinkButton}
+                      >
+                        <Text style={styles.unlinkText}>Unlink</Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                );
+              })
+            ) : (
+              <Text style={styles.muted}>Email and password remain available on this account.</Text>
+            )}
+            {linkNotice ? <MessageBox {...linkNotice} /> : null}
+            <AuthOAuthButtons
+              readiness={oauthReadiness}
+              mode="link"
+              busy={linkBusy}
+              linkedProviders={identities.map((row) => row.provider)}
+              onGooglePress={() => linkProvider('google')}
+            />
+            <AuthOAuthUnavailableNote readiness={oauthReadiness} mode="link" />
+          </FoldRow>
+        </RowGroup>
+        <RowGroup label="Workspace">
+          <FoldRow
+            key="workspace"
+            iconName="briefcase-outline"
+            tone="sage"
+            title="Dietitian tools"
+            summary="Clients, appointments, and availability"
+          >
+            <TextLinks>
+              <TextLink title="My clients" icon="people-outline" onPress={() => router.push('/clients')} />
+              <TextLink
+                title="My appointments"
+                icon="calendar-outline"
+                onPress={() => router.push('/appointments')}
+              />
+              <TextLink
+                title="My availability"
+                icon="time-outline"
+                onPress={() => router.push('/availability')}
+              />
+            </TextLinks>
+          </FoldRow>
+        </RowGroup>
       </ScreenShell>
     );
   }

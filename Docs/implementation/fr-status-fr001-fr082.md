@@ -37,9 +37,21 @@
 
 ## Executive summary
 
-### Complete and verified (independently verified in FR-001–040; FR-041–FR-044 complete)
+### Status totals (82 FRs)
 
-FR-005, FR-007, FR-008, FR-009, FR-011, FR-013 (default three / BR-007), FR-014, FR-015, FR-016 (app), FR-017–FR-020, FR-022, FR-025–FR-046.
+| Status | Count | FRs |
+|---|---:|---|
+| **CV** | 40 | FR-005, FR-007–FR-009, FR-011, FR-013–FR-020, FR-022, FR-025–FR-050 |
+| **IT** | 5 | FR-001, FR-003, FR-012, FR-023, FR-024 |
+| **P** | 14 | FR-002, FR-004, FR-006, FR-010, FR-021, FR-051–FR-055, FR-058, FR-059, FR-081, FR-082 |
+| **M** | 23 | FR-056, FR-057, FR-060–FR-080 |
+| **Total** | **82** | |
+
+*2026-12-10:* FR-050 moved **IT → CV** after the device chart pass. Previous totals: CV 39 · IT 6 · P 14 · M 23 (the summary below previously also listed FR-047/FR-048 as Missing, contradicting their CV rows; corrected to match the per-requirement table).
+
+### Complete and verified (independently verified in FR-001–040; FR-041–FR-050 complete)
+
+FR-005, FR-007, FR-008, FR-009, FR-011, FR-013 (default three / BR-007), FR-014, FR-015, FR-016 (app), FR-017–FR-020, FR-022, FR-025–FR-050.
 
 ### Implemented but insufficiently tested (FR-001–040)
 
@@ -51,7 +63,7 @@ FR-002, FR-004, FR-006, FR-010, FR-021, FR-051–FR-055, FR-058, FR-059, FR-081,
 
 ### Missing
 
-FR-047–FR-048, FR-056, FR-057, FR-060–FR-080.
+FR-056, FR-057, FR-060–FR-080.
 
 ### Blocked / Pending Approval
 
@@ -71,7 +83,7 @@ Ingredient-level Budget Planning (historical old FR-037). **Current FR-037 is Al
 See [`fr-verification-fr001-fr040.md`](fr-verification-fr001-fr040.md) for AC text, files, and tests.
 
 ### FR-001 — Register & Sign In — **IT**
-`AuthController`, Supabase Auth, sign-in/up UI. Gap: logout AC test; full register→protected-read E2E.
+`AuthController`, Supabase Auth, sign-in/up UI. *2026-12-10:* automated gaps closed — `AuthJourneyFr001Tests` (6, HTTP + real JwtBearer: register → sign in → own `/api/sync` → sign out → refresh refused → sign in again; per-user isolation; wrong password/duplicate/validation; email confirmation; missing/forged/expired tokens) and `authSession.test.js` (runs real `session.js`: sign-out clears storage before remote revoke, offline sign-out, revoked refresh → sign in, account switch). Remaining: device pass (register, sign out, sign back in). Note: a Supabase access token stays valid until it expires (stateless JWT); sign-out revokes the refresh session and the app deletes the token.
 
 ### FR-002 — Profile — **P**
 Profile APIs/UI + plan restriction re-apply. Gap: UserConnection/SeedProfileLookups; weak Profile API integration tests.
@@ -178,8 +190,8 @@ Phone step sync via `expo-sensors` Pedometer + `ActivityTrackingService` upsert 
 Manual workouts on existing `ActivityLogs` (`Source=Manual`, types Cardio/Legs/UpperBody/FullBody); create always inserts (multi same-day OK); Profile/Progress → Workout tracking; appears in workout history + progress activity; native date picker (`@react-native-community/datetimepicker`, Expo Go). Docs: `workout-tracking-fr048.md`. No migration; `TargetMigration` unchanged. Distinct from FR-047 Steps. **Manual iPhone / Expo Go verification 2026-12-04:** open screen, Cardio today, persistence, Legs past date, multi same-day, edit without duplicate, delete, progress integration, separation from phone steps, future-date rejection. **Native iOS date picker also physically verified:** day/month/year spinner opens, selection works, display correct, past dates OK, no timezone shift. Invalid workout type **not** manually tested (UI chips only); covered by automated backend tests.
 ### FR-049 — Progress Tracking — **CV**
 Extends FR-029 progress analytics with a shared `tracking` history for Free + Premium (weight, measurements, body/nutrition assessments, steps vs workouts, meal adherence, nutrition intake, water + daily targets); 7/30/90 day windows; Progress screen sections + range chips. Docs: `progress-tracking-fr049.md`. No migration; `TargetMigration` unchanged. **Automated:** backend/frontend suites passed at implementation. **Manual iPhone / Expo Go verification 2026-12-04:** Progress opened; profile weight 50 kg; empty progress-weight/measurement history correct; November body-assessment history with private photos; 636 phone steps separate from 3 workouts; meal adherence; 355 kcal + macros; water 500/2000 ml with historical 1750 ml day targets; 7/30/90 ranges; navigation + refresh without duplicates. Acceptance criterion satisfied.
-### FR-050 — Visualization — **IT**
-View-based Expo Go charts on Progress Analytics (weight trend, per-measurement bars, steps, workouts, adherence stack, calories/macros, water vs daily targets); uses FR-049 `tracking` + `nutritionByDay`; no new native chart package. Docs: `visualization-fr050.md`. No migration; `TargetMigration` unchanged. **Automated tests pass.** Manual iPhone / Expo Go chart verification **pending** (not CV).
+### FR-050 — Visualization — **CV**
+View-based Expo Go charts on Progress Analytics (weight trend, per-measurement bars, steps, workouts, adherence stack, calories/macros, water vs daily targets); uses FR-049 `tracking` + `nutritionByDay`; no new native chart package. Docs: `visualization-fr050.md`. No migration; `TargetMigration` unchanged. **Automated tests pass. Device chart pass completed 2026-12-10** (checklist in `visualization-fr050.md`). Follow-up the same day: every daily chart uses one chronological date axis (one slot per calendar day of the 7/30/90-day window; days without records stay empty gaps), covered by `progressVisualization.test.js`.
 
 ---
 
@@ -192,7 +204,7 @@ Not re-audited at the same depth as FR-001–040 in this pass. Prior inventory r
 | FR-047 | Activity Tracking | CV | iPhone Expo Go manual pass 2026-12-04; Android + FitnessService untested (`activity-tracking-fr047.md`) |
 | FR-048 | Workout Tracking | CV | iPhone Expo Go manual pass 2026-12-04 incl. native date picker; invalid type UI N/A (`workout-tracking-fr048.md`) |
 | FR-049 | Progress Tracking | CV | iPhone Expo Go manual pass 2026-12-04; automated separate (`progress-tracking-fr049.md`) |
-| FR-050 | Visualization | IT | Implemented + automated; device chart pass pending (`visualization-fr050.md`) |
+| FR-050 | Visualization | CV | Device chart pass 2026-12-10; chronological date axis on all daily charts (`visualization-fr050.md`) |
 | FR-051 | Future Planning | P | Overlaps FR-025 |
 | FR-052 | Period Completion | P | Adaptive stack |
 | FR-053 | Next-Plan | P | |

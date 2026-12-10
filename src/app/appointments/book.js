@@ -7,10 +7,20 @@ import { MessageBox, PrimaryButton } from '../../components/ui';
 import {
   describeBookableState,
   modeLabel,
+  normalizeAppointmentMode,
+  offeredAppointmentModes,
   validateBookingStart,
 } from '../../lib/appointmentBookingUi';
 import { clearSession, loadSession } from '../../session';
 import { colors, radius } from '../../theme';
+
+function parseOfferFlag(raw) {
+  if (raw == null) return null;
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  if (value === '1' || value === 'true' || value === true) return true;
+  if (value === '0' || value === 'false' || value === false) return false;
+  return null;
+}
 
 export default function BookAppointmentScreen() {
   const params = useLocalSearchParams();
@@ -19,7 +29,17 @@ export default function BookAppointmentScreen() {
     return Array.isArray(raw) ? raw[0] : raw;
   }, [params.dietitianId]);
 
-  const [mode, setMode] = useState('Online');
+  const initialOffers = useMemo(
+    () =>
+      offeredAppointmentModes({
+        offersOnline: parseOfferFlag(params.offersOnline) !== false,
+        offersInPerson: parseOfferFlag(params.offersInPerson) !== false,
+      }),
+    [params.offersOnline, params.offersInPerson],
+  );
+
+  const [offeredModes, setOfferedModes] = useState(initialOffers);
+  const [mode, setMode] = useState(() => initialOffers[0] || 'Online');
   const [selectedId, setSelectedId] = useState(null);
   const [bookable, setBookable] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -49,9 +69,10 @@ export default function BookAppointmentScreen() {
         setLoading(false);
         return;
       }
+      const selectedMode = normalizeAppointmentMode(mode) || mode;
       const result = await listBookableAppointments(session.accessToken, {
         dietitianId,
-        mode,
+        mode: selectedMode,
         force: true,
       });
       if (result.unauthorized) {
@@ -63,6 +84,21 @@ export default function BookAppointmentScreen() {
         setMessage({ kind: 'error', title: result.title || 'Availability could not be loaded.' });
         setLoading(false);
         return;
+      }
+      const nextOffers =
+        result.offeredModes?.length > 0
+          ? result.offeredModes
+          : offeredAppointmentModes({
+              offersOnline: result.offersOnline,
+              offersInPerson: result.offersInPerson,
+            });
+      if (nextOffers.length > 0) {
+        setOfferedModes(nextOffers);
+        if (!nextOffers.includes(selectedMode)) {
+          setMode(nextOffers[0]);
+          setLoading(false);
+          return;
+        }
       }
       setBookable(result);
     } catch (error) {
@@ -115,16 +151,18 @@ export default function BookAppointmentScreen() {
   const back = () =>
     router.canGoBack() ? router.back() : router.replace(`/dietitians/${dietitianId}`);
 
+  const modeChoices = offeredModes.length > 0 ? offeredModes : ['Online', 'InPerson'];
+
   return (
     <ScreenShell title="Book appointment" onBack={back}>
       <Text style={styles.lead}>
-        Choose Online or In person, then pick an open time. Prices and the required deposit come from
-        the dietitian profile — the server validates them again.
+        Choose an offered consultation type, then pick an open time. Prices and the required deposit
+        come from the dietitian profile — the server validates them again.
       </Text>
 
       <Text style={styles.label}>Appointment type</Text>
       <View style={styles.row}>
-        {['Online', 'InPerson'].map((value) => {
+        {modeChoices.map((value) => {
           const selected = mode === value;
           return (
             <Pressable
@@ -138,6 +176,11 @@ export default function BookAppointmentScreen() {
         })}
       </View>
       {fieldErrors.mode ? <Text style={styles.error}>{fieldErrors.mode}</Text> : null}
+
+      {mode === 'InPerson' && bookable?.clinicAddress ? (
+        <Text style={styles.meta}>Clinic: {bookable.clinicAddress}</Text>
+      ) : null}
+      {mode === 'Online' ? <Text style={styles.meta}>Online consultation</Text> : null}
 
       {bookable?.depositLabel ? (
         <Text style={styles.meta}>
@@ -168,7 +211,9 @@ export default function BookAppointmentScreen() {
                 style={[styles.card, selected ? styles.cardSelected : null]}
               >
                 <Text style={styles.cardTitle}>{item.windowLabel}</Text>
-                <Text style={styles.meta}>Window: {item.windowMode}</Text>
+                <Text style={styles.meta}>
+                  {item.appointmentModeLabel} · Window {item.windowMode}
+                </Text>
               </Pressable>
             );
           })

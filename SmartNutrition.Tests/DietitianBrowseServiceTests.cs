@@ -30,11 +30,54 @@ public class DietitianBrowseServiceTests
 
         var result = await db.CreateService().ListAsync(db.UserId, null, CancellationToken.None);
         Assert.Equal(MealPlanOutcome.Success, result.Outcome);
-        var item = Assert.Single(result.Value!.Items);
+        Assert.Equal(1, result.Value!.TotalVerified);
+        var item = Assert.Single(result.Value.Items);
         Assert.Equal(verified, item.DietitianId);
         Assert.Equal("Dr Verified Sports", item.FullName);
         Assert.DoesNotContain("Email", JsonSerializer.Serialize(item), StringComparison.OrdinalIgnoreCase);
         Assert.Null(GetEmailProperty(item));
+    }
+
+    [Fact]
+    public async Task Empty_catalog_reports_zero_total_verified_without_fabricating_rows()
+    {
+        var db = await Fixture.CreateAsync();
+        var result = await db.CreateService().ListAsync(db.UserId, null, CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.Success, result.Outcome);
+        Assert.Empty(result.Value!.Items);
+        Assert.Equal(0, result.Value.TotalVerified);
+    }
+
+    [Fact]
+    public async Task Occupied_open_windows_are_excluded_from_browse_and_profile_but_dietitian_remains_listed()
+    {
+        var db = await Fixture.CreateAsync();
+        var dietitianId = await db.SeedDietitianAsync(
+            "Verified",
+            "Sports Nutrition",
+            "English",
+            online: true,
+            inPerson: true,
+            price: 55m,
+            currency: "USD",
+            openWindowHoursFromNow: 24,
+            fullName: "Occupied Demo");
+        var starts = Now.UtcDateTime.AddHours(24);
+        await db.SeedAppointmentAsync(dietitianId, starts, starts.AddHours(1), "Booked");
+
+        var list = await db.CreateService().ListAsync(db.UserId, null, CancellationToken.None);
+        var item = Assert.Single(list.Value!.Items);
+        Assert.Equal(dietitianId, item.DietitianId);
+        Assert.False(item.HasOpenAvailability);
+
+        var filtered = await db.CreateService().ListAsync(
+            db.UserId, new DietitianBrowseQuery { HasOpenAvailability = true }, CancellationToken.None);
+        Assert.Empty(filtered.Value!.Items);
+        Assert.Equal(1, filtered.Value.TotalVerified);
+
+        var profile = await db.CreateService().GetAsync(db.UserId, dietitianId, CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.Success, profile.Outcome);
+        Assert.Empty(profile.Value!.UpcomingAvailability);
     }
 
     [Fact]
@@ -465,6 +508,29 @@ public class DietitianBrowseServiceTests
 
             await db.SaveChangesAsync();
             return id;
+        }
+
+        public async Task SeedAppointmentAsync(
+            Guid dietitianId,
+            DateTime startsAt,
+            DateTime endsAt,
+            string status)
+        {
+            await using var db = CreateContext();
+            db.Appointments.Add(new Appointment
+            {
+                AppointmentID = Guid.NewGuid(),
+                UserID = UserId,
+                DietitianID = dietitianId,
+                StartsAt = startsAt,
+                EndsAt = endsAt,
+                Mode = "Online",
+                Status = status,
+                ConsultationPriceSnapshot = 55m,
+                ConsultationCurrency = "USD",
+                RequiredDepositAmount = 27.5m,
+            });
+            await db.SaveChangesAsync();
         }
     }
 

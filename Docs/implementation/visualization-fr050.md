@@ -12,7 +12,7 @@
 
 > Note: The Word SRS copy in `Docs/requirements/` currently numbers Visualization as **FR-051**. This project matrix uses **FR-050 = Visualization** (after FR-049 Progress Tracking). Docs follow the project matrix.
 
-**Status:** Implemented (automated). Manual iPhone / Expo Go verification **pending**.  
+**Status:** **Complete and verified (CV).** Automated tests pass; device chart pass completed 2026-12-10.
 **Related:** Builds on FR-049 Progress Tracking / FR-029 Progress Analytics. Does not replace FR-049 list sections.
 
 ## Chart approach and Expo Go compatibility
@@ -38,11 +38,24 @@
 
 Empty and single-record states are honest (no invented trend).
 
+## Chronological date axis
+
+Every dated chart (weight, measurements, steps, workouts, meal adherence, calories, protein, carbohydrates, fat, water) is drawn on one shared axis with **one slot per calendar day** of the selected window.
+
+- `buildDateAxis(windowStart, windowEnd, recordedDates)` lists every day from `windowStart` to `windowEnd` (the server's window in the profile time zone, e.g. Asia/Beirut). Day arithmetic is done in UTC on `yyyy-mm-dd` strings, so the device time zone cannot shift a day. A record dated outside the window widens the axis instead of being dropped.
+- `alignToDateAxis(points, axis)` places each recorded point in its own date's slot. Days without a record keep their slot with `point: null`; no zero record is created.
+- `withDateAxis(state, …)` adds `slots`, `axisStart` and `axisEnd` to every non-empty chart state. `points` (recorded values only) and the empty/single/series rules are unchanged.
+- Bars (`DaySlots` in `ProgressCharts.js`) render one equal-width column per slot. Empty days are blank, non-pressable columns. Multi-part bars (adherence completed/skipped/planned, water intake + target tick) share the same slot.
+- Weight points use `linePositions(points, { axis })`: X is the center of the point's day slot (`slotCenterPercent`), the same center as bars and tick labels.
+- Tapping a bar or point shows that slot's recorded date and value.
+
+Before this change each chart kept only recorded dates and placed them by array index, so records on Dec 4 and Dec 10 were drawn side by side.
+
 ## Responsiveness and layout guards
 
 - Chart cards use clipped bounds so bars/labels/legends stay inside parent cards.
-- Bar columns scale to available width with compact spacing on dense windows.
-- Date labels are reduced by deterministic frequency (`7-day`: daily, `30-day`: every ~5 points, `90-day`: every ~15 points, first/last always shown).
+- Day columns share the width equally; column padding and bar corner radius shrink for 30- and 90-day windows.
+- Date labels are reduced by deterministic frequency (`7-day`: daily, `30-day`: every 5 days, `90-day`: every 15 days, first/last always shown, pinned to the left/right edges; a label less than one step before the last is hidden so they do not overlap).
 - Data points are **not aggregated or removed** when labels are thinned.
 - Selected-day detail text wraps safely inside cards.
 
@@ -67,7 +80,7 @@ Empty and single-record states are honest (no invented trend).
 
 ## Automated tests
 
-- Frontend: `src/lib/progressVisualization.test.js` (+ progress screen wiring assertions)
+- Frontend: `src/lib/progressVisualization.test.js` (+ progress screen wiring assertions), including the date axis: every day of the window, month/leap-day/DST boundaries, independence from the device time zone, records separated by missing days (Dec 4 / Dec 10), 7/30/90-day windows, multi-series charts on one axis, and tap selection.
 - Backend: `ProgressAnalyticsServiceTests` includes `FR050_nutrition_by_day_…`
 - Full suites run at implementation time (see status matrix)
 
@@ -75,7 +88,12 @@ Empty and single-record states are honest (no invented trend).
 
 - Charts are lightweight View-based visuals, not a third-party charting library.
 - Body assessment photos are not charted (privacy; FR-049 metadata/lists remain).
-- Manual iPhone verification not yet recorded.
+- On a 90-day window each day column is only a few pixels wide on a phone; values are exact, but individual bars are narrow.
+- If several weights or measurements share one date, all are kept on the weight line; a measurement bar shows the last record of that day.
+
+## Device verification
+
+Completed 2026-12-10 on a phone with Expo Go (Development stack, shared Auth) using the checklist below. The chronological date axis was added afterwards the same day; repeat items 5–11 to re-check spacing on the device.
 
 ## Manual iPhone / Expo Go checklist
 
@@ -94,3 +112,4 @@ Empty and single-record states are honest (no invented trend).
 13. Refresh.
 14. Empty categories show honest empty copy (no invented zeros).
 15. Confirm readable layout on iPhone without horizontal clipping.
+16. Records separated by days without data sit at their own dates; the days between stay blank.

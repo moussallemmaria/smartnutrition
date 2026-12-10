@@ -13,8 +13,6 @@ namespace SmartNutrition.Professional;
 /// </summary>
 public sealed class DietitianAvailabilityService
 {
-    private static readonly string[] BlockingAppointmentStatuses = ["PendingDeposit", "Booked"];
-
     private readonly IUserDatabase _database;
     private readonly TimeProvider _clock;
 
@@ -71,7 +69,8 @@ public sealed class DietitianAvailabilityService
             .ToListAsync(cancellationToken);
 
         var clinic = await LoadClinicAsync(db, dietitianId, cancellationToken);
-        var blocking = await LoadBlockingAppointmentsAsync(db, dietitianId, cancellationToken);
+        var blocking = await AvailabilityEligibility.LoadBlockingIntervalsAsync(
+            db, dietitianId, cancellationToken);
         var items = rows.Select(row => MapSlot(row, clinic, blocking)).ToList();
 
         await scope.CommitAsync(cancellationToken);
@@ -144,7 +143,8 @@ public sealed class DietitianAvailabilityService
         await db.SaveChangesAsync(cancellationToken);
 
         var clinic = await LoadClinicAsync(db, dietitianId, cancellationToken);
-        var blocking = await LoadBlockingAppointmentsAsync(db, dietitianId, cancellationToken);
+        var blocking = await AvailabilityEligibility.LoadBlockingIntervalsAsync(
+            db, dietitianId, cancellationToken);
         var response = MapSlot(row, clinic, blocking);
 
         await scope.CommitAsync(cancellationToken);
@@ -179,8 +179,9 @@ public sealed class DietitianAvailabilityService
                 "That availability slot was not found.");
         }
 
-        var blocking = await LoadBlockingAppointmentsAsync(db, dietitianId, cancellationToken);
-        if (OverlapsAny(row.StartsAt, row.EndsAt, blocking))
+        var blocking = await AvailabilityEligibility.LoadBlockingIntervalsAsync(
+            db, dietitianId, cancellationToken);
+        if (AvailabilityEligibility.OverlapsAnyBlocking(row.StartsAt, row.EndsAt, blocking))
         {
             await scope.CommitAsync(cancellationToken);
             return MealPlanResult<DietitianAvailabilitySlotResponse>.Fail(
@@ -272,8 +273,9 @@ public sealed class DietitianAvailabilityService
                 "That availability slot is already removed.");
         }
 
-        var blocking = await LoadBlockingAppointmentsAsync(db, dietitianId, cancellationToken);
-        if (OverlapsAny(row.StartsAt, row.EndsAt, blocking))
+        var blocking = await AvailabilityEligibility.LoadBlockingIntervalsAsync(
+            db, dietitianId, cancellationToken);
+        if (AvailabilityEligibility.OverlapsAnyBlocking(row.StartsAt, row.EndsAt, blocking))
         {
             await scope.CommitAsync(cancellationToken);
             return MealPlanResult<DietitianAvailabilitySlotResponse>.Fail(
@@ -375,26 +377,6 @@ public sealed class DietitianAvailabilityService
         return await query.AnyAsync(cancellationToken);
     }
 
-    private static async Task<IReadOnlyList<(DateTime StartsAt, DateTime EndsAt)>> LoadBlockingAppointmentsAsync(
-        ApplicationDbContext db,
-        Guid dietitianId,
-        CancellationToken cancellationToken)
-    {
-        var rows = await db.Appointments.AsNoTracking()
-            .Where(item =>
-                item.DietitianID == dietitianId
-                && BlockingAppointmentStatuses.Contains(item.Status))
-            .Select(item => new { item.StartsAt, item.EndsAt })
-            .ToListAsync(cancellationToken);
-        return rows.Select(item => (item.StartsAt, item.EndsAt)).ToList();
-    }
-
-    private static bool OverlapsAny(
-        DateTime startsAt,
-        DateTime endsAt,
-        IReadOnlyList<(DateTime StartsAt, DateTime EndsAt)> appointments) =>
-        appointments.Any(item => item.StartsAt < endsAt && item.EndsAt > startsAt);
-
     private static async Task<(string? Name, string? Address)> LoadClinicAsync(
         ApplicationDbContext db,
         Guid dietitianId,
@@ -418,7 +400,8 @@ public sealed class DietitianAvailabilityService
         IReadOnlyList<(DateTime StartsAt, DateTime EndsAt)> blocking)
     {
         var isOpen = string.Equals(row.Status, OpenStatus(), StringComparison.Ordinal);
-        var hasBlocking = isOpen && OverlapsAny(row.StartsAt, row.EndsAt, blocking);
+        var hasBlocking = isOpen
+            && AvailabilityEligibility.OverlapsAnyBlocking(row.StartsAt, row.EndsAt, blocking);
         return new DietitianAvailabilitySlotResponse
         {
             AvailabilityId = row.AvailabilityID,

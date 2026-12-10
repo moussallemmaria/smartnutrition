@@ -1,9 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { getMyAppointment } from '../../api/appointments';
+import { getDietitianAppointment, getMyAppointment } from '../../api/appointments';
 import { ScreenShell } from '../../components/ScreenShell';
 import { MessageBox, PrimaryButton } from '../../components/ui';
+import { appointmentDetailRows } from '../../lib/appointmentBookingUi';
 import { clearSession, loadSession } from '../../session';
 import { colors, radius } from '../../theme';
 
@@ -15,6 +16,7 @@ export default function AppointmentConfirmationScreen() {
   }, [params.appointmentId]);
 
   const [booking, setBooking] = useState(null);
+  const [role, setRole] = useState('user');
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState(null);
 
@@ -25,22 +27,38 @@ export default function AppointmentConfirmationScreen() {
 
   const load = useCallback(async () => {
     setLoading(true);
+    setMessage(null);
     try {
       const session = await loadSession();
       if (!session) {
         await expired();
         return;
       }
-      const result = await getMyAppointment(session.accessToken, appointmentId);
+      if (!appointmentId) {
+        setMessage({ kind: 'error', title: 'Appointment details are missing.' });
+        setLoading(false);
+        return;
+      }
+
+      let result = await getMyAppointment(session.accessToken, appointmentId);
       if (result.unauthorized) {
         await expired();
         return;
       }
+      if (result.forbidden) {
+        result = await getDietitianAppointment(session.accessToken, appointmentId);
+        if (result.unauthorized) {
+          await expired();
+          return;
+        }
+      }
       if (!result.ok) {
+        setBooking(null);
         setMessage({ kind: 'error', title: result.title || 'Appointment unavailable.' });
         setLoading(false);
         return;
       }
+      setRole(result.role || 'user');
       setBooking(result.booking);
     } catch (error) {
       setMessage({ kind: 'error', title: error?.message || 'Appointment unavailable.' });
@@ -54,6 +72,8 @@ export default function AppointmentConfirmationScreen() {
   }, [load]);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/appointments'));
+  const rows = appointmentDetailRows(booking, { role });
+  const isDietitian = role === 'dietitian';
 
   return (
     <ScreenShell title="Appointment" onBack={back}>
@@ -64,21 +84,24 @@ export default function AppointmentConfirmationScreen() {
           <Text style={styles.title}>
             {booking.status === 'Booked' ? 'Appointment confirmed' : `Status: ${booking.status}`}
           </Text>
-          <Text style={styles.meta}>{booking.windowLabel}</Text>
-          <Text style={styles.meta}>Type: {booking.modeLabel}</Text>
-          <Text style={styles.meta}>Consultation: {booking.priceLabel}</Text>
-          <Text style={styles.meta}>Deposit: {booking.depositLabel}</Text>
-          {booking.paymentStatus ? (
-            <Text style={styles.meta}>
-              Payment: {booking.paymentStatus}
-              {booking.paymentMethod ? ` · ${booking.paymentMethod}` : ''}
-              {booking.isolatedTestDeposit ? ' · isolated test' : ''}
-            </Text>
-          ) : null}
-          {booking.status === 'PendingDeposit' ? (
+          <Text style={styles.type}>{booking.modeLabel}</Text>
+          {rows.map((row) => (
+            <View key={row.label} style={styles.row}>
+              <Text style={styles.label}>{row.label}</Text>
+              <Text style={styles.value}>{row.value}</Text>
+            </View>
+          ))}
+          {!isDietitian && booking.status === 'PendingDeposit' ? (
             <PrimaryButton
               title="Continue to deposit"
               onPress={() => router.push(`/appointments/pay?appointmentId=${booking.appointmentId}`)}
+              showArrow={false}
+            />
+          ) : null}
+          {isDietitian && booking.clientUserId ? (
+            <PrimaryButton
+              title="Open client"
+              onPress={() => router.push(`/clients/${booking.clientUserId}`)}
               showArrow={false}
             />
           ) : null}
@@ -101,8 +124,11 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
     backgroundColor: colors.white,
-    gap: 8,
+    gap: 10,
   },
   title: { fontSize: 18, fontWeight: '600', color: colors.text },
-  meta: { fontSize: 14, color: colors.muted },
+  type: { fontSize: 15, fontWeight: '600', color: colors.focus, marginBottom: 4 },
+  row: { gap: 2 },
+  label: { fontSize: 12, color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.4 },
+  value: { fontSize: 14, color: colors.text },
 });

@@ -46,6 +46,11 @@ public sealed class DietitianProfileResponse
 public sealed class DietitianListResponse
 {
     public required IReadOnlyList<DietitianSummaryResponse> Items { get; init; }
+    /// <summary>
+    /// Verified dietitian rows before optional browse filters.
+    /// Distinguishes an empty catalog from filter-only misses (FR-060).
+    /// </summary>
+    public int TotalVerified { get; init; }
 }
 
 /// <summary>Query filters for FR-060 browse. All optional.</summary>

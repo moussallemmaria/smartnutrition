@@ -141,6 +141,18 @@ public sealed class OAuthProviderReadinessItem
 {
     public required bool SignInAvailable { get; init; }
     public required bool LinkAvailable { get; init; }
+    /// <summary>Live provider status from the Auth project; null when it could not be read.</summary>
+    public bool? ProviderEnabled { get; init; }
+    /// <summary>One of <see cref="OAuthUnavailableReasons"/> when sign-in is unavailable; otherwise null.</summary>
+    public string? UnavailableReason { get; init; }
+}
+
+public static class OAuthUnavailableReasons
+{
+    public const string AuthNotConfigured = "auth_not_configured";
+    public const string DisabledByConfig = "disabled_by_config";
+    public const string ProviderDisabled = "provider_disabled";
+    public const string ProviderStatusUnknown = "provider_status_unknown";
 }
 
 public sealed class OAuthReadinessResponse
@@ -156,7 +168,7 @@ public sealed class OAuthReadinessResponse
     /// <summary>
     /// Public Supabase project URL derived from JWT issuer (https://&lt;ref&gt;.supabase.co).
     /// Clients use this when Expo env is missing EXPO_PUBLIC_SUPABASE_URL so Google buttons
-    /// can still appear once the server certifies GoogleEnabled.
+    /// can still appear once the Auth project reports Google enabled.
     /// </summary>
     public string? SupabaseProjectUrl { get; init; }
     public required OAuthProviderReadinessItem Google { get; init; }

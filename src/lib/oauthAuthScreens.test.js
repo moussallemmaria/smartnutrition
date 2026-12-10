@@ -10,13 +10,22 @@ test('sign-in and sign-up wire Google OAuth with loading guards', () => {
   const signUp = fs.readFileSync(path.join(repoRoot, 'src/app/sign-up.js'), 'utf8');
   for (const source of [signIn, signUp]) {
     assert.match(source, /AuthOAuthButtons/);
+    assert.match(source, /AuthOAuthUnavailableNote/);
     assert.match(source, /startOAuth\('google'\)|onGooglePress/);
     assert.equal(/startOAuth\('apple'\)|onApplePress|Continue with Apple/.test(source), false);
     assert.match(source, /oauthBusy/);
     assert.match(source, /runOAuthProvider/);
     assert.match(source, /refreshOAuthReadiness/);
     assert.match(source, /saveSession/);
+    assert.match(source, /normalizeAuthEmail/);
   }
+});
+
+test('OAuth unavailable note is rendered when Google is not certified', () => {
+  const buttons = fs.readFileSync(path.join(repoRoot, 'src/components/AuthOAuthButtons.js'), 'utf8');
+  assert.match(buttons, /export function AuthOAuthUnavailableNote/);
+  assert.match(buttons, /unavailableReason|linkUnavailableReason/);
+  assert.match(buttons, /Google sign-in appears here|reason/);
 });
 
 test('no production OAuth flags enabled in committed appsettings', () => {

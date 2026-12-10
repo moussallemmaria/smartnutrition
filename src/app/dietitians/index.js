@@ -58,7 +58,12 @@ export default function DietitiansBrowseScreen() {
         return;
       }
       hasReadyRef.current = true;
-      setState({ status: 'ready', session, items: result.items });
+      setState({
+        status: 'ready',
+        session,
+        items: result.items,
+        totalVerified: result.totalVerified,
+      });
     } catch (error) {
       setState({
         status: 'error',
@@ -95,6 +100,7 @@ export default function DietitiansBrowseScreen() {
     error: state.status === 'error' ? state.message : null,
     items: state.items,
     query: filters,
+    totalVerified: state.totalVerified,
   });
 
   const selectedText = useMemo(() => selectionLabel(selected), [selected]);

@@ -69,7 +69,15 @@ function pickDietitianList(body) {
   const items = asArray(body?.items ?? body?.Items)
     .map(pickDietitianSummary)
     .filter(Boolean);
-  return { items };
+  const totalVerifiedRaw = body?.totalVerified ?? body?.TotalVerified;
+  const totalVerified =
+    totalVerifiedRaw == null || totalVerifiedRaw === ''
+      ? items.length
+      : Number(totalVerifiedRaw);
+  return {
+    items,
+    totalVerified: Number.isFinite(totalVerified) ? totalVerified : items.length,
+  };
 }
 
 function pickAvailabilityWindow(raw) {
@@ -98,7 +106,7 @@ function pickDietitianProfile(raw) {
   };
 }
 
-function describeDietitianBrowseState({ loading, error, items, query }) {
+function describeDietitianBrowseState({ loading, error, items, query, totalVerified }) {
   if (loading) {
     return { kind: 'loading', title: 'Loading dietitians…', items: [] };
   }
@@ -112,15 +120,26 @@ function describeDietitianBrowseState({ loading, error, items, query }) {
   }
   const list = Array.isArray(items) ? items : [];
   if (list.length === 0) {
-    const filtered = Boolean(query && Object.values(query).some((value) => value != null && String(value) !== ''));
+    const filtered = Boolean(
+      query && Object.values(query).some((value) => value != null && String(value) !== ''),
+    );
+    const catalogEmpty =
+      !filtered && (totalVerified == null || Number(totalVerified) === 0 || Number.isNaN(Number(totalVerified)));
     return {
       kind: 'empty',
-      title: filtered ? 'No dietitians match these filters.' : 'No verified dietitians are available yet.',
-      hint: filtered ? 'Try clearing a filter or changing your search.' : null,
+      title: filtered
+        ? 'No dietitians match these filters.'
+        : 'No verified dietitians are available yet.',
+      hint: filtered
+        ? 'Try clearing a filter or changing your search.'
+        : catalogEmpty
+          ? 'This environment has no Verified dietitian profiles in the directory yet. Unverified accounts stay hidden.'
+          : null,
       items: [],
+      catalogEmpty,
     };
   }
-  return { kind: 'ready', title: null, items: list };
+  return { kind: 'ready', title: null, items: list, catalogEmpty: false };
 }
 
 function selectionLabel(selection) {

@@ -178,11 +178,12 @@ export default function DietitianAvailabilityScreen() {
                 <Text style={styles.cardTitle}>{item.windowLabel}</Text>
                 <Text style={styles.meta}>Type: {item.modeLabel}</Text>
                 {item.clinicName ? <Text style={styles.meta}>Clinic: {item.clinicName}</Text> : null}
-                {item.hasBlockingAppointment ? (
-                  <Text style={styles.blocked}>Has a pending or booked appointment — locked</Text>
-                ) : (
-                  <Text style={styles.meta}>Status: {item.status}</Text>
-                )}
+                <Text style={item.hasBlockingAppointment ? styles.blocked : styles.meta}>
+                  {item.availabilityStateLabel ||
+                    (item.hasBlockingAppointment
+                      ? 'Unavailable — overlapping pending or booked appointment'
+                      : `Status: ${item.status}`)}
+                </Text>
               </Pressable>
               <View style={styles.actions}>
                 <GhostButton

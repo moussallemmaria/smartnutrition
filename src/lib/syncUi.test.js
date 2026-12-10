@@ -44,6 +44,9 @@ test('Home and Profile force-refresh sync on focus; session save clears caches',
 
   assert.match(home, /getSync\(session\.accessToken,\s*\{\s*force:\s*true\s*\}\)/);
   assert.match(profile, /getSync\(session\.accessToken,\s*\{\s*force:\s*true\s*\}\)/);
+  assert.match(syncApi, /status === 403/);
+  assert.match(syncApi, /regularUserOnly:\s*true/);
+  assert.match(profile, /status: 'dietitian'/);
   assert.match(session, /export async function saveSession[\s\S]*invalidateAll\(\)/);
   assert.match(syncApi, /force\s*=\s*false/);
   assert.match(syncApi, /if \(force\) invalidate\(key\)/);

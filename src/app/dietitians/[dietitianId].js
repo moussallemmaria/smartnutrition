@@ -115,12 +115,21 @@ export default function DietitianProfileScreen() {
               </View>
             ))
           ) : (
-            <Text style={styles.muted}>No upcoming open availability is listed.</Text>
+            <Text style={styles.muted}>
+              No genuinely free upcoming availability is listed. Open windows that overlap a pending
+              or booked appointment stay hidden.
+            </Text>
           )}
 
           <PrimaryButton
             title="Book an appointment"
-            onPress={() => router.push(`/appointments/book?dietitianId=${profile.dietitianId}`)}
+            onPress={() =>
+              router.push(
+                `/appointments/book?dietitianId=${profile.dietitianId}` +
+                  `&offersOnline=${profile.offersOnline === true ? '1' : '0'}` +
+                  `&offersInPerson=${profile.offersInPerson === true ? '1' : '0'}`,
+              )
+            }
             showArrow={false}
           />
 

@@ -1,9 +1,10 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { listMyAppointments } from '../../api/appointments';
+import { listDietitianAppointments, listMyAppointments } from '../../api/appointments';
 import { ScreenShell } from '../../components/ScreenShell';
 import { MessageBox, PrimaryButton } from '../../components/ui';
+import { describeAppointmentsListState } from '../../lib/appointmentBookingUi';
 import { clearSession, loadSession } from '../../session';
 import { colors, radius } from '../../theme';
 
@@ -22,20 +23,32 @@ export default function MyAppointmentsScreen() {
         await expired();
         return;
       }
-      const result = await listMyAppointments(session.accessToken, { force: true });
-      if (result.unauthorized) {
+      const mine = await listMyAppointments(session.accessToken, { force: true });
+      if (mine.unauthorized) {
         await expired();
         return;
       }
-      if (result.forbidden) {
-        setState({ status: 'forbidden', message: result });
+      if (mine.ok) {
+        setState({ status: 'ready', role: 'user', items: mine.items });
         return;
       }
-      if (!result.ok) {
-        setState({ status: 'error', message: result });
+      if (mine.forbidden) {
+        const dietitian = await listDietitianAppointments(session.accessToken, { force: true });
+        if (dietitian.unauthorized) {
+          await expired();
+          return;
+        }
+        if (dietitian.ok) {
+          setState({ status: 'ready', role: 'dietitian', items: dietitian.items });
+          return;
+        }
+        setState({
+          status: dietitian.forbidden ? 'forbidden' : 'error',
+          message: dietitian,
+        });
         return;
       }
-      setState({ status: 'ready', items: result.items });
+      setState({ status: 'error', message: mine });
     } catch (error) {
       setState({
         status: 'error',
@@ -50,42 +63,68 @@ export default function MyAppointmentsScreen() {
     }, [load]),
   );
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/profile'));
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/home'));
+  const isDietitian = state.role === 'dietitian';
+  const list = describeAppointmentsListState({
+    loading: state.status === 'loading',
+    error: state.status === 'error' || state.status === 'forbidden' ? state.message : null,
+    items: state.status === 'ready' ? state.items : [],
+    role: state.role || 'user',
+  });
 
   return (
     <ScreenShell title="My appointments" onBack={back}>
       <Text style={styles.lead}>
-        Your PendingDeposit and Booked visits. Complete a deposit to confirm a reserved time.
+        {isDietitian
+          ? 'Online and in-person appointments booked with you, with status, time, and client when available.'
+          : 'Your Online and in-person appointments. Complete a deposit to confirm a reserved time.'}
       </Text>
-      <PrimaryButton title="Find a dietitian" onPress={() => router.push('/dietitians')} showArrow={false} />
+      {!isDietitian ? (
+        <PrimaryButton title="Find a dietitian" onPress={() => router.push('/dietitians')} showArrow={false} />
+      ) : (
+        <PrimaryButton title="Refresh" onPress={load} showArrow={false} />
+      )}
 
-      {state.status === 'loading' ? (
+      {list.kind === 'loading' ? (
         <ActivityIndicator color={colors.focus} style={{ marginTop: 24 }} />
       ) : null}
       {state.status === 'forbidden' ? (
-        <MessageBox kind="warning" title={state.message?.title || 'Regular users only.'} />
+        <MessageBox kind="warning" title={state.message?.title || 'Appointments are not available for this account.'} />
       ) : null}
-      {state.status === 'error' ? (
+      {list.kind === 'error' && state.status === 'error' ? (
         <View style={{ gap: 12, marginTop: 12 }}>
-          <MessageBox kind="error" title={state.message?.title || 'Could not load.'} />
+          <MessageBox kind="error" title={list.title} />
           <PrimaryButton title="Retry" onPress={load} showArrow={false} />
         </View>
       ) : null}
-      {state.status === 'ready' && state.items.length === 0 ? (
-        <Text style={styles.muted}>No appointments yet. Book from a dietitian profile.</Text>
-      ) : null}
-      {state.status === 'ready'
-        ? state.items.map((item) => (
+      {list.kind === 'empty' ? <Text style={styles.muted}>{list.title}</Text> : null}
+      {list.kind === 'ready'
+        ? list.items.map((item) => (
             <Pressable
               key={item.appointmentId}
               style={styles.card}
               onPress={() => router.push(`/appointments/${item.appointmentId}`)}
             >
-              <Text style={styles.cardTitle}>{item.windowLabel}</Text>
-              <Text style={styles.meta}>
-                {item.modeLabel} · {item.status}
+              <Text style={styles.cardTitle}>
+                {isDietitian
+                  ? item.clientDisplayName || 'Client'
+                  : item.dietitianDisplayName || 'Dietitian'}
               </Text>
-              <Text style={styles.meta}>Deposit {item.depositLabel}</Text>
+              <Text style={styles.type}>{item.modeLabel}</Text>
+              <Text style={styles.meta}>
+                {[item.dateLabel, item.startTimeLabel && item.endTimeLabel
+                  ? `${item.startTimeLabel} – ${item.endTimeLabel}`
+                  : item.windowLabel]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Text>
+              <Text style={styles.meta}>Status: {item.status}</Text>
+              {item.consultationDetail ? (
+                <Text style={styles.meta}>{item.consultationDetail}</Text>
+              ) : null}
+              {!isDietitian && item.depositLabel ? (
+                <Text style={styles.meta}>Deposit {item.depositLabel}</Text>
+              ) : null}
             </Pressable>
           ))
         : null}
@@ -106,5 +145,6 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   cardTitle: { fontSize: 15, fontWeight: '600', color: colors.text },
+  type: { fontSize: 14, fontWeight: '600', color: colors.focus },
   meta: { fontSize: 13, color: colors.muted },
 });

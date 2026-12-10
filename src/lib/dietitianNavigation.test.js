@@ -14,17 +14,25 @@ test('dietitian login stays on Home hub instead of forced /clients redirect', ()
   assert.match(home, /listDietitianClients/);
   assert.match(home, /status: 'dietitian'/);
   assert.match(home, /Open My clients/);
+  assert.match(home, /Open My appointments/);
   assert.match(home, /Open My availability/);
   assert.match(home, /Open Profile/);
   assert.equal(/router\.replace\(\s*['"]\/clients['"]\s*\)/.test(home), false);
 });
 
-test('Profile exposes My clients and My availability for dietitians', () => {
+test('Profile uses dietitian account path instead of Regular User sync error', () => {
   const profile = fs.readFileSync(path.join(repoRoot, 'src/app/profile/index.js'), 'utf8');
+  assert.match(profile, /status: 'dietitian'/);
+  assert.match(profile, /listDietitianClients/);
+  assert.match(profile, /regularUserOnly|syncResult\.forbidden/);
+  assert.match(profile, /Dietitian account|dietitian account/);
   assert.match(profile, /title="My clients"/);
-  assert.match(profile, /router\.push\('\/clients'\)/);
+  assert.match(profile, /title="My appointments"/);
   assert.match(profile, /title="My availability"/);
+  assert.match(profile, /router\.push\('\/clients'\)/);
+  assert.match(profile, /router\.push\('\/appointments'\)/);
   assert.match(profile, /router\.push\('\/availability'\)/);
+  assert.equal(/Account data is for user accounts/.test(profile), false);
 });
 
 test('Home and Profile remain bottom-nav destinations; feature screens stay full-screen', () => {
@@ -50,7 +58,7 @@ test('dietitian-only screens keep auth session gates and forbidden handling', ()
 test('regular User Home still loads sync Today path without dietitian hub', () => {
   const home = fs.readFileSync(path.join(repoRoot, 'src/app/home.js'), 'utf8');
   assert.match(home, /getSync\(session\.accessToken,\s*\{\s*force:\s*true\s*\}\)/);
-  assert.match(home, /buildProgressSnapshot/);
+  assert.match(home, /buildTodaySummary\(today, assessment\)/);
   assert.match(home, /SideMenu/);
   assert.match(home, /describeRenewReminder|pickNextStep/);
   // Dietitian hub is a separate branch; Regular Users with successful sync never enter it.

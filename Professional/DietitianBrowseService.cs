@@ -16,12 +16,17 @@ public sealed class DietitianBrowseService
     private static int _publicNameProjectionState;
 
     private readonly IUserDatabase _database;
+    private readonly ITrustedDatabase? _trusted;
     private readonly TimeProvider _clock;
 
-    public DietitianBrowseService(IUserDatabase database, TimeProvider clock)
+    public DietitianBrowseService(
+        IUserDatabase database,
+        TimeProvider clock,
+        ITrustedDatabase? trusted = null)
     {
         _database = database;
         _clock = clock;
+        _trusted = trusted;
     }
 
     public async Task<MealPlanResult<DietitianListResponse>> ListAsync(
@@ -69,7 +74,10 @@ public sealed class DietitianBrowseService
         var names = await LoadPublicNamesAsync(db, dietitianIds, cancellationToken);
         var languages = await LoadLanguagesAsync(db, dietitianIds, cancellationToken);
         var clinics = await LoadClinicsAsync(db, dietitians, cancellationToken);
-        var availability = await LoadOpenAvailabilityAsync(db, dietitianIds, nowUtc, cancellationToken);
+        var blockingByDietitian = await AvailabilityEligibility.LoadBlockingIntervalsByDietitianForEligibilityAsync(
+            _trusted, db, dietitianIds, cancellationToken);
+        var availability = await LoadEligibleOpenAvailabilityAsync(
+            db, dietitianIds, nowUtc, blockingByDietitian, cancellationToken);
 
         var items = new List<DietitianSummaryResponse>();
         foreach (var dietitian in dietitians.OrderBy(item => names.GetValueOrDefault(item.DietitianID) ?? item.Specialization ?? "")
@@ -112,7 +120,11 @@ public sealed class DietitianBrowseService
         }
 
         await scope.CommitAsync(cancellationToken);
-        return MealPlanResult<DietitianListResponse>.Ok(new DietitianListResponse { Items = items });
+        return MealPlanResult<DietitianListResponse>.Ok(new DietitianListResponse
+        {
+            Items = items,
+            TotalVerified = dietitians.Count,
+        });
     }
 
     public async Task<MealPlanResult<DietitianProfileResponse>> GetAsync(
@@ -155,7 +167,10 @@ public sealed class DietitianBrowseService
         var names = await LoadPublicNamesAsync(db, [dietitianId], cancellationToken);
         var languages = await LoadLanguagesAsync(db, [dietitianId], cancellationToken);
         var clinics = await LoadClinicsAsync(db, [dietitian], cancellationToken);
-        var windows = await LoadOpenAvailabilityAsync(db, [dietitianId], nowUtc, cancellationToken);
+        var blockingByDietitian = await AvailabilityEligibility.LoadBlockingIntervalsByDietitianForEligibilityAsync(
+            _trusted, db, [dietitianId], cancellationToken);
+        var windows = await LoadEligibleOpenAvailabilityAsync(
+            db, [dietitianId], nowUtc, blockingByDietitian, cancellationToken);
         Clinic? clinic = null;
         if (dietitian.ClinicID is Guid clinicId)
         {
@@ -164,6 +179,7 @@ public sealed class DietitianBrowseService
 
         var price = PublicPrice(dietitian.ConsultationPrice, dietitian.ConsultationCurrency);
         var upcoming = (windows.GetValueOrDefault(dietitianId) ?? [])
+            .Where(window => window.StartsAt.UtcDateTime >= nowUtc)
             .Take(12)
             .Select(window => new DietitianAvailabilityWindowResponse
             {
@@ -393,10 +409,11 @@ public sealed class DietitianBrowseService
     }
 
     private static async Task<Dictionary<Guid, IReadOnlyList<(DateTimeOffset StartsAt, DateTimeOffset EndsAt, string Mode)>>>
-        LoadOpenAvailabilityAsync(
+        LoadEligibleOpenAvailabilityAsync(
             ApplicationDbContext db,
             IReadOnlyList<Guid> dietitianIds,
             DateTime nowUtc,
+            IReadOnlyDictionary<Guid, IReadOnlyList<(DateTime StartsAt, DateTime EndsAt)>> blockingByDietitian,
             CancellationToken cancellationToken)
     {
         if (dietitianIds.Count == 0)
@@ -417,12 +434,24 @@ public sealed class DietitianBrowseService
             .GroupBy(item => item.DietitianID)
             .ToDictionary(
                 group => group.Key,
-                group => (IReadOnlyList<(DateTimeOffset, DateTimeOffset, string)>)group
-                    .Select(item => (
-                        new DateTimeOffset(DateTime.SpecifyKind(item.StartsAt, DateTimeKind.Utc)),
-                        new DateTimeOffset(DateTime.SpecifyKind(item.EndsAt, DateTimeKind.Utc)),
-                        item.Mode))
-                    .ToList());
+                group =>
+                {
+                    var blocking = blockingByDietitian.GetValueOrDefault(group.Key)
+                        ?? Array.Empty<(DateTime, DateTime)>();
+                    return (IReadOnlyList<(DateTimeOffset, DateTimeOffset, string)>)group
+                        .Where(item => AvailabilityEligibility.IsEligibleOpenWindow(
+                            item.Status,
+                            item.StartsAt,
+                            item.EndsAt,
+                            nowUtc,
+                            blocking,
+                            item.Mode))
+                        .Select(item => (
+                            new DateTimeOffset(DateTime.SpecifyKind(item.StartsAt, DateTimeKind.Utc)),
+                            new DateTimeOffset(DateTime.SpecifyKind(item.EndsAt, DateTimeKind.Utc)),
+                            item.Mode))
+                        .ToList();
+                });
     }
 
     private static (decimal? Price, string? Currency) PublicPrice(decimal? price, string? currency)

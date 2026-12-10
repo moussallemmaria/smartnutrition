@@ -56,7 +56,9 @@ export async function signIn({ email, password }) {
     body: { email, password },
   });
 
-  if (networkError) return networkFailure(networkError);
+  if (networkError) {
+    return { ...networkFailure(networkError), status: 0 };
+  }
 
   if (status === 200) {
     const session = toSession(body);
@@ -67,12 +69,28 @@ export async function signIn({ email, password }) {
       title: 'Sign in returned no session token. Reload the app and try again.',
       fieldErrors: {},
       errors: [],
+      failureKind: 'http',
+      status,
     };
   }
 
+  // Keep invalid-credentials messaging for 401; keep email-confirmation distinct (403);
+  // surface 503/config as warning, not "wrong password".
+  const failure = describeFailure(
+    status,
+    body,
+    status === 401
+      ? 'Invalid email or password.'
+      : status === 403
+        ? 'Confirm your email address before signing in.'
+        : `Sign in could not be completed (HTTP ${status}).`,
+    FIELDS,
+  );
   return {
     ok: false,
-    ...describeFailure(status, body, `Sign in could not be completed (HTTP ${status}).`, FIELDS),
+    status,
+    ...failure,
+    kind: status === 403 || status === 503 ? 'warning' : failure.kind,
   };
 }
 

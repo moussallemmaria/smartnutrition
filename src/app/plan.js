@@ -159,15 +159,17 @@ export default function PlanScreen() {
     const settings = settingsResult.ok
       ? settingsResult.settings
       : { supportedPeriods: [3, 7, 14], defaultPeriod: 7, optionsPerMeal: 3 };
+    // A plan shell with no days still crashes the day picker — treat it as empty.
+    const plan = planResult.plan?.days?.length ? planResult.plan : null;
     setPendingBySlotId({});
     setConfirmingSlotId(null);
     setDishesBySlotId({});
     setPendingDishBySlotId({});
-    setState({ status: planResult.plan ? 'plan' : 'empty', plan: planResult.plan, settings });
+    setState({ status: plan ? 'plan' : 'empty', plan, settings });
     // FR-052. Remind the user when this planning period ends.
-    if (planResult.plan) schedulePlanPeriodReminder(planResult.plan);
-    setPicksBySlotId(planResult.plan ? await loadRestaurantPicks(restaurantSlotIds(planResult.plan)) : {});
-    if (planResult.plan) setDayIndex(todayIndex(planResult.plan));
+    if (plan) schedulePlanPeriodReminder(plan);
+    setPicksBySlotId(plan ? await loadRestaurantPicks(restaurantSlotIds(plan)) : {});
+    if (plan) setDayIndex(Math.max(0, todayIndex(plan)));
     else setDays(settings.defaultPeriod);
   }, [expired]);
 
@@ -195,7 +197,14 @@ export default function PlanScreen() {
       setNotice(result);
       return;
     }
-    setDayIndex(todayIndex(result.plan));
+    if (!result.plan?.days?.length) {
+      setNotice({
+        kind: 'warning',
+        title: 'Your meal plan was created, but no days came back. Try again.',
+      });
+      return;
+    }
+    setDayIndex(Math.max(0, todayIndex(result.plan)));
     setState((current) => ({ ...current, status: 'plan', plan: result.plan }));
   };
 
@@ -519,15 +528,19 @@ export default function PlanScreen() {
     );
   }
 
-  if (state.status === 'empty') {
-    const periods = state.settings.supportedPeriods.map((value) => ({ value, label: `${value} days` }));
+  const plan = state.status === 'plan' && state.plan?.days?.length ? state.plan : null;
+  if (!plan) {
+    const periods = (state.settings?.supportedPeriods ?? [3, 7, 14]).map((value) => ({
+      value,
+      label: `${value} days`,
+    }));
     return (
       <ScreenShell variant="modern" title="Create your meal plan" onBack={back}>
         <Tile style={styles.slotTile}>
           <Text style={styles.cardTitle}>How many days should it cover?</Text>
           <PillToggle options={periods} value={days} onChange={setDays} disabled={busy} />
           <Text style={styles.muted}>
-            Each meal comes with {state.settings.optionsPerMeal} options built from your nutrition targets, preferences,
+            Each meal comes with {state.settings?.optionsPerMeal ?? 3} options built from your nutrition targets, preferences,
             and favourite cuisines. Foods you're allergic to or dislike are never included.
           </Text>
           <PillButton title="Create my plan" onPress={create} loading={busy} />
@@ -543,12 +556,12 @@ export default function PlanScreen() {
     );
   }
 
-  const { plan } = state;
-  const day = plan.days[dayIndex] ?? plan.days[0];
+  const safeDayIndex = dayIndex >= 0 && dayIndex < plan.days.length ? dayIndex : 0;
+  const day = plan.days[safeDayIndex];
   const totals = dayTotalsWithPending(day, {}, activePicks(plan, picksBySlotId));
   const completedTotals = dayCompletedTotals(day);
   // Compare plan days with the server's idea of today (the profile time zone).
-  const todayIso = plan.swapStatus.today ?? isoDate();
+  const todayIso = plan.swapStatus?.today ?? isoDate();
   const relation = dayRelation(day.date, todayIso);
   const prompt = pendingSlot ? describeNewOptionsPrompt(plan.swapStatus, pendingSlot.slotType, relation) : null;
   const modification = describeDayModification(day, plan.swapStatus, relation);
@@ -565,7 +578,7 @@ export default function PlanScreen() {
 
   const dayChips = plan.days.map((item, index) => {
     const chip = formatDayChip(item.date);
-    const selected = index === dayIndex;
+    const selected = index === safeDayIndex;
     const itemRelation = dayRelation(item.date, todayIso);
     const mark = dayMark(item);
     return (

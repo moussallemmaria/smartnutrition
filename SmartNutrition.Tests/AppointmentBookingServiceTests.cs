@@ -26,10 +26,110 @@ public sealed class AppointmentBookingServiceTests
         Assert.Equal(MealPlanOutcome.Success, online.Outcome);
         Assert.Equal(2, online.Value!.Items.Count); // Online + Either
         Assert.Equal(27.50m, online.Value.RequiredDepositAmount);
+        Assert.True(online.Value.OffersOnline);
+        Assert.True(online.Value.OffersInPerson);
 
         var inPerson = await fx.CreateService().ListBookableAsync(
             fx.UserId, fx.DietitianId, "InPerson", CancellationToken.None);
         Assert.Equal(2, inPerson.Value!.Items.Count); // InPerson + Either
+    }
+
+    [Fact]
+    public async Task Fr064_persists_mode_and_exposes_type_specific_consultation_details()
+    {
+        var fx = await Fixture.CreateAsync();
+        await fx.AttachClinicAsync("Clinic Street 12");
+
+        var onlineId = await fx.SeedAvailabilityAsync(
+            Now.AddDays(1), Now.AddDays(1).AddHours(1), "Online");
+        var inPersonId = await fx.SeedAvailabilityAsync(
+            Now.AddDays(2), Now.AddDays(2).AddHours(1), "InPerson");
+
+        var online = await fx.CreateService().CreateAsync(
+            fx.UserId,
+            new CreateAppointmentBookingRequest
+            {
+                DietitianId = fx.DietitianId,
+                AvailabilityId = onlineId,
+                Mode = "Online",
+            },
+            CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.Success, online.Outcome);
+        Assert.Equal("Online", online.Value!.Mode);
+        Assert.Equal("Online consultation", online.Value.ConsultationDetail);
+        Assert.Null(online.Value.ClinicAddress);
+
+        var inPerson = await fx.CreateService().CreateAsync(
+            fx.UserId,
+            new CreateAppointmentBookingRequest
+            {
+                DietitianId = fx.DietitianId,
+                AvailabilityId = inPersonId,
+                Mode = "InPerson",
+            },
+            CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.Success, inPerson.Outcome);
+        Assert.Equal("InPerson", inPerson.Value!.Mode);
+        Assert.Equal("Clinic Street 12", inPerson.Value.ClinicAddress);
+        Assert.Contains("In-person consultation", inPerson.Value.ConsultationDetail);
+
+        var mine = await fx.CreateService().GetMineAsync(
+            fx.UserId, inPerson.Value.AppointmentId, CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.Success, mine.Outcome);
+        Assert.Equal("InPerson", mine.Value!.Mode);
+        Assert.Equal("Clinic Street 12", mine.Value.ClinicAddress);
+
+        var dietitian = await fx.CreateService().GetForDietitianAsync(
+            fx.DietitianId, inPerson.Value.AppointmentId, CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.Success, dietitian.Outcome);
+        Assert.Equal("InPerson", dietitian.Value!.Mode);
+        Assert.Equal(fx.UserId, dietitian.Value.ClientUserId);
+
+        Assert.Equal(
+            MealPlanOutcome.NotFound,
+            (await fx.CreateService().GetForDietitianAsync(
+                fx.DietitianId, Guid.NewGuid(), CancellationToken.None)).Outcome);
+
+        var otherDietitian = Guid.NewGuid();
+        await fx.SeedDietitianAsync(otherDietitian, "Other Dietitian");
+        Assert.Equal(
+            MealPlanOutcome.NotFound,
+            (await fx.CreateService().GetForDietitianAsync(
+                otherDietitian, inPerson.Value.AppointmentId, CancellationToken.None)).Outcome);
+        Assert.Equal(
+            MealPlanOutcome.NotDietitian,
+            (await fx.CreateService().GetForDietitianAsync(
+                fx.UserId, inPerson.Value.AppointmentId, CancellationToken.None)).Outcome);
+    }
+
+    [Fact]
+    public async Task Fr064_rejects_appointment_type_not_offered_by_dietitian()
+    {
+        var fx = await Fixture.CreateAsync();
+        await fx.SetOffersAsync(offersOnline: true, offersInPerson: false);
+        var availabilityId = await fx.SeedAvailabilityAsync(
+            Now.AddDays(1), Now.AddDays(1).AddHours(1), "Either");
+
+        var rejected = await fx.CreateService().ListBookableAsync(
+            fx.UserId, fx.DietitianId, "InPerson", CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.InvalidRequest, rejected.Outcome);
+
+        var created = await fx.CreateService().CreateAsync(
+            fx.UserId,
+            new CreateAppointmentBookingRequest
+            {
+                DietitianId = fx.DietitianId,
+                AvailabilityId = availabilityId,
+                Mode = "InPerson",
+            },
+            CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.InvalidRequest, created.Outcome);
+
+        var online = await fx.CreateService().ListBookableAsync(
+            fx.UserId, fx.DietitianId, "Online", CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.Success, online.Outcome);
+        Assert.True(online.Value!.OffersOnline);
+        Assert.False(online.Value.OffersInPerson);
     }
 
     [Fact]
@@ -232,6 +332,140 @@ public sealed class AppointmentBookingServiceTests
     }
 
     [Fact]
+    public async Task Bookable_list_excludes_open_windows_overlapping_booked_or_pending_deposit()
+    {
+        var fx = await Fixture.CreateAsync();
+        var freeId = await fx.SeedAvailabilityAsync(
+            Now.AddDays(1), Now.AddDays(1).AddHours(1), "Online");
+        var bookedOverlapId = await fx.SeedAvailabilityAsync(
+            Now.AddDays(2), Now.AddDays(2).AddHours(1), "Online");
+        var pendingOverlapId = await fx.SeedAvailabilityAsync(
+            Now.AddDays(3), Now.AddDays(3).AddHours(1), "Online");
+        var cancelledOverlapId = await fx.SeedAvailabilityAsync(
+            Now.AddDays(4), Now.AddDays(4).AddHours(1), "Online");
+        var touchingAfterId = await fx.SeedAvailabilityAsync(
+            Now.AddDays(5).AddHours(1), Now.AddDays(5).AddHours(2), "Online");
+
+        await fx.SeedAppointmentAsync(
+            Now.AddDays(2), Now.AddDays(2).AddHours(1), "Booked");
+        await fx.SeedAppointmentAsync(
+            Now.AddDays(3).AddMinutes(10), Now.AddDays(3).AddMinutes(50), "PendingDeposit");
+        await fx.SeedAppointmentAsync(
+            Now.AddDays(4), Now.AddDays(4).AddHours(1), "Cancelled");
+        await fx.SeedAppointmentAsync(
+            Now.AddDays(5), Now.AddDays(5).AddHours(1), "Booked");
+
+        var list = await fx.CreateService().ListBookableAsync(
+            fx.UserId, fx.DietitianId, "Online", CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.Success, list.Outcome);
+        var ids = list.Value!.Items.Select(item => item.AvailabilityId).ToHashSet();
+        Assert.Contains(freeId, ids);
+        Assert.Contains(cancelledOverlapId, ids);
+        Assert.Contains(touchingAfterId, ids);
+        Assert.DoesNotContain(bookedOverlapId, ids);
+        Assert.DoesNotContain(pendingOverlapId, ids);
+    }
+
+    [Fact]
+    public async Task Successful_booking_removes_slot_from_subsequent_bookable_queries()
+    {
+        var fx = await Fixture.CreateAsync();
+        var availabilityId = await fx.SeedAvailabilityAsync(
+            Now.AddDays(1), Now.AddDays(1).AddHours(1), "Either");
+
+        var before = await fx.CreateService().ListBookableAsync(
+            fx.UserId, fx.DietitianId, "Online", CancellationToken.None);
+        Assert.Contains(before.Value!.Items, item => item.AvailabilityId == availabilityId);
+
+        var created = await fx.CreateService().CreateAsync(
+            fx.UserId,
+            new CreateAppointmentBookingRequest
+            {
+                DietitianId = fx.DietitianId,
+                AvailabilityId = availabilityId,
+                Mode = "Online",
+            },
+            CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.Success, created.Outcome);
+        Assert.Equal("PendingDeposit", created.Value!.Status);
+
+        var after = await fx.CreateService().ListBookableAsync(
+            fx.UserId, fx.DietitianId, "Online", CancellationToken.None);
+        Assert.DoesNotContain(after.Value!.Items, item => item.AvailabilityId == availabilityId);
+
+        Assert.Equal(
+            MealPlanOutcome.Conflict,
+            (await fx.CreateService().CreateAsync(
+                fx.UserId,
+                new CreateAppointmentBookingRequest
+                {
+                    DietitianId = fx.DietitianId,
+                    AvailabilityId = availabilityId,
+                    Mode = "Online",
+                },
+                CancellationToken.None)).Outcome);
+    }
+
+    [Fact]
+    public async Task Other_dietitian_appointments_do_not_block_this_dietitian_windows()
+    {
+        var fx = await Fixture.CreateAsync();
+        var availabilityId = await fx.SeedAvailabilityAsync(
+            Now.AddDays(1), Now.AddDays(1).AddHours(1), "Online");
+
+        var otherDietitian = Guid.NewGuid();
+        await fx.SeedDietitianAsync(otherDietitian, "Other Dietitian");
+        await fx.SeedAppointmentAsync(
+            Now.AddDays(1), Now.AddDays(1).AddHours(1), "Booked", otherDietitian);
+
+        var list = await fx.CreateService().ListBookableAsync(
+            fx.UserId, fx.DietitianId, "Online", CancellationToken.None);
+        Assert.Contains(list.Value!.Items, item => item.AvailabilityId == availabilityId);
+    }
+
+    [Fact]
+    public async Task Bookable_list_keeps_online_and_inperson_mode_filters_independent()
+    {
+        var fx = await Fixture.CreateAsync();
+        var onlineId = await fx.SeedAvailabilityAsync(
+            Now.AddDays(1), Now.AddDays(1).AddHours(1), "Online");
+        var inPersonId = await fx.SeedAvailabilityAsync(
+            Now.AddDays(2), Now.AddDays(2).AddHours(1), "InPerson");
+
+        var online = await fx.CreateService().ListBookableAsync(
+            fx.UserId, fx.DietitianId, "Online", CancellationToken.None);
+        Assert.Contains(online.Value!.Items, item => item.AvailabilityId == onlineId);
+        Assert.DoesNotContain(online.Value.Items, item => item.AvailabilityId == inPersonId);
+
+        var inPerson = await fx.CreateService().ListBookableAsync(
+            fx.UserId, fx.DietitianId, "InPerson", CancellationToken.None);
+        Assert.Contains(inPerson.Value!.Items, item => item.AvailabilityId == inPersonId);
+        Assert.DoesNotContain(inPerson.Value.Items, item => item.AvailabilityId == onlineId);
+    }
+
+    [Fact]
+    public async Task Stale_bookable_selection_is_rejected_when_slot_becomes_occupied()
+    {
+        var fx = await Fixture.CreateAsync();
+        var availabilityId = await fx.SeedAvailabilityAsync(
+            Now.AddDays(1), Now.AddDays(1).AddHours(1), "Online");
+
+        await fx.SeedAppointmentAsync(
+            Now.AddDays(1), Now.AddDays(1).AddHours(1), "Booked");
+
+        var created = await fx.CreateService().CreateAsync(
+            fx.UserId,
+            new CreateAppointmentBookingRequest
+            {
+                DietitianId = fx.DietitianId,
+                AvailabilityId = availabilityId,
+                Mode = "Online",
+            },
+            CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.Conflict, created.Outcome);
+    }
+
+    [Fact]
     public async Task Dietitian_and_cross_user_access_are_rejected()
     {
         var fx = await Fixture.CreateAsync();
@@ -264,6 +498,42 @@ public sealed class AppointmentBookingServiceTests
                 created.Value.AppointmentId,
                 new PayAppointmentDepositRequest { Method = "OMT", IsolatedTestSettle = true },
                 CancellationToken.None)).Outcome);
+    }
+
+    [Fact]
+    public async Task Dietitian_inbox_lists_own_bookings_only()
+    {
+        var fx = await Fixture.CreateAsync();
+        var availabilityId = await fx.SeedAvailabilityAsync(
+            Now.AddDays(2), Now.AddDays(2).AddHours(1), "Online");
+        var created = await fx.CreateService().CreateAsync(
+            fx.UserId,
+            new CreateAppointmentBookingRequest
+            {
+                DietitianId = fx.DietitianId,
+                AvailabilityId = availabilityId,
+                Mode = "Online",
+            },
+            CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.Success, created.Outcome);
+
+        var inbox = await fx.CreateService().ListForDietitianAsync(fx.DietitianId, CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.Success, inbox.Outcome);
+        Assert.Contains(inbox.Value!.Items, item => item.AppointmentId == created.Value!.AppointmentId);
+        Assert.All(inbox.Value.Items, item => Assert.Equal(fx.DietitianId, item.DietitianId));
+        Assert.All(inbox.Value.Items, item => Assert.NotNull(item.ClientUserId));
+
+        Assert.Equal(
+            MealPlanOutcome.NotDietitian,
+            (await fx.CreateService().ListForDietitianAsync(fx.UserId, CancellationToken.None)).Outcome);
+
+        var otherDietitian = Guid.NewGuid();
+        await fx.SeedDietitianAsync(otherDietitian, "Other Dietitian");
+        var otherInbox = await fx.CreateService().ListForDietitianAsync(otherDietitian, CancellationToken.None);
+        Assert.Equal(MealPlanOutcome.Success, otherInbox.Outcome);
+        Assert.DoesNotContain(
+            otherInbox.Value!.Items,
+            item => item.AppointmentId == created.Value!.AppointmentId);
     }
 
     [Fact]
@@ -361,6 +631,62 @@ public sealed class AppointmentBookingServiceTests
             await db.SaveChangesAsync();
         }
 
+        public async Task SeedDietitianAsync(Guid dietitianId, string name)
+        {
+            await using var db = CreateContext();
+            if (!await db.Users.AnyAsync(item => item.UserID == dietitianId))
+            {
+                db.Users.Add(new User
+                {
+                    UserID = dietitianId,
+                    FullName = name,
+                    Email = $"{dietitianId:N}@dietitian.test",
+                    Role = "Dietitian",
+                    CreatedAt = Now.UtcDateTime,
+                });
+            }
+
+            if (!await db.Dietitians.AnyAsync(item => item.DietitianID == dietitianId))
+            {
+                db.Dietitians.Add(new Dietitian
+                {
+                    DietitianID = dietitianId,
+                    VerificationStatus = "Verified",
+                    ConsultationPrice = 55m,
+                    ConsultationCurrency = "USD",
+                    OffersOnline = true,
+                    OffersInPerson = true,
+                });
+            }
+
+            await db.SaveChangesAsync();
+        }
+
+        public async Task AttachClinicAsync(string address)
+        {
+            await using var db = CreateContext();
+            var clinicId = Guid.NewGuid();
+            db.Clinics.Add(new Clinic
+            {
+                ClinicID = clinicId,
+                ClinicName = "FR064 Clinic",
+                Address = address,
+                ManagerUserID = DietitianId,
+            });
+            var dietitian = await db.Dietitians.FirstAsync(item => item.DietitianID == DietitianId);
+            dietitian.ClinicID = clinicId;
+            await db.SaveChangesAsync();
+        }
+
+        public async Task SetOffersAsync(bool offersOnline, bool offersInPerson)
+        {
+            await using var db = CreateContext();
+            var dietitian = await db.Dietitians.FirstAsync(item => item.DietitianID == DietitianId);
+            dietitian.OffersOnline = offersOnline;
+            dietitian.OffersInPerson = offersInPerson;
+            await db.SaveChangesAsync();
+        }
+
         public ApplicationDbContext CreateContext()
         {
             var options = new DbContextOptionsBuilder<ApplicationDbContext>()
@@ -403,6 +729,31 @@ public sealed class AppointmentBookingServiceTests
                 EndsAt = endsAt.UtcDateTime,
                 Mode = mode,
                 Status = status,
+            });
+            await db.SaveChangesAsync();
+            return id;
+        }
+
+        public async Task<Guid> SeedAppointmentAsync(
+            DateTimeOffset startsAt,
+            DateTimeOffset endsAt,
+            string status,
+            Guid? dietitianId = null)
+        {
+            var id = Guid.NewGuid();
+            await using var db = CreateContext();
+            db.Appointments.Add(new Appointment
+            {
+                AppointmentID = id,
+                UserID = UserId,
+                DietitianID = dietitianId ?? DietitianId,
+                StartsAt = startsAt.UtcDateTime,
+                EndsAt = endsAt.UtcDateTime,
+                Mode = "Online",
+                Status = status,
+                ConsultationPriceSnapshot = 55m,
+                ConsultationCurrency = "USD",
+                RequiredDepositAmount = 27.5m,
             });
             await db.SaveChangesAsync();
             return id;

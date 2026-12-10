@@ -67,7 +67,7 @@ public interface ISupabaseAuthService
         string accessToken,
         string identityId,
         CancellationToken cancellationToken);
-    OAuthReadinessResponse GetOAuthReadiness();
+    Task<OAuthReadinessResponse> GetOAuthReadinessAsync(CancellationToken cancellationToken);
 }
 
 // Supabase Auth owns credentials. Passwords are forwarded once over HTTPS and are
@@ -76,27 +76,55 @@ public sealed class SupabaseAuthService : ISupabaseAuthService
 {
     private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> UnlinkGates = new();
 
+    private static readonly TimeSpan ProviderStatusTimeout = TimeSpan.FromSeconds(8);
+
     private readonly HttpClient _http;
     private readonly SupabaseAuthSettings? _settings;
     private readonly ILogger<SupabaseAuthService> _logger;
+    private readonly SupabaseProviderStatusCache _providerStatus;
 
     public SupabaseAuthService(
         HttpClient http,
         ILogger<SupabaseAuthService> logger,
-        SupabaseAuthSettings? settings = null)
+        SupabaseAuthSettings? settings = null,
+        SupabaseProviderStatusCache? providerStatus = null)
     {
         _http = http;
         _settings = settings;
         _logger = logger;
+        _providerStatus = providerStatus ?? new SupabaseProviderStatusCache();
     }
 
-    public OAuthReadinessResponse GetOAuthReadiness()
+    // Google is offered only when the Auth project itself reports the provider enabled,
+    // so a local flag can no longer drift from the Supabase Dashboard.
+    public async Task<OAuthReadinessResponse> GetOAuthReadinessAsync(CancellationToken cancellationToken)
     {
         var allowed = _settings?.AllowedOAuthRedirectUris.FirstOrDefault()
             ?? SupabaseAuthSettings.DefaultAllowedRedirectUri;
         var policyReady = _settings?.PolicyReadyForManualLinking == true;
-        var googleOn = _settings?.GoogleEnabled == true;
 
+        bool? providerEnabled = null;
+        string? reason;
+        if (_settings is null)
+        {
+            reason = OAuthUnavailableReasons.AuthNotConfigured;
+        }
+        else if (_settings.GoogleEnabled == false)
+        {
+            reason = OAuthUnavailableReasons.DisabledByConfig;
+        }
+        else
+        {
+            providerEnabled = await GetGoogleProviderEnabledAsync(_settings, cancellationToken).ConfigureAwait(false);
+            reason = providerEnabled switch
+            {
+                true => null,
+                false => OAuthUnavailableReasons.ProviderDisabled,
+                null => OAuthUnavailableReasons.ProviderStatusUnknown
+            };
+        }
+
+        var googleOn = reason is null;
         return new OAuthReadinessResponse
         {
             ManualLinkingPolicyReady = policyReady,
@@ -106,9 +134,80 @@ public sealed class SupabaseAuthService : ISupabaseAuthService
             Google = new OAuthProviderReadinessItem
             {
                 SignInAvailable = googleOn,
-                LinkAvailable = googleOn && policyReady
+                LinkAvailable = googleOn && policyReady,
+                ProviderEnabled = providerEnabled,
+                UnavailableReason = reason
             }
         };
+    }
+
+    private async Task<bool?> GetGoogleProviderEnabledAsync(
+        SupabaseAuthSettings settings,
+        CancellationToken cancellationToken)
+    {
+        if (_providerStatus.TryGet(settings.AuthBaseUri, out var cached))
+        {
+            return cached;
+        }
+
+        var status = await ReadGoogleProviderStatusAsync(settings, cancellationToken).ConfigureAwait(false);
+        if (_providerStatus.Store(settings.AuthBaseUri, status))
+        {
+            if (status is null)
+            {
+                _logger.LogWarning("Supabase Auth provider settings could not be read; Google sign-in is hidden until they can.");
+            }
+            else
+            {
+                _logger.LogInformation("Supabase Auth reports the Google provider {State}.", status == true ? "enabled" : "disabled");
+            }
+        }
+
+        return status;
+    }
+
+    private async Task<bool?> ReadGoogleProviderStatusAsync(
+        SupabaseAuthSettings settings,
+        CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(ProviderStatusTimeout);
+        using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(settings.AuthBaseUri, "settings"));
+        message.Headers.Add("apikey", settings.PublishableKey);
+
+        try
+        {
+            using var response = await _http.SendAsync(message, timeout.Token).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                return null;
+            }
+
+            using var document = await ReadJsonAsync(response, timeout.Token).ConfigureAwait(false);
+            if (document is null
+                || document.RootElement.ValueKind != JsonValueKind.Object
+                || !document.RootElement.TryGetProperty("external", out var external)
+                || external.ValueKind != JsonValueKind.Object
+                || !external.TryGetProperty("google", out var google))
+            {
+                return null;
+            }
+
+            return google.ValueKind switch
+            {
+                JsonValueKind.True => true,
+                JsonValueKind.False => false,
+                _ => null
+            };
+        }
+        catch (HttpRequestException)
+        {
+            return null;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
     }
 
     internal static string? TrySupabaseProjectUrl(Uri? authBaseUri)
@@ -132,7 +231,7 @@ public sealed class SupabaseAuthService : ISupabaseAuthService
     {
         var body = new
         {
-            email = request.Email.Trim(),
+            email = NormalizeAuthEmail(request.Email),
             password = request.Password,
             data = new { full_name = request.FullName.Trim() }
         };
@@ -144,13 +243,19 @@ public sealed class SupabaseAuthService : ISupabaseAuthService
     {
         var body = new
         {
-            email = request.Email.Trim(),
+            email = NormalizeAuthEmail(request.Email),
             password = request.Password
         };
 
         return await SendAsync("token?grant_type=password", body, isSignUp: false, cancellationToken)
             .ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Supabase Auth stores emails in a case-insensitive form; normalize before every password grant.
+    /// </summary>
+    public static string NormalizeAuthEmail(string email) =>
+        (email ?? string.Empty).Trim().ToLowerInvariant();
 
     public async Task<SupabaseAuthResult> RefreshAsync(RefreshTokenRequest request, CancellationToken cancellationToken)
     {
