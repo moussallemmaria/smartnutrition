@@ -147,7 +147,7 @@ export default function ProgressAnalyticsScreen() {
   const tab = CHART_TABS.find((item) => item.value === chartTab) ?? CHART_TABS[0];
   const series = viz?.[tab.value];
   const bars = chartBars(series, { relative: tab.relative });
-  const chartHeight = compact ? 52 : 96;
+  const chartHeight = compact ? 52 : 84;
 
   return (
     <ScreenShell variant="modern" title="Progress" onBack={back} disableContentScroll>
@@ -167,9 +167,12 @@ export default function ProgressAnalyticsScreen() {
 
         <View style={styles.grid}>
           {tiles.map((tile) => (
-            <View key={tile.key} style={[styles.tile, { backgroundColor: TONES[tile.tone].bg }, compact && styles.tileCompact]}>
+            <View key={tile.key} style={[styles.tile, compact && styles.tileCompact]}>
+              {/* White box; the color lives in the small icon circle, as on Nutrition. */}
               <View style={styles.tileHead}>
-                <Ionicons name={tile.icon} size={15} color={TONES[tile.tone].ink} />
+                <View style={[styles.tileIcon, { backgroundColor: TONES[tile.tone].bg }]}>
+                  <Ionicons name={tile.icon} size={13} color={TONES[tile.tone].ink} />
+                </View>
                 <Text style={styles.kicker}>{tile.label}</Text>
               </View>
               <Text style={[styles.tileValue, compact && styles.tileValueCompact]}>
@@ -485,7 +488,8 @@ const styles = StyleSheet.create({
   heroPhoto: { width: 76, height: 76, borderRadius: 38 },
   heroPhotoCompact: { width: 60, height: 60, borderRadius: 30 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  tile: { width: '48%', flexGrow: 1, borderRadius: 20, padding: 12, gap: 2 },
+  tile: { width: '48%', flexGrow: 1, backgroundColor: ui.card, borderRadius: 18, borderWidth: 1, borderColor: ui.line, padding: 11, gap: 2 },
+  tileIcon: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
   tileCompact: { padding: 9 },
   tileHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   tileValue: { fontFamily: font.bold, fontSize: 22, color: ui.ink },
