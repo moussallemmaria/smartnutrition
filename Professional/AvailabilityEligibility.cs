@@ -79,12 +79,14 @@ public static class AvailabilityEligibility
     public static async Task<IReadOnlyList<(DateTime StartsAt, DateTime EndsAt)>> LoadBlockingIntervalsAsync(
         ApplicationDbContext db,
         Guid dietitianId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? excludeAppointmentId = null)
     {
         var rows = await db.Appointments.AsNoTracking()
             .Where(item =>
                 item.DietitianID == dietitianId
-                && BlockingAppointmentStatuses.Contains(item.Status))
+                && BlockingAppointmentStatuses.Contains(item.Status)
+                && (excludeAppointmentId == null || item.AppointmentID != excludeAppointmentId))
             .Select(item => new { item.StartsAt, item.EndsAt })
             .ToListAsync(cancellationToken);
         return rows.Select(item => (item.StartsAt, item.EndsAt)).ToList();
@@ -129,17 +131,19 @@ public static class AvailabilityEligibility
             ITrustedDatabase? trusted,
             ApplicationDbContext userDb,
             Guid dietitianId,
-            CancellationToken cancellationToken)
+            CancellationToken cancellationToken,
+            Guid? excludeAppointmentId = null)
     {
         if (trusted is { IsConfigured: true })
         {
             await using var scope = await trusted.BeginAsync(cancellationToken);
-            var rows = await LoadBlockingIntervalsAsync(scope.Db, dietitianId, cancellationToken);
+            var rows = await LoadBlockingIntervalsAsync(
+                scope.Db, dietitianId, cancellationToken, excludeAppointmentId);
             await scope.CommitAsync(cancellationToken);
             return rows;
         }
 
-        return await LoadBlockingIntervalsAsync(userDb, dietitianId, cancellationToken);
+        return await LoadBlockingIntervalsAsync(userDb, dietitianId, cancellationToken, excludeAppointmentId);
     }
 
     public static async Task<IReadOnlyDictionary<Guid, IReadOnlyList<(DateTime StartsAt, DateTime EndsAt)>>>

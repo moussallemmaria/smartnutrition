@@ -186,7 +186,148 @@ function pickBooking(raw) {
     clinicAddress: mode === 'InPerson' ? clinicAddress : null,
     consultationDetail,
     windowLabel: `${formatWhen(startsAt) || ''} → ${formatWhen(endsAt) || ''}`.trim(),
+    // FR-065
+    statusLabel: statusLabel(status),
+    rescheduledFromAppointmentId: idOrNull(
+      raw.rescheduledFromAppointmentId ?? raw.RescheduledFromAppointmentId,
+    ),
+    rescheduledToAppointmentId: idOrNull(
+      raw.rescheduledToAppointmentId ?? raw.RescheduledToAppointmentId,
+    ),
+    canCancel: raw.canCancel === true || raw.CanCancel === true,
+    canReschedule: raw.canReschedule === true || raw.CanReschedule === true,
+    cancellationCutoffAt: raw.cancellationCutoffAt ?? raw.CancellationCutoffAt ?? null,
+    cancellationCutoffLabel: formatWhen(raw.cancellationCutoffAt ?? raw.CancellationCutoffAt),
+    depositOutcome: textOrNull(raw.depositOutcome ?? raw.DepositOutcome),
   };
+}
+
+function idOrNull(value) {
+  return value ? String(value) : null;
+}
+
+/** FR-065 display label. Keeps the stored status words except the unpaid hold. */
+function statusLabel(status) {
+  const value = textOrNull(status);
+  if (!value) return 'Unknown';
+  if (value === 'PendingDeposit') return 'Awaiting deposit';
+  return value;
+}
+
+/**
+ * FR-065 actions for the detail screen. The server decides eligibility (canCancel /
+ * canReschedule); the status check here only stops a stale or malformed flag from showing
+ * an action on a closed appointment.
+ */
+function appointmentActions(booking, { role = 'user' } = {}) {
+  const none = { canCancel: false, canReschedule: false, canPay: false };
+  if (!booking) return none;
+  const isDietitian = role === 'dietitian';
+  const status = booking.status;
+  const open = status === 'PendingDeposit' || status === 'Booked';
+  return {
+    canCancel:
+      open && booking.canCancel === true && (!isDietitian || status === 'Booked'),
+    canReschedule:
+      !isDietitian &&
+      status === 'Booked' &&
+      booking.canReschedule === true &&
+      !booking.rescheduledFromAppointmentId,
+    canPay: !isDietitian && status === 'PendingDeposit',
+  };
+}
+
+/** FR-065 confirmation dialog content. Never claims money was or will be returned. */
+function cancellationConfirmation(booking, { role = 'user' } = {}) {
+  const when = [booking?.dateLabel, booking?.startTimeLabel].filter(Boolean).join(' · ');
+  const deposit = booking?.depositLabel ? ` of ${booking.depositLabel}` : '';
+  if (role === 'dietitian') {
+    return {
+      title: 'Cancel this appointment?',
+      message:
+        `${when ? `${when}\n\n` : ''}The client's deposit${deposit} will be recorded as refunded in SmartNutrition. ` +
+        'Payments are in test mode, so the app does not return any money.',
+      confirmLabel: 'Cancel appointment',
+      dismissLabel: 'Keep appointment',
+    };
+  }
+  if (booking?.status === 'PendingDeposit') {
+    return {
+      title: 'Cancel this booking?',
+      message: `${when ? `${when}\n\n` : ''}No deposit has been paid for this booking. The time will be released.`,
+      confirmLabel: 'Cancel booking',
+      dismissLabel: 'Keep booking',
+    };
+  }
+  return {
+    title: 'Cancel this appointment?',
+    message:
+      `${when ? `${when}\n\n` : ''}Your deposit${deposit} is non-refundable when you cancel. ` +
+      'It will not be returned.',
+    confirmLabel: 'Cancel appointment',
+    dismissLabel: 'Keep appointment',
+  };
+}
+
+/** FR-065 deposit and policy note for the detail screen, or null. */
+function depositPolicyNote(booking, { role = 'user' } = {}) {
+  if (!booking) return null;
+  switch (booking.depositOutcome) {
+    case 'Retained':
+      return role === 'dietitian'
+        ? 'The client cancelled. Deposits are non-refundable when the client cancels.'
+        : 'You cancelled. Deposits are non-refundable when you cancel, so it was not returned.';
+    case 'RefundRecorded':
+      return role === 'dietitian'
+        ? "You cancelled, so the client's deposit is recorded as refunded. Payments are in test mode: this is a record only, and the app did not return any money."
+        : 'The dietitian cancelled, so the deposit is recorded as refunded. Payments are in test mode: this is a record only, and the app did not return any money.';
+    case 'TransferredToReplacement':
+      return 'This appointment was rescheduled. The deposit moved to the replacement appointment. No new charge was made.';
+    case 'TransferredFromOriginal':
+      return 'The deposit was carried over from the original appointment. No new charge was made.';
+    default:
+      break;
+  }
+  if (role !== 'dietitian' && booking.status === 'Booked') {
+    if (booking.canCancel && booking.cancellationCutoffLabel) {
+      return `You can cancel until ${booking.cancellationCutoffLabel}. The deposit is non-refundable if you cancel.`;
+    }
+    if (!booking.canCancel) {
+      return 'Cancellation closes 24 hours before the appointment starts.';
+    }
+  }
+  return null;
+}
+
+/** FR-065 original ↔ replacement links for the detail screen. */
+function rescheduleLinks(booking) {
+  const links = [];
+  if (booking?.rescheduledFromAppointmentId) {
+    links.push({
+      kind: 'original',
+      label: 'View original appointment',
+      appointmentId: booking.rescheduledFromAppointmentId,
+    });
+  }
+  if (booking?.rescheduledToAppointmentId) {
+    links.push({
+      kind: 'replacement',
+      label: 'View replacement appointment',
+      appointmentId: booking.rescheduledToAppointmentId,
+    });
+  }
+  return links;
+}
+
+/** FR-065 path to choose a new time with the same dietitian. */
+function rescheduleRoute(booking) {
+  if (!booking?.appointmentId || !booking?.dietitianId) return null;
+  const params = [
+    `dietitianId=${encodeURIComponent(booking.dietitianId)}`,
+    `rescheduleAppointmentId=${encodeURIComponent(booking.appointmentId)}`,
+  ];
+  if (booking.mode) params.push(`mode=${encodeURIComponent(booking.mode)}`);
+  return `/appointments/book?${params.join('&')}`;
 }
 
 function buildConsultationDetail(mode, clinicAddress) {
@@ -228,7 +369,7 @@ function appointmentDetailRows(booking, { role = 'user' } = {}) {
       [booking.startTimeLabel, booking.endTimeLabel].filter(Boolean).join(' – '),
     );
   }
-  push('Status', booking.status);
+  push('Status', statusLabel(booking.status));
   push('Consultation', booking.priceLabel);
   push('Deposit', booking.depositLabel);
   if (booking.paymentStatus) {
@@ -301,7 +442,41 @@ function validateBookingStart({ mode, availabilityId }) {
   return errors;
 }
 
+/**
+ * FR-063 duplicate protection (corrected 2026-12-12). One id per visit to the booking screen:
+ * a double tap in the same visit reuses it, a later attempt on the same slot does not.
+ */
+function newBookingAttemptId(now = Date.now(), random = Math.random) {
+  const part = () => Math.floor(random() * 0x100000000).toString(36);
+  return `${now.toString(36)}${part()}${part()}`;
+}
+
+function bookingIdempotencyKey({ dietitianId, availabilityId, mode, attemptId }) {
+  return `${dietitianId}:${availabilityId}:${mode}:${attemptId}`;
+}
+
+/**
+ * Pay screen: only an unpaid hold (PendingDeposit) can be paid. Any other status is shown
+ * as information with no deposit to pay, so an old or closed appointment is never presented
+ * as a payment.
+ */
+function depositPaymentView(booking) {
+  if (!booking) return { canPay: false, kind: null, title: null };
+  if (booking.status === 'PendingDeposit') return { canPay: true, kind: null, title: null };
+  if (booking.status === 'Booked') {
+    return { canPay: false, kind: 'success', title: 'The deposit for this appointment is already paid.' };
+  }
+  return {
+    canPay: false,
+    kind: 'warning',
+    title: `This appointment is ${statusLabel(booking.status).toLowerCase()}. There is no deposit to pay.`,
+  };
+}
+
 module.exports = {
+  newBookingAttemptId,
+  bookingIdempotencyKey,
+  depositPaymentView,
   pickBookableList,
   pickBookableSlot,
   pickBooking,
@@ -319,4 +494,10 @@ module.exports = {
   formatTimeOnly,
   moneyLabel,
   buildConsultationDetail,
+  statusLabel,
+  appointmentActions,
+  cancellationConfirmation,
+  depositPolicyNote,
+  rescheduleLinks,
+  rescheduleRoute,
 };

@@ -1,10 +1,23 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { getDietitianAppointment, getMyAppointment } from '../../api/appointments';
+import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
+import {
+  cancelAppointment,
+  cancelDietitianAppointment,
+  getDietitianAppointment,
+  getMyAppointment,
+} from '../../api/appointments';
 import { ScreenShell } from '../../components/ScreenShell';
-import { MessageBox, PrimaryButton } from '../../components/ui';
-import { appointmentDetailRows } from '../../lib/appointmentBookingUi';
+import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
+import {
+  appointmentActions,
+  appointmentDetailRows,
+  cancellationConfirmation,
+  depositPolicyNote,
+  rescheduleLinks,
+  rescheduleRoute,
+} from '../../lib/appointmentBookingUi';
+import { syncAppointmentReminders } from '../../lib/appointmentReminderScheduler';
 import { clearSession, loadSession } from '../../session';
 import { colors, radius } from '../../theme';
 
@@ -19,6 +32,8 @@ export default function AppointmentConfirmationScreen() {
   const [role, setRole] = useState('user');
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState(null);
+  const [token, setToken] = useState(null);
+  const [cancelling, setCancelling] = useState(false);
 
   const expired = useCallback(async () => {
     await clearSession();
@@ -34,6 +49,7 @@ export default function AppointmentConfirmationScreen() {
         await expired();
         return;
       }
+      setToken(session.accessToken);
       if (!appointmentId) {
         setMessage({ kind: 'error', title: 'Appointment details are missing.' });
         setLoading(false);
@@ -74,6 +90,51 @@ export default function AppointmentConfirmationScreen() {
   const back = () => (router.canGoBack() ? router.back() : router.replace('/appointments'));
   const rows = appointmentDetailRows(booking, { role });
   const isDietitian = role === 'dietitian';
+  const actions = appointmentActions(booking, { role });
+  const policyNote = depositPolicyNote(booking, { role });
+  const links = rescheduleLinks(booking);
+
+  // FR-065: cancellation always goes through a confirmation dialog first.
+  const runCancel = async () => {
+    if (!token || !booking || cancelling) return;
+    setCancelling(true);
+    setMessage(null);
+    try {
+      const result = isDietitian
+        ? await cancelDietitianAppointment(token, booking.appointmentId)
+        : await cancelAppointment(token, booking.appointmentId);
+      if (result.unauthorized) {
+        await expired();
+        return;
+      }
+      if (!result.ok) {
+        // A conflict means the appointment changed or is no longer eligible: show fresh state.
+        if (result.conflict) await load();
+        setMessage({ kind: result.kind || 'error', title: result.title });
+        return;
+      }
+      setBooking(result.booking);
+      setMessage({ kind: 'success', title: 'Appointment cancelled.' });
+      // FR-066: drop this appointment's reminders now rather than on the next launch.
+      syncAppointmentReminders({ token });
+    } finally {
+      setCancelling(false);
+    }
+  };
+
+  const confirmCancel = () => {
+    if (!booking || !actions.canCancel || cancelling) return;
+    const dialog = cancellationConfirmation(booking, { role });
+    Alert.alert(dialog.title, dialog.message, [
+      { text: dialog.dismissLabel, style: 'cancel' },
+      { text: dialog.confirmLabel, style: 'destructive', onPress: runCancel },
+    ]);
+  };
+
+  const startReschedule = () => {
+    const route = actions.canReschedule ? rescheduleRoute(booking) : null;
+    if (route) router.push(route);
+  };
 
   return (
     <ScreenShell title="Appointment" onBack={back}>
@@ -82,7 +143,7 @@ export default function AppointmentConfirmationScreen() {
       {booking ? (
         <View style={styles.card}>
           <Text style={styles.title}>
-            {booking.status === 'Booked' ? 'Appointment confirmed' : `Status: ${booking.status}`}
+            {booking.status === 'Booked' ? 'Appointment confirmed' : `Status: ${booking.statusLabel}`}
           </Text>
           <Text style={styles.type}>{booking.modeLabel}</Text>
           {rows.map((row) => (
@@ -91,13 +152,36 @@ export default function AppointmentConfirmationScreen() {
               <Text style={styles.value}>{row.value}</Text>
             </View>
           ))}
-          {!isDietitian && booking.status === 'PendingDeposit' ? (
+          {policyNote ? <Text style={styles.note}>{policyNote}</Text> : null}
+          {actions.canPay ? (
             <PrimaryButton
               title="Continue to deposit"
               onPress={() => router.push(`/appointments/pay?appointmentId=${booking.appointmentId}`)}
               showArrow={false}
             />
           ) : null}
+          {actions.canReschedule ? (
+            <PrimaryButton
+              title="Reschedule"
+              onPress={startReschedule}
+              showArrow={false}
+              disabled={cancelling}
+            />
+          ) : null}
+          {actions.canCancel ? (
+            <GhostButton
+              title={cancelling ? 'Cancelling…' : 'Cancel appointment'}
+              onPress={confirmCancel}
+              disabled={cancelling}
+            />
+          ) : null}
+          {links.map((link) => (
+            <GhostButton
+              key={link.kind}
+              title={link.label}
+              onPress={() => router.push(`/appointments/${link.appointmentId}`)}
+            />
+          ))}
           {isDietitian && booking.clientUserId ? (
             <PrimaryButton
               title="Open client"
@@ -131,4 +215,5 @@ const styles = StyleSheet.create({
   row: { gap: 2 },
   label: { fontSize: 12, color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.4 },
   value: { fontSize: 14, color: colors.text },
+  note: { fontSize: 13, lineHeight: 18, color: colors.muted },
 });

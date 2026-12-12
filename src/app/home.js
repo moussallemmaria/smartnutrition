@@ -24,7 +24,7 @@ import {
   pickNextMeal,
   pickNextStep,
 } from '../lib/homeToday';
-import { todayIndex } from '../lib/mealPlanUi';
+import { todayIndex, usablePlan } from '../lib/mealPlanUi';
 import { showDevTools } from '../lib/devFlags';
 import { startTimer } from '../lib/perf';
 import { clearSession, loadSession } from '../session';
@@ -140,17 +140,19 @@ export default function Home() {
     // FR-054 (changed 2026-12-08): an ended planning period no longer redirects;
     // Home shows a renew-plan reminder with a button instead.
     readyRef.current = true;
+    // Same rule as the Plan screen: a plan with no days is shown as "no plan yet".
+    const currentPlan = planResult.ok ? usablePlan(planResult.plan) : null;
     setState({
       status: 'ready',
       session,
       sync: syncResult.sync,
       readiness: readinessResult.ok ? readinessResult.readiness : null,
-      plan: planResult.ok ? planResult.plan : null,
+      plan: currentPlan,
       review: reviewResult.ok ? reviewResult.review : null,
       refreshing: false,
     });
     // FR-052. Remind the user when this planning period ends.
-    if (planResult.ok && planResult.plan) schedulePlanPeriodReminder(planResult.plan);
+    if (currentPlan) schedulePlanPeriodReminder(currentPlan);
     timer.end({ soft: keepVisible });
   }, []);
 
@@ -251,6 +253,13 @@ export default function Home() {
             Create, update, and remove open appointment windows shown on your public profile.
           </Text>
           <PillButton title="Open My availability" onPress={() => router.push('/availability')} />
+        </Tile>
+        <Tile tone="sage" style={styles.card}>
+          <TileLabel tone="sage">Consultation price</TileLabel>
+          <Text style={styles.cardBody}>
+            Set, update, or clear the one price users pay for online and in-person consultations.
+          </Text>
+          <PillButton title="Open Consultation price" onPress={() => router.push('/consultation-price')} />
         </Tile>
         <Tile tone="white" style={styles.card}>
           <TileLabel tone="white">Profile</TileLabel>

@@ -61,6 +61,32 @@ public sealed record AppointmentBookingResponse
     public string? ClinicAddress { get; init; }
     /// <summary>FR-064. Short trusted consultation detail for the persisted mode (no invented meeting links).</summary>
     public string? ConsultationDetail { get; init; }
+    /// <summary>FR-065. The original appointment this one replaces, when it is a reschedule.</summary>
+    public Guid? RescheduledFromAppointmentId { get; init; }
+    /// <summary>FR-065. The replacement appointment, when this one was rescheduled.</summary>
+    public Guid? RescheduledToAppointmentId { get; init; }
+    /// <summary>FR-065. True when the caller may cancel this appointment now.</summary>
+    public bool CanCancel { get; init; }
+    /// <summary>FR-065. True when the caller may reschedule this appointment now (Regular User only).</summary>
+    public bool CanReschedule { get; init; }
+    /// <summary>FR-065. Last moment a Regular User may cancel a Booked appointment (start minus 24 hours).</summary>
+    public DateTimeOffset? CancellationCutoffAt { get; init; }
+    /// <summary>
+    /// FR-065 deposit record outcome: Retained (user cancellation, non-refundable),
+    /// RefundRecorded (dietitian cancellation; a database record only, no real money movement),
+    /// TransferredToReplacement (rescheduled), TransferredFromOriginal, or null.
+    /// This is the only deposit information a dietitian receives: PaymentId, PaymentStatus,
+    /// PaymentMethod and IsolatedTestDeposit are always empty on dietitian responses.
+    /// </summary>
+    public string? DepositOutcome { get; init; }
+}
+
+/// <summary>FR-065. Move a Booked appointment to another open window of the same dietitian.</summary>
+public sealed class RescheduleAppointmentRequest
+{
+    public Guid AvailabilityId { get; init; }
+    /// <summary>Online or InPerson. Defaults to the original appointment mode when empty.</summary>
+    public string? Mode { get; init; }
 }
 
 public sealed class AppointmentBookingListResponse

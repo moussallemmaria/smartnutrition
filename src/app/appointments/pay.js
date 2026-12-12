@@ -4,7 +4,8 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { getMyAppointment, payAppointmentDeposit } from '../../api/appointments';
 import { ScreenShell } from '../../components/ScreenShell';
 import { MessageBox, PrimaryButton } from '../../components/ui';
-import { paymentMethods } from '../../lib/appointmentBookingUi';
+import { depositPaymentView, paymentMethods, statusLabel } from '../../lib/appointmentBookingUi';
+import { syncAppointmentReminders } from '../../lib/appointmentReminderScheduler';
 import { clearSession, loadSession } from '../../session';
 import { colors, radius } from '../../theme';
 
@@ -61,8 +62,11 @@ export default function PayAppointmentDepositScreen() {
     load();
   }, [load]);
 
+  // Only a PendingDeposit hold can be paid; anything else is shown without a payment form.
+  const payment = depositPaymentView(booking);
+
   const onPay = async () => {
-    if (!token || submitting || !booking) return;
+    if (!token || submitting || !booking || !payment.canPay) return;
     setSubmitting(true);
     setMessage(null);
     try {
@@ -78,6 +82,8 @@ export default function PayAppointmentDepositScreen() {
         setMessage({ kind: 'error', title: result.title || 'Deposit failed.' });
         return;
       }
+      // FR-066: the appointment is now Booked, so its reminders can be scheduled.
+      syncAppointmentReminders({ token });
       router.replace(`/appointments/${result.booking.appointmentId}`);
     } finally {
       setSubmitting(false);
@@ -95,7 +101,23 @@ export default function PayAppointmentDepositScreen() {
         <View style={styles.stack}>
           <Text style={styles.title}>{booking.windowLabel}</Text>
           <Text style={styles.meta}>Type: {booking.modeLabel}</Text>
-          <Text style={styles.meta}>Status: {booking.status}</Text>
+          <Text style={styles.meta}>Status: {statusLabel(booking.status)}</Text>
+        </View>
+      ) : null}
+
+      {booking && !payment.canPay ? (
+        <View style={styles.stack}>
+          <MessageBox kind={payment.kind} title={payment.title} />
+          <PrimaryButton
+            title="Open appointment"
+            onPress={() => router.replace(`/appointments/${booking.appointmentId}`)}
+            showArrow={false}
+          />
+        </View>
+      ) : null}
+
+      {booking && payment.canPay ? (
+        <View style={styles.stack}>
           <Text style={styles.meta}>Consultation: {booking.priceLabel}</Text>
           <Text style={styles.meta}>Required deposit (50%): {booking.depositLabel}</Text>
 
@@ -127,7 +149,7 @@ export default function PayAppointmentDepositScreen() {
             title={submitting ? 'Settling deposit…' : 'Confirm test deposit'}
             onPress={onPay}
             showArrow={false}
-            disabled={submitting || booking.status !== 'PendingDeposit'}
+            disabled={submitting || !payment.canPay}
           />
         </View>
       ) : null}

@@ -9,7 +9,7 @@ using SmartNutrition.Professional;
 namespace SmartNutrition.Controllers;
 
 /// <summary>
-/// FR-063 Appointment Booking. Authenticated Regular Users only.
+/// FR-063 Appointment Booking and FR-065 cancellation/rescheduling. Authenticated Regular Users only.
 /// Creates PendingDeposit appointments, settles isolated test deposits via trusted backend,
 /// and lists the caller's own bookings. Never trusts a client-supplied user id or price.
 /// </summary>
@@ -40,8 +40,10 @@ public sealed class AppointmentBookingController : ControllerBase
     public Task<IActionResult> ListBookable(
         [FromQuery] Guid dietitianId,
         [FromQuery] string mode,
-        CancellationToken cancellationToken) =>
-        RunAsync(userId => _bookings.ListBookableAsync(userId, dietitianId, mode, cancellationToken));
+        CancellationToken cancellationToken,
+        [FromQuery] Guid? rescheduleAppointmentId = null) =>
+        RunAsync(userId => _bookings.ListBookableAsync(
+            userId, dietitianId, mode, cancellationToken, rescheduleAppointmentId));
 
     [HttpGet]
     [ProducesResponseType<AppointmentBookingListResponse>(StatusCodes.Status200OK)]
@@ -76,8 +78,27 @@ public sealed class AppointmentBookingController : ControllerBase
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
-    public Task<IActionResult> CancelPending(Guid appointmentId, CancellationToken cancellationToken) =>
-        RunAsync(userId => _bookings.CancelPendingAsync(userId, appointmentId, cancellationToken));
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
+    public Task<IActionResult> Cancel(Guid appointmentId, CancellationToken cancellationToken) =>
+        RunAsync(userId => _bookings.CancelAsync(userId, appointmentId, cancellationToken));
+
+    /// <summary>
+    /// FR-065. Moves a Booked appointment to another open window of the same dietitian.
+    /// The original becomes Rescheduled and its settled deposit moves to the replacement.
+    /// </summary>
+    [HttpPost("{appointmentId:guid}/reschedule")]
+    [ProducesResponseType<AppointmentBookingResponse>(StatusCodes.Status200OK)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status400BadRequest)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status404NotFound)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
+    public Task<IActionResult> Reschedule(
+        Guid appointmentId,
+        [FromBody] RescheduleAppointmentRequest request,
+        CancellationToken cancellationToken) =>
+        RunAsync(userId => _bookings.RescheduleAsync(userId, appointmentId, request, cancellationToken));
 
     [HttpPost("{appointmentId:guid}/deposit")]
     [ProducesResponseType<AppointmentBookingResponse>(StatusCodes.Status200OK)]

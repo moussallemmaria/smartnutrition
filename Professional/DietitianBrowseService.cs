@@ -454,9 +454,10 @@ public sealed class DietitianBrowseService
                 });
     }
 
+    // FR-067: a missing, zero or negative price, or a missing currency, is shown as no price.
     private static (decimal? Price, string? Currency) PublicPrice(decimal? price, string? currency)
     {
-        if (price is null || string.IsNullOrWhiteSpace(currency) || currency.Trim().Length != 3)
+        if (price is null || price <= 0 || string.IsNullOrWhiteSpace(currency) || currency.Trim().Length != 3)
         {
             return (null, null);
         }

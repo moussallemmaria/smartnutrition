@@ -302,7 +302,14 @@ function describeDayModification(day, status, relation) {
   };
 }
 
+// A plan with no days cannot be shown (the day picker needs at least one day), so every
+// screen treats it as "no plan yet" and offers to create one.
+function usablePlan(plan) {
+  return Array.isArray(plan?.days) && plan.days.length > 0 ? plan : null;
+}
+
 module.exports = {
+  usablePlan,
   describeDayModification,
   dietitianNotice,
   PREPARATION_MODES,

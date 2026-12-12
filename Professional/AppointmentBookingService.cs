@@ -28,6 +28,19 @@ public sealed class AppointmentBookingService
 {
     private static readonly TimeSpan DefaultHold = TimeSpan.FromMinutes(30);
 
+    /// <summary>FR-065 rule 2: a Regular User may cancel a Booked appointment up to 24 hours before it starts.</summary>
+    public static readonly TimeSpan UserCancellationNotice = TimeSpan.FromHours(24);
+
+    private const string BookedStatus = "Booked";
+    private const string CancelledStatus = "Cancelled";
+    private const string RescheduledStatus = "Rescheduled";
+    private const string CompletedStatus = "Completed";
+    private const string SucceededPaymentStatus = "Succeeded";
+    private const string RefundedPaymentStatus = "Refunded";
+    private const string StartedMessage = "This appointment has already started and can no longer be changed.";
+    private const string StaleAppointmentMessage =
+        "This appointment was changed by another request. Reload it and try again.";
+
     private readonly IUserDatabase _database;
     private readonly ITrustedDatabase _trusted;
     private readonly TimeProvider _clock;
@@ -52,7 +65,8 @@ public sealed class AppointmentBookingService
         Guid userId,
         Guid dietitianId,
         string? mode,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Guid? rescheduleAppointmentId = null)
     {
         await using var scope = await _database.BeginAsync(userId, cancellationToken);
         var db = scope.Db;
@@ -62,6 +76,33 @@ public sealed class AppointmentBookingService
         {
             await scope.CommitAsync(cancellationToken);
             return MealPlanResult<BookableAvailabilityListResponse>.Fail(gate.Value);
+        }
+
+        // FR-065: while choosing a new time, the caller's own Booked original does not block.
+        Guid? excludeFromBlocking = null;
+        Appointment? rescheduleOriginal = null;
+        if (rescheduleAppointmentId is Guid rescheduleId)
+        {
+            var original = await db.Appointments.AsNoTracking()
+                .FirstOrDefaultAsync(
+                    item => item.AppointmentID == rescheduleId
+                        && item.UserID == userId
+                        && item.DietitianID == dietitianId,
+                    cancellationToken);
+            if (original is null)
+            {
+                await scope.CommitAsync(cancellationToken);
+                return MealPlanResult<BookableAvailabilityListResponse>.Fail(
+                    MealPlanOutcome.NotFound,
+                    "That appointment was not found.");
+            }
+
+            if (string.Equals(original.Status, BookedStatus, StringComparison.Ordinal))
+            {
+                excludeFromBlocking = original.AppointmentID;
+            }
+
+            rescheduleOriginal = original;
         }
 
         var appointmentMode = NormalizeAppointmentMode(mode);
@@ -92,14 +133,24 @@ public sealed class AppointmentBookingService
                 $"This dietitian does not offer {appointmentMode} appointments.");
         }
 
-        var price = PublicPrice(dietitian.ConsultationPrice, dietitian.ConsultationCurrency);
-        if (price.Price is null || price.Currency is null)
+        // FR-067: a reschedule keeps the original appointment's stored price and deposit (FR-065),
+        // so it shows those and does not depend on the dietitian's current (possibly cleared) price.
+        // A new booking needs a current price above zero, the same rule CreateAsync applies.
+        var price = rescheduleOriginal is not null
+            ? (Price: (decimal?)rescheduleOriginal.ConsultationPriceSnapshot,
+                Currency: (string?)rescheduleOriginal.ConsultationCurrency.Trim().ToUpperInvariant())
+            : PublicPrice(dietitian.ConsultationPrice, dietitian.ConsultationCurrency);
+        if (price.Price is null || price.Currency is null || price.Price <= 0)
         {
             await scope.CommitAsync(cancellationToken);
             return MealPlanResult<BookableAvailabilityListResponse>.Fail(
                 MealPlanOutcome.InvalidRequest,
                 "This dietitian does not have a consultation price configured.");
         }
+
+        var requiredDeposit = rescheduleOriginal is { RequiredDepositAmount: > 0 }
+            ? rescheduleOriginal.RequiredDepositAmount
+            : DepositOf(price.Price.Value);
 
         var now = _clock.GetUtcNow().UtcDateTime;
         var open = OpenStatus();
@@ -113,7 +164,7 @@ public sealed class AppointmentBookingService
             .ToListAsync(cancellationToken);
 
         var blocking = await AvailabilityEligibility.LoadBlockingIntervalsForEligibilityAsync(
-            _trusted, db, dietitianId, cancellationToken);
+            _trusted, db, dietitianId, cancellationToken, excludeFromBlocking);
         var items = new List<BookableAvailabilitySlotResponse>();
         foreach (var window in windows)
         {
@@ -157,7 +208,7 @@ public sealed class AppointmentBookingService
             ClinicAddress = clinicAddress,
             ConsultationPrice = price.Price,
             ConsultationCurrency = price.Currency,
-            RequiredDepositAmount = DepositOf(price.Price.Value),
+            RequiredDepositAmount = requiredDeposit,
             Items = items,
         });
     }
@@ -198,10 +249,11 @@ public sealed class AppointmentBookingService
 
         if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
         {
-            var existing = await FindIdempotentAsync(db, userId, request.IdempotencyKey, cancellationToken);
-            if (existing is not null)
+            var target = await ResolveIdempotentTargetAsync(
+                db, userId, request.DietitianId, request.IdempotencyKey, cancellationToken);
+            if (target.Replay is not null)
             {
-                var mapped = await MapAppointmentAsync(db, existing, forDietitian: false, cancellationToken);
+                var mapped = await MapAppointmentAsync(db, target.Replay, forDietitian: false, cancellationToken);
                 await scope.CommitAsync(cancellationToken);
                 return MealPlanResult<AppointmentBookingResponse>.Ok(mapped);
             }
@@ -278,10 +330,14 @@ public sealed class AppointmentBookingService
                 window.Mode,
                 appointmentMode))
         {
+            // The blocker may be a concurrent duplicate of this same request that just committed.
+            var duplicate = await ReplayDuplicateAsync(db, userId, request, cancellationToken);
             await scope.CommitAsync(cancellationToken);
-            return MealPlanResult<AppointmentBookingResponse>.Fail(
-                MealPlanOutcome.Conflict,
-                "That time is no longer available.");
+            return duplicate is not null
+                ? MealPlanResult<AppointmentBookingResponse>.Ok(duplicate)
+                : MealPlanResult<AppointmentBookingResponse>.Fail(
+                    MealPlanOutcome.Conflict,
+                    "That time is no longer available.");
         }
 
         var appointment = new Appointment
@@ -300,25 +356,26 @@ public sealed class AppointmentBookingService
 
         if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
         {
-            // Store idempotency in ProviderReference-style notes is unavailable; use RescheduledFrom null
-            // and track via a deterministic AppointmentID derived from key+user when key present.
-            appointment.AppointmentID = DeterministicId(userId, request.IdempotencyKey.Trim());
-            var prior = await db.Appointments.AsNoTracking()
-                .FirstOrDefaultAsync(item => item.AppointmentID == appointment.AppointmentID, cancellationToken);
-            if (prior is not null)
+            // Idempotency is carried by a deterministic AppointmentID derived from user + key, so two
+            // concurrent duplicates collide on the primary key and only one row is ever inserted.
+            var target = await ResolveIdempotentTargetAsync(
+                db, userId, request.DietitianId, request.IdempotencyKey, cancellationToken);
+            if (target.ForeignConflict)
             {
-                if (prior.UserID != userId)
-                {
-                    await scope.CommitAsync(cancellationToken);
-                    return MealPlanResult<AppointmentBookingResponse>.Fail(
-                        MealPlanOutcome.Conflict,
-                        "That booking request conflicts with an existing appointment.");
-                }
+                await scope.CommitAsync(cancellationToken);
+                return MealPlanResult<AppointmentBookingResponse>.Fail(
+                    MealPlanOutcome.Conflict,
+                    "That booking request conflicts with an existing appointment.");
+            }
 
-                var mappedPrior = await MapAppointmentAsync(db, prior, forDietitian: false, cancellationToken);
+            if (target.Replay is not null)
+            {
+                var mappedPrior = await MapAppointmentAsync(db, target.Replay, forDietitian: false, cancellationToken);
                 await scope.CommitAsync(cancellationToken);
                 return MealPlanResult<AppointmentBookingResponse>.Ok(mappedPrior);
             }
+
+            appointment.AppointmentID = target.NewAppointmentId;
         }
 
         // Re-check blockers immediately before insert. Prefer trusted (cross-user) visibility;
@@ -327,10 +384,13 @@ public sealed class AppointmentBookingService
             _trusted, db, request.DietitianId, cancellationToken);
         if (AvailabilityEligibility.OverlapsAnyBlocking(window.StartsAt, window.EndsAt, blockingAgain))
         {
+            var duplicate = await ReplayDuplicateAsync(db, userId, request, cancellationToken);
             await scope.CommitAsync(cancellationToken);
-            return MealPlanResult<AppointmentBookingResponse>.Fail(
-                MealPlanOutcome.Conflict,
-                "That time is no longer available.");
+            return duplicate is not null
+                ? MealPlanResult<AppointmentBookingResponse>.Ok(duplicate)
+                : MealPlanResult<AppointmentBookingResponse>.Fail(
+                    MealPlanOutcome.Conflict,
+                    "That time is no longer available.");
         }
 
         db.Appointments.Add(appointment);
@@ -341,6 +401,17 @@ public sealed class AppointmentBookingService
         catch (DbUpdateException)
         {
             await scope.CommitAsync(cancellationToken);
+            // A concurrent duplicate of the same request may have inserted this id first:
+            // answer with that appointment instead of a misleading "time no longer available".
+            if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
+            {
+                var winner = await ReplayAfterInsertRaceAsync(userId, request, cancellationToken);
+                if (winner is not null)
+                {
+                    return MealPlanResult<AppointmentBookingResponse>.Ok(winner);
+                }
+            }
+
             return MealPlanResult<AppointmentBookingResponse>.Fail(
                 MealPlanOutcome.Conflict,
                 "That time is no longer available.");
@@ -483,7 +554,12 @@ public sealed class AppointmentBookingService
         return MealPlanResult<AppointmentBookingResponse>.Ok(response);
     }
 
-    public async Task<MealPlanResult<AppointmentBookingResponse>> CancelPendingAsync(
+    /// <summary>
+    /// FR-065 Regular User cancellation. PendingDeposit: any time before the start (BR rule 1).
+    /// Booked: at least 24 hours before the start (rule 2); the deposit is non-refundable
+    /// and stays Succeeded (rule 3). The status change is guarded so a concurrent change wins once.
+    /// </summary>
+    public async Task<MealPlanResult<AppointmentBookingResponse>> CancelAsync(
         Guid userId,
         Guid appointmentId,
         CancellationToken cancellationToken)
@@ -510,19 +586,513 @@ public sealed class AppointmentBookingService
                 "That appointment was not found.");
         }
 
-        if (!string.Equals(row.Status, PendingDepositStatus(), StringComparison.Ordinal))
+        var refusal = UserCancelRefusal(row, UtcNow());
+        if (refusal is not null)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<AppointmentBookingResponse>.Fail(MealPlanOutcome.Conflict, refusal);
+        }
+
+        if (!await TryTransitionStatusAsync(db, row, row.Status, CancelledStatus, cancellationToken))
         {
             await scope.CommitAsync(cancellationToken);
             return MealPlanResult<AppointmentBookingResponse>.Fail(
                 MealPlanOutcome.Conflict,
-                "Only pending-deposit appointments can be cancelled here.");
+                StaleAppointmentMessage);
         }
 
-        row.Status = "Cancelled";
-        await db.SaveChangesAsync(cancellationToken);
         var response = await MapAppointmentAsync(db, row, forDietitian: false, cancellationToken);
         await scope.CommitAsync(cancellationToken);
         return MealPlanResult<AppointmentBookingResponse>.Ok(response);
+    }
+
+    /// <summary>
+    /// FR-065 dietitian cancellation of the dietitian's own Booked appointment (rule 4).
+    /// The settled deposit is recorded as Refunded (rule 5). That is a database record in the
+    /// current test-payment implementation only; no payment provider is called and no money moves.
+    /// Appointment and payment change in one trusted transaction: Cancelled first, then Refunded,
+    /// which is the order the proposed payment trigger requires.
+    /// </summary>
+    public async Task<MealPlanResult<AppointmentBookingResponse>> CancelForDietitianAsync(
+        Guid dietitianId,
+        Guid appointmentId,
+        CancellationToken cancellationToken)
+    {
+        // Ownership check under the dietitian's own scope first.
+        await using (var userScope = await _database.BeginAsync(dietitianId, cancellationToken))
+        {
+            var gate = await EnsureDietitianAsync(userScope.Db, dietitianId, cancellationToken);
+            if (gate is not null)
+            {
+                await userScope.CommitAsync(cancellationToken);
+                return MealPlanResult<AppointmentBookingResponse>.Fail(gate.Value);
+            }
+
+            var owned = await userScope.Db.Appointments.AsNoTracking()
+                .FirstOrDefaultAsync(
+                    item => item.AppointmentID == appointmentId && item.DietitianID == dietitianId,
+                    cancellationToken);
+            await userScope.CommitAsync(cancellationToken);
+            if (owned is null)
+            {
+                return MealPlanResult<AppointmentBookingResponse>.Fail(
+                    MealPlanOutcome.NotFound,
+                    "That appointment was not found.");
+            }
+
+            var refusal = DietitianCancelRefusal(owned, UtcNow());
+            if (refusal is not null)
+            {
+                return MealPlanResult<AppointmentBookingResponse>.Fail(MealPlanOutcome.Conflict, refusal);
+            }
+        }
+
+        if (!_trusted.IsConfigured)
+        {
+            return MealPlanResult<AppointmentBookingResponse>.Fail(
+                MealPlanOutcome.Blocked,
+                "Appointment cancellation is temporarily unavailable.");
+        }
+
+        await using (var trusted = await _trusted.BeginAsync(cancellationToken))
+        {
+            var db = trusted.Db;
+            var row = await db.Appointments
+                .FirstOrDefaultAsync(
+                    item => item.AppointmentID == appointmentId && item.DietitianID == dietitianId,
+                    cancellationToken);
+            if (row is null)
+            {
+                return MealPlanResult<AppointmentBookingResponse>.Fail(
+                    MealPlanOutcome.NotFound,
+                    "That appointment was not found.");
+            }
+
+            var refusal = DietitianCancelRefusal(row, UtcNow());
+            if (refusal is not null)
+            {
+                return MealPlanResult<AppointmentBookingResponse>.Fail(MealPlanOutcome.Conflict, refusal);
+            }
+
+            try
+            {
+                if (!await TryTransitionStatusAsync(db, row, BookedStatus, CancelledStatus, cancellationToken))
+                {
+                    return MealPlanResult<AppointmentBookingResponse>.Fail(
+                        MealPlanOutcome.Conflict,
+                        StaleAppointmentMessage);
+                }
+
+                var deposit = await db.Payments
+                    .FirstOrDefaultAsync(
+                        item => item.AppointmentID == appointmentId
+                            && item.Purpose == DomainRules.PaymentPurposes.AppointmentDeposit
+                            && item.Status == SucceededPaymentStatus,
+                        cancellationToken);
+                if (deposit is not null)
+                {
+                    deposit.Status = RefundedPaymentStatus;
+                    await db.SaveChangesAsync(cancellationToken);
+                }
+
+                await trusted.CommitAsync(cancellationToken);
+            }
+            catch (DbUpdateException exception)
+            {
+                // Disposing the scope without commit rolls back both changes.
+                var detail = DescribeDbFailure(exception);
+                return MealPlanResult<AppointmentBookingResponse>.Fail(
+                    MealPlanOutcome.Conflict,
+                    string.IsNullOrWhiteSpace(detail)
+                        ? "The appointment could not be cancelled."
+                        : $"The appointment could not be cancelled ({detail}).");
+            }
+        }
+
+        await using var after = await _database.BeginAsync(dietitianId, cancellationToken);
+        var fresh = await after.Db.Appointments.AsNoTracking()
+            .FirstAsync(item => item.AppointmentID == appointmentId, cancellationToken);
+        var response = await MapAppointmentAsync(after.Db, fresh, forDietitian: true, cancellationToken);
+        await after.CommitAsync(cancellationToken);
+        return MealPlanResult<AppointmentBookingResponse>.Ok(response);
+    }
+
+    /// <summary>
+    /// FR-065 rescheduling. A Booked appointment that is not itself a replacement (rule 6:
+    /// once only) moves to another Open window of the same dietitian. The original becomes
+    /// Rescheduled, a new appointment links back to it through RescheduledFromAppointmentID,
+    /// keeps the original stored price and currency (rule 8), and receives the existing
+    /// Succeeded deposit (rule 7, no second charge). All of it happens in one trusted
+    /// transaction. The replacement id is derived from the original id, so a second
+    /// reschedule of the same booking can never insert a second replacement.
+    /// </summary>
+    public async Task<MealPlanResult<AppointmentBookingResponse>> RescheduleAsync(
+        Guid userId,
+        Guid appointmentId,
+        RescheduleAppointmentRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (request.AvailabilityId == Guid.Empty)
+        {
+            return MealPlanResult<AppointmentBookingResponse>.Fail(
+                MealPlanOutcome.InvalidRequest,
+                "Choose a new available time.");
+        }
+
+        var now = UtcNow();
+        Appointment original;
+        DietitianAvailability? window;
+        string? appointmentMode;
+        await using (var scope = await _database.BeginAsync(userId, cancellationToken))
+        {
+            var db = scope.Db;
+            var gate = await EnsureRegularUserAsync(db, userId, cancellationToken);
+            if (gate is not null)
+            {
+                await scope.CommitAsync(cancellationToken);
+                return MealPlanResult<AppointmentBookingResponse>.Fail(gate.Value);
+            }
+
+            var found = await db.Appointments.AsNoTracking()
+                .FirstOrDefaultAsync(
+                    item => item.AppointmentID == appointmentId && item.UserID == userId,
+                    cancellationToken);
+            if (found is null)
+            {
+                await scope.CommitAsync(cancellationToken);
+                return MealPlanResult<AppointmentBookingResponse>.Fail(
+                    MealPlanOutcome.NotFound,
+                    "That appointment was not found.");
+            }
+
+            original = found;
+            appointmentMode = NormalizeAppointmentMode(
+                string.IsNullOrWhiteSpace(request.Mode) ? original.Mode : request.Mode);
+            window = await db.DietitianAvailability.AsNoTracking()
+                .FirstOrDefaultAsync(
+                    item => item.AvailabilityID == request.AvailabilityId
+                        && item.DietitianID == original.DietitianID,
+                    cancellationToken);
+
+            // A repeated request after success returns the same replacement instead of failing.
+            if (string.Equals(original.Status, RescheduledStatus, StringComparison.Ordinal))
+            {
+                var replacement = await db.Appointments.AsNoTracking()
+                    .FirstOrDefaultAsync(
+                        item => item.RescheduledFromAppointmentID == original.AppointmentID
+                            && item.UserID == userId,
+                        cancellationToken);
+                if (replacement is not null
+                    && window is not null
+                    && replacement.StartsAt == window.StartsAt
+                    && replacement.EndsAt == window.EndsAt
+                    && string.Equals(replacement.Mode, appointmentMode, StringComparison.Ordinal))
+                {
+                    var replay = await MapAppointmentAsync(db, replacement, forDietitian: false, cancellationToken);
+                    await scope.CommitAsync(cancellationToken);
+                    return MealPlanResult<AppointmentBookingResponse>.Ok(replay);
+                }
+            }
+
+            var refusal = RescheduleRefusal(original, now);
+            if (refusal is not null)
+            {
+                await scope.CommitAsync(cancellationToken);
+                return MealPlanResult<AppointmentBookingResponse>.Fail(MealPlanOutcome.Conflict, refusal);
+            }
+
+            if (window is null || !AvailabilityEligibility.IsOpenStatus(window.Status))
+            {
+                await scope.CommitAsync(cancellationToken);
+                return MealPlanResult<AppointmentBookingResponse>.Fail(
+                    MealPlanOutcome.NotFound,
+                    "That availability slot was not found.");
+            }
+
+            if (appointmentMode is null)
+            {
+                await scope.CommitAsync(cancellationToken);
+                return MealPlanResult<AppointmentBookingResponse>.Fail(
+                    MealPlanOutcome.InvalidRequest,
+                    "Appointment type must be Online or InPerson.");
+            }
+
+            var dietitian = await db.Dietitians.AsNoTracking()
+                .FirstOrDefaultAsync(item => item.DietitianID == original.DietitianID, cancellationToken);
+            if (dietitian is null
+                || !string.Equals(dietitian.VerificationStatus, "Verified", StringComparison.Ordinal))
+            {
+                await scope.CommitAsync(cancellationToken);
+                return MealPlanResult<AppointmentBookingResponse>.Fail(
+                    MealPlanOutcome.NotFound,
+                    "That dietitian is not available for booking.");
+            }
+
+            if (!ModeOffered(dietitian, appointmentMode))
+            {
+                await scope.CommitAsync(cancellationToken);
+                return MealPlanResult<AppointmentBookingResponse>.Fail(
+                    MealPlanOutcome.InvalidRequest,
+                    $"This dietitian does not offer {appointmentMode} appointments.");
+            }
+
+            if (window.StartsAt < now || window.EndsAt <= now)
+            {
+                await scope.CommitAsync(cancellationToken);
+                return MealPlanResult<AppointmentBookingResponse>.Fail(
+                    MealPlanOutcome.InvalidRequest,
+                    "That availability is in the past.");
+            }
+
+            if (!AvailabilityEligibility.WindowSupportsMode(window.Mode, appointmentMode))
+            {
+                await scope.CommitAsync(cancellationToken);
+                return MealPlanResult<AppointmentBookingResponse>.Fail(
+                    MealPlanOutcome.InvalidRequest,
+                    "That availability does not support the selected appointment type.");
+            }
+
+            if (window.StartsAt == original.StartsAt
+                && window.EndsAt == original.EndsAt
+                && string.Equals(appointmentMode, original.Mode, StringComparison.Ordinal))
+            {
+                await scope.CommitAsync(cancellationToken);
+                return MealPlanResult<AppointmentBookingResponse>.Fail(
+                    MealPlanOutcome.InvalidRequest,
+                    "Choose a different time or appointment type.");
+            }
+
+            var blocking = await AvailabilityEligibility.LoadBlockingIntervalsForEligibilityAsync(
+                _trusted, db, original.DietitianID, cancellationToken, original.AppointmentID);
+            if (AvailabilityEligibility.OverlapsAnyBlocking(window.StartsAt, window.EndsAt, blocking))
+            {
+                await scope.CommitAsync(cancellationToken);
+                return MealPlanResult<AppointmentBookingResponse>.Fail(
+                    MealPlanOutcome.Conflict,
+                    "That time is no longer available.");
+            }
+
+            await scope.CommitAsync(cancellationToken);
+        }
+
+        if (!_trusted.IsConfigured)
+        {
+            return MealPlanResult<AppointmentBookingResponse>.Fail(
+                MealPlanOutcome.Blocked,
+                "Rescheduling is temporarily unavailable.");
+        }
+
+        var replacementId = DeterministicId(original.AppointmentID, "fr065-reschedule");
+        await using (var trusted = await _trusted.BeginAsync(cancellationToken))
+        {
+            var db = trusted.Db;
+            var current = await db.Appointments
+                .FirstOrDefaultAsync(
+                    item => item.AppointmentID == appointmentId && item.UserID == userId,
+                    cancellationToken);
+            if (current is null)
+            {
+                return MealPlanResult<AppointmentBookingResponse>.Fail(
+                    MealPlanOutcome.NotFound,
+                    "That appointment was not found.");
+            }
+
+            var refusal = RescheduleRefusal(current, now);
+            if (refusal is not null)
+            {
+                return MealPlanResult<AppointmentBookingResponse>.Fail(MealPlanOutcome.Conflict, refusal);
+            }
+
+            var deposit = await db.Payments
+                .FirstOrDefaultAsync(
+                    item => item.AppointmentID == appointmentId
+                        && item.Purpose == DomainRules.PaymentPurposes.AppointmentDeposit
+                        && item.Status == SucceededPaymentStatus,
+                    cancellationToken);
+            if (deposit is null)
+            {
+                return MealPlanResult<AppointmentBookingResponse>.Fail(
+                    MealPlanOutcome.Conflict,
+                    "No settled deposit was found for this appointment, so it cannot be moved.");
+            }
+
+            if (await db.Appointments.AsNoTracking()
+                    .AnyAsync(item => item.AppointmentID == replacementId, cancellationToken))
+            {
+                return MealPlanResult<AppointmentBookingResponse>.Fail(
+                    MealPlanOutcome.Conflict,
+                    "A booking can be rescheduled only once.");
+            }
+
+            // Re-check inside the transaction. Where the proposed exclusion constraint is applied
+            // it is authoritative; otherwise this is best-effort, as in CreateAsync.
+            var blockingAgain = await AvailabilityEligibility.LoadBlockingIntervalsAsync(
+                db, current.DietitianID, cancellationToken, current.AppointmentID);
+            if (AvailabilityEligibility.OverlapsAnyBlocking(window.StartsAt, window.EndsAt, blockingAgain))
+            {
+                return MealPlanResult<AppointmentBookingResponse>.Fail(
+                    MealPlanOutcome.Conflict,
+                    "That time is no longer available.");
+            }
+
+            try
+            {
+                // 1. Release the original first so it no longer occupies the dietitian's time.
+                if (!await TryTransitionStatusAsync(db, current, BookedStatus, RescheduledStatus, cancellationToken))
+                {
+                    return MealPlanResult<AppointmentBookingResponse>.Fail(
+                        MealPlanOutcome.Conflict,
+                        StaleAppointmentMessage);
+                }
+
+                // 2. Insert the replacement as PendingDeposit with the original stored price.
+                var replacement = new Appointment
+                {
+                    AppointmentID = replacementId,
+                    UserID = userId,
+                    DietitianID = current.DietitianID,
+                    StartsAt = window.StartsAt,
+                    EndsAt = window.EndsAt,
+                    Mode = appointmentMode,
+                    Status = PendingDepositStatus(),
+                    ConsultationPriceSnapshot = current.ConsultationPriceSnapshot,
+                    ConsultationCurrency = current.ConsultationCurrency,
+                    RequiredDepositAmount = current.RequiredDepositAmount > 0
+                        ? current.RequiredDepositAmount
+                        : DepositOf(current.ConsultationPriceSnapshot),
+                    RescheduledFromAppointmentID = current.AppointmentID,
+                };
+                db.Appointments.Add(replacement);
+                await db.SaveChangesAsync(cancellationToken);
+
+                // 3. Transfer the settled deposit (no new charge), then confirm the replacement.
+                deposit.AppointmentID = replacementId;
+                await db.SaveChangesAsync(cancellationToken);
+                replacement.Status = BookedStatus;
+                await db.SaveChangesAsync(cancellationToken);
+
+                await trusted.CommitAsync(cancellationToken);
+            }
+            catch (DbUpdateException exception)
+            {
+                // Disposing the scope without commit rolls back every step above.
+                var detail = DescribeDbFailure(exception);
+                return MealPlanResult<AppointmentBookingResponse>.Fail(
+                    MealPlanOutcome.Conflict,
+                    string.IsNullOrWhiteSpace(detail)
+                        ? "That time is no longer available."
+                        : $"The appointment could not be rescheduled ({detail}).");
+            }
+        }
+
+        await using var after = await _database.BeginAsync(userId, cancellationToken);
+        var fresh = await after.Db.Appointments.AsNoTracking()
+            .FirstAsync(item => item.AppointmentID == replacementId, cancellationToken);
+        var response = await MapAppointmentAsync(after.Db, fresh, forDietitian: false, cancellationToken);
+        await after.CommitAsync(cancellationToken);
+        return MealPlanResult<AppointmentBookingResponse>.Ok(response);
+    }
+
+    /// <summary>FR-065 rule 1–2 eligibility for a Regular User. Null means allowed.</summary>
+    public static string? UserCancelRefusal(Appointment row, DateTime nowUtc)
+    {
+        switch (row.Status)
+        {
+            case "PendingDeposit":
+                return row.StartsAt <= nowUtc ? StartedMessage : null;
+            case BookedStatus:
+                if (row.StartsAt <= nowUtc)
+                {
+                    return StartedMessage;
+                }
+
+                return row.StartsAt - nowUtc < UserCancellationNotice
+                    ? "Booked appointments can only be cancelled at least 24 hours before they start."
+                    : null;
+            default:
+                return NotActiveMessage(row.Status);
+        }
+    }
+
+    /// <summary>FR-065 rule 4 eligibility for the owning dietitian. Null means allowed.</summary>
+    public static string? DietitianCancelRefusal(Appointment row, DateTime nowUtc)
+    {
+        switch (row.Status)
+        {
+            case BookedStatus:
+                return row.StartsAt <= nowUtc ? StartedMessage : null;
+            case "PendingDeposit":
+                return "Only confirmed (Booked) appointments can be cancelled by the dietitian.";
+            default:
+                return NotActiveMessage(row.Status);
+        }
+    }
+
+    /// <summary>FR-065 rule 6 eligibility: Booked, not started, and not already a replacement.</summary>
+    public static string? RescheduleRefusal(Appointment row, DateTime nowUtc)
+    {
+        if (row.RescheduledFromAppointmentID is not null
+            || string.Equals(row.Status, RescheduledStatus, StringComparison.Ordinal))
+        {
+            return "A booking can be rescheduled only once.";
+        }
+
+        switch (row.Status)
+        {
+            case BookedStatus:
+                return row.StartsAt <= nowUtc ? StartedMessage : null;
+            case "PendingDeposit":
+                return "Only confirmed (Booked) appointments can be rescheduled. Cancel this unpaid booking and book a new time instead.";
+            default:
+                return NotActiveMessage(row.Status);
+        }
+    }
+
+    private static string NotActiveMessage(string status) => status switch
+    {
+        CancelledStatus => "This appointment is already cancelled.",
+        RescheduledStatus => "This appointment was rescheduled. Use the replacement appointment instead.",
+        CompletedStatus => "Completed appointments cannot be changed.",
+        _ => "This appointment cannot be changed.",
+    };
+
+    /// <summary>
+    /// Changes Status only if it still equals <paramref name="expected"/>. On PostgreSQL this is a
+    /// conditional UPDATE, so of two concurrent requests only one changes the row. The in-memory
+    /// test provider falls back to a tracked update.
+    /// </summary>
+    private static async Task<bool> TryTransitionStatusAsync(
+        ApplicationDbContext db,
+        Appointment tracked,
+        string expected,
+        string next,
+        CancellationToken cancellationToken)
+    {
+        if (!string.Equals(tracked.Status, expected, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        if (db.Database.IsRelational())
+        {
+            var id = tracked.AppointmentID;
+            var changed = await db.Appointments
+                .Where(item => item.AppointmentID == id && item.Status == expected)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(item => item.Status, next), cancellationToken);
+            if (changed != 1)
+            {
+                return false;
+            }
+
+            var status = db.Entry(tracked).Property(item => item.Status);
+            status.CurrentValue = next;
+            status.OriginalValue = next;
+            return true;
+        }
+
+        tracked.Status = next;
+        await db.SaveChangesAsync(cancellationToken);
+        return true;
     }
 
     public async Task<MealPlanResult<AppointmentBookingResponse>> PayDepositAsync(
@@ -723,18 +1293,94 @@ public sealed class AppointmentBookingService
         }
     }
 
-    private static async Task<Appointment?> FindIdempotentAsync(
+    private const int MaxIdempotencyChain = 32;
+
+    /// <summary>The caller's in-progress appointment for this exact request, if one now exists.</summary>
+    private async Task<AppointmentBookingResponse?> ReplayDuplicateAsync(
         ApplicationDbContext db,
         Guid userId,
+        CreateAppointmentBookingRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.IdempotencyKey))
+        {
+            return null;
+        }
+
+        var target = await ResolveIdempotentTargetAsync(
+            db, userId, request.DietitianId, request.IdempotencyKey, cancellationToken);
+        return target.Replay is null
+            ? null
+            : await MapAppointmentAsync(db, target.Replay, forDietitian: false, cancellationToken);
+    }
+
+    private async Task<AppointmentBookingResponse?> ReplayAfterInsertRaceAsync(
+        Guid userId,
+        CreateAppointmentBookingRequest request,
+        CancellationToken cancellationToken)
+    {
+        await using var retry = await _database.BeginAsync(userId, cancellationToken);
+        var target = await ResolveIdempotentTargetAsync(
+            retry.Db, userId, request.DietitianId, request.IdempotencyKey!, cancellationToken);
+        AppointmentBookingResponse? mapped = null;
+        if (target.Replay is not null)
+        {
+            mapped = await MapAppointmentAsync(retry.Db, target.Replay, forDietitian: false, cancellationToken);
+        }
+
+        await retry.CommitAsync(cancellationToken);
+        return mapped;
+    }
+
+    private sealed record IdempotentTarget(Appointment? Replay, Guid NewAppointmentId, bool ForeignConflict);
+
+    /// <summary>
+    /// FR-063 duplicate protection, corrected 2026-12-12 for FR-067 verification. The key maps to a
+    /// deterministic AppointmentID. That appointment is replayed only while it is the same request
+    /// still in progress (same dietitian, PendingDeposit or Booked). A Cancelled, Rescheduled or
+    /// Completed appointment is history, never a "new" booking: the next id in a deterministic chain
+    /// (derived from the old appointment's id) is used instead, so the new booking gets a fresh id
+    /// and the current price, while concurrent duplicates of that new attempt still collide on one id.
+    /// </summary>
+    private static async Task<IdempotentTarget> ResolveIdempotentTargetAsync(
+        ApplicationDbContext db,
+        Guid userId,
+        Guid dietitianId,
         string key,
         CancellationToken cancellationToken)
     {
-        var id = DeterministicId(userId, key.Trim());
-        return await db.Appointments.AsNoTracking()
-            .FirstOrDefaultAsync(
-                item => item.AppointmentID == id && item.UserID == userId,
-                cancellationToken);
+        var trimmed = key.Trim();
+        var id = DeterministicId(userId, trimmed);
+        for (var step = 0; step < MaxIdempotencyChain; step++)
+        {
+            var row = await db.Appointments.AsNoTracking()
+                .FirstOrDefaultAsync(item => item.AppointmentID == id, cancellationToken);
+            if (row is null)
+            {
+                return new IdempotentTarget(null, id, false);
+            }
+
+            if (row.UserID != userId)
+            {
+                return new IdempotentTarget(null, id, true);
+            }
+
+            if (IsReplayableBooking(row, dietitianId))
+            {
+                return new IdempotentTarget(row, id, false);
+            }
+
+            id = DeterministicId(userId, $"{trimmed}#after:{row.AppointmentID:N}");
+        }
+
+        // Pathological reuse of one key: fall back to a fresh id (no replay possible).
+        return new IdempotentTarget(null, Guid.NewGuid(), false);
     }
+
+    private static bool IsReplayableBooking(Appointment row, Guid dietitianId) =>
+        row.DietitianID == dietitianId
+        && (string.Equals(row.Status, PendingDepositStatus(), StringComparison.Ordinal)
+            || string.Equals(row.Status, BookedStatus, StringComparison.Ordinal));
 
     private static Guid DeterministicId(Guid userId, string key)
     {
@@ -751,12 +1397,16 @@ public sealed class AppointmentBookingService
         bool forDietitian,
         CancellationToken cancellationToken)
     {
-        var payment = await db.Payments.AsNoTracking()
-            .Where(item =>
-                item.AppointmentID == row.AppointmentID
-                && item.Purpose == DomainRules.PaymentPurposes.AppointmentDeposit)
-            .OrderByDescending(item => item.CreatedAt)
-            .FirstOrDefaultAsync(cancellationToken);
+        // Dietitians never receive payment records (payments_access RLS hides them, and the
+        // response must not leak them either). Clients read their own deposit row as before.
+        var payment = forDietitian
+            ? null
+            : await db.Payments.AsNoTracking()
+                .Where(item =>
+                    item.AppointmentID == row.AppointmentID
+                    && item.Purpose == DomainRules.PaymentPurposes.AppointmentDeposit)
+                .OrderByDescending(item => item.CreatedAt)
+                .FirstOrDefaultAsync(cancellationToken);
 
         string? dietitianName = null;
         string? clientName = null;
@@ -808,6 +1458,32 @@ public sealed class AppointmentBookingService
         var applicableClinic = isInPerson ? clinicAddress : null;
         var consultationDetail = BuildConsultationDetail(row.Mode, applicableClinic);
 
+        // FR-065 relationship, eligibility, and deposit-record outcome.
+        Guid? rescheduledTo = null;
+        if (string.Equals(row.Status, RescheduledStatus, StringComparison.Ordinal))
+        {
+            rescheduledTo = await db.Appointments.AsNoTracking()
+                .Where(item => item.RescheduledFromAppointmentID == row.AppointmentID)
+                .Select(item => (Guid?)item.AppointmentID)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+
+        var now = UtcNow();
+        var canCancel = forDietitian
+            ? DietitianCancelRefusal(row, now) is null
+            : UserCancelRefusal(row, now) is null;
+        var canReschedule = !forDietitian && RescheduleRefusal(row, now) is null;
+        DateTimeOffset? cancellationCutoff =
+            !forDietitian && string.Equals(row.Status, BookedStatus, StringComparison.Ordinal)
+                ? ToOffset(row.StartsAt - UserCancellationNotice)
+                : null;
+        // FR-065: the dietitian gets only the appointment-level outcome (for example
+        // RefundRecorded), derived server-side from the deposit status. No payment data is returned.
+        var depositStatus = forDietitian
+            ? await DepositStatusForDietitianOutcomeAsync(db, row, cancellationToken)
+            : payment?.Status;
+        var depositOutcome = DescribeDepositOutcome(row, depositStatus);
+
         return new AppointmentBookingResponse
         {
             AppointmentId = row.AppointmentID,
@@ -828,8 +1504,83 @@ public sealed class AppointmentBookingService
             IsolatedTestDeposit = string.Equals(payment?.Provider, "IsolatedTest", StringComparison.Ordinal),
             ClinicAddress = applicableClinic,
             ConsultationDetail = consultationDetail,
+            RescheduledFromAppointmentId = row.RescheduledFromAppointmentID,
+            RescheduledToAppointmentId = rescheduledTo,
+            CanCancel = canCancel,
+            CanReschedule = canReschedule,
+            CancellationCutoffAt = cancellationCutoff,
+            DepositOutcome = depositOutcome,
         };
     }
+
+    private static string? DescribeDepositOutcome(Appointment row, string? paymentStatus)
+    {
+        if (string.Equals(row.Status, RescheduledStatus, StringComparison.Ordinal))
+        {
+            return "TransferredToReplacement";
+        }
+
+        if (string.Equals(row.Status, CancelledStatus, StringComparison.Ordinal))
+        {
+            return paymentStatus switch
+            {
+                RefundedPaymentStatus => "RefundRecorded",
+                SucceededPaymentStatus => "Retained",
+                _ => null,
+            };
+        }
+
+        if (row.RescheduledFromAppointmentID is not null
+            && string.Equals(paymentStatus, SucceededPaymentStatus, StringComparison.Ordinal))
+        {
+            return "TransferredFromOriginal";
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// FR-065. Status of the appointment's deposit, read only to describe the outcome to the
+    /// dietitian. Only needed for Cancelled rows and replacements. Uses the trusted login
+    /// (SELECT only) because payments_access RLS hides client payments from dietitians; the
+    /// value never leaves the server except as <see cref="AppointmentBookingResponse.DepositOutcome"/>.
+    /// </summary>
+    private async Task<string?> DepositStatusForDietitianOutcomeAsync(
+        ApplicationDbContext userDb,
+        Appointment row,
+        CancellationToken cancellationToken)
+    {
+        var needed = string.Equals(row.Status, CancelledStatus, StringComparison.Ordinal)
+            || row.RescheduledFromAppointmentID is not null;
+        if (!needed)
+        {
+            return null;
+        }
+
+        if (!_trusted.IsConfigured)
+        {
+            return await DepositStatusAsync(userDb, row.AppointmentID, cancellationToken);
+        }
+
+        await using var scope = await _trusted.BeginAsync(cancellationToken);
+        var status = await DepositStatusAsync(scope.Db, row.AppointmentID, cancellationToken);
+        await scope.CommitAsync(cancellationToken);
+        return status;
+    }
+
+    private static Task<string?> DepositStatusAsync(
+        ApplicationDbContext db,
+        Guid appointmentId,
+        CancellationToken cancellationToken) =>
+        db.Payments.AsNoTracking()
+            .Where(item =>
+                item.AppointmentID == appointmentId
+                && item.Purpose == DomainRules.PaymentPurposes.AppointmentDeposit)
+            .OrderByDescending(item => item.CreatedAt)
+            .Select(item => (string?)item.Status)
+            .FirstOrDefaultAsync(cancellationToken);
+
+    private DateTime UtcNow() => _clock.GetUtcNow().UtcDateTime;
 
     /// <summary>FR-064 consultation detail from persisted mode. Never invents meeting links.</summary>
     private static string? BuildConsultationDetail(string? mode, string? clinicAddress)
@@ -881,9 +1632,10 @@ public sealed class AppointmentBookingService
             string.Equals(item, trimmed, StringComparison.OrdinalIgnoreCase));
     }
 
+    // FR-067: a missing, zero or negative price, or a missing currency, is "no price configured".
     private static (decimal? Price, string? Currency) PublicPrice(decimal? price, string? currency)
     {
-        if (price is null || string.IsNullOrWhiteSpace(currency) || currency.Trim().Length != 3)
+        if (price is null || price <= 0 || string.IsNullOrWhiteSpace(currency) || currency.Trim().Length != 3)
         {
             return (null, null);
         }

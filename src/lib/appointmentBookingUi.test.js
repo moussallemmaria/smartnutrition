@@ -185,3 +185,377 @@ test('FR-063/064 screens and API wire book pay confirm and appointment details',
   assert.match(detail, /appointmentDetailRows/);
   assert.match(detail, /modeLabel/);
 });
+
+// ---------------------------------------------------------------------------
+// FR-065 Appointment Cancellation and Rescheduling
+// ---------------------------------------------------------------------------
+
+const {
+  statusLabel,
+  appointmentActions,
+  cancellationConfirmation,
+  depositPolicyNote,
+  rescheduleLinks,
+  rescheduleRoute,
+} = require('./appointmentBookingUi');
+
+function fr065Booking(overrides = {}) {
+  return pickBooking({
+    appointmentId: 'a1',
+    dietitianId: 'd1',
+    startsAt: '2026-12-20T10:00:00Z',
+    endsAt: '2026-12-20T11:00:00Z',
+    mode: 'Online',
+    status: 'Booked',
+    consultationPriceSnapshot: 55,
+    consultationCurrency: 'USD',
+    requiredDepositAmount: 27.5,
+    paymentStatus: 'Succeeded',
+    canCancel: true,
+    canReschedule: true,
+    cancellationCutoffAt: '2026-12-19T10:00:00Z',
+    ...overrides,
+  });
+}
+
+test('FR-065 pickBooking maps relationship, eligibility, and deposit outcome fields', () => {
+  const booking = fr065Booking({
+    RescheduledFromAppointmentId: 'orig',
+    rescheduledToAppointmentId: null,
+    depositOutcome: 'TransferredFromOriginal',
+  });
+  assert.equal(booking.rescheduledFromAppointmentId, 'orig');
+  assert.equal(booking.rescheduledToAppointmentId, null);
+  assert.equal(booking.canCancel, true);
+  assert.equal(booking.canReschedule, true);
+  assert.equal(booking.depositOutcome, 'TransferredFromOriginal');
+  assert.ok(booking.cancellationCutoffLabel);
+
+  const bare = pickBooking({ appointmentId: 'x', status: 'Booked' });
+  assert.equal(bare.canCancel, false, 'missing flags never enable actions');
+  assert.equal(bare.canReschedule, false);
+});
+
+test('FR-065 status labels show Cancelled and Rescheduled accurately', () => {
+  assert.equal(statusLabel('Cancelled'), 'Cancelled');
+  assert.equal(statusLabel('Rescheduled'), 'Rescheduled');
+  assert.equal(statusLabel('Booked'), 'Booked');
+  assert.equal(statusLabel('Completed'), 'Completed');
+  assert.equal(statusLabel('PendingDeposit'), 'Awaiting deposit');
+  assert.equal(fr065Booking({ status: 'Rescheduled' }).statusLabel, 'Rescheduled');
+  const rows = appointmentDetailRows(fr065Booking({ status: 'Cancelled' }));
+  assert.ok(rows.some((row) => row.label === 'Status' && row.value === 'Cancelled'));
+});
+
+test('FR-065 actions follow server eligibility and hide on closed appointments', () => {
+  const user = appointmentActions(fr065Booking());
+  assert.deepEqual(user, { canCancel: true, canReschedule: true, canPay: false });
+
+  // Inside the 24h window the server sends canCancel false: hide cancel, keep reschedule.
+  const late = appointmentActions(fr065Booking({ canCancel: false }));
+  assert.equal(late.canCancel, false);
+  assert.equal(late.canReschedule, true);
+
+  const pending = appointmentActions(
+    fr065Booking({ status: 'PendingDeposit', canReschedule: false }),
+  );
+  assert.deepEqual(pending, { canCancel: true, canReschedule: false, canPay: true });
+
+  for (const status of ['Cancelled', 'Rescheduled', 'Completed']) {
+    // Even a stale "true" flag must not show actions on a closed appointment.
+    const closed = appointmentActions(fr065Booking({ status }));
+    assert.deepEqual(closed, { canCancel: false, canReschedule: false, canPay: false }, status);
+  }
+
+  const replacement = appointmentActions(fr065Booking({ rescheduledFromAppointmentId: 'orig' }));
+  assert.equal(replacement.canReschedule, false, 'a replacement cannot be rescheduled again');
+
+  const dietitian = appointmentActions(fr065Booking(), { role: 'dietitian' });
+  assert.deepEqual(dietitian, { canCancel: true, canReschedule: false, canPay: false });
+  const dietitianPending = appointmentActions(fr065Booking({ status: 'PendingDeposit' }), {
+    role: 'dietitian',
+  });
+  assert.equal(dietitianPending.canCancel, false);
+  assert.deepEqual(appointmentActions(null), { canCancel: false, canReschedule: false, canPay: false });
+});
+
+test('FR-065 confirmation dialogs state the deposit policy without claiming real refunds', () => {
+  const user = cancellationConfirmation(fr065Booking());
+  assert.match(user.title, /Cancel/);
+  assert.match(user.message, /non-refundable/);
+  assert.match(user.message, /27\.50 USD/);
+  assert.ok(user.confirmLabel && user.dismissLabel);
+
+  const pending = cancellationConfirmation(fr065Booking({ status: 'PendingDeposit' }));
+  assert.match(pending.message, /No deposit has been paid/);
+
+  const dietitian = cancellationConfirmation(fr065Booking(), { role: 'dietitian' });
+  assert.match(dietitian.message, /recorded as refunded/);
+  assert.match(dietitian.message, /test mode/);
+  assert.match(dietitian.message, /does not return any money/);
+
+  for (const text of [user.message, pending.message, dietitian.message]) {
+    assert.doesNotMatch(text, /has been refunded|will be refunded|money (was|has been) returned/i);
+  }
+});
+
+test('FR-065 deposit notes and reschedule links describe outcomes accurately', () => {
+  assert.match(depositPolicyNote(fr065Booking({ status: 'Cancelled', depositOutcome: 'Retained' })), /non-refundable/);
+  const refund = depositPolicyNote(fr065Booking({ status: 'Cancelled', depositOutcome: 'RefundRecorded' }));
+  assert.match(refund, /record only/);
+  assert.match(refund, /did not return any money/);
+  assert.match(
+    depositPolicyNote(fr065Booking({ status: 'Rescheduled', depositOutcome: 'TransferredToReplacement' })),
+    /No new charge/,
+  );
+  assert.match(depositPolicyNote(fr065Booking()), /You can cancel until/);
+  assert.match(depositPolicyNote(fr065Booking({ canCancel: false })), /24 hours/);
+
+  const original = fr065Booking({ status: 'Rescheduled', rescheduledToAppointmentId: 'new1' });
+  assert.deepEqual(rescheduleLinks(original), [
+    { kind: 'replacement', label: 'View replacement appointment', appointmentId: 'new1' },
+  ]);
+  const replacement = fr065Booking({ rescheduledFromAppointmentId: 'a0' });
+  assert.deepEqual(rescheduleLinks(replacement), [
+    { kind: 'original', label: 'View original appointment', appointmentId: 'a0' },
+  ]);
+  assert.deepEqual(rescheduleLinks(fr065Booking()), []);
+
+  assert.equal(
+    rescheduleRoute(fr065Booking()),
+    '/appointments/book?dietitianId=d1&rescheduleAppointmentId=a1&mode=Online',
+  );
+  assert.equal(rescheduleRoute(null), null);
+});
+
+// Loads src/api/appointments.js with its imports replaced by stubs and a fake request,
+// so the real response mapping runs without any network access.
+function loadAppointmentsApi(respond) {
+  const calls = [];
+  const source = fs
+    .readFileSync(path.join(repoRoot, 'src/api/appointments.js'), 'utf8')
+    .replace(/^import [^;]+;\s*$/gm, '')
+    .replace(/^export /gm, '');
+  const names = [
+    'cancelAppointment',
+    'rescheduleAppointment',
+    'cancelDietitianAppointment',
+    'listBookableAppointments',
+  ];
+  // eslint-disable-next-line no-new-func
+  const factory = new Function(
+    'request',
+    'describeFailure',
+    'networkFailure',
+    'cacheKey',
+    'dedupe',
+    'invalidate',
+    'tokenPart',
+    'pickBookableList',
+    'pickBooking',
+    'pickBookingList',
+    `${source}\nreturn { ${names.join(', ')} };`,
+  );
+  const ui = require('./appointmentBookingUi');
+  const api = factory(
+    async (url, options = {}) => {
+      calls.push({ url, ...options });
+      return respond(url, options);
+    },
+    (status, body, fallback) => ({ title: body?.title || fallback, kind: 'danger', status }),
+    (error) => ({ ok: false, network: true, title: String(error) }),
+    (parts) => parts.join('|'),
+    (_key, run) => run(),
+    () => {},
+    (token) => token,
+    ui.pickBookableList,
+    ui.pickBooking,
+    ui.pickBookingList,
+  );
+  return { api, calls };
+}
+
+test('FR-065 API client calls the right endpoints and maps success', async () => {
+  const { api, calls } = loadAppointmentsApi(() => ({
+    status: 200,
+    body: { appointmentId: 'r1', status: 'Booked', rescheduledFromAppointmentId: 'a1' },
+  }));
+
+  const cancelled = await api.cancelAppointment('t', 'a1');
+  assert.equal(cancelled.ok, true);
+  assert.equal(calls[0].url, '/api/account/appointments/a1/cancel');
+  assert.equal(calls[0].method, 'POST');
+
+  const moved = await api.rescheduleAppointment('t', 'a1', { availabilityId: 'w2', mode: 'InPerson' });
+  assert.equal(moved.ok, true);
+  assert.equal(moved.booking.rescheduledFromAppointmentId, 'a1');
+  assert.equal(calls[1].url, '/api/account/appointments/a1/reschedule');
+  assert.deepEqual(calls[1].body, { availabilityId: 'w2', mode: 'InPerson' });
+
+  const dietitian = await api.cancelDietitianAppointment('t', 'a1');
+  assert.equal(dietitian.ok, true);
+  assert.equal(dietitian.role, 'dietitian');
+  assert.equal(calls[2].url, '/api/account/dietitian/appointments/a1/cancel');
+
+  await api.listBookableAppointments('t', { dietitianId: 'd1', mode: 'Online', rescheduleAppointmentId: 'a1' });
+  assert.match(calls[3].url, /rescheduleAppointmentId=a1/);
+  await api.listBookableAppointments('t', { dietitianId: 'd1', mode: 'Online' });
+  assert.doesNotMatch(calls[4].url, /rescheduleAppointmentId/);
+});
+
+test('FR-065 API client maps 401, 403, 404, 409, 503 and network errors', async () => {
+  const cases = [
+    [401, (r) => assert.equal(r.unauthorized, true)],
+    [403, (r) => assert.equal(r.forbidden, true)],
+    [404, (r) => assert.equal(r.notFound, true)],
+    [
+      409,
+      (r) => {
+        assert.equal(r.conflict, true);
+        assert.equal(r.title, 'Booked appointments can only be cancelled at least 24 hours before they start.');
+      },
+    ],
+    [503, (r) => assert.equal(r.title, 'Appointment cancellation is temporarily unavailable.')],
+  ];
+  for (const [status, check] of cases) {
+    const { api } = loadAppointmentsApi(() => ({
+      status,
+      body: {
+        title:
+          status === 409
+            ? 'Booked appointments can only be cancelled at least 24 hours before they start.'
+            : status === 503
+              ? 'Appointment cancellation is temporarily unavailable.'
+              : undefined,
+      },
+    }));
+    for (const call of [
+      () => api.cancelAppointment('t', 'a1'),
+      () => api.cancelDietitianAppointment('t', 'a1'),
+      () => api.rescheduleAppointment('t', 'a1', { availabilityId: 'w' }),
+    ]) {
+      const result = await call();
+      assert.equal(result.ok, false, `status ${status}`);
+      check(result);
+    }
+  }
+
+  const { api } = loadAppointmentsApi(() => ({ networkError: new Error('offline') }));
+  const offline = await api.rescheduleAppointment('t', 'a1', { availabilityId: 'w' });
+  assert.equal(offline.network, true);
+});
+
+test('FR-065 screens wire confirmation, cancel, reschedule, and links', () => {
+  const detail = fs.readFileSync(path.join(repoRoot, 'src/app/appointments/[appointmentId].js'), 'utf8');
+  assert.match(detail, /Alert\.alert\(dialog\.title, dialog\.message/);
+  assert.match(detail, /cancellationConfirmation/);
+  assert.match(detail, /onPress: runCancel/);
+  // The cancel request is only issued from runCancel, which is only reachable from the dialog.
+  assert.equal((detail.match(/await cancelAppointment\(/g) || []).length, 1);
+  assert.match(detail, /cancelDietitianAppointment/);
+  assert.match(detail, /appointmentActions/);
+  assert.match(detail, /rescheduleRoute/);
+  assert.match(detail, /rescheduleLinks/);
+  assert.match(detail, /depositPolicyNote/);
+
+  const book = fs.readFileSync(path.join(repoRoot, 'src/app/appointments/book.js'), 'utf8');
+  assert.match(book, /rescheduleAppointmentId/);
+  assert.match(book, /rescheduleAppointment\(token, rescheduleAppointmentId/);
+  assert.match(book, /no new charge/);
+
+  const list = fs.readFileSync(path.join(repoRoot, 'src/app/appointments/index.js'), 'utf8');
+  assert.match(list, /item\.statusLabel/);
+
+  const controller = fs.readFileSync(path.join(repoRoot, 'Controllers/AppointmentBookingController.cs'), 'utf8');
+  assert.match(controller, /\{appointmentId:guid\}\/reschedule/);
+  assert.match(controller, /CancelAsync/);
+  const dietitianController = fs.readFileSync(
+    path.join(repoRoot, 'Controllers/DietitianAppointmentsController.cs'),
+    'utf8',
+  );
+  assert.match(dietitianController, /CancelForDietitianAsync/);
+});
+
+test('FR-065 dietitian sees the refund record from depositOutcome without payment data', () => {
+  // Dietitian responses carry no payment fields; the outcome is appointment-level only.
+  const dietitianBooking = pickBooking({
+    appointmentId: 'a1',
+    status: 'Cancelled',
+    startsAt: '2026-12-20T10:00:00Z',
+    endsAt: '2026-12-20T11:00:00Z',
+    mode: 'Online',
+    depositOutcome: 'RefundRecorded',
+    paymentId: null,
+    paymentStatus: null,
+  });
+  assert.equal(dietitianBooking.paymentStatus, null);
+  const rows = appointmentDetailRows(dietitianBooking, { role: 'dietitian' });
+  assert.ok(!rows.some((row) => row.label === 'Payment'), 'no payment row for dietitians');
+
+  const dietitianNote = depositPolicyNote(dietitianBooking, { role: 'dietitian' });
+  assert.match(dietitianNote, /You cancelled, so the client's deposit is recorded as refunded/);
+  assert.match(dietitianNote, /record only/);
+  assert.doesNotMatch(dietitianNote, /has been refunded|money (was|has been) returned/i);
+
+  // Client wording is unchanged.
+  assert.equal(
+    depositPolicyNote(fr065Booking({ status: 'Cancelled', depositOutcome: 'RefundRecorded' })),
+    'The dietitian cancelled, so the deposit is recorded as refunded. Payments are in test mode: this is a record only, and the app did not return any money.',
+  );
+  const clientRows = appointmentDetailRows(
+    fr065Booking({ status: 'Cancelled', paymentStatus: 'Refunded', depositOutcome: 'RefundRecorded' }),
+  );
+  assert.ok(clientRows.some((row) => row.label === 'Payment' && /Refunded/.test(row.value)));
+});
+
+// FR-063 duplicate protection (corrected 2026-12-12 during FR-067 verification).
+test('booking key: one attempt id per visit, so a freed slot booked later is a new request', () => {
+  const ui = require('./appointmentBookingUi');
+  const a = ui.newBookingAttemptId();
+  const b = ui.newBookingAttemptId();
+  assert.match(a, /^[0-9a-z]+$/);
+  assert.notEqual(a, b);
+  // Deterministic with injected clock and random source.
+  assert.equal(ui.newBookingAttemptId(0, () => 0), '000');
+  const key = ui.bookingIdempotencyKey({ dietitianId: 'd1', availabilityId: 's1', mode: 'Online', attemptId: 'visit7' });
+  assert.equal(key, 'd1:s1:Online:visit7');
+  assert.notEqual(
+    ui.bookingIdempotencyKey({ dietitianId: 'd1', availabilityId: 's1', mode: 'Online', attemptId: a }),
+    ui.bookingIdempotencyKey({ dietitianId: 'd1', availabilityId: 's1', mode: 'Online', attemptId: b }),
+  );
+
+  const fsLocal = require('node:fs');
+  const pathLocal = require('node:path');
+  const book = fsLocal.readFileSync(pathLocal.join(__dirname, '..', '..', 'src/app/appointments/book.js'), 'utf8');
+  assert.match(book, /const attemptIdRef = useRef\(newBookingAttemptId\(\)\);/);
+  assert.match(book, /idempotencyKey: bookingIdempotencyKey\(\{[\s\S]*?attemptId: attemptIdRef\.current/);
+  // The old per-slot key (reused forever for the same slot) is gone.
+  assert.doesNotMatch(book, /idempotencyKey: `\$\{dietitianId\}:\$\{selectedId\}:\$\{mode\}`/);
+});
+
+test('pay screen: only PendingDeposit can be paid; other statuses show no deposit to pay', () => {
+  const { depositPaymentView } = require('./appointmentBookingUi');
+  assert.deepEqual(depositPaymentView({ status: 'PendingDeposit' }), { canPay: true, kind: null, title: null });
+  assert.equal(depositPaymentView({ status: 'Booked' }).canPay, false);
+  assert.match(depositPaymentView({ status: 'Booked' }).title, /already paid/);
+  for (const status of ['Rescheduled', 'Cancelled', 'Completed']) {
+    const view = depositPaymentView({ status });
+    assert.equal(view.canPay, false, status);
+    assert.equal(view.title, `This appointment is ${status.toLowerCase()}. There is no deposit to pay.`);
+  }
+  assert.equal(depositPaymentView(null).canPay, false);
+
+  const fsLocal = require('node:fs');
+  const pathLocal = require('node:path');
+  const pay = fsLocal.readFileSync(pathLocal.join(__dirname, '..', '..', 'src/app/appointments/pay.js'), 'utf8');
+  assert.match(pay, /const payment = depositPaymentView\(booking\);/);
+  assert.match(pay, /if \(!token \|\| submitting \|\| !booking \|\| !payment\.canPay\) return;/);
+  // Price, deposit and the payment form render only inside the canPay branch.
+  const payBranch = pay.slice(pay.indexOf('{booking && payment.canPay ? ('));
+  assert.ok(pay.indexOf('{booking && payment.canPay ? (') > 0);
+  assert.match(payBranch, /Required deposit \(50%\)/);
+  assert.match(payBranch, /Confirm test deposit/);
+  const beforeBranch = pay.slice(0, pay.indexOf('{booking && payment.canPay ? ('));
+  assert.doesNotMatch(beforeBranch, /Required deposit \(50%\)/);
+  assert.match(pay, /title="Open appointment"/);
+});

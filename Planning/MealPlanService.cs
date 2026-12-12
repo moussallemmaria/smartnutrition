@@ -143,12 +143,15 @@ public sealed class MealPlanService
         var end = start.AddDays(days - 1);
 
         // One plan at a time. The next plan follows period completion (FR-052 to FR-054).
+        // A plan with no days (a broken or hand-made row) is not a usable plan; GetCurrentAsync
+        // ignores it too, so it must not block creating a real one.
         var overlapping = await db.MealPlans.AsNoTracking()
             .AnyAsync(
                 plan => plan.UserID == userId
                     && plan.Status != "Completed"
                     && plan.StartDate <= end
-                    && plan.EndDate >= start,
+                    && plan.EndDate >= start
+                    && db.PlanDays.Any(day => day.PlanID == plan.PlanID),
                 cancellationToken);
         if (overlapping)
         {
@@ -254,7 +257,9 @@ public sealed class MealPlanService
             .Where(item => item.UserID == userId
                 && item.Status == "Active"
                 && item.StartDate <= today
-                && item.EndDate >= today)
+                && item.EndDate >= today
+                // A plan with no days cannot be shown; treat it as no plan (same rule as GenerateAsync).
+                && db.PlanDays.Any(day => day.PlanID == item.PlanID))
             .OrderByDescending(item => item.StartDate)
             .FirstOrDefaultAsync(cancellationToken);
         if (plan is null)

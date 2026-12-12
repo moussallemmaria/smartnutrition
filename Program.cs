@@ -135,6 +135,7 @@ namespace SmartNutrition
             builder.Services.AddSingleton<NutritionCalculator>();
             builder.Services.AddScoped<INutritionAssessmentService, NutritionAssessmentService>();
             builder.Services.AddScoped<WaterReminderService>();
+            builder.Services.AddScoped<AppointmentReminderService>();
             builder.Services.AddScoped<SmartNutrition.Tracking.ActivityTrackingService>();
             builder.Services.AddScoped<SmartNutrition.Tracking.WorkoutTrackingService>();
             builder.Services.AddScoped<MealPlanService>();
@@ -149,6 +150,7 @@ namespace SmartNutrition
             builder.Services.AddScoped<SmartNutrition.Professional.DietitianBrowseService>();
             builder.Services.AddScoped<SmartNutrition.Professional.DietitianClientManagementService>();
             builder.Services.AddScoped<SmartNutrition.Professional.DietitianAvailabilityService>();
+            builder.Services.AddScoped<SmartNutrition.Professional.DietitianPricingService>();
             builder.Services.Configure<SmartNutrition.Professional.AppointmentBookingOptions>(
                 builder.Configuration.GetSection(SmartNutrition.Professional.AppointmentBookingOptions.SectionName));
             builder.Services.AddScoped<SmartNutrition.Professional.AppointmentBookingService>();

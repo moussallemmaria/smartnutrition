@@ -214,6 +214,83 @@ public class MealPlanServiceTests
         Assert.Equal(1, await db.MealPlans.CountAsync());
     }
 
+    // A plan row with no days (left by hand-made test data) is not a usable plan: it must not
+    // be returned as current, and must not block creating a real plan for the same dates.
+    private static async Task<Guid> AddEmptyActivePlanAsync(TestDatabase database, DateOnly start, DateOnly end)
+    {
+        await using var db = database.CreateContext();
+        var assessmentId = await db.NutritionAssessments
+            .Where(item => item.UserID == database.UserId)
+            .Select(item => item.AssessmentID)
+            .FirstAsync();
+        var planId = Guid.NewGuid();
+        db.MealPlans.Add(new MealPlan
+        {
+            PlanID = planId,
+            UserID = database.UserId,
+            AssessmentID = assessmentId,
+            StartDate = start,
+            EndDate = end,
+            Status = "Active"
+        });
+        await db.SaveChangesAsync();
+        return planId;
+    }
+
+    [Fact]
+    public async Task An_empty_active_plan_is_not_returned_as_the_current_plan()
+    {
+        var database = await TestDatabase.CreateAsync(withAssessment: true);
+        await AddEmptyActivePlanAsync(database, BeirutToday.AddDays(-4), BeirutToday.AddDays(2));
+
+        var current = await database.CreateService().GetCurrentAsync(database.UserId, CancellationToken.None);
+
+        Assert.Equal(MealPlanOutcome.NotFound, current.Outcome);
+        Assert.Null(current.Value);
+    }
+
+    [Fact]
+    public async Task An_empty_active_plan_does_not_block_creating_a_plan_for_the_same_dates()
+    {
+        var database = await TestDatabase.CreateAsync(withAssessment: true);
+        var emptyId = await AddEmptyActivePlanAsync(database, BeirutToday.AddDays(-4), BeirutToday.AddDays(2));
+        var service = database.CreateService();
+
+        var created = await service.GenerateAsync(database.UserId, 3, CancellationToken.None);
+
+        Assert.Equal(MealPlanOutcome.Success, created.Outcome);
+        // Dates still come from the user's time zone, unchanged by the fix.
+        Assert.Equal(BeirutToday, created.Value!.StartDate);
+        Assert.Equal(BeirutToday.AddDays(2), created.Value.EndDate);
+        Assert.Equal(3, created.Value.Days.Count);
+
+        var current = await service.GetCurrentAsync(database.UserId, CancellationToken.None);
+        Assert.Equal(created.Value.PlanId, current.Value!.PlanId);
+
+        // The empty row is left exactly as it was; the fix only stops it from counting.
+        await using var db = database.CreateContext();
+        var empty = await db.MealPlans.AsNoTracking().SingleAsync(item => item.PlanID == emptyId);
+        Assert.Equal("Active", empty.Status);
+        Assert.Equal(2, await db.MealPlans.CountAsync());
+    }
+
+    [Fact]
+    public async Task A_plan_with_days_still_blocks_an_overlapping_plan_even_next_to_an_empty_one()
+    {
+        var database = await TestDatabase.CreateAsync(withAssessment: true);
+        await AddEmptyActivePlanAsync(database, BeirutToday.AddDays(-4), BeirutToday.AddDays(2));
+        var service = database.CreateService();
+
+        var first = await service.GenerateAsync(database.UserId, 7, CancellationToken.None);
+        var second = await service.GenerateAsync(database.UserId, 3, CancellationToken.None);
+
+        Assert.Equal(MealPlanOutcome.Success, first.Outcome);
+        Assert.Equal(MealPlanOutcome.Conflict, second.Outcome);
+        Assert.Equal("You already have a meal plan for these dates.", second.Message);
+        await using var db = database.CreateContext();
+        Assert.Equal(2, await db.MealPlans.CountAsync());
+    }
+
     [Fact]
     public async Task Current_plan_is_only_visible_to_its_owner()
     {

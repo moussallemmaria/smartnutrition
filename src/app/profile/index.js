@@ -630,7 +630,7 @@ export default function Profile() {
             iconName="briefcase-outline"
             tone="sage"
             title="Dietitian tools"
-            summary="Clients, appointments, and availability"
+            summary="Clients, appointments, availability, and price"
           >
             <TextLinks>
               <TextLink title="My clients" icon="people-outline" onPress={() => router.push('/clients')} />
@@ -643,6 +643,16 @@ export default function Profile() {
                 title="My availability"
                 icon="time-outline"
                 onPress={() => router.push('/availability')}
+              />
+              <TextLink
+                title="Consultation price"
+                icon="pricetag-outline"
+                onPress={() => router.push('/consultation-price')}
+              />
+              <TextLink
+                title="Appointment reminders"
+                icon="notifications-outline"
+                onPress={() => router.push('/appointment-reminders')}
               />
             </TextLinks>
           </FoldRow>
@@ -836,6 +846,11 @@ export default function Profile() {
             <TextLink title="My appointments" icon="calendar-outline" onPress={() => router.push('/appointments')} />
             <TextLink title="My clients" icon="people-outline" onPress={() => router.push('/clients')} />
             <TextLink title="My availability" icon="time-outline" onPress={() => router.push('/availability')} />
+            <TextLink
+              title="Appointment reminders"
+              icon="notifications-outline"
+              onPress={() => router.push('/appointment-reminders')}
+            />
           </TextLinks>
         </FoldRow>
       </RowGroup>

@@ -24,6 +24,13 @@ public sealed class SignUpRequest
     [Compare(nameof(Password), ErrorMessage = "The password and confirmation password do not match.")]
     [DataType(DataType.Password)]
     public string ConfirmPassword { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Optional. The Supabase project URL the app was built for (EXPO_PUBLIC_SUPABASE_URL). When sent
+    /// and it names a different project than the API's, the request is refused before Supabase is called.
+    /// </summary>
+    [StringLength(200)]
+    public string? SupabaseProjectUrl { get; init; }
 }
 
 public sealed class SignInRequest
@@ -37,6 +44,13 @@ public sealed class SignInRequest
     [StringLength(72)]
     [DataType(DataType.Password)]
     public string Password { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Optional. The Supabase project URL the app was built for (EXPO_PUBLIC_SUPABASE_URL). When sent
+    /// and it names a different project than the API's, the request is refused before Supabase is called.
+    /// </summary>
+    [StringLength(200)]
+    public string? SupabaseProjectUrl { get; init; }
 }
 
 public sealed class AuthUserResponse

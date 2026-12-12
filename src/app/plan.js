@@ -38,6 +38,7 @@ import {
   slotIcon,
   slotLabel,
   todayIndex,
+  usablePlan,
   withSlot,
 } from '../lib/mealPlanUi';
 import {
@@ -160,7 +161,7 @@ export default function PlanScreen() {
       ? settingsResult.settings
       : { supportedPeriods: [3, 7, 14], defaultPeriod: 7, optionsPerMeal: 3 };
     // A plan shell with no days still crashes the day picker — treat it as empty.
-    const plan = planResult.plan?.days?.length ? planResult.plan : null;
+    const plan = usablePlan(planResult.plan);
     setPendingBySlotId({});
     setConfirmingSlotId(null);
     setDishesBySlotId({});

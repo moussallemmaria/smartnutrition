@@ -9,7 +9,7 @@ using Xunit;
 
 namespace SmartNutrition.Tests;
 
-public sealed class AppointmentBookingServiceTests
+public sealed partial class AppointmentBookingServiceTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 8, 12, 0, 0, TimeSpan.Zero);
 
@@ -576,6 +576,20 @@ public sealed class AppointmentBookingServiceTests
         public Guid UserId { get; private set; } = Guid.NewGuid();
         public bool IsConfigured => true;
 
+        /// <summary>FR-065 tests: simulate an environment without the trusted connection.</summary>
+        public bool TrustedConfigured { get; set; } = true;
+
+        bool ITrustedDatabase.IsConfigured => TrustedConfigured;
+
+        public async Task SetPriceAsync(decimal price, string currency)
+        {
+            await using var db = CreateContext();
+            var dietitian = await db.Dietitians.FirstAsync(item => item.DietitianID == DietitianId);
+            dietitian.ConsultationPrice = price;
+            dietitian.ConsultationCurrency = currency;
+            await db.SaveChangesAsync();
+        }
+
         private Fixture(bool isolatedDeposits) => _isolatedDeposits = isolatedDeposits;
 
         public static async Task<Fixture> CreateAsync(bool isolatedDeposits = true)
@@ -695,11 +709,11 @@ public sealed class AppointmentBookingServiceTests
             return new ApplicationDbContext(options);
         }
 
-        public AppointmentBookingService CreateService() =>
+        public AppointmentBookingService CreateService(DateTimeOffset? now = null) =>
             new(
                 this,
                 this,
-                new FixedTimeProvider(Now),
+                new FixedTimeProvider(now ?? Now),
                 new FakeHostEnvironment(_isolatedDeposits ? "Fr060Isolated" : "Production"),
                 Options.Create(new AppointmentBookingOptions
                 {

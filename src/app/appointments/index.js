@@ -5,6 +5,7 @@ import { listDietitianAppointments, listMyAppointments } from '../../api/appoint
 import { ScreenShell } from '../../components/ScreenShell';
 import { MessageBox, PrimaryButton } from '../../components/ui';
 import { describeAppointmentsListState } from '../../lib/appointmentBookingUi';
+import { syncAppointmentReminders } from '../../lib/appointmentReminderScheduler';
 import { clearSession, loadSession } from '../../session';
 import { colors, radius } from '../../theme';
 
@@ -30,6 +31,8 @@ export default function MyAppointmentsScreen() {
       }
       if (mine.ok) {
         setState({ status: 'ready', role: 'user', items: mine.items });
+        // FR-066: reschedule this device's reminders from the list just loaded.
+        syncAppointmentReminders({ token: session.accessToken, bookings: mine.items, role: 'user' });
         return;
       }
       if (mine.forbidden) {
@@ -40,6 +43,11 @@ export default function MyAppointmentsScreen() {
         }
         if (dietitian.ok) {
           setState({ status: 'ready', role: 'dietitian', items: dietitian.items });
+          syncAppointmentReminders({
+            token: session.accessToken,
+            bookings: dietitian.items,
+            role: 'dietitian',
+          });
           return;
         }
         setState({
@@ -84,6 +92,13 @@ export default function MyAppointmentsScreen() {
       ) : (
         <PrimaryButton title="Refresh" onPress={load} showArrow={false} />
       )}
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => router.push('/appointment-reminders')}
+        style={styles.reminderLink}
+      >
+        <Text style={styles.reminderLinkText}>Appointment reminders</Text>
+      </Pressable>
 
       {list.kind === 'loading' ? (
         <ActivityIndicator color={colors.focus} style={{ marginTop: 24 }} />
@@ -118,7 +133,13 @@ export default function MyAppointmentsScreen() {
                   .filter(Boolean)
                   .join(' · ')}
               </Text>
-              <Text style={styles.meta}>Status: {item.status}</Text>
+              <Text style={styles.meta}>Status: {item.statusLabel}</Text>
+              {item.rescheduledToAppointmentId ? (
+                <Text style={styles.meta}>Moved to a new time — open to see the replacement.</Text>
+              ) : null}
+              {item.rescheduledFromAppointmentId ? (
+                <Text style={styles.meta}>Rescheduled from an earlier time.</Text>
+              ) : null}
               {item.consultationDetail ? (
                 <Text style={styles.meta}>{item.consultationDetail}</Text>
               ) : null}
@@ -135,6 +156,8 @@ export default function MyAppointmentsScreen() {
 const styles = StyleSheet.create({
   lead: { fontSize: 14, lineHeight: 20, color: colors.muted, marginBottom: 12 },
   muted: { fontSize: 14, color: colors.muted, marginTop: 16 },
+  reminderLink: { alignSelf: 'flex-start', paddingVertical: 10 },
+  reminderLinkText: { fontSize: 14, fontWeight: '600', color: colors.focus },
   card: {
     marginTop: 10,
     padding: 14,

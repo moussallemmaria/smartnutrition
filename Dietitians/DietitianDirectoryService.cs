@@ -235,6 +235,7 @@ public sealed class DietitianDirectoryService
 
         if (request.MaxPrice is decimal max
             && (dietitian.ConsultationPrice is not decimal price
+                || price <= 0
                 || !string.Equals(dietitian.ConsultationCurrency, request.Currency!.Trim(), StringComparison.OrdinalIgnoreCase)
                 || price > max))
         {
@@ -287,7 +288,8 @@ public sealed class DietitianDirectoryService
     private static DietitianSummaryDto ToSummary(Entry entry, IReadOnlyDictionary<Guid, string> names, DateTime now)
     {
         var upcoming = EligibleUpcomingSlots(entry, now).ToList();
-        var hasPrice = entry.Dietitian.ConsultationPrice is not null && !string.IsNullOrWhiteSpace(entry.Dietitian.ConsultationCurrency);
+        // FR-067: zero or negative is treated as no price, the same rule as browse and booking.
+        var hasPrice = entry.Dietitian.ConsultationPrice is > 0 && !string.IsNullOrWhiteSpace(entry.Dietitian.ConsultationCurrency);
         return new DietitianSummaryDto
         {
             DietitianId = entry.Dietitian.DietitianID,

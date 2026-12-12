@@ -1,16 +1,23 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
-import { createAppointmentBooking, listBookableAppointments } from '../../api/appointments';
+import {
+  createAppointmentBooking,
+  listBookableAppointments,
+  rescheduleAppointment,
+} from '../../api/appointments';
 import { ScreenShell } from '../../components/ScreenShell';
 import { MessageBox, PrimaryButton } from '../../components/ui';
 import {
+  bookingIdempotencyKey,
   describeBookableState,
   modeLabel,
+  newBookingAttemptId,
   normalizeAppointmentMode,
   offeredAppointmentModes,
   validateBookingStart,
 } from '../../lib/appointmentBookingUi';
+import { syncAppointmentReminders } from '../../lib/appointmentReminderScheduler';
 import { clearSession, loadSession } from '../../session';
 import { colors, radius } from '../../theme';
 
@@ -24,10 +31,22 @@ function parseOfferFlag(raw) {
 
 export default function BookAppointmentScreen() {
   const params = useLocalSearchParams();
+  const attemptIdRef = useRef(newBookingAttemptId());
   const dietitianId = useMemo(() => {
     const raw = params.dietitianId;
     return Array.isArray(raw) ? raw[0] : raw;
   }, [params.dietitianId]);
+  // FR-065: when present, this screen picks a new time for an existing Booked appointment.
+  const rescheduleAppointmentId = useMemo(() => {
+    const raw = params.rescheduleAppointmentId;
+    const value = Array.isArray(raw) ? raw[0] : raw;
+    return value || null;
+  }, [params.rescheduleAppointmentId]);
+  const isReschedule = Boolean(rescheduleAppointmentId);
+  const initialMode = useMemo(() => {
+    const raw = params.mode;
+    return normalizeAppointmentMode(Array.isArray(raw) ? raw[0] : raw);
+  }, [params.mode]);
 
   const initialOffers = useMemo(
     () =>
@@ -39,7 +58,12 @@ export default function BookAppointmentScreen() {
   );
 
   const [offeredModes, setOfferedModes] = useState(initialOffers);
-  const [mode, setMode] = useState(() => initialOffers[0] || 'Online');
+  const [mode, setMode] = useState(
+    () =>
+      (initialMode && (initialOffers.length === 0 || initialOffers.includes(initialMode))
+        ? initialMode
+        : initialOffers[0]) || 'Online',
+  );
   const [selectedId, setSelectedId] = useState(null);
   const [bookable, setBookable] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -73,6 +97,7 @@ export default function BookAppointmentScreen() {
       const result = await listBookableAppointments(session.accessToken, {
         dietitianId,
         mode: selectedMode,
+        rescheduleAppointmentId,
         force: true,
       });
       if (result.unauthorized) {
@@ -106,7 +131,7 @@ export default function BookAppointmentScreen() {
     } finally {
       setLoading(false);
     }
-  }, [dietitianId, expired, mode]);
+  }, [dietitianId, expired, mode, rescheduleAppointmentId]);
 
   useEffect(() => {
     load();
@@ -127,12 +152,42 @@ export default function BookAppointmentScreen() {
 
     setSubmitting(true);
     setMessage(null);
+    if (isReschedule) {
+      try {
+        const result = await rescheduleAppointment(token, rescheduleAppointmentId, {
+          availabilityId: selectedId,
+          mode,
+        });
+        if (result.unauthorized) {
+          await expired();
+          return;
+        }
+        if (!result.ok) {
+          // The slot may have been taken or the booking changed: refresh the choices.
+          if (result.conflict) await load();
+          setMessage({ kind: result.kind || 'error', title: result.title || 'The appointment could not be rescheduled.' });
+          return;
+        }
+        // FR-066: move reminders from the old time to the new one.
+        syncAppointmentReminders({ token });
+        router.replace(`/appointments/${result.booking.appointmentId}`);
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
     try {
       const result = await createAppointmentBooking(token, {
         dietitianId,
         availabilityId: selectedId,
         mode,
-        idempotencyKey: `${dietitianId}:${selectedId}:${mode}`,
+        // One attempt id per visit: a double tap is recognised, a later booking of a freed slot is new.
+        idempotencyKey: bookingIdempotencyKey({
+          dietitianId,
+          availabilityId: selectedId,
+          mode,
+          attemptId: attemptIdRef.current,
+        }),
       });
       if (result.unauthorized) {
         await expired();
@@ -142,6 +197,7 @@ export default function BookAppointmentScreen() {
         setMessage({ kind: 'error', title: result.title || 'Booking could not be started.' });
         return;
       }
+      syncAppointmentReminders({ token });
       router.push(`/appointments/pay?appointmentId=${result.booking.appointmentId}`);
     } finally {
       setSubmitting(false);
@@ -154,11 +210,19 @@ export default function BookAppointmentScreen() {
   const modeChoices = offeredModes.length > 0 ? offeredModes : ['Online', 'InPerson'];
 
   return (
-    <ScreenShell title="Book appointment" onBack={back}>
-      <Text style={styles.lead}>
-        Choose an offered consultation type, then pick an open time. Prices and the required deposit
-        come from the dietitian profile — the server validates them again.
-      </Text>
+    <ScreenShell title={isReschedule ? 'Reschedule appointment' : 'Book appointment'} onBack={back}>
+      {isReschedule ? (
+        <Text style={styles.lead}>
+          Pick a new time with the same dietitian. Your original price stays the same and the deposit
+          you already paid moves to the new time — there is no new charge. A booking can be
+          rescheduled only once.
+        </Text>
+      ) : (
+        <Text style={styles.lead}>
+          Choose an offered consultation type, then pick an open time. Prices and the required deposit
+          come from the dietitian profile — the server validates them again.
+        </Text>
+      )}
 
       <Text style={styles.label}>Appointment type</Text>
       <View style={styles.row}>
@@ -182,7 +246,7 @@ export default function BookAppointmentScreen() {
       ) : null}
       {mode === 'Online' ? <Text style={styles.meta}>Online consultation</Text> : null}
 
-      {bookable?.depositLabel ? (
+      {!isReschedule && bookable?.depositLabel ? (
         <Text style={styles.meta}>
           Consultation {bookable.priceLabel} · Required deposit {bookable.depositLabel} (50%)
         </Text>
@@ -223,7 +287,15 @@ export default function BookAppointmentScreen() {
       ) : null}
 
       <PrimaryButton
-        title={submitting ? 'Reserving…' : 'Continue to deposit'}
+        title={
+          isReschedule
+            ? submitting
+              ? 'Rescheduling…'
+              : 'Confirm new time'
+            : submitting
+              ? 'Reserving…'
+              : 'Continue to deposit'
+        }
         onPress={onContinue}
         showArrow={false}
         disabled={submitting || loading || !selectedId}

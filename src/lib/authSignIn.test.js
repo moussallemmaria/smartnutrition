@@ -49,12 +49,15 @@ test('invalid credentials remain auth failures; config failures are not auth', (
   assert.match(http, /status === 503 \? 'warning'/);
 });
 
-test('signIn keeps invalid-credentials messaging for 401 and preserves failureKind', () => {
+test('signIn maps failures through authFailure, sends the project URL, preserves failureKind', () => {
   const auth = fs.readFileSync(path.join(repoRoot, 'src/api/auth.js'), 'utf8');
-  assert.match(auth, /Invalid email or password/);
-  assert.match(auth, /status === 401/);
+  assert.match(auth, /describeAuthHttpFailure\(status, body, \{ operation: 'sign-in' \}\)/);
+  assert.match(auth, /body: withProject\(\{ email, password \}\)/);
   assert.match(auth, /networkFailure/);
   assert.match(auth, /\.\.\.failure/);
+  // Behaviour of the wording itself is covered in authFailure.test.js.
+  const { describeAuthHttpFailure } = require('./authFailure');
+  assert.match(describeAuthHttpFailure(401, null).title, /Invalid email or password/);
 });
 
 test('startup script defaults Development and keeps Fr060Isolated explicit', () => {

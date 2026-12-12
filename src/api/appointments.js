@@ -47,8 +47,16 @@ function invalidateAppointmentCaches(token) {
   invalidate(cacheKey(['appointments-bookable', part]));
 }
 
-export async function listBookableAppointments(token, { dietitianId, mode, force = false } = {}) {
-  const query = `?dietitianId=${encodeURIComponent(dietitianId)}&mode=${encodeURIComponent(mode)}`;
+export async function listBookableAppointments(
+  token,
+  { dietitianId, mode, rescheduleAppointmentId = null, force = false } = {},
+) {
+  // FR-065: while rescheduling, the caller's own booked original does not block its slots.
+  const query =
+    `?dietitianId=${encodeURIComponent(dietitianId)}&mode=${encodeURIComponent(mode)}` +
+    (rescheduleAppointmentId
+      ? `&rescheduleAppointmentId=${encodeURIComponent(rescheduleAppointmentId)}`
+      : '');
   const key = cacheKey(['appointments-bookable', tokenPart(token), query]);
   if (force) invalidate(key);
   return dedupe(key, async () => {
@@ -197,21 +205,61 @@ export async function payAppointmentDeposit(token, appointmentId, payload) {
   };
 }
 
-export async function cancelPendingAppointment(token, appointmentId) {
-  const { status, body, networkError } = await request(
-    `/api/account/appointments/${encodeURIComponent(appointmentId)}/cancel`,
-    { method: 'POST', token },
-  );
+// FR-065. 409 means the appointment is no longer eligible (cutoff, status, already
+// rescheduled, slot taken). The server's title explains why; keep it for the user.
+function conflict(body, fallback) {
+  return {
+    ok: false,
+    conflict: true,
+    kind: 'warning',
+    title: body?.title || fallback,
+    fieldErrors: {},
+    errors: [],
+  };
+}
+
+function mapChangeResponse(token, { status, body, networkError }, fallback, { role = 'user' } = {}) {
   if (networkError) return networkFailure(networkError);
   if (status === 401) return unauthorized();
   if (status === 403) return forbidden(body);
   if (status === 404) return notFound(body, 'That appointment was not found.');
+  if (status === 409) {
+    // The appointment may have changed; drop cached lists so the next load is fresh.
+    invalidateAppointmentCaches(token);
+    return conflict(body, fallback);
+  }
   if (status === 200) {
     invalidateAppointmentCaches(token);
-    return { ok: true, booking: pickBooking(body) };
+    return { ok: true, role, booking: pickBooking(body) };
   }
-  return {
-    ok: false,
-    ...describeFailure(status, body, 'The appointment could not be cancelled.'),
-  };
+  return { ok: false, ...describeFailure(status, body, fallback) };
+}
+
+/** FR-065. Regular User cancels own PendingDeposit or eligible Booked appointment. */
+export async function cancelAppointment(token, appointmentId) {
+  const response = await request(
+    `/api/account/appointments/${encodeURIComponent(appointmentId)}/cancel`,
+    { method: 'POST', token },
+  );
+  return mapChangeResponse(token, response, 'The appointment could not be cancelled.');
+}
+
+/** FR-065. Regular User moves a Booked appointment to another open time (once). */
+export async function rescheduleAppointment(token, appointmentId, { availabilityId, mode } = {}) {
+  const response = await request(
+    `/api/account/appointments/${encodeURIComponent(appointmentId)}/reschedule`,
+    { method: 'POST', token, body: { availabilityId, mode } },
+  );
+  return mapChangeResponse(token, response, 'The appointment could not be rescheduled.');
+}
+
+/** FR-065. Dietitian cancels one of their own Booked appointments. */
+export async function cancelDietitianAppointment(token, appointmentId) {
+  const response = await request(
+    `/api/account/dietitian/appointments/${encodeURIComponent(appointmentId)}/cancel`,
+    { method: 'POST', token },
+  );
+  return mapChangeResponse(token, response, 'The appointment could not be cancelled.', {
+    role: 'dietitian',
+  });
 }
