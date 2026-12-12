@@ -62,7 +62,8 @@ These are not implementation tasks until the SRS states a value:
 
 - ~~Numeric Free-tier limits for AI chat and food-photo analysis.~~ **Decided:** Free AI **5**/month (FR-023), Free food photo **3**/month (FR-024). Restaurant recommendations have no numeric monthly Free cap.
 - A currency **conversion** rule (none exists; FR-028 restaurant menus, grocery `FoodPrices`, and restaurant recommendations compare exact ISO-3 codes only). ingredient-level Budget Planning (removed from detailed SRS tables) is out of scope.
-- What happens to the remaining half of a consultation fee, and to a deposit after cancellation or rescheduling.
+- ~~What happens to a deposit after cancellation or rescheduling.~~ **Decided (team-approved 2026-12-12):** user cancellation keeps the deposit (non-refundable); dietitian cancellation records it as Refunded (database record only while payments are test-mode); rescheduling transfers it to the replacement appointment. See BR-032–BR-039 in [`Docs/requirements/business-rules-addendum-fr065.md`](../requirements/business-rules-addendum-fr065.md) and [`appointment-cancellation-fr065.md`](appointment-cancellation-fr065.md).
+- What happens to the remaining half of a consultation fee (still unspecified).
 - The clinic platform-fee amount.
 - ~~How long a deleted account is retained.~~ **Decided (team-approved):** **30 days** after a deletion request (`DeletionPolicy.WaitingDays = 30`). The account stays usable during the waiting period; cancellation remains allowed until permanent processing starts. Recorded in the SRS FR-004 acceptance criteria and business rule BR-029.
 

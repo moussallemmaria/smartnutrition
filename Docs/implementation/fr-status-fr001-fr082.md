@@ -41,17 +41,19 @@
 
 | Status | Count | FRs |
 |---|---:|---|
-| **CV** | 40 | FR-005, FR-007–FR-009, FR-011, FR-013–FR-020, FR-022, FR-025–FR-050 |
+| **CV** | 42 | FR-005, FR-007–FR-009, FR-011, FR-013–FR-020, FR-022, FR-025–FR-050, FR-063, FR-067 |
 | **IT** | 5 | FR-001, FR-003, FR-012, FR-023, FR-024 |
 | **P** | 14 | FR-002, FR-004, FR-006, FR-010, FR-021, FR-051–FR-055, FR-058, FR-059, FR-081, FR-082 |
-| **M** | 23 | FR-056, FR-057, FR-060–FR-080 |
+| **M** | 21 | FR-056, FR-057, FR-060–FR-062, FR-064–FR-066, FR-068–FR-080 |
 | **Total** | **82** | |
+
+*2026-12-13:* FR-067 moved **M → CV** (implementation 2026-12-12, automated tests and manual Android verification 2026-12-13; [`dietitian-pricing-fr067.md`](dietitian-pricing-fr067.md)). FR-063 moved **M → CV** the same day, confirmed complete by the project team after the duplicate-protection and deposit-screen correction ([`appointment-booking-idempotency-fr063.md`](appointment-booking-idempotency-fr063.md)). Previous totals: CV 40 · IT 5 · P 14 · M 23. FR-060–FR-062 and FR-064–FR-066 have code from the 2026-12-09 to 2026-12-12 work but were **not re-audited** in this pass, so they stay counted under M.
 
 *2026-12-10:* FR-050 moved **IT → CV** after the device chart pass. Previous totals: CV 39 · IT 6 · P 14 · M 23 (the summary below previously also listed FR-047/FR-048 as Missing, contradicting their CV rows; corrected to match the per-requirement table).
 
-### Complete and verified (independently verified in FR-001–040; FR-041–FR-050 complete)
+### Complete and verified (independently verified in FR-001–040; FR-041–FR-050, FR-063 and FR-067 complete)
 
-FR-005, FR-007, FR-008, FR-009, FR-011, FR-013 (default three / BR-007), FR-014, FR-015, FR-016 (app), FR-017–FR-020, FR-022, FR-025–FR-050.
+FR-005, FR-007, FR-008, FR-009, FR-011, FR-013 (default three / BR-007), FR-014, FR-015, FR-016 (app), FR-017–FR-020, FR-022, FR-025–FR-050, FR-063, FR-067.
 
 ### Implemented but insufficiently tested (FR-001–040)
 
@@ -63,7 +65,7 @@ FR-002, FR-004, FR-006, FR-010, FR-021, FR-051–FR-055, FR-058, FR-059, FR-081,
 
 ### Missing
 
-FR-056, FR-057, FR-060–FR-080.
+FR-056, FR-057, FR-060–FR-062, FR-064–FR-066 (code exists, not re-audited), FR-068–FR-080.
 
 ### Blocked / Pending Approval
 
@@ -214,7 +216,11 @@ Not re-audited at the same depth as FR-001–040 in this pass. Prior inventory r
 | FR-057 | Free Day | M | |
 | FR-058 | AI Assistant | P | Overlaps FR-023 |
 | FR-059 | AI Assistant Scope Restriction | P | `NutritionAssistantScope` |
-| FR-060–FR-080 | Dietitian / clinic / payments / admin / notifications / progress photos | M | No controllers for dietitian/clinic/payment |
+| FR-060–FR-062 | Dietitian search, clients, availability | M | Not re-audited in this pass; code and feature docs exist (`dietitian-directory-fr060.md`, `fr061-assigned-client-public-names.md`) |
+| FR-063 | Appointment Booking | CV | Select dietitian, type and available time; 50% deposit (test settlement, no payment provider) confirms the booking. Booking service tests incl. duplicate-request and concurrency tests; duplicate-protection and pay-screen correction 2026-12-12; manual Android booking 2026-12-13; confirmed complete by the project team 2026-12-13 (`appointment-booking-idempotency-fr063.md`) |
+| FR-064–FR-066 | Appointment types, cancellation/rescheduling, notifications | M | Not re-audited in this pass; code and feature docs exist (`appointment-cancellation-fr065.md`, `appointment-notifications-fr066.md`) |
+| FR-067 | Dietitian Pricing | CV | Own-price GET/PUT `api/account/consultation-price`, USD/LBP rules (BR-042–BR-049), dietitian screen; 35 backend + 11 frontend tests; manual Android pass 2026-12-13; isolated test price restored to 55 USD; no migration (`dietitian-pricing-fr067.md`) |
+| FR-068–FR-080 | Deposit / clinic / payments / admin / progress photos | M | Deposit is test-settlement only (no payment provider) |
 | FR-081 | Goal Progress | P | |
 | FR-082 | Goal Modification | P | |
 
@@ -252,6 +258,7 @@ Not re-audited at the same depth as FR-001–040 in this pass. Prior inventory r
 | FR-040 | Photo Analysis (**CV** analyze-only) |
 | FR-041 | Confirmation (**CV**) — confirm + concurrency/quantity hardening complete |
 | FR-023/024 | **IT** until host UsageLimit proven |
+| FR-067 | Dietitian Pricing (**CV**) — no migration; existing appointment snapshots preserved; only the isolated Supabase project used |
 | Coverage | All 82 FRs listed |
 | TargetMigration / app behavior | Unchanged in docs/verification passes |
 
