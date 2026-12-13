@@ -4,7 +4,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { listDietitianAppointments, listMyAppointments } from '../../api/appointments';
 import { ScreenShell } from '../../components/ScreenShell';
 import { MessageBox, PrimaryButton } from '../../components/ui';
-import { describeAppointmentsListState } from '../../lib/appointmentBookingUi';
+import { describeAppointmentsListState, holdListLabel } from '../../lib/appointmentBookingUi';
 import { syncAppointmentReminders } from '../../lib/appointmentReminderScheduler';
 import { clearSession, loadSession } from '../../session';
 import { colors, radius } from '../../theme';
@@ -145,6 +145,9 @@ export default function MyAppointmentsScreen() {
               ) : null}
               {!isDietitian && item.depositLabel ? (
                 <Text style={styles.meta}>Deposit {item.depositLabel}</Text>
+              ) : null}
+              {!isDietitian && holdListLabel(item) ? (
+                <Text style={styles.meta}>{holdListLabel(item)}</Text>
               ) : null}
             </Pressable>
           ))

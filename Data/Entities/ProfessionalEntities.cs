@@ -65,5 +65,9 @@ public class Appointment
     public decimal RequiredDepositAmount { get; set; }
     public Guid? RescheduledFromAppointmentID { get; set; }
 
+    // FR-068: when the row was inserted (database clock_timestamp(), set by trigger). Starts the
+    // 30-minute deposit hold. Null for appointments created before FR-068; nothing is invented for them.
+    public DateTime? CreatedAt { get; set; }
+
     public Appointment? RescheduledFrom { get; set; }
 }

@@ -14,8 +14,8 @@ public sealed class AppointmentBookingOptions
     /// <summary>When true (or Fr060Isolated), IsolatedTestSettle may record a Succeeded deposit.</summary>
     public bool IsolatedTestDepositsEnabled { get; set; }
 
-    /// <summary>Own PendingDeposit rows older than this may be cancelled before a new booking.</summary>
-    public int PendingDepositHoldMinutes { get; set; } = 30;
+    // FR-068: the deposit hold is fixed at 30 minutes (BR-052, AppointmentHold.Duration) and is no
+    // longer configurable, so the application and the database trigger always use the same rule.
 }
 
 /// <summary>
@@ -26,8 +26,6 @@ public sealed class AppointmentBookingOptions
 /// </summary>
 public sealed class AppointmentBookingService
 {
-    private static readonly TimeSpan DefaultHold = TimeSpan.FromMinutes(30);
-
     /// <summary>FR-065 rule 2: a Regular User may cancel a Booked appointment up to 24 hours before it starts.</summary>
     public static readonly TimeSpan UserCancellationNotice = TimeSpan.FromHours(24);
 
@@ -164,7 +162,7 @@ public sealed class AppointmentBookingService
             .ToListAsync(cancellationToken);
 
         var blocking = await AvailabilityEligibility.LoadBlockingIntervalsForEligibilityAsync(
-            _trusted, db, dietitianId, cancellationToken, excludeFromBlocking);
+            _trusted, db, dietitianId, now, cancellationToken, excludeFromBlocking);
         var items = new List<BookableAvailabilitySlotResponse>();
         foreach (var window in windows)
         {
@@ -245,12 +243,13 @@ public sealed class AppointmentBookingService
                 "Appointment type must be Online or InPerson.");
         }
 
-        await CancelOwnExpiredPendingAsync(db, userId, cancellationToken);
+        // FR-068: the caller's own expired holds become Cancelled (allowed for the owner under RLS).
+        await AppointmentHold.ReleaseExpiredAsync(db, UtcNow(), cancellationToken, userId: userId);
 
         if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
         {
             var target = await ResolveIdempotentTargetAsync(
-                db, userId, request.DietitianId, request.IdempotencyKey, cancellationToken);
+                db, userId, request.DietitianId, request.IdempotencyKey, UtcNow(), cancellationToken);
             if (target.Replay is not null)
             {
                 var mapped = await MapAppointmentAsync(db, target.Replay, forDietitian: false, cancellationToken);
@@ -320,7 +319,7 @@ public sealed class AppointmentBookingService
         }
 
         var blocking = await AvailabilityEligibility.LoadBlockingIntervalsForEligibilityAsync(
-            _trusted, db, request.DietitianId, cancellationToken);
+            _trusted, db, request.DietitianId, now, cancellationToken);
         if (!AvailabilityEligibility.IsEligibleOpenWindow(
                 window.Status,
                 window.StartsAt,
@@ -352,6 +351,8 @@ public sealed class AppointmentBookingService
             ConsultationPriceSnapshot = price.Price.Value,
             ConsultationCurrency = price.Currency,
             RequiredDepositAmount = DepositOf(price.Price.Value),
+            // FR-068: starts the 30-minute hold. PostgreSQL replaces it with clock_timestamp() on insert.
+            CreatedAt = now,
         };
 
         if (!string.IsNullOrWhiteSpace(request.IdempotencyKey))
@@ -359,7 +360,7 @@ public sealed class AppointmentBookingService
             // Idempotency is carried by a deterministic AppointmentID derived from user + key, so two
             // concurrent duplicates collide on the primary key and only one row is ever inserted.
             var target = await ResolveIdempotentTargetAsync(
-                db, userId, request.DietitianId, request.IdempotencyKey, cancellationToken);
+                db, userId, request.DietitianId, request.IdempotencyKey, now, cancellationToken);
             if (target.ForeignConflict)
             {
                 await scope.CommitAsync(cancellationToken);
@@ -378,10 +379,14 @@ public sealed class AppointmentBookingService
             appointment.AppointmentID = target.NewAppointmentId;
         }
 
+        // FR-068: an expired hold (any user's) on this time no longer counts, but the database overlap
+        // constraint still sees it until it is Cancelled, so release it first (trusted, conditional).
+        await ReleaseExpiredOverlappingAsync(request.DietitianId, window.StartsAt, window.EndsAt, cancellationToken);
+
         // Re-check blockers immediately before insert. Prefer trusted (cross-user) visibility;
         // without a DB exclusion constraint this remains best-effort under true races.
         var blockingAgain = await AvailabilityEligibility.LoadBlockingIntervalsForEligibilityAsync(
-            _trusted, db, request.DietitianId, cancellationToken);
+            _trusted, db, request.DietitianId, UtcNow(), cancellationToken);
         if (AvailabilityEligibility.OverlapsAnyBlocking(window.StartsAt, window.EndsAt, blockingAgain))
         {
             var duplicate = await ReplayDuplicateAsync(db, userId, request, cancellationToken);
@@ -415,6 +420,12 @@ public sealed class AppointmentBookingService
             return MealPlanResult<AppointmentBookingResponse>.Fail(
                 MealPlanOutcome.Conflict,
                 "That time is no longer available.");
+        }
+
+        if (db.Database.IsRelational())
+        {
+            // FR-068: read back the database-assigned CreatedAt so the reported hold expiry is exact.
+            await db.Entry(appointment).ReloadAsync(cancellationToken);
         }
 
         var response = await MapAppointmentAsync(db, appointment, forDietitian: false, cancellationToken);
@@ -863,7 +874,7 @@ public sealed class AppointmentBookingService
             }
 
             var blocking = await AvailabilityEligibility.LoadBlockingIntervalsForEligibilityAsync(
-                _trusted, db, original.DietitianID, cancellationToken, original.AppointmentID);
+                _trusted, db, original.DietitianID, now, cancellationToken, original.AppointmentID);
             if (AvailabilityEligibility.OverlapsAnyBlocking(window.StartsAt, window.EndsAt, blocking))
             {
                 await scope.CommitAsync(cancellationToken);
@@ -924,10 +935,14 @@ public sealed class AppointmentBookingService
                     "A booking can be rescheduled only once.");
             }
 
+            // FR-068: release any expired hold on the new time first (same transaction), then re-check.
+            await AppointmentHold.ReleaseExpiredAsync(
+                db, UtcNow(), cancellationToken, current.DietitianID, window.StartsAt, window.EndsAt);
+
             // Re-check inside the transaction. Where the proposed exclusion constraint is applied
             // it is authoritative; otherwise this is best-effort, as in CreateAsync.
             var blockingAgain = await AvailabilityEligibility.LoadBlockingIntervalsAsync(
-                db, current.DietitianID, cancellationToken, current.AppointmentID);
+                db, current.DietitianID, UtcNow(), cancellationToken, current.AppointmentID);
             if (AvailabilityEligibility.OverlapsAnyBlocking(window.StartsAt, window.EndsAt, blockingAgain))
             {
                 return MealPlanResult<AppointmentBookingResponse>.Fail(
@@ -961,6 +976,7 @@ public sealed class AppointmentBookingService
                         ? current.RequiredDepositAmount
                         : DepositOf(current.ConsultationPriceSnapshot),
                     RescheduledFromAppointmentID = current.AppointmentID,
+                    CreatedAt = UtcNow(),
                 };
                 db.Appointments.Add(replacement);
                 await db.SaveChangesAsync(cancellationToken);
@@ -1090,6 +1106,18 @@ public sealed class AppointmentBookingService
             return true;
         }
 
+        // Non-relational (in-memory tests): behave like the conditional UPDATE above by re-reading
+        // the stored status, so a change committed by another context in the meantime wins.
+        var storedId = tracked.AppointmentID;
+        var stored = await db.Appointments.AsNoTracking()
+            .Where(item => item.AppointmentID == storedId)
+            .Select(item => item.Status)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (!string.Equals(stored, expected, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
         tracked.Status = next;
         await db.SaveChangesAsync(cancellationToken);
         return true;
@@ -1109,12 +1137,20 @@ public sealed class AppointmentBookingService
                 "Payment method must be Card, Whish, or OMT.");
         }
 
-        if (!request.IsolatedTestSettle || !IsolatedTestDepositsAllowed())
+        // FR-068 / BR-054: no payment provider exists yet (FR-069). Deposits are recorded only as
+        // test settlements, and only in an environment that allows them. No money is charged.
+        if (!IsolatedTestDepositsAllowed())
         {
             return MealPlanResult<AppointmentBookingResponse>.Fail(
                 MealPlanOutcome.InvalidRequest,
-                "Live payment-provider settlement is not configured. "
-                + "In the isolated environment, retry with isolatedTestSettle=true (test mode only — not a real charge).");
+                "Deposit payments are not available yet. Online payment has not been set up in this version of SmartNutrition.");
+        }
+
+        if (!request.IsolatedTestSettle)
+        {
+            return MealPlanResult<AppointmentBookingResponse>.Fail(
+                MealPlanOutcome.InvalidRequest,
+                "Only test deposits are accepted in this environment. No real payment can be taken.");
         }
 
         if (!_trusted.IsConfigured)
@@ -1148,12 +1184,9 @@ public sealed class AppointmentBookingService
 
             if (!string.Equals(owned.Status, PendingDepositStatus(), StringComparison.Ordinal))
             {
-                if (string.Equals(owned.Status, "Booked", StringComparison.Ordinal))
+                if (string.Equals(owned.Status, BookedStatus, StringComparison.Ordinal))
                 {
-                    await using var read = await _database.BeginAsync(userId, cancellationToken);
-                    var mapped = await MapAppointmentAsync(read.Db, owned, forDietitian: false, cancellationToken);
-                    await read.CommitAsync(cancellationToken);
-                    return MealPlanResult<AppointmentBookingResponse>.Ok(mapped with { IsolatedTestDeposit = true });
+                    return await AlreadyBookedAsync(userId, appointmentId, cancellationToken);
                 }
 
                 return MealPlanResult<AppointmentBookingResponse>.Fail(
@@ -1162,84 +1195,128 @@ public sealed class AppointmentBookingService
             }
         }
 
-        await using var trusted = await _trusted.BeginAsync(cancellationToken);
-        var db = trusted.Db;
-        var appointment = await db.Appointments
-            .FirstOrDefaultAsync(
-                item => item.AppointmentID == appointmentId && item.UserID == userId,
-                cancellationToken);
-        if (appointment is null)
+        // FR-068: lock, then check. On PostgreSQL the appointment row is locked first, so the hold
+        // sweeper, another booking's release, or a second payment for the same appointment waits
+        // for this transaction and then re-checks. The database trigger repeats the expiry check
+        // with clock_timestamp() when the row becomes Booked.
+        await using (var trusted = await _trusted.BeginAsync(cancellationToken))
         {
-            await trusted.CommitAsync(cancellationToken);
-            return MealPlanResult<AppointmentBookingResponse>.Fail(
-                MealPlanOutcome.NotFound,
-                "That appointment was not found.");
-        }
-
-        if (string.Equals(appointment.Status, "Booked", StringComparison.Ordinal))
-        {
-            var already = await MapAppointmentAsync(db, appointment, forDietitian: false, cancellationToken);
-            await trusted.CommitAsync(cancellationToken);
-            return MealPlanResult<AppointmentBookingResponse>.Ok(already with { IsolatedTestDeposit = true });
-        }
-
-        if (!string.Equals(appointment.Status, PendingDepositStatus(), StringComparison.Ordinal))
-        {
-            await trusted.CommitAsync(cancellationToken);
-            return MealPlanResult<AppointmentBookingResponse>.Fail(
-                MealPlanOutcome.Conflict,
-                "That appointment is not awaiting a deposit.");
-        }
-
-        var deposit = DepositOf(appointment.ConsultationPriceSnapshot);
-        if (deposit <= 0)
-        {
-            await trusted.CommitAsync(cancellationToken);
-            return MealPlanResult<AppointmentBookingResponse>.Fail(
-                MealPlanOutcome.InvalidRequest,
-                "A positive deposit amount is required.");
-        }
-
-        var existingSucceeded = await db.Payments.AsNoTracking()
-            .AnyAsync(
-                item => item.AppointmentID == appointmentId
-                    && item.Purpose == DomainRules.PaymentPurposes.AppointmentDeposit
-                    && item.Status == "Succeeded",
-                cancellationToken);
-        try
-        {
-            // Triggers require Succeeded deposit to exist before Status becomes Booked.
-            if (!existingSucceeded)
+            var db = trusted.Db;
+            if (db.Database.IsRelational())
             {
-                db.Payments.Add(new Payment
-                {
-                    PaymentID = Guid.NewGuid(),
-                    UserID = userId,
-                    AppointmentID = appointmentId,
-                    Amount = deposit,
-                    Currency = appointment.ConsultationCurrency,
-                    Method = method,
-                    Purpose = DomainRules.PaymentPurposes.AppointmentDeposit,
-                    Provider = "IsolatedTest",
-                    ProviderReference = $"fr063-isolated-test:{appointmentId:N}",
-                    Status = "Succeeded",
-                    CreatedAt = _clock.GetUtcNow().UtcDateTime,
-                });
-                await db.SaveChangesAsync(cancellationToken);
+                await db.Database.ExecuteSqlInterpolatedAsync(
+                    $"SELECT 1 FROM public.\"Appointments\" WHERE \"AppointmentID\" = {appointmentId} FOR UPDATE",
+                    cancellationToken);
             }
 
-            appointment.Status = "Booked";
-            await db.SaveChangesAsync(cancellationToken);
-            await trusted.CommitAsync(cancellationToken);
-        }
-        catch (DbUpdateException exception)
-        {
-            var detail = DescribeDbFailure(exception);
-            return MealPlanResult<AppointmentBookingResponse>.Fail(
-                MealPlanOutcome.Conflict,
-                string.IsNullOrWhiteSpace(detail)
-                    ? "The deposit could not be settled for that appointment."
-                    : $"The deposit could not be settled for that appointment ({detail}).");
+            var appointment = await db.Appointments
+                .FirstOrDefaultAsync(
+                    item => item.AppointmentID == appointmentId && item.UserID == userId,
+                    cancellationToken);
+            if (appointment is null)
+            {
+                await trusted.CommitAsync(cancellationToken);
+                return MealPlanResult<AppointmentBookingResponse>.Fail(
+                    MealPlanOutcome.NotFound,
+                    "That appointment was not found.");
+            }
+
+            if (string.Equals(appointment.Status, BookedStatus, StringComparison.Ordinal))
+            {
+                await trusted.CommitAsync(cancellationToken);
+                return await AlreadyBookedAsync(userId, appointmentId, cancellationToken);
+            }
+
+            if (!string.Equals(appointment.Status, PendingDepositStatus(), StringComparison.Ordinal))
+            {
+                await trusted.CommitAsync(cancellationToken);
+                return MealPlanResult<AppointmentBookingResponse>.Fail(
+                    MealPlanOutcome.Conflict,
+                    "That appointment is not awaiting a deposit.");
+            }
+
+            if (AppointmentHold.IsExpired(appointment, UtcNow()))
+            {
+                // BR-052: an expired hold is cancelled and its slot released; it is never paid.
+                await TryTransitionStatusAsync(
+                    db, appointment, PendingDepositStatus(), CancelledStatus, cancellationToken);
+                await trusted.CommitAsync(cancellationToken);
+                return MealPlanResult<AppointmentBookingResponse>.Fail(
+                    MealPlanOutcome.Conflict,
+                    AppointmentHold.ExpiredMessage);
+            }
+
+            // BR-050: 50% of the frozen price, in the frozen currency.
+            var deposit = DepositOf(appointment.ConsultationPriceSnapshot);
+            if (deposit <= 0)
+            {
+                await trusted.CommitAsync(cancellationToken);
+                return MealPlanResult<AppointmentBookingResponse>.Fail(
+                    MealPlanOutcome.InvalidRequest,
+                    "A positive deposit amount is required.");
+            }
+
+            var existingSucceeded = await db.Payments.AsNoTracking()
+                .AnyAsync(
+                    item => item.AppointmentID == appointmentId
+                        && item.Purpose == DomainRules.PaymentPurposes.AppointmentDeposit
+                        && item.Status == SucceededPaymentStatus,
+                    cancellationToken);
+            try
+            {
+                // Triggers require Succeeded deposit to exist before Status becomes Booked (BR-051).
+                if (!existingSucceeded)
+                {
+                    db.Payments.Add(new Payment
+                    {
+                        PaymentID = Guid.NewGuid(),
+                        UserID = userId,
+                        AppointmentID = appointmentId,
+                        Amount = deposit,
+                        Currency = appointment.ConsultationCurrency,
+                        Method = method,
+                        Purpose = DomainRules.PaymentPurposes.AppointmentDeposit,
+                        Provider = "IsolatedTest",
+                        ProviderReference = $"fr063-isolated-test:{appointmentId:N}",
+                        Status = SucceededPaymentStatus,
+                        CreatedAt = _clock.GetUtcNow().UtcDateTime,
+                    });
+                    await db.SaveChangesAsync(cancellationToken);
+                }
+
+                // Guarded transition: only a row that is still PendingDeposit becomes Booked.
+                if (!await TryTransitionStatusAsync(
+                        db, appointment, PendingDepositStatus(), BookedStatus, cancellationToken))
+                {
+                    // Not committed: the deposit row above is rolled back with the transaction.
+                    return await AfterLostPaymentRaceAsync(userId, appointmentId, cancellationToken);
+                }
+
+                await trusted.CommitAsync(cancellationToken);
+            }
+            catch (DbUpdateException exception)
+            {
+                var detail = DescribeDbFailure(exception);
+                if (string.Equals(detail, "deposit_hold_expired", StringComparison.Ordinal))
+                {
+                    return MealPlanResult<AppointmentBookingResponse>.Fail(
+                        MealPlanOutcome.Conflict,
+                        AppointmentHold.ExpiredMessage);
+                }
+
+                if (string.Equals(detail, "UX_Payments_OneSucceededDeposit", StringComparison.Ordinal)
+                    || string.Equals(detail, "deposit_already_settled", StringComparison.Ordinal))
+                {
+                    // A concurrent payment for the same appointment won (BR-053): answer with it.
+                    return await AfterLostPaymentRaceAsync(userId, appointmentId, cancellationToken);
+                }
+
+                return MealPlanResult<AppointmentBookingResponse>.Fail(
+                    MealPlanOutcome.Conflict,
+                    string.IsNullOrWhiteSpace(detail)
+                        ? "The deposit could not be settled for that appointment."
+                        : $"The deposit could not be settled for that appointment ({detail}).");
+            }
         }
 
         await using var after = await _database.BeginAsync(userId, cancellationToken);
@@ -1250,47 +1327,72 @@ public sealed class AppointmentBookingService
         return MealPlanResult<AppointmentBookingResponse>.Ok(response with { IsolatedTestDeposit = true });
     }
 
+    /// <summary>BR-053: paying an already confirmed appointment returns that confirmation; nothing is charged again.</summary>
+    private async Task<MealPlanResult<AppointmentBookingResponse>> AlreadyBookedAsync(
+        Guid userId,
+        Guid appointmentId,
+        CancellationToken cancellationToken)
+    {
+        await using var read = await _database.BeginAsync(userId, cancellationToken);
+        var row = await read.Db.Appointments.AsNoTracking()
+            .FirstAsync(item => item.AppointmentID == appointmentId, cancellationToken);
+        var mapped = await MapAppointmentAsync(read.Db, row, forDietitian: false, cancellationToken);
+        await read.CommitAsync(cancellationToken);
+        return MealPlanResult<AppointmentBookingResponse>.Ok(mapped with { IsolatedTestDeposit = true });
+    }
+
+    /// <summary>
+    /// This payment did not confirm the appointment because a concurrent request changed it first:
+    /// another payment (then it is Booked and that confirmation is returned) or expiry/cancellation.
+    /// </summary>
+    private async Task<MealPlanResult<AppointmentBookingResponse>> AfterLostPaymentRaceAsync(
+        Guid userId,
+        Guid appointmentId,
+        CancellationToken cancellationToken)
+    {
+        await using var read = await _database.BeginAsync(userId, cancellationToken);
+        var row = await read.Db.Appointments.AsNoTracking()
+            .FirstOrDefaultAsync(
+                item => item.AppointmentID == appointmentId && item.UserID == userId,
+                cancellationToken);
+        await read.CommitAsync(cancellationToken);
+        if (row is not null && string.Equals(row.Status, BookedStatus, StringComparison.Ordinal))
+        {
+            return await AlreadyBookedAsync(userId, appointmentId, cancellationToken);
+        }
+
+        var holdEnded = row is not null
+            && string.Equals(row.Status, CancelledStatus, StringComparison.Ordinal)
+            && UtcNow() >= AppointmentHold.ExpiresAt(row.CreatedAt, row.StartsAt);
+        return MealPlanResult<AppointmentBookingResponse>.Fail(
+            MealPlanOutcome.Conflict,
+            holdEnded ? AppointmentHold.ExpiredMessage : "That appointment is not awaiting a deposit.");
+    }
+
     private bool IsolatedTestDepositsAllowed() =>
         _options.IsolatedTestDepositsEnabled
         || string.Equals(_environment.EnvironmentName, "Fr060Isolated", StringComparison.Ordinal);
 
-    private TimeSpan HoldDuration()
-    {
-        var minutes = _options.PendingDepositHoldMinutes;
-        return minutes > 0 ? TimeSpan.FromMinutes(minutes) : DefaultHold;
-    }
-
-    private async Task CancelOwnExpiredPendingAsync(
-        ApplicationDbContext db,
-        Guid userId,
+    /// <summary>
+    /// FR-068: cancels expired holds (any user's) that overlap a time about to be booked. Needs the
+    /// trusted login because RLS hides and protects other users' rows; without it, only the
+    /// caller's own holds were released and the database overlap constraint decides.
+    /// </summary>
+    private async Task ReleaseExpiredOverlappingAsync(
+        Guid dietitianId,
+        DateTime startsAt,
+        DateTime endsAt,
         CancellationToken cancellationToken)
     {
-        var cutoff = _clock.GetUtcNow().UtcDateTime - HoldDuration();
-        var pending = PendingDepositStatus();
-        var expired = await db.Appointments
-            .Where(item =>
-                item.UserID == userId
-                && item.Status == pending
-                && item.StartsAt < cutoff)
-            .ToListAsync(cancellationToken);
-        // Also expire holds that were created long ago relative to now even if start is future:
-        // use CreatedAt is unavailable on Appointment — expire by StartsAt < now as well.
-        var past = await db.Appointments
-            .Where(item =>
-                item.UserID == userId
-                && item.Status == pending
-                && item.StartsAt < _clock.GetUtcNow().UtcDateTime)
-            .ToListAsync(cancellationToken);
-
-        foreach (var row in expired.Concat(past).DistinctBy(item => item.AppointmentID))
+        if (!_trusted.IsConfigured)
         {
-            row.Status = "Cancelled";
+            return;
         }
 
-        if (expired.Count > 0 || past.Count > 0)
-        {
-            await db.SaveChangesAsync(cancellationToken);
-        }
+        await using var trusted = await _trusted.BeginAsync(cancellationToken);
+        await AppointmentHold.ReleaseExpiredAsync(
+            trusted.Db, UtcNow(), cancellationToken, dietitianId, startsAt, endsAt);
+        await trusted.CommitAsync(cancellationToken);
     }
 
     private const int MaxIdempotencyChain = 32;
@@ -1308,7 +1410,7 @@ public sealed class AppointmentBookingService
         }
 
         var target = await ResolveIdempotentTargetAsync(
-            db, userId, request.DietitianId, request.IdempotencyKey, cancellationToken);
+            db, userId, request.DietitianId, request.IdempotencyKey, UtcNow(), cancellationToken);
         return target.Replay is null
             ? null
             : await MapAppointmentAsync(db, target.Replay, forDietitian: false, cancellationToken);
@@ -1321,7 +1423,7 @@ public sealed class AppointmentBookingService
     {
         await using var retry = await _database.BeginAsync(userId, cancellationToken);
         var target = await ResolveIdempotentTargetAsync(
-            retry.Db, userId, request.DietitianId, request.IdempotencyKey!, cancellationToken);
+            retry.Db, userId, request.DietitianId, request.IdempotencyKey!, UtcNow(), cancellationToken);
         AppointmentBookingResponse? mapped = null;
         if (target.Replay is not null)
         {
@@ -1347,6 +1449,7 @@ public sealed class AppointmentBookingService
         Guid userId,
         Guid dietitianId,
         string key,
+        DateTime nowUtc,
         CancellationToken cancellationToken)
     {
         var trimmed = key.Trim();
@@ -1365,7 +1468,7 @@ public sealed class AppointmentBookingService
                 return new IdempotentTarget(null, id, true);
             }
 
-            if (IsReplayableBooking(row, dietitianId))
+            if (IsReplayableBooking(row, dietitianId, nowUtc))
             {
                 return new IdempotentTarget(row, id, false);
             }
@@ -1377,9 +1480,11 @@ public sealed class AppointmentBookingService
         return new IdempotentTarget(null, Guid.NewGuid(), false);
     }
 
-    private static bool IsReplayableBooking(Appointment row, Guid dietitianId) =>
+    // FR-068: an expired hold is not "the same request still in progress"; it is never replayed.
+    private static bool IsReplayableBooking(Appointment row, Guid dietitianId, DateTime nowUtc) =>
         row.DietitianID == dietitianId
-        && (string.Equals(row.Status, PendingDepositStatus(), StringComparison.Ordinal)
+        && ((string.Equals(row.Status, PendingDepositStatus(), StringComparison.Ordinal)
+                && !AppointmentHold.IsExpired(row, nowUtc))
             || string.Equals(row.Status, BookedStatus, StringComparison.Ordinal));
 
     private static Guid DeterministicId(Guid userId, string key)
@@ -1510,6 +1615,10 @@ public sealed class AppointmentBookingService
             CanReschedule = canReschedule,
             CancellationCutoffAt = cancellationCutoff,
             DepositOutcome = depositOutcome,
+            HoldExpiresAt = AppointmentHold.IsPendingDeposit(row)
+                ? ToOffset(AppointmentHold.ExpiresAt(row.CreatedAt, row.StartsAt))
+                : null,
+            HoldExpired = AppointmentHold.IsExpired(row, now),
         };
     }
 
@@ -1676,6 +1785,7 @@ public sealed class AppointmentBookingService
                      "booked_requires_matching_deposit",
                      "deposit_amount_mismatch",
                      "deposit_already_settled",
+                     "deposit_hold_expired",
                      "permission denied for schema auth",
                      "UX_Payments_OneSucceededDeposit",
                      "EX_Appointments_Dietitian_NoOverlap",

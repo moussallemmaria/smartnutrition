@@ -154,6 +154,12 @@ namespace SmartNutrition
             builder.Services.Configure<SmartNutrition.Professional.AppointmentBookingOptions>(
                 builder.Configuration.GetSection(SmartNutrition.Professional.AppointmentBookingOptions.SectionName));
             builder.Services.AddScoped<SmartNutrition.Professional.AppointmentBookingService>();
+            // FR-068: releases expired 30-minute deposit holds for all users (needs TrustedConnection).
+            if (!RestaurantCatalogCli.IsRequested(args)
+                && !OAuthLabEnvironment.IsActive(builder.Environment))
+            {
+                builder.Services.AddHostedService<SmartNutrition.Professional.AppointmentHoldSweeper>();
+            }
             // Maria's FR-060 directory (names via public.dietitian_public_names).
             // Routed at api/account/dietitian-directory to avoid clashing with browse.
             builder.Services.AddScoped<SmartNutrition.Dietitians.IDietitianNameSource, SmartNutrition.Dietitians.PostgresDietitianNameSource>();

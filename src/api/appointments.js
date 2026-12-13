@@ -195,6 +195,11 @@ export async function payAppointmentDeposit(token, appointmentId, payload) {
   if (status === 401) return unauthorized();
   if (status === 403) return forbidden(body);
   if (status === 404) return notFound(body, 'That appointment was not found.');
+  if (status === 409) {
+    // FR-068: the hold expired or the appointment changed; the server's title says which.
+    invalidateAppointmentCaches(token);
+    return conflict(body, 'The deposit could not be completed.');
+  }
   if (status === 200) {
     invalidateAppointmentCaches(token);
     return { ok: true, booking: pickBooking(body) };

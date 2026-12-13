@@ -199,6 +199,10 @@ function pickBooking(raw) {
     cancellationCutoffAt: raw.cancellationCutoffAt ?? raw.CancellationCutoffAt ?? null,
     cancellationCutoffLabel: formatWhen(raw.cancellationCutoffAt ?? raw.CancellationCutoffAt),
     depositOutcome: textOrNull(raw.depositOutcome ?? raw.DepositOutcome),
+    // FR-068
+    holdExpiresAt: raw.holdExpiresAt ?? raw.HoldExpiresAt ?? null,
+    holdExpiresAtLabel: formatTimeOnly(raw.holdExpiresAt ?? raw.HoldExpiresAt),
+    holdExpired: raw.holdExpired === true || raw.HoldExpired === true,
   };
 }
 
@@ -233,7 +237,7 @@ function appointmentActions(booking, { role = 'user' } = {}) {
       status === 'Booked' &&
       booking.canReschedule === true &&
       !booking.rescheduledFromAppointmentId,
-    canPay: !isDietitian && status === 'PendingDeposit',
+    canPay: !isDietitian && status === 'PendingDeposit' && !isHoldExpired(booking),
   };
 }
 
@@ -460,9 +464,15 @@ function bookingIdempotencyKey({ dietitianId, availabilityId, mode, attemptId })
  * as information with no deposit to pay, so an old or closed appointment is never presented
  * as a payment.
  */
-function depositPaymentView(booking) {
+function depositPaymentView(booking, now = Date.now()) {
   if (!booking) return { canPay: false, kind: null, title: null };
-  if (booking.status === 'PendingDeposit') return { canPay: true, kind: null, title: null };
+  if (booking.status === 'PendingDeposit') {
+    // FR-068: an expired hold can no longer be paid; the time must be booked again.
+    if (isHoldExpired(booking, now)) {
+      return { canPay: false, kind: 'warning', title: HOLD_EXPIRED_MESSAGE, expired: true };
+    }
+    return { canPay: true, kind: null, title: null };
+  }
   if (booking.status === 'Booked') {
     return { canPay: false, kind: 'success', title: 'The deposit for this appointment is already paid.' };
   }
@@ -473,7 +483,71 @@ function depositPaymentView(booking) {
   };
 }
 
+/** FR-068 (BR-052): an unpaid booking holds its time for 30 minutes, or until it starts if sooner. */
+const HOLD_MINUTES = 30;
+const HOLD_EXPIRED_MESSAGE =
+  'This reservation expired because the deposit was not paid within 30 minutes. Book the time again.';
+
+function holdEndMs(booking) {
+  const ends = Date.parse(booking?.holdExpiresAt ?? '');
+  return Number.isFinite(ends) ? ends : null;
+}
+
+/** True for an unpaid hold that has ended (server flag, or its end time has passed on this device). */
+function isHoldExpired(booking, now = Date.now()) {
+  if (!booking || booking.status !== 'PendingDeposit') return false;
+  if (booking.holdExpired === true) return true;
+  const ends = holdEndMs(booking);
+  return ends != null && now >= ends;
+}
+
+/**
+ * FR-068 hold notice for an unpaid booking, or null for any other status. The server's
+ * holdExpiresAt is authoritative; the minutes shown here only count down to it.
+ */
+function holdView(booking, now = Date.now()) {
+  if (!booking || booking.status !== 'PendingDeposit') return null;
+  if (isHoldExpired(booking, now)) {
+    return { expired: true, kind: 'warning', minutesLeft: 0, title: HOLD_EXPIRED_MESSAGE };
+  }
+  const ends = holdEndMs(booking);
+  if (ends == null) return null;
+  const minutesLeft = Math.max(1, Math.ceil((ends - now) / 60000));
+  const until = booking.holdExpiresAtLabel ? ` (until ${booking.holdExpiresAtLabel})` : '';
+  return {
+    expired: false,
+    kind: 'warning',
+    minutesLeft,
+    title:
+      `Pay the deposit within ${minutesLeft} minute${minutesLeft === 1 ? '' : 's'}${until} to confirm. ` +
+      'After that the time is released for other clients.',
+  };
+}
+
+/** FR-068 (BR-051): shown once the deposit is recorded and the appointment is confirmed. */
+function depositConfirmationMessage(booking) {
+  const deposit = booking?.depositLabel ? ` of ${booking.depositLabel}` : '';
+  return (
+    `Appointment confirmed. Your deposit${deposit} was recorded as a test payment. ` +
+    'No real money was charged.'
+  );
+}
+
+/** FR-068 list line for an unpaid booking, or null. */
+function holdListLabel(booking, now = Date.now()) {
+  const view = holdView(booking, now);
+  if (!view) return null;
+  if (view.expired) return 'Reservation expired: deposit not paid in time';
+  return `Pay the deposit within ${view.minutesLeft} min to confirm`;
+}
+
 module.exports = {
+  HOLD_MINUTES,
+  HOLD_EXPIRED_MESSAGE,
+  isHoldExpired,
+  holdView,
+  holdListLabel,
+  depositConfirmationMessage,
   newBookingAttemptId,
   bookingIdempotencyKey,
   depositPaymentView,

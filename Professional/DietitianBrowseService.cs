@@ -75,7 +75,7 @@ public sealed class DietitianBrowseService
         var languages = await LoadLanguagesAsync(db, dietitianIds, cancellationToken);
         var clinics = await LoadClinicsAsync(db, dietitians, cancellationToken);
         var blockingByDietitian = await AvailabilityEligibility.LoadBlockingIntervalsByDietitianForEligibilityAsync(
-            _trusted, db, dietitianIds, cancellationToken);
+            _trusted, db, dietitianIds, nowUtc, cancellationToken);
         var availability = await LoadEligibleOpenAvailabilityAsync(
             db, dietitianIds, nowUtc, blockingByDietitian, cancellationToken);
 
@@ -168,7 +168,7 @@ public sealed class DietitianBrowseService
         var languages = await LoadLanguagesAsync(db, [dietitianId], cancellationToken);
         var clinics = await LoadClinicsAsync(db, [dietitian], cancellationToken);
         var blockingByDietitian = await AvailabilityEligibility.LoadBlockingIntervalsByDietitianForEligibilityAsync(
-            _trusted, db, [dietitianId], cancellationToken);
+            _trusted, db, [dietitianId], nowUtc, cancellationToken);
         var windows = await LoadEligibleOpenAvailabilityAsync(
             db, [dietitianId], nowUtc, blockingByDietitian, cancellationToken);
         Clinic? clinic = null;

@@ -13,7 +13,9 @@ import {
   appointmentActions,
   appointmentDetailRows,
   cancellationConfirmation,
+  depositConfirmationMessage,
   depositPolicyNote,
+  holdView,
   rescheduleLinks,
   rescheduleRoute,
 } from '../../lib/appointmentBookingUi';
@@ -34,6 +36,8 @@ export default function AppointmentConfirmationScreen() {
   const [message, setMessage] = useState(null);
   const [token, setToken] = useState(null);
   const [cancelling, setCancelling] = useState(false);
+  // FR-068: set by the pay screen after the deposit is recorded.
+  const justConfirmed = (Array.isArray(params.confirmed) ? params.confirmed[0] : params.confirmed) === '1';
 
   const expired = useCallback(async () => {
     await clearSession();
@@ -93,6 +97,7 @@ export default function AppointmentConfirmationScreen() {
   const actions = appointmentActions(booking, { role });
   const policyNote = depositPolicyNote(booking, { role });
   const links = rescheduleLinks(booking);
+  const hold = isDietitian ? null : holdView(booking);
 
   // FR-065: cancellation always goes through a confirmation dialog first.
   const runCancel = async () => {
@@ -140,6 +145,10 @@ export default function AppointmentConfirmationScreen() {
     <ScreenShell title="Appointment" onBack={back}>
       {loading ? <ActivityIndicator color={colors.focus} style={{ marginTop: 24 }} /> : null}
       {message ? <MessageBox kind={message.kind} title={message.title} /> : null}
+      {justConfirmed && !message && booking?.status === 'Booked' ? (
+        <MessageBox kind="success" title={depositConfirmationMessage(booking)} />
+      ) : null}
+      {hold ? <MessageBox kind={hold.kind} title={hold.title} /> : null}
       {booking ? (
         <View style={styles.card}>
           <Text style={styles.title}>

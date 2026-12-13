@@ -4,7 +4,12 @@ import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-nati
 import { getMyAppointment, payAppointmentDeposit } from '../../api/appointments';
 import { ScreenShell } from '../../components/ScreenShell';
 import { MessageBox, PrimaryButton } from '../../components/ui';
-import { depositPaymentView, paymentMethods, statusLabel } from '../../lib/appointmentBookingUi';
+import {
+  depositPaymentView,
+  holdView,
+  paymentMethods,
+  statusLabel,
+} from '../../lib/appointmentBookingUi';
 import { syncAppointmentReminders } from '../../lib/appointmentReminderScheduler';
 import { clearSession, loadSession } from '../../session';
 import { colors, radius } from '../../theme';
@@ -22,6 +27,12 @@ export default function PayAppointmentDepositScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState(null);
   const [token, setToken] = useState(null);
+  // FR-068: re-render every 15 s so the hold countdown and expiry stay current.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 15000);
+    return () => clearInterval(timer);
+  }, []);
 
   const expired = useCallback(async () => {
     await clearSession();
@@ -62,8 +73,9 @@ export default function PayAppointmentDepositScreen() {
     load();
   }, [load]);
 
-  // Only a PendingDeposit hold can be paid; anything else is shown without a payment form.
-  const payment = depositPaymentView(booking);
+  // Only an unexpired PendingDeposit hold can be paid; anything else is shown without a payment form.
+  const payment = depositPaymentView(booking, now);
+  const hold = holdView(booking, now);
 
   const onPay = async () => {
     if (!token || submitting || !booking || !payment.canPay) return;
@@ -79,12 +91,18 @@ export default function PayAppointmentDepositScreen() {
         return;
       }
       if (!result.ok) {
+        // FR-068: an expired or changed hold is shown in its fresh state.
+        if (result.conflict) {
+          const fresh = await getMyAppointment(token, booking.appointmentId);
+          if (fresh.ok) setBooking(fresh.booking);
+        }
         setMessage({ kind: 'error', title: result.title || 'Deposit failed.' });
         return;
       }
       // FR-066: the appointment is now Booked, so its reminders can be scheduled.
       syncAppointmentReminders({ token });
-      router.replace(`/appointments/${result.booking.appointmentId}`);
+      // FR-068: the detail screen shows the confirmation.
+      router.replace(`/appointments/${result.booking.appointmentId}?confirmed=1`);
     } finally {
       setSubmitting(false);
     }
@@ -108,6 +126,17 @@ export default function PayAppointmentDepositScreen() {
       {booking && !payment.canPay ? (
         <View style={styles.stack}>
           <MessageBox kind={payment.kind} title={payment.title} />
+          {payment.expired && booking.dietitianId ? (
+            <PrimaryButton
+              title="Book again"
+              onPress={() =>
+                router.replace(
+                  `/appointments/book?dietitianId=${booking.dietitianId}&mode=${booking.mode || 'Online'}`,
+                )
+              }
+              showArrow={false}
+            />
+          ) : null}
           <PrimaryButton
             title="Open appointment"
             onPress={() => router.replace(`/appointments/${booking.appointmentId}`)}
@@ -120,12 +149,13 @@ export default function PayAppointmentDepositScreen() {
         <View style={styles.stack}>
           <Text style={styles.meta}>Consultation: {booking.priceLabel}</Text>
           <Text style={styles.meta}>Required deposit (50%): {booking.depositLabel}</Text>
+          {hold ? <MessageBox kind={hold.kind} title={hold.title} /> : null}
 
           <View style={styles.notice}>
-            <Text style={styles.noticeTitle}>Isolated test settlement</Text>
+            <Text style={styles.noticeTitle}>Test payment only</Text>
             <Text style={styles.muted}>
-              This environment has no live Card/Whish/OMT provider. Confirming records a Succeeded
-              AppointmentDeposit with Provider=IsolatedTest. It is not a real charge.
+              SmartNutrition cannot take real Card, Whish or OMT payments yet. Confirming records your
+              deposit as a test payment and confirms the appointment. No money is charged.
             </Text>
           </View>
 

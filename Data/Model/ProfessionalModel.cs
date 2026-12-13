@@ -98,6 +98,10 @@ internal static class ProfessionalModel
                 .HasComputedColumnSql(
                     "ROUND(\"ConsultationPriceSnapshot\" * 0.5, 2)",
                     stored: true);
+            // FR-068: nullable (rows created before FR-068 stay NULL); the trigger in
+            // Scripts/ApplyAppointmentHoldTimestamp.sql overwrites it with clock_timestamp() on insert.
+            entity.Property(appointment => appointment.CreatedAt)
+                .HasDefaultValueSql("clock_timestamp()");
             entity.ToTable(table => table.HasCheckConstraint("CK_Appointments_Time", "\"StartsAt\" < \"EndsAt\""));
             entity.ToTable(table => table.HasCheckConstraint("CK_Appointments_Mode", CheckSql.In("Mode", DomainRules.AppointmentModes.All)));
             entity.ToTable(table => table.HasCheckConstraint(

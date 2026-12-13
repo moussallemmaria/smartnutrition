@@ -61,3 +61,22 @@ These follow from the rules above. They are recorded so reviewers can confirm or
 - Clearing the price stores both price and currency as empty (the existing "no price" representation); sending only one of them is rejected.
 - A stored price of zero or less is treated as "no price" everywhere a price is shown or used.
 - The 50% deposit uses the existing booking rounding (2 decimals, half away from zero), so an odd LBP price gives a half-pound deposit.
+
+# Addendum: FR-068 Deposit
+
+**Status:** Approved by the project team on 2026-12-13. **Not yet in the SRS**; SRS v0.2 has not been edited. IDs continue after BR-049.
+
+| ID | Rule | Related FR |
+|---|---|---|
+| BR-050 | Every Online and In-Person appointment requires a deposit; there are no exemptions. The deposit is 50% of the appointment's stored consultation price, in its stored currency, rounded to 2 decimal places. | FR-068, BR-019 |
+| BR-051 | An appointment is confirmed (Booked) only when exactly one successful deposit of the exact amount and currency is recorded. Until then it stays Awaiting deposit and receives no reminders. | FR-068, FR-063, FR-066 |
+| BR-052 | An unpaid booking holds its time for 30 minutes after it is made, or until the appointment starts if that is sooner. After that it is cancelled automatically, the time is released for all users, and it can no longer be paid. | FR-068, FR-063 |
+| BR-053 | A deposit can be recorded only once per appointment. Paying again returns the existing confirmation and never charges twice. | FR-068 |
+| BR-054 | Until a payment provider is integrated (FR-069), deposits are recorded only as test settlements, only in the isolated test environment, and are labelled as not a real charge. Other environments refuse deposits with a plain message. | FR-068, FR-069 |
+
+## Interpretation used by the implementation
+
+- The hold starts when the database inserts the appointment (`clock_timestamp()`), and that time cannot be changed afterwards.
+- "Cancelled automatically" uses the existing Cancelled status; no new appointment status was added.
+- Appointments created before FR-068 have no recorded booking time; their hold (if still unpaid) is treated as starting when the FR-068 database script is applied.
+- Real charging, payment history and receipts, and the remaining 50% of the fee are outside FR-068 (FR-069, FR-070, unspecified).

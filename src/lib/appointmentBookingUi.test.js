@@ -141,7 +141,9 @@ test('FR-063/064 screens and API wire book pay confirm and appointment details',
 
   const pay = fs.readFileSync(path.join(repoRoot, 'src/app/appointments/pay.js'), 'utf8');
   assert.match(pay, /payAppointmentDeposit/);
-  assert.match(pay, /Isolated test settlement/);
+  // FR-068 (BR-054): test settlement only, explained in plain words.
+  assert.match(pay, /Test payment only/);
+  assert.match(pay, /No money is charged/);
   assert.match(pay, /isolatedTestSettle:\s*true/);
 
   const profile = fs.readFileSync(path.join(repoRoot, 'src/app/dietitians/[dietitianId].js'), 'utf8');
@@ -548,7 +550,7 @@ test('pay screen: only PendingDeposit can be paid; other statuses show no deposi
   const fsLocal = require('node:fs');
   const pathLocal = require('node:path');
   const pay = fsLocal.readFileSync(pathLocal.join(__dirname, '..', '..', 'src/app/appointments/pay.js'), 'utf8');
-  assert.match(pay, /const payment = depositPaymentView\(booking\);/);
+  assert.match(pay, /const payment = depositPaymentView\(booking, now\);/);
   assert.match(pay, /if \(!token \|\| submitting \|\| !booking \|\| !payment\.canPay\) return;/);
   // Price, deposit and the payment form render only inside the canPay branch.
   const payBranch = pay.slice(pay.indexOf('{booking && payment.canPay ? ('));
@@ -558,4 +560,99 @@ test('pay screen: only PendingDeposit can be paid; other statuses show no deposi
   const beforeBranch = pay.slice(0, pay.indexOf('{booking && payment.canPay ? ('));
   assert.doesNotMatch(beforeBranch, /Required deposit \(50%\)/);
   assert.match(pay, /title="Open appointment"/);
+});
+
+// ---- FR-068 Deposit ---------------------------------------------------------------------------
+
+test('FR-068: booking response carries the hold end and the expired flag', () => {
+  const { pickBooking } = require('./appointmentBookingUi');
+  const booking = pickBooking({
+    appointmentId: 'a1',
+    status: 'PendingDeposit',
+    startsAt: '2026-12-20T10:00:00Z',
+    endsAt: '2026-12-20T11:00:00Z',
+    holdExpiresAt: '2026-12-13T12:30:00Z',
+    holdExpired: false,
+  });
+  assert.equal(booking.holdExpiresAt, '2026-12-13T12:30:00Z');
+  assert.equal(booking.holdExpired, false);
+  assert.ok(booking.holdExpiresAtLabel);
+  assert.equal(pickBooking({ appointmentId: 'a2', status: 'Booked' }).holdExpiresAt, null);
+});
+
+test('FR-068: hold countdown, expiry by time or server flag, and no hold for other statuses', () => {
+  const { holdView, isHoldExpired, HOLD_MINUTES, HOLD_EXPIRED_MESSAGE } = require('./appointmentBookingUi');
+  assert.equal(HOLD_MINUTES, 30);
+  const ends = Date.parse('2026-12-13T12:30:00Z');
+  const hold = { status: 'PendingDeposit', holdExpiresAt: '2026-12-13T12:30:00Z', holdExpiresAtLabel: '12:30' };
+
+  const open = holdView(hold, ends - 25 * 60000);
+  assert.equal(open.expired, false);
+  assert.equal(open.minutesLeft, 25);
+  assert.match(open.title, /within 25 minutes \(until 12:30\) to confirm/);
+  assert.match(open.title, /released for other clients/);
+  assert.equal(holdView(hold, ends - 30000).minutesLeft, 1);
+  assert.match(holdView(hold, ends - 30000).title, /within 1 minute /);
+
+  assert.equal(isHoldExpired(hold, ends - 1), false);
+  assert.equal(isHoldExpired(hold, ends), true);
+  assert.equal(holdView(hold, ends).title, HOLD_EXPIRED_MESSAGE);
+  assert.equal(isHoldExpired({ ...hold, holdExpired: true }, ends - 60000), true);
+
+  for (const status of ['Booked', 'Cancelled', 'Rescheduled', 'Completed']) {
+    assert.equal(holdView({ ...hold, status }, ends + 60000), null, status);
+    assert.equal(isHoldExpired({ ...hold, status }, ends + 60000), false, status);
+  }
+});
+
+test('FR-068: an expired hold cannot be paid and offers booking again', () => {
+  const { depositPaymentView, appointmentActions, HOLD_EXPIRED_MESSAGE } = require('./appointmentBookingUi');
+  const ends = Date.parse('2026-12-13T12:30:00Z');
+  const hold = { status: 'PendingDeposit', holdExpiresAt: '2026-12-13T12:30:00Z' };
+  assert.equal(depositPaymentView(hold, ends - 60000).canPay, true);
+  const expired = depositPaymentView(hold, ends);
+  assert.equal(expired.canPay, false);
+  assert.equal(expired.expired, true);
+  assert.equal(expired.title, HOLD_EXPIRED_MESSAGE);
+  assert.equal(appointmentActions({ ...hold, holdExpired: true }).canPay, false);
+  assert.equal(appointmentActions({ status: 'PendingDeposit' }).canPay, true);
+
+  const fsLocal = require('node:fs');
+  const pathLocal = require('node:path');
+  const read = (file) => fsLocal.readFileSync(pathLocal.join(__dirname, '..', '..', file), 'utf8');
+  const pay = read('src/app/appointments/pay.js');
+  assert.match(pay, /title="Book again"/);
+  assert.match(pay, /payment\.expired/);
+  assert.match(pay, /setInterval\(\(\) => setNow\(Date\.now\(\)\), 15000\)/);
+  assert.match(pay, /holdView\(booking, now\)/);
+  // Real charging is not implemented: the screen still only sends test settlement.
+  assert.match(pay, /isolatedTestSettle: true/);
+  assert.doesNotMatch(pay, /Provider=IsolatedTest/);
+});
+
+test('FR-068: confirmation after the deposit, and hold notices on detail and list screens', () => {
+  const { depositConfirmationMessage, holdListLabel } = require('./appointmentBookingUi');
+  assert.equal(
+    depositConfirmationMessage({ depositLabel: '27.50 USD' }),
+    'Appointment confirmed. Your deposit of 27.50 USD was recorded as a test payment. No real money was charged.',
+  );
+  const ends = Date.parse('2026-12-13T12:30:00Z');
+  const hold = { status: 'PendingDeposit', holdExpiresAt: '2026-12-13T12:30:00Z' };
+  assert.equal(holdListLabel(hold, ends - 10 * 60000), 'Pay the deposit within 10 min to confirm');
+  assert.equal(holdListLabel(hold, ends), 'Reservation expired: deposit not paid in time');
+  assert.equal(holdListLabel({ status: 'Booked' }, ends), null);
+
+  const fsLocal = require('node:fs');
+  const pathLocal = require('node:path');
+  const read = (file) => fsLocal.readFileSync(pathLocal.join(__dirname, '..', '..', file), 'utf8');
+  const pay = read('src/app/appointments/pay.js');
+  assert.match(pay, /router\.replace\(`\/appointments\/\$\{result\.booking\.appointmentId\}\?confirmed=1`\)/);
+  const detail = read('src/app/appointments/[appointmentId].js');
+  assert.match(detail, /depositConfirmationMessage\(booking\)/);
+  assert.match(detail, /booking\?\.status === 'Booked'/);
+  assert.match(detail, /holdView\(booking\)/);
+  const list = read('src/app/appointments/index.js');
+  assert.match(list, /holdListLabel\(item\)/);
+  const api = read('src/api/appointments.js');
+  assert.match(api, /FR-068: the hold expired or the appointment changed/);
 });

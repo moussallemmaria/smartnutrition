@@ -70,7 +70,7 @@ public sealed class DietitianAvailabilityService
 
         var clinic = await LoadClinicAsync(db, dietitianId, cancellationToken);
         var blocking = await AvailabilityEligibility.LoadBlockingIntervalsAsync(
-            db, dietitianId, cancellationToken);
+            db, dietitianId, _clock.GetUtcNow().UtcDateTime, cancellationToken);
         var items = rows.Select(row => MapSlot(row, clinic, blocking)).ToList();
 
         await scope.CommitAsync(cancellationToken);
@@ -144,7 +144,7 @@ public sealed class DietitianAvailabilityService
 
         var clinic = await LoadClinicAsync(db, dietitianId, cancellationToken);
         var blocking = await AvailabilityEligibility.LoadBlockingIntervalsAsync(
-            db, dietitianId, cancellationToken);
+            db, dietitianId, _clock.GetUtcNow().UtcDateTime, cancellationToken);
         var response = MapSlot(row, clinic, blocking);
 
         await scope.CommitAsync(cancellationToken);
@@ -180,7 +180,7 @@ public sealed class DietitianAvailabilityService
         }
 
         var blocking = await AvailabilityEligibility.LoadBlockingIntervalsAsync(
-            db, dietitianId, cancellationToken);
+            db, dietitianId, _clock.GetUtcNow().UtcDateTime, cancellationToken);
         if (AvailabilityEligibility.OverlapsAnyBlocking(row.StartsAt, row.EndsAt, blocking))
         {
             await scope.CommitAsync(cancellationToken);
@@ -274,7 +274,7 @@ public sealed class DietitianAvailabilityService
         }
 
         var blocking = await AvailabilityEligibility.LoadBlockingIntervalsAsync(
-            db, dietitianId, cancellationToken);
+            db, dietitianId, _clock.GetUtcNow().UtcDateTime, cancellationToken);
         if (AvailabilityEligibility.OverlapsAnyBlocking(row.StartsAt, row.EndsAt, blocking))
         {
             await scope.CommitAsync(cancellationToken);

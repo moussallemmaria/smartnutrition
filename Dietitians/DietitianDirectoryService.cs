@@ -70,7 +70,7 @@ public sealed class DietitianDirectoryService
             return MealPlanResult<DietitianSearchResponse>.Fail(gate.Value);
         }
 
-        var directory = await LoadDirectoryAsync(db, null, _trusted, cancellationToken);
+        var directory = await LoadDirectoryAsync(db, null, _trusted, _clock.GetUtcNow().UtcDateTime, cancellationToken);
         var now = _clock.GetUtcNow().UtcDateTime;
         var matches = directory.Entries.Where(entry => Matches(entry, request, mode, now)).ToList();
         var names = await _names.LoadAsync(db, matches.Select(entry => entry.Dietitian.DietitianID).ToList(), cancellationToken);
@@ -120,7 +120,7 @@ public sealed class DietitianDirectoryService
             return MealPlanResult<DietitianProfileDto>.Fail(gate.Value);
         }
 
-        var directory = await LoadDirectoryAsync(db, dietitianId, _trusted, cancellationToken);
+        var directory = await LoadDirectoryAsync(db, dietitianId, _trusted, _clock.GetUtcNow().UtcDateTime, cancellationToken);
         var entry = directory.Entries.SingleOrDefault();
         if (entry is null)
         {
@@ -179,6 +179,7 @@ public sealed class DietitianDirectoryService
         ApplicationDbContext db,
         Guid? onlyDietitianId,
         ITrustedDatabase? trusted,
+        DateTime nowUtc,
         CancellationToken cancellationToken)
     {
         var dietitians = await db.Dietitians.AsNoTracking()
@@ -204,7 +205,7 @@ public sealed class DietitianDirectoryService
                 .ToListAsync(cancellationToken))
             .ToLookup(item => item.DietitianID);
         var blockingByDietitian = await AvailabilityEligibility.LoadBlockingIntervalsByDietitianForEligibilityAsync(
-            trusted, db, ids, cancellationToken);
+            trusted, db, ids, nowUtc, cancellationToken);
 
         return new Directory(dietitians
             .Select(item => new Entry(

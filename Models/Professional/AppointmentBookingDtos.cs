@@ -79,6 +79,18 @@ public sealed record AppointmentBookingResponse
     /// PaymentMethod and IsolatedTestDeposit are always empty on dietitian responses.
     /// </summary>
     public string? DepositOutcome { get; init; }
+
+    /// <summary>
+    /// FR-068 (BR-052): for an unpaid PendingDeposit appointment, when its 30-minute hold ends
+    /// (or its start time, if sooner). Null for any other status.
+    /// </summary>
+    public DateTimeOffset? HoldExpiresAt { get; init; }
+
+    /// <summary>
+    /// FR-068: true when a PendingDeposit hold has already ended but the background sweep has not yet
+    /// cancelled it. It can no longer be paid and no longer reserves the time.
+    /// </summary>
+    public bool HoldExpired { get; init; }
 }
 
 /// <summary>FR-065. Move a Booked appointment to another open window of the same dietitian.</summary>

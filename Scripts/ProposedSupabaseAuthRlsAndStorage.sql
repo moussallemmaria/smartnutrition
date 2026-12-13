@@ -1700,6 +1700,9 @@ CREATE TRIGGER payments_protect_write
     FOR EACH ROW
     EXECUTE FUNCTION public.protect_payment_write();
 
+-- FR-068: Scripts/ApplyAppointmentHoldTimestamp.sql adds Appointments."CreatedAt" and replaces this
+-- function with these same rules plus the 30-minute deposit-hold rules. Apply it after this script.
+-- This copy is kept as the pre-FR-068 base so it still works on a database without that column.
 CREATE OR REPLACE FUNCTION public.protect_appointment_status()
 RETURNS trigger
 LANGUAGE plpgsql

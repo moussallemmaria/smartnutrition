@@ -718,7 +718,6 @@ public sealed partial class AppointmentBookingServiceTests
                 Options.Create(new AppointmentBookingOptions
                 {
                     IsolatedTestDepositsEnabled = _isolatedDeposits,
-                    PendingDepositHoldMinutes = 30,
                 }));
 
         public Task<UserDatabaseScope> BeginAsync(Guid userId, CancellationToken cancellationToken) =>

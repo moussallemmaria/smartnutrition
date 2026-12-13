@@ -108,7 +108,7 @@ public sealed partial class AppointmentBookingServiceTests
     }
 
     [Fact]
-    public async Task Idempotency_rebooking_after_cancellation_creates_a_new_appointment_and_an_open_hold_is_replayed()
+    public async Task Idempotency_rebooking_after_cancellation_creates_a_new_appointment_and_only_an_unexpired_hold_is_replayed()
     {
         var fx = await Fixture.CreateAsync();
         var slot = await fx.SeedAvailabilityAsync(Now.AddDays(1), Now.AddDays(1).AddHours(1), "Online");
@@ -126,14 +126,22 @@ public sealed partial class AppointmentBookingServiceTests
         Assert.Equal(40m, second.Value.RequiredDepositAmount);
         Assert.Equal(55m, (await AppointmentRowAsync(fx, first.Value.AppointmentId)).ConsultationPriceSnapshot);
 
-        // The new hold is still unpaid and its slot has not started, so it is still in progress:
-        // a later duplicate (even 45 minutes on) replays it rather than creating a second hold.
-        var later = Now.AddMinutes(45);
-        var third = await CreateWithKeyAsync(fx, slot, key, service: fx.CreateService(later));
+        // The new hold is unpaid but still inside its 30-minute hold (FR-068), so it is still in
+        // progress: a duplicate 20 minutes on replays it rather than creating a second hold.
+        var third = await CreateWithKeyAsync(fx, slot, key, service: fx.CreateService(Now.AddMinutes(20)));
         Assert.Equal(MealPlanOutcome.Success, third.Outcome);
         Assert.Equal(second.Value.AppointmentId, third.Value!.AppointmentId);
         Assert.Equal("PendingDeposit", third.Value.Status);
         Assert.Equal(2, await AppointmentCountAsync(fx));
+
+        // FR-068: 45 minutes on, that hold has expired. It is cancelled and never replayed; the same
+        // key now books the slot afresh.
+        var fourth = await CreateWithKeyAsync(fx, slot, key, service: fx.CreateService(Now.AddMinutes(45)));
+        Assert.Equal(MealPlanOutcome.Success, fourth.Outcome);
+        Assert.NotEqual(second.Value.AppointmentId, fourth.Value!.AppointmentId);
+        Assert.Equal("PendingDeposit", fourth.Value.Status);
+        Assert.Equal("Cancelled", (await AppointmentRowAsync(fx, second.Value.AppointmentId)).Status);
+        Assert.Equal(3, await AppointmentCountAsync(fx));
     }
 
     [Fact]
@@ -244,7 +252,7 @@ public sealed partial class AppointmentBookingServiceTests
                 this,
                 new FixedTimeProvider(Now),
                 new FakeHostEnvironment("Fr060Isolated"),
-                Options.Create(new AppointmentBookingOptions { IsolatedTestDepositsEnabled = true, PendingDepositHoldMinutes = 30 }));
+                Options.Create(new AppointmentBookingOptions { IsolatedTestDepositsEnabled = true }));
 
         public Task<UserDatabaseScope> BeginAsync(Guid userId, CancellationToken cancellationToken)
         {

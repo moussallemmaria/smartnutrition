@@ -290,6 +290,11 @@ namespace SmartNutrition.Migrations
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric(10,2)");
 
+                    b.Property<DateTime?>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("clock_timestamp()");
+
                     b.Property<Guid>("DietitianID")
                         .HasColumnType("uuid");
 
