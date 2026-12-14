@@ -48,6 +48,27 @@ public class DeletionDatabaseTests
     }
 
     [Fact]
+    public void Billing_anonymisation_clears_every_payment_reference_and_waits_for_unresolved_deposits()
+    {
+        // FR-069 decision 1: UserID, ProviderReference and ReversalReference are all cleared.
+        var payments = Assert.Single(
+            DeletionSql.AnonymizeStatements,
+            statement => statement.Contains("public.\"Payments\"", StringComparison.Ordinal));
+        Assert.Contains("\"UserID\" = NULL", payments, StringComparison.Ordinal);
+        Assert.Contains("\"ProviderReference\" = NULL", payments, StringComparison.Ordinal);
+        Assert.Contains("\"ReversalReference\" = NULL", payments, StringComparison.Ordinal);
+
+        // FR-069 decision 2: Pending and RefundPending appointment deposits of this user block it.
+        var unresolved = DeletionSql.UnresolvedDepositCount;
+        Assert.StartsWith("SELECT COUNT(*) FROM public.\"Payments\"", unresolved, StringComparison.Ordinal);
+        Assert.Contains("\"UserID\" = @userId", unresolved, StringComparison.Ordinal);
+        Assert.Contains("\"Purpose\" = 'AppointmentDeposit'", unresolved, StringComparison.Ordinal);
+        Assert.Contains("\"Status\" IN ('Pending', 'RefundPending')", unresolved, StringComparison.Ordinal);
+        Assert.DoesNotContain("UPDATE", unresolved, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("DELETE", unresolved, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void Fingerprint_does_not_store_the_user_id()
     {
         var userId = Guid.Parse("11111111-1111-1111-1111-111111111111");

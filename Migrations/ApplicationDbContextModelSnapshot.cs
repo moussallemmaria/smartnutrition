@@ -8302,6 +8302,9 @@ namespace SmartNutrition.Migrations
                     b.Property<Guid?>("AppointmentID")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("AttemptExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid?>("ClinicID")
                         .HasColumnType("uuid");
 
@@ -8332,16 +8335,38 @@ namespace SmartNutrition.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
+                    b.Property<DateTime?>("RecordLostAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ReversalAttempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<string>("ReversalReference")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(25)
                         .HasColumnType("character varying(25)");
 
+                    b.Property<string>("StatusReason")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
                     b.Property<Guid?>("SubscriptionID")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid?>("UserID")
                         .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("VerifiedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.HasKey("PaymentID");
 
@@ -8353,6 +8378,15 @@ namespace SmartNutrition.Migrations
                     b.HasIndex("ClinicID");
 
                     b.HasIndex("SubscriptionID");
+
+                    b.HasIndex(new[] { "AppointmentID" }, "UX_Payments_OnePendingDepositAttempt")
+                        .IsUnique()
+                        .HasFilter("\"Purpose\" = 'AppointmentDeposit' AND \"Status\" = 'Pending'");
+
+                    b.HasIndex("Provider", "ProviderReference")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Payments_ProviderReference")
+                        .HasFilter("\"Provider\" IS NOT NULL AND \"ProviderReference\" IS NOT NULL");
 
                     b.HasIndex("UserID", "CreatedAt");
 
@@ -8368,7 +8402,86 @@ namespace SmartNutrition.Migrations
 
                             t.HasCheckConstraint("CK_Payments_PurposeTarget", "(\"Purpose\" = 'AppointmentDeposit' AND \"AppointmentID\" IS NOT NULL AND \"SubscriptionID\" IS NULL AND \"ClinicID\" IS NULL)\r\nOR (\"Purpose\" = 'Subscription' AND \"SubscriptionID\" IS NOT NULL AND \"AppointmentID\" IS NULL AND \"ClinicID\" IS NULL)\r\nOR (\"Purpose\" = 'ClinicPlatformFee' AND \"ClinicID\" IS NOT NULL AND \"AppointmentID\" IS NULL AND \"SubscriptionID\" IS NULL)");
 
-                            t.HasCheckConstraint("CK_Payments_Status", "\"Status\" IN ('Pending', 'Succeeded', 'Failed', 'Refunded')");
+                            t.HasCheckConstraint("CK_Payments_RecordLostAt", "\"RecordLostAt\" IS NULL OR \"Status\" IN ('RefundPending', 'Reversed')");
+
+                            t.HasCheckConstraint("CK_Payments_ReversalAttempts", "\"ReversalAttempts\" >= 0");
+
+                            t.HasCheckConstraint("CK_Payments_Status", "\"Status\" IN ('Pending', 'Succeeded', 'Failed', 'Refunded', 'RefundPending', 'Reversed')");
+
+                            t.HasCheckConstraint("CK_Payments_StatusReason", "\"StatusReason\" IN ('Declined', 'Abandoned', 'Expired', 'Superseded', 'ProviderRecordLost', 'ProviderUnavailable', 'AppointmentCancelled', 'LateAfterHold', 'Duplicate', 'AmountMismatch')");
+                        });
+                });
+
+            modelBuilder.Entity("SmartNutrition.Data.PaymentCallbackEvent", b =>
+                {
+                    b.Property<Guid>("CallbackEventID")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid?>("PaymentID")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("ProviderEventID")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("CallbackEventID");
+
+                    b.HasIndex("PaymentID")
+                        .HasDatabaseName("IX_PaymentCallbackEvents_PaymentID");
+
+                    b.HasIndex("Provider", "ProviderEventID")
+                        .IsUnique()
+                        .HasDatabaseName("UX_PaymentCallbackEvents_ProviderEvent");
+
+                    b.ToTable("PaymentCallbackEvents", "public", t =>
+                        {
+                            t.HasCheckConstraint("CK_PaymentCallbackEvents_Outcome", "\"Outcome\" IN ('Applied', 'NoChange', 'Unverified', 'PaymentNotFound')");
+                        });
+                });
+
+            modelBuilder.Entity("SmartNutrition.Data.PaymentConfirmationEmail", b =>
+                {
+                    b.Property<Guid>("PaymentID")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("LastAttemptAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("SentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.HasKey("PaymentID");
+
+                    b.ToTable("PaymentConfirmationEmails", "public", t =>
+                        {
+                            t.HasCheckConstraint("CK_PaymentConfirmationEmails_Attempts", "\"Attempts\" >= 0");
+
+                            t.HasCheckConstraint("CK_PaymentConfirmationEmails_Status", "\"Status\" IN ('Sending', 'Sent', 'Failed')");
                         });
                 });
 
@@ -9798,6 +9911,23 @@ namespace SmartNutrition.Migrations
                         .WithMany()
                         .HasForeignKey("UserID")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("SmartNutrition.Data.PaymentCallbackEvent", b =>
+                {
+                    b.HasOne("SmartNutrition.Data.Payment", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentID")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("SmartNutrition.Data.PaymentConfirmationEmail", b =>
+                {
+                    b.HasOne("SmartNutrition.Data.Payment", null)
+                        .WithOne()
+                        .HasForeignKey("SmartNutrition.Data.PaymentConfirmationEmail", "PaymentID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("SmartNutrition.Data.PlanDay", b =>

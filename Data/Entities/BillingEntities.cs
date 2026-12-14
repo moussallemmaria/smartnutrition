@@ -56,6 +56,61 @@ public class Payment
     public string? ProviderReference { get; set; }
     public string Status { get; set; } = "Pending";
     public DateTime CreatedAt { get; set; }
+
+    // FR-069 payment attempts. All nullable (or zero) so existing rows are unchanged.
+
+    /// <summary>Why the attempt ended as Failed or RefundPending (DomainRules.PaymentStatusReasons).</summary>
+    public string? StatusReason { get; set; }
+
+    /// <summary>When a Pending attempt stops being payable: the appointment's deposit hold end.</summary>
+    public DateTime? AttemptExpiresAt { get; set; }
+
+    /// <summary>When the backend last confirmed this payment's status directly with the provider.</summary>
+    public DateTime? VerifiedAt { get; set; }
+
+    public DateTime? UpdatedAt { get; set; }
+
+    /// <summary>The provider's void or refund reference once a RefundPending payment is Reversed.</summary>
+    public string? ReversalReference { get; set; }
+
+    /// <summary>How many times a void or refund has been attempted for a RefundPending payment.</summary>
+    public int ReversalAttempts { get; set; }
+
+    /// <summary>
+    /// FR-069: when the simulated provider permanently lost the record of a RefundPending payment (an
+    /// API restart), so its reversal can never be confirmed. Set once, never cleared; the payment stays
+    /// RefundPending with its original StatusReason for manual reconciliation, and automatic reversal
+    /// retries skip it. Not personal data.
+    /// </summary>
+    public DateTime? RecordLostAt { get; set; }
+}
+
+/// <summary>
+/// FR-069 (BR-058): one accepted provider callback, kept so a replayed callback is ignored.
+/// Holds no personal data: provider, the provider's event id, the matched payment and the outcome.
+/// </summary>
+public class PaymentCallbackEvent
+{
+    public Guid CallbackEventID { get; set; }
+    public string Provider { get; set; } = string.Empty;
+    public string ProviderEventID { get; set; } = string.Empty;
+    public Guid? PaymentID { get; set; }
+    public string Outcome { get; set; } = string.Empty;
+    public DateTime ReceivedAt { get; set; }
+}
+
+/// <summary>
+/// FR-070: one row per payment whose confirmation email was claimed, so a confirmation is sent at most once
+/// however often callbacks or verifications repeat. Holds no address or other personal data.
+/// </summary>
+public class PaymentConfirmationEmail
+{
+    public Guid PaymentID { get; set; }
+    public string Status { get; set; } = "Sending";
+    public int Attempts { get; set; }
+    public DateTime CreatedAt { get; set; }
+    public DateTime LastAttemptAt { get; set; }
+    public DateTime? SentAt { get; set; }
 }
 
 public class ClinicPlatformFee

@@ -1,0 +1,19 @@
+// FR-069 Phase 6. Which appointment's checkout is open in the browser, in memory only.
+// Holds no checkout link, token, amount or payment result; it is lost when the app closes,
+// and then the pay screen reads the current attempt from the server instead.
+
+let pending = null;
+
+function setPendingPaymentReturn({ appointmentId, paymentId }, now = Date.now()) {
+  pending = appointmentId ? { appointmentId: String(appointmentId), paymentId: paymentId ? String(paymentId) : null, openedAt: now } : null;
+}
+
+function getPendingPaymentReturn() {
+  return pending;
+}
+
+function clearPendingPaymentReturn(appointmentId = null) {
+  if (!appointmentId || pending?.appointmentId === String(appointmentId)) pending = null;
+}
+
+module.exports = { setPendingPaymentReturn, getPendingPaymentReturn, clearPendingPaymentReturn };

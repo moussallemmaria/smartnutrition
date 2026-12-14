@@ -116,6 +116,27 @@ internal static class BillingModel
             entity.Property(payment => payment.ProviderReference).HasMaxLength(160);
             entity.Property(payment => payment.Status).HasMaxLength(25).IsRequired();
             entity.Property(payment => payment.CreatedAt).IsRequired();
+            // FR-069 payment attempts (Scripts/ApplyPaymentAttempts.sql). Nullable, or zero, so
+            // existing rows keep their values.
+            entity.Property(payment => payment.StatusReason).HasMaxLength(40);
+            entity.Property(payment => payment.ReversalReference).HasMaxLength(160);
+            entity.Property(payment => payment.ReversalAttempts).HasDefaultValue(0);
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_Payments_StatusReason",
+                CheckSql.In("StatusReason", DomainRules.PaymentStatusReasons.All)));
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_Payments_ReversalAttempts",
+                CheckSql.NonNegative("ReversalAttempts")));
+            // FR-069 record loss (Scripts/ApplyPaymentRecordLost.sql): only an unresolved or reversed
+            // late/duplicate payment can carry it.
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_Payments_RecordLostAt",
+                "\"RecordLostAt\" IS NULL OR \"Status\" IN ('RefundPending', 'Reversed')"));
+            // BR-058: a provider reference is never used twice.
+            entity.HasIndex(payment => new { payment.Provider, payment.ProviderReference })
+                .IsUnique()
+                .HasFilter("\"Provider\" IS NOT NULL AND \"ProviderReference\" IS NOT NULL")
+                .HasDatabaseName("UX_Payments_ProviderReference");
             entity.ToTable(table => table.HasCheckConstraint("CK_Payments_Amount", CheckSql.Positive("Amount")));
             entity.ToTable(table => table.HasCheckConstraint(
                 "CK_Payments_CurrencyCode",
@@ -137,10 +158,58 @@ internal static class BillingModel
                 .IsUnique()
                 .HasFilter("\"Purpose\" = 'AppointmentDeposit' AND \"Status\" = 'Succeeded'")
                 .HasDatabaseName("UX_Payments_OneSucceededDeposit");
+            // FR-069 (BR-058): at most one Pending deposit attempt per appointment. A named index, so
+            // it does not replace the unnamed AppointmentID index above.
+            entity.HasIndex(payment => payment.AppointmentID, "UX_Payments_OnePendingDepositAttempt")
+                .IsUnique()
+                .HasFilter("\"Purpose\" = 'AppointmentDeposit' AND \"Status\" = 'Pending'");
             entity.HasOne<User>().WithMany().HasForeignKey(payment => payment.UserID);
             entity.HasOne<Appointment>().WithMany().HasForeignKey(payment => payment.AppointmentID);
             entity.HasOne<Subscription>().WithMany().HasForeignKey(payment => payment.SubscriptionID);
             entity.HasOne<Clinic>().WithMany().HasForeignKey(payment => payment.ClinicID);
+        });
+
+        // FR-069 (BR-058): accepted provider callbacks, so a replay is ignored. Trusted backend only:
+        // RLS is enabled with no policies and client grants are revoked in Scripts/ApplyPaymentAttempts.sql.
+        modelBuilder.Entity<PaymentCallbackEvent>(entity =>
+        {
+            entity.ToTable("PaymentCallbackEvents", "public");
+            entity.HasKey(item => item.CallbackEventID);
+            entity.Property(item => item.CallbackEventID).ValueGeneratedNever();
+            entity.Property(item => item.Provider).HasMaxLength(30).IsRequired();
+            entity.Property(item => item.ProviderEventID).HasMaxLength(160).IsRequired();
+            entity.Property(item => item.Outcome).HasMaxLength(20).IsRequired();
+            entity.Property(item => item.ReceivedAt).IsRequired();
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_PaymentCallbackEvents_Outcome",
+                CheckSql.In("Outcome", DomainRules.PaymentCallbackOutcomes.All)));
+            entity.HasIndex(item => new { item.Provider, item.ProviderEventID })
+                .IsUnique()
+                .HasDatabaseName("UX_PaymentCallbackEvents_ProviderEvent");
+            entity.HasIndex(item => item.PaymentID)
+                .HasDatabaseName("IX_PaymentCallbackEvents_PaymentID");
+            // FR-004: deleting a user's payment rows must not be blocked by the callback log.
+            entity.HasOne<Payment>().WithMany().HasForeignKey(item => item.PaymentID)
+                .OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<PaymentConfirmationEmail>(entity =>
+        {
+            // FR-070: at most one confirmation email per payment (the key is the payment).
+            entity.ToTable("PaymentConfirmationEmails", "public");
+            entity.HasKey(item => item.PaymentID);
+            entity.Property(item => item.PaymentID).ValueGeneratedNever();
+            entity.Property(item => item.Status).HasMaxLength(10).IsRequired();
+            entity.Property(item => item.CreatedAt).IsRequired();
+            entity.Property(item => item.LastAttemptAt).IsRequired();
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_PaymentConfirmationEmails_Status",
+                CheckSql.In("Status", DomainRules.PaymentConfirmationEmailStatuses.All)));
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_PaymentConfirmationEmails_Attempts", "\"Attempts\" >= 0"));
+            // FR-004: deleting a payment row removes its email marker with it.
+            entity.HasOne<Payment>().WithOne().HasForeignKey<PaymentConfirmationEmail>(item => item.PaymentID)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<ClinicPlatformFee>(entity =>

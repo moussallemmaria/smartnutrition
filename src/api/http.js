@@ -35,7 +35,16 @@ async function requestOnce(path, { method = 'GET', body, token } = {}) {
     } catch {
       parsed = null;
     }
-    return { status: response.status, body: parsed, networkError: null, timedOut: false };
+    // FR-069: seconds to wait before retrying a 429 or 503, when the server says.
+    const retryAfterHeader = response.headers?.get?.('Retry-After');
+    const retryAfter = Number.parseInt(retryAfterHeader ?? '', 10);
+    return {
+      status: response.status,
+      body: parsed,
+      networkError: null,
+      timedOut: false,
+      retryAfterSeconds: Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : null,
+    };
   } catch (error) {
     const timedOut = error?.name === 'AbortError';
     const described = describeConnectionFailure(API_BASE_URL, { timedOut });
@@ -69,7 +78,8 @@ export async function request(path, options = {}) {
   }
 
   const first = await requestOnce(path, options);
-  if (!shouldRetry(first)) return first;
+  // FR-069: payment actions pass retry: false so a failure is shown and only the user retries.
+  if (options.retry === false || !shouldRetry(first)) return first;
   await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
   return requestOnce(path, options);
 }

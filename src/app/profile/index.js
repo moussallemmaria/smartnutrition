@@ -537,6 +537,8 @@ export default function Profile() {
       <ScreenShell variant="modern" title="Your profile" right={signOutButton}>
         <MessageBox {...state.message} />
         <GhostButton title="Try again" onPress={load} />
+        {/* FR-070: clinic administrators have no profile here, but can see their clinic's payments. */}
+        <GhostButton title="Payments" onPress={() => router.push('/payments')} />
       </ScreenShell>
     );
   }
@@ -639,6 +641,7 @@ export default function Profile() {
                 icon="calendar-outline"
                 onPress={() => router.push('/appointments')}
               />
+              <TextLink title="Payments" icon="receipt-outline" onPress={() => router.push('/payments')} />
               <TextLink
                 title="My availability"
                 icon="time-outline"
@@ -844,6 +847,7 @@ export default function Profile() {
           <TextLinks>
             <TextLink title="Find a dietitian" icon="search-outline" onPress={() => router.push('/dietitians')} />
             <TextLink title="My appointments" icon="calendar-outline" onPress={() => router.push('/appointments')} />
+            <TextLink title="Payments" icon="receipt-outline" onPress={() => router.push('/payments')} />
             <TextLink title="My clients" icon="people-outline" onPress={() => router.push('/clients')} />
             <TextLink title="My availability" icon="time-outline" onPress={() => router.push('/availability')} />
             <TextLink

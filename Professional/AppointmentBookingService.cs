@@ -44,14 +44,17 @@ public sealed class AppointmentBookingService
     private readonly TimeProvider _clock;
     private readonly IHostEnvironment _environment;
     private readonly AppointmentBookingOptions _options;
+    private readonly SmartNutrition.Payments.DepositPaymentService? _payments;
 
     public AppointmentBookingService(
         IUserDatabase database,
         ITrustedDatabase trusted,
         TimeProvider clock,
         IHostEnvironment environment,
-        IOptions<AppointmentBookingOptions>? options = null)
+        IOptions<AppointmentBookingOptions>? options = null,
+        SmartNutrition.Payments.DepositPaymentService? payments = null)
     {
+        _payments = payments;
         _database = database;
         _trusted = trusted;
         _clock = clock;
@@ -604,6 +607,7 @@ public sealed class AppointmentBookingService
             return MealPlanResult<AppointmentBookingResponse>.Fail(MealPlanOutcome.Conflict, refusal);
         }
 
+        var wasAwaitingDeposit = string.Equals(row.Status, PendingDepositStatus(), StringComparison.Ordinal);
         if (!await TryTransitionStatusAsync(db, row, row.Status, CancelledStatus, cancellationToken))
         {
             await scope.CommitAsync(cancellationToken);
@@ -612,8 +616,27 @@ public sealed class AppointmentBookingService
                 StaleAppointmentMessage);
         }
 
-        var response = await MapAppointmentAsync(db, row, forDietitian: false, cancellationToken);
         await scope.CommitAsync(cancellationToken);
+
+        // FR-069: an unpaid appointment's open payment attempt is closed with its provider
+        // (AppointmentCancelled). A checkout paid meanwhile is recorded for reversal, never confirmed.
+        // The cancellation itself is already committed; a provider outage leaves the attempt to expire.
+        if (wasAwaitingDeposit && _payments is not null)
+        {
+            try
+            {
+                await _payments.CloseAttemptsForCancelledAppointmentAsync(appointmentId, cancellationToken);
+            }
+            catch (SmartNutrition.Payments.PaymentProviderUnavailableException)
+            {
+            }
+        }
+
+        await using var after = await _database.BeginAsync(userId, cancellationToken);
+        var fresh = await after.Db.Appointments.AsNoTracking()
+            .FirstAsync(item => item.AppointmentID == appointmentId, cancellationToken);
+        var response = await MapAppointmentAsync(after.Db, fresh, forDietitian: false, cancellationToken);
+        await after.CommitAsync(cancellationToken);
         return MealPlanResult<AppointmentBookingResponse>.Ok(response);
     }
 
@@ -1077,7 +1100,7 @@ public sealed class AppointmentBookingService
     /// conditional UPDATE, so of two concurrent requests only one changes the row. The in-memory
     /// test provider falls back to a tracked update.
     /// </summary>
-    private static async Task<bool> TryTransitionStatusAsync(
+    internal static async Task<bool> TryTransitionStatusAsync(
         ApplicationDbContext db,
         Appointment tracked,
         string expected,
@@ -1135,6 +1158,15 @@ public sealed class AppointmentBookingService
             return MealPlanResult<AppointmentBookingResponse>.Fail(
                 MealPlanOutcome.InvalidRequest,
                 "Payment method must be Card, Whish, or OMT.");
+        }
+
+        // FR-069 decision 5: the isolated test deposit and the simulated online payment are never active
+        // together. While any simulated method is enabled, deposits go through payment attempts only.
+        if (_payments?.SimulatedMethodsEnabled == true)
+        {
+            return MealPlanResult<AppointmentBookingResponse>.Fail(
+                MealPlanOutcome.InvalidRequest,
+                SmartNutrition.Payments.DepositPaymentMessages.TestDepositsDisabled);
         }
 
         // FR-068 / BR-054: no payment provider exists yet (FR-069). Deposits are recorded only as
@@ -1510,7 +1542,8 @@ public sealed class AppointmentBookingService
                 .Where(item =>
                     item.AppointmentID == row.AppointmentID
                     && item.Purpose == DomainRules.PaymentPurposes.AppointmentDeposit)
-                .OrderByDescending(item => item.CreatedAt)
+                .OrderByDescending(SettledFirst)
+                .ThenByDescending(item => item.CreatedAt)
                 .FirstOrDefaultAsync(cancellationToken);
 
         string? dietitianName = null;
@@ -1685,9 +1718,17 @@ public sealed class AppointmentBookingService
             .Where(item =>
                 item.AppointmentID == appointmentId
                 && item.Purpose == DomainRules.PaymentPurposes.AppointmentDeposit)
-            .OrderByDescending(item => item.CreatedAt)
+            .OrderByDescending(SettledFirst)
+            .ThenByDescending(item => item.CreatedAt)
             .Select(item => (string?)item.Status)
             .FirstOrDefaultAsync(cancellationToken);
+
+    /// <summary>
+    /// FR-069: the settled deposit (Succeeded, or Refunded after a dietitian cancellation) is the one shown,
+    /// even when a later failed or late attempt exists. Otherwise the newest attempt.
+    /// </summary>
+    private static readonly System.Linq.Expressions.Expression<Func<Payment, bool>> SettledFirst =
+        item => item.Status == "Succeeded" || item.Status == "Refunded";
 
     private DateTime UtcNow() => _clock.GetUtcNow().UtcDateTime;
 
@@ -1800,7 +1841,7 @@ public sealed class AppointmentBookingService
         return null;
     }
 
-    private static async Task<MealPlanOutcome?> EnsureRegularUserAsync(
+    internal static async Task<MealPlanOutcome?> EnsureRegularUserAsync(
         ApplicationDbContext db,
         Guid userId,
         CancellationToken cancellationToken)

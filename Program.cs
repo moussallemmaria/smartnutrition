@@ -20,6 +20,9 @@ namespace SmartNutrition
         public static async Task Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
+            // FR-070: in Fr060Isolated only, take the PaymentConfirmationEmail settings (and nothing else) from
+            // User Secrets. Every other environment is unchanged.
+            SmartNutrition.Payments.PaymentConfirmationEmailUserSecrets.Apply(builder.Configuration, builder.Environment);
 
             if (Fr017IsolatedProject.IsSetupRequested(args))
             {
@@ -70,6 +73,12 @@ namespace SmartNutrition
             // Fr060Isolated: Auth + UserConnection → oyfkgluxjnflnppkijyb only; never shared.
             // Not AuthOnly — restricted smartnutrition_api UserConnection is required.
             Fr060IsolatedEnvironment.EnsureSafe(builder.Configuration, builder.Environment);
+
+            // FR-069: MapStaticAssets serves gzip variants from the build output (obj/.../compressed), which only
+            // Development finds automatically. Without this, gzip requests for the simulated checkout's JS and CSS
+            // returned empty 200 responses in Fr060Isolated, so the checkout page never left "Loading".
+            if (Fr060IsolatedEnvironment.IsActive(builder.Environment))
+                builder.WebHost.UseStaticWebAssets();
 
             // Connect Entity Framework Core to Supabase PostgreSQL
             var connectionString = OAuthLabEnvironment.IsActive(builder.Environment)
@@ -154,7 +163,42 @@ namespace SmartNutrition
             builder.Services.Configure<SmartNutrition.Professional.AppointmentBookingOptions>(
                 builder.Configuration.GetSection(SmartNutrition.Professional.AppointmentBookingOptions.SectionName));
             builder.Services.AddScoped<SmartNutrition.Professional.AppointmentBookingService>();
-            // FR-068: releases expired 30-minute deposit holds for all users (needs TrustedConnection).
+            // FR-069: payment methods and providers. Throws here if the Payments section is unsafe;
+            // the simulated provider is accepted only in the verified Fr060Isolated environment.
+            SmartNutrition.Payments.PaymentServiceCollectionExtensions.AddSmartNutritionPayments(
+                builder.Services, builder.Configuration, builder.Environment);
+            // FR-069: deposit attempt processing, used by the Phase 4 payment endpoints.
+            builder.Services.AddScoped<SmartNutrition.Payments.DepositPaymentService>();
+            // FR-070: payment records and confirmations (read-only over the FR-069 Payments table).
+            builder.Services.AddScoped<SmartNutrition.Payments.PaymentHistoryService>();
+            // FR-070: confirmation emails. Without PaymentConfirmationEmail:SmtpHost and FromAddress (secrets or
+            // environment only) nothing is sent and the worker is not started.
+            builder.Services.Configure<SmartNutrition.Payments.PaymentConfirmationEmailOptions>(
+                builder.Configuration.GetSection(SmartNutrition.Payments.PaymentConfirmationEmailOptions.SectionName));
+            var paymentEmailConfigured = builder.Configuration
+                .GetSection(SmartNutrition.Payments.PaymentConfirmationEmailOptions.SectionName)
+                .Get<SmartNutrition.Payments.PaymentConfirmationEmailOptions>()?.IsConfigured == true;
+            if (paymentEmailConfigured)
+            {
+                builder.Services.AddSingleton<SmartNutrition.Payments.IPaymentConfirmationMailer, SmartNutrition.Payments.SmtpPaymentConfirmationMailer>();
+            }
+            else
+            {
+                builder.Services.AddSingleton<SmartNutrition.Payments.IPaymentConfirmationMailer, SmartNutrition.Payments.UnconfiguredPaymentConfirmationMailer>();
+            }
+
+            builder.Services.AddSingleton<SmartNutrition.Payments.PaymentConfirmationEmailProcessor>();
+            if (paymentEmailConfigured
+                && !RestaurantCatalogCli.IsRequested(args)
+                && !OAuthLabEnvironment.IsActive(builder.Environment))
+            {
+                builder.Services.AddHostedService<SmartNutrition.Payments.PaymentConfirmationEmailWorker>();
+            }
+            // FR-069 Phase 5: background payment verification and reversal retries. No timer of its own: the
+            // FR-068 hold sweeper runs it after each sweep. A no-op while no payment provider is registered.
+            builder.Services.AddSingleton<SmartNutrition.Payments.PaymentBackgroundProcessor>();
+            // FR-068: releases expired 30-minute deposit holds for all users (needs TrustedConnection),
+            // then runs the FR-069 background payment work in the same cycle.
             if (!RestaurantCatalogCli.IsRequested(args)
                 && !OAuthLabEnvironment.IsActive(builder.Environment))
             {
@@ -197,6 +241,8 @@ namespace SmartNutrition
 
             // Sign-up and sign-in call Supabase Auth with the publishable key only.
             builder.AddSupabaseAuthClient();
+            // FR-069 Phase 4: payment rate limits (per signed-in user, or per peer IP; 429 with Retry-After).
+            SmartNutrition.Payments.PaymentRateLimits.AddPaymentRateLimits(builder.Services);
 
             // Add services to the container.
             builder.Services.AddControllersWithViews();
@@ -215,6 +261,10 @@ namespace SmartNutrition
             }
 
             var app = builder.Build();
+
+            // FR-069: build the payment catalogue now, so a provider that refuses this environment
+            // stops startup instead of failing on the first payment request.
+            app.Services.GetRequiredService<SmartNutrition.Payments.PaymentMethodCatalog>();
 
             if (RestaurantCatalogCli.IsRequested(args))
             {
@@ -238,9 +288,10 @@ namespace SmartNutrition
             {
                 app.UseCors("ExpoWeb");
             }
-            app.UseRateLimiter();
-
             app.UseAuthentication();
+            // After authentication so per-user limits (FR-069) see the validated user; before authorization
+            // so the existing per-IP auth limit still applies to every auth request as before.
+            app.UseRateLimiter();
             app.UseAuthorization();
 
             app.MapStaticAssets();

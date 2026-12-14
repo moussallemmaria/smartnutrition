@@ -7,6 +7,7 @@ import {
   getDietitianAppointment,
   getMyAppointment,
 } from '../../api/appointments';
+import { getCurrentPaymentAttempt } from '../../api/payments';
 import { ScreenShell } from '../../components/ScreenShell';
 import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
 import {
@@ -20,6 +21,7 @@ import {
   rescheduleRoute,
 } from '../../lib/appointmentBookingUi';
 import { syncAppointmentReminders } from '../../lib/appointmentReminderScheduler';
+import { describeAttempt, otherPaymentsNote } from '../../lib/paymentUi';
 import { clearSession, loadSession } from '../../session';
 import { colors, radius } from '../../theme';
 
@@ -36,6 +38,8 @@ export default function AppointmentConfirmationScreen() {
   const [message, setMessage] = useState(null);
   const [token, setToken] = useState(null);
   const [cancelling, setCancelling] = useState(false);
+  // FR-069: the appointment's current online payment attempt (read-only), or null.
+  const [paymentAttempt, setPaymentAttempt] = useState(null);
   // FR-068: set by the pay screen after the deposit is recorded.
   const justConfirmed = (Array.isArray(params.confirmed) ? params.confirmed[0] : params.confirmed) === '1';
 
@@ -80,6 +84,13 @@ export default function AppointmentConfirmationScreen() {
       }
       setRole(result.role || 'user');
       setBooking(result.booking);
+      // FR-069: show the current online payment state when reopening. No attempt (404), online
+      // payment switched off or any error simply shows nothing; it never blocks the appointment.
+      setPaymentAttempt(null);
+      if ((result.role || 'user') === 'user') {
+        const current = await getCurrentPaymentAttempt(session.accessToken, appointmentId);
+        if (current.ok) setPaymentAttempt(current.attempt);
+      }
     } catch (error) {
       setMessage({ kind: 'error', title: error?.message || 'Appointment unavailable.' });
     } finally {
@@ -98,6 +109,11 @@ export default function AppointmentConfirmationScreen() {
   const policyNote = depositPolicyNote(booking, { role });
   const links = rescheduleLinks(booking);
   const hold = isDietitian ? null : holdView(booking);
+  // A confirmed deposit is already shown by the confirmation above; other states get a notice.
+  const paymentView = isDietitian ? null : describeAttempt(paymentAttempt);
+  const paymentNotice = paymentView && paymentView.state !== 'succeeded' ? paymentView : null;
+  // BR-060: other payments of this appointment still being returned stay visible next to the deposit.
+  const othersNote = isDietitian ? null : otherPaymentsNote(paymentAttempt);
 
   // FR-065: cancellation always goes through a confirmation dialog first.
   const runCancel = async () => {
@@ -149,6 +165,9 @@ export default function AppointmentConfirmationScreen() {
         <MessageBox kind="success" title={depositConfirmationMessage(booking)} />
       ) : null}
       {hold ? <MessageBox kind={hold.kind} title={hold.title} /> : null}
+      {paymentNotice ? <MessageBox kind={paymentNotice.kind} title={paymentNotice.title} /> : null}
+      {paymentNotice?.detail ? <Text style={styles.note}>{paymentNotice.detail}</Text> : null}
+      {othersNote ? <MessageBox kind="warning" title={othersNote} /> : null}
       {booking ? (
         <View style={styles.card}>
           <Text style={styles.title}>
@@ -164,7 +183,7 @@ export default function AppointmentConfirmationScreen() {
           {policyNote ? <Text style={styles.note}>{policyNote}</Text> : null}
           {actions.canPay ? (
             <PrimaryButton
-              title="Continue to deposit"
+              title={paymentAttempt?.status === 'Pending' ? 'Continue payment' : 'Continue to deposit'}
               onPress={() => router.push(`/appointments/pay?appointmentId=${booking.appointmentId}`)}
               showArrow={false}
             />

@@ -56,7 +56,9 @@ public static class DeletionSql
     public static IReadOnlyList<string> AnonymizeStatements { get; } =
     [
         """UPDATE public."MedicalConditions" SET "UserID" = NULL WHERE "UserID" = @userId""",
-        """UPDATE public."Payments" SET "UserID" = NULL, "ProviderReference" = NULL WHERE "UserID" = @userId""",
+        // FR-069: reversal references are provider references too. Runs only after
+        // UnresolvedDepositCount is zero, so no Pending or RefundPending payment loses its reference.
+        """UPDATE public."Payments" SET "UserID" = NULL, "ProviderReference" = NULL, "ReversalReference" = NULL WHERE "UserID" = @userId""",
         """UPDATE public."Subscriptions" SET "UserID" = NULL WHERE "UserID" = @userId""",
         """UPDATE public."FeatureUsageEvents" SET "UserID" = NULL WHERE "UserID" = @userId""",
         """UPDATE public."Appointments" SET "UserID" = NULL WHERE "UserID" = @userId""",
@@ -86,6 +88,18 @@ public static class DeletionSql
     ];
 
     public const string DeleteUser = """DELETE FROM public."Users" WHERE "UserID" = @userId""";
+
+    /// <summary>
+    /// FR-069: the user's appointment deposits that are still unresolved. A Pending attempt can still
+    /// be confirmed by the provider, and a RefundPending payment still has to be reversed; both need
+    /// their provider reference, so Billing records are not anonymised or deleted until this is zero.
+    /// </summary>
+    public const string UnresolvedDepositCount = """
+        SELECT COUNT(*) FROM public."Payments"
+        WHERE "UserID" = @userId
+          AND "Purpose" = 'AppointmentDeposit'
+          AND "Status" IN ('Pending', 'RefundPending')
+        """;
 
     private static string DeleteStatement(string table) => table switch
     {

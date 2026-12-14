@@ -77,6 +77,8 @@ namespace SmartNutrition.Data
         public DbSet<FeatureUsageEvent> FeatureUsageEvents => Set<FeatureUsageEvent>();
         public DbSet<Subscription> Subscriptions => Set<Subscription>();
         public DbSet<Payment> Payments => Set<Payment>();
+        public DbSet<PaymentCallbackEvent> PaymentCallbackEvents => Set<PaymentCallbackEvent>();
+        public DbSet<PaymentConfirmationEmail> PaymentConfirmationEmails => Set<PaymentConfirmationEmail>();
         public DbSet<ClinicPlatformFee> ClinicPlatformFees => Set<ClinicPlatformFee>();
         public DbSet<Notification> Notifications => Set<Notification>();
         public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
@@ -103,10 +105,14 @@ namespace SmartNutrition.Data
 
             // Keep historical and health records from being removed through a parent delete.
             // A deletion request is the exception: removing the user row clears that link.
+            // FR-069: so is the payment callback log, so FR-004 can still delete a user's payment rows;
+            // the log row stays and only loses its PaymentID. FR-070: the confirmation email marker is removed with its payment.
             foreach (var foreignKey in modelBuilder.Model.GetEntityTypes()
                 .SelectMany(entity => entity.GetForeignKeys()))
             {
-                if (foreignKey.DeclaringEntityType.ClrType == typeof(AccountDeletionRequest))
+                if (foreignKey.DeclaringEntityType.ClrType == typeof(AccountDeletionRequest)
+                    || foreignKey.DeclaringEntityType.ClrType == typeof(PaymentCallbackEvent)
+                    || foreignKey.DeclaringEntityType.ClrType == typeof(PaymentConfirmationEmail))
                 {
                     continue;
                 }

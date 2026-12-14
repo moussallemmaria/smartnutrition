@@ -1,12 +1,22 @@
 using SmartNutrition.Data;
+using SmartNutrition.Payments;
 
 namespace SmartNutrition.Professional;
+
+/// <summary>What one sweeper cycle did. Null when that part did not run or failed.</summary>
+public sealed record HoldSweepCycle(int? Released, PaymentBackgroundRun? Payments);
 
 /// <summary>
 /// FR-068 / BR-052. Every minute, cancels every user's expired PendingDeposit hold so the slot is
 /// released even if nobody opens the app. One conditional UPDATE on the trusted login: a hold that a
 /// concurrent payment has already confirmed (Booked) no longer matches and is left alone. Only the
 /// status changes; price, currency, deposit and payment rows are never touched.
+/// <para>
+/// FR-069 Phase 5: after the sweep, the same cycle runs the background payment work
+/// (<see cref="PaymentBackgroundProcessor"/>), so expired holds are always released before that cycle's payments
+/// are verified. The sweep itself, its interval and the hold rules are unchanged, and a payment failure never
+/// stops the sweep. There is one sweeper; the payment work has no timer of its own.
+/// </para>
 /// </summary>
 public sealed class AppointmentHoldSweeper : BackgroundService
 {
@@ -15,15 +25,70 @@ public sealed class AppointmentHoldSweeper : BackgroundService
     private readonly ITrustedDatabase _trusted;
     private readonly TimeProvider _clock;
     private readonly ILogger<AppointmentHoldSweeper> _logger;
+    private readonly PaymentBackgroundProcessor? _payments;
 
     public AppointmentHoldSweeper(
         ITrustedDatabase trusted,
         TimeProvider clock,
-        ILogger<AppointmentHoldSweeper> logger)
+        ILogger<AppointmentHoldSweeper> logger,
+        PaymentBackgroundProcessor? payments = null)
     {
         _trusted = trusted;
         _clock = clock;
         _logger = logger;
+        _payments = payments;
+    }
+
+    /// <summary>
+    /// One cycle: the hold sweep, then (when registered) the background payment work, strictly in that order.
+    /// Each part's failure is logged and does not stop the other. Cancellation is passed on.
+    /// </summary>
+    public static async Task<HoldSweepCycle> RunCycleAsync(
+        ITrustedDatabase trusted,
+        PaymentBackgroundProcessor? payments,
+        TimeProvider clock,
+        ILogger logger,
+        CancellationToken cancellationToken)
+    {
+        int? released = null;
+        try
+        {
+            released = await SweepOnceAsync(trusted, clock.GetUtcNow().UtcDateTime, cancellationToken);
+            if (released > 0)
+            {
+                logger.LogInformation("Released {Count} expired appointment deposit hold(s).", released);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            // Never logs connection details. A missing CreatedAt column means
+            // Scripts/ApplyAppointmentHoldTimestamp.sql was not applied to this database.
+            logger.LogWarning(exception, "Appointment hold sweep failed.");
+        }
+
+        PaymentBackgroundRun? run = null;
+        if (payments is not null)
+        {
+            try
+            {
+                // Read the clock again: the payment work starts after the sweep has finished.
+                run = await payments.RunDueAsync(clock.GetUtcNow(), cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                logger.LogWarning(exception, "Background payment work failed.");
+            }
+        }
+
+        return new HoldSweepCycle(released, run);
     }
 
     /// <summary>Runs one sweep. Returns the number of holds released, or null when the trusted login is not configured.</summary>
@@ -57,21 +122,11 @@ public sealed class AppointmentHoldSweeper : BackgroundService
         {
             try
             {
-                var released = await SweepOnceAsync(_trusted, _clock.GetUtcNow().UtcDateTime, stoppingToken);
-                if (released > 0)
-                {
-                    _logger.LogInformation("Released {Count} expired appointment deposit hold(s).", released);
-                }
+                await RunCycleAsync(_trusted, _payments, _clock, _logger, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
                 return;
-            }
-            catch (Exception exception)
-            {
-                // Never logs connection details. A missing CreatedAt column means
-                // Scripts/ApplyAppointmentHoldTimestamp.sql was not applied to this database.
-                _logger.LogWarning(exception, "Appointment hold sweep failed.");
             }
 
             try

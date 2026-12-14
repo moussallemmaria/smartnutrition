@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { getMyAppointment, payAppointmentDeposit } from '../../api/appointments';
+import { OnlineDepositPayment } from '../../components/OnlineDepositPayment';
 import { ScreenShell } from '../../components/ScreenShell';
 import { MessageBox, PrimaryButton } from '../../components/ui';
 import {
@@ -27,6 +28,8 @@ export default function PayAppointmentDepositScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [message, setMessage] = useState(null);
   const [token, setToken] = useState(null);
+  // FR-069: what GET /api/account/payments/methods returned (null until loaded).
+  const [onlineMethods, setOnlineMethods] = useState(null);
   // FR-068: re-render every 15 s so the hold countdown and expiry stay current.
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -76,9 +79,46 @@ export default function PayAppointmentDepositScreen() {
   // Only an unexpired PendingDeposit hold can be paid; anything else is shown without a payment form.
   const payment = depositPaymentView(booking, now);
   const hold = holdView(booking, now);
+  // FR-063 isolated test deposit: only when the server reports no online payment method. While
+  // FR-069 online methods are enabled it is never offered (the server refuses it as well).
+  const legacyTestDeposit = onlineMethods?.available === false;
+
+  const bookAgain = () => {
+    if (!booking?.dietitianId) {
+      router.replace('/appointments');
+      return;
+    }
+    router.replace(`/appointments/book?dietitianId=${booking.dietitianId}&mode=${booking.mode || 'Online'}`);
+  };
+
+  // FR-069: the appointment changed during a payment (expired, cancelled, already confirmed).
+  const refreshBooking = useCallback(async () => {
+    if (!token || !appointmentId) return;
+    const fresh = await getMyAppointment(token, appointmentId);
+    if (fresh.unauthorized) {
+      await expired();
+      return;
+    }
+    if (!fresh.ok) return;
+    setBooking(fresh.booking);
+    if (fresh.booking.status === 'Booked') {
+      router.replace(`/appointments/${fresh.booking.appointmentId}`);
+    }
+  }, [token, appointmentId, expired]);
+
+  // FR-069: only the backend's verified Succeeded result gets here.
+  const onlineConfirmed = useCallback(
+    (attempt) => {
+      if (attempt?.status !== 'Succeeded' || attempt?.appointmentStatus !== 'Booked') return;
+      syncAppointmentReminders({ token });
+      router.replace(`/appointments/${appointmentId}?confirmed=1`);
+    },
+    [token, appointmentId],
+  );
 
   const onPay = async () => {
     if (!token || submitting || !booking || !payment.canPay) return;
+    if (!legacyTestDeposit) return;
     setSubmitting(true);
     setMessage(null);
     try {
@@ -150,7 +190,11 @@ export default function PayAppointmentDepositScreen() {
           <Text style={styles.meta}>Consultation: {booking.priceLabel}</Text>
           <Text style={styles.meta}>Required deposit (50%): {booking.depositLabel}</Text>
           {hold ? <MessageBox kind={hold.kind} title={hold.title} /> : null}
+        </View>
+      ) : null}
 
+      {booking && payment.canPay && legacyTestDeposit ? (
+        <View style={styles.stack}>
           <View style={styles.notice}>
             <Text style={styles.noticeTitle}>Test payment only</Text>
             <Text style={styles.muted}>
@@ -182,6 +226,19 @@ export default function PayAppointmentDepositScreen() {
             disabled={submitting || !payment.canPay}
           />
         </View>
+      ) : null}
+
+      {booking && token ? (
+        <OnlineDepositPayment
+          token={token}
+          appointmentId={booking.appointmentId}
+          canStart={payment.canPay}
+          onMethods={setOnlineMethods}
+          onConfirmed={onlineConfirmed}
+          onAppointmentChanged={refreshBooking}
+          onUnauthorized={expired}
+          onBookAgain={bookAgain}
+        />
       ) : null}
     </ScreenShell>
   );

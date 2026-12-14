@@ -1,0 +1,118 @@
+@{
+    // FR-069 simulated checkout. Static: identical for every reference, no payment data, no token.
+    // The script reads the token from the URL fragment and talks to describe/submit.
+    // The card fields are a test-only demonstration: they have no name, are not in a form (the CSP also sets
+    // form-action 'none'), are checked only in this page and are never sent, stored or logged. Only the
+    // simulator's choice (Pay, Decline or Cancel) is sent with the token.
+    Layout = null;
+}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>SmartNutrition test checkout</title>
+    <link rel="stylesheet" href="/css/simulated-checkout.css" />
+</head>
+<body>
+    <main class="checkout">
+        <h1>SmartNutrition test checkout</h1>
+        <p class="test-banner">Test payment – no money moved. Use only the test details shown on this page. Never enter a real card, wallet PIN or login.</p>
+
+        <section id="loading">
+            <p>Loading the checkout…</p>
+        </section>
+
+        <section id="unavailable" hidden>
+            <p>This checkout is not available. Return to SmartNutrition to see your payment status.</p>
+        </section>
+
+        <section id="details" hidden>
+            <dl>
+                <dt>Method</dt><dd id="method"></dd>
+                <dt>Deposit</dt><dd id="amount"></dd>
+                <dt>Available until</dt><dd id="expires"></dd>
+            </dl>
+            <p id="label" class="test-banner"></p>
+            <p id="closed" hidden>This checkout no longer accepts a choice.</p>
+
+            <div id="card-panel" class="panel" hidden>
+                <h2>Card details (test only)</h2>
+                <div class="test-cards">
+                    <p>Use one of these test cards. Real cards are refused.</p>
+                    <ul>
+                        <li><code>4242 4242 4242 4242</code> Visa: approved</li>
+                        <li><code>5555 5555 5555 4444</code> Mastercard: approved</li>
+                        <li><code>4000 0000 0000 0002</code> Visa: declined</li>
+                    </ul>
+                    <p>Any name, any future expiry date and any 3-digit CVV.</p>
+                </div>
+                <label for="card-name">Cardholder name</label>
+                <input id="card-name" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" maxlength="50" placeholder="Test User" aria-describedby="card-name-error" />
+                <p id="card-name-error" class="field-error" hidden></p>
+
+                <label for="card-number">Card number</label>
+                <input id="card-number" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="19" placeholder="4242 4242 4242 4242" aria-describedby="card-number-error" />
+                <p id="card-number-error" class="field-error" hidden></p>
+
+                <div class="row">
+                    <div>
+                        <label for="card-expiry">Expiry (MM/YY)</label>
+                        <input id="card-expiry" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="5" placeholder="12/30" aria-describedby="card-expiry-error" />
+                        <p id="card-expiry-error" class="field-error" hidden></p>
+                    </div>
+                    <div>
+                        <label for="card-cvv">CVV</label>
+                        <input id="card-cvv" type="password" inputmode="numeric" autocomplete="off" spellcheck="false" maxlength="3" placeholder="123" aria-describedby="card-cvv-error" />
+                        <p id="card-cvv-error" class="field-error" hidden></p>
+                    </div>
+                </div>
+                <div class="actions">
+                    <button type="button" id="card-pay" class="primary">Pay</button>
+                    <button type="button" id="card-cancel" data-action="Cancel">Cancel</button>
+                </div>
+            </div>
+
+            <div id="whish-panel" class="panel" hidden>
+                <h2>Whish payment request (simulated)</h2>
+                <p>In the real Whish flow, SmartNutrition sends a payment request and you approve it inside the Whish app. Nothing is entered here: no Whish login, password or PIN is ever asked for.</p>
+                <dl>
+                    <dt>Merchant</dt><dd>SmartNutrition (test)</dd>
+                    <dt>Request</dt><dd id="whish-amount"></dd>
+                </dl>
+                <div class="actions">
+                    <button type="button" id="whish-approve" class="primary" data-action="Pay">Approve in Whish (simulated)</button>
+                    <button type="button" id="whish-reject" data-action="Decline">Reject</button>
+                    <button type="button" id="whish-cancel" data-action="Cancel">Cancel</button>
+                </div>
+            </div>
+
+            <div id="omt-panel" class="panel" hidden>
+                <h2>OMT payment reference (simulated)</h2>
+                <p>In the real OMT flow you take a payment reference to an OMT agent and pay in cash. This test reference cannot be paid anywhere.</p>
+                <dl>
+                    <dt>Reference</dt><dd id="omt-reference"></dd>
+                    <dt>Amount to pay</dt><dd id="omt-amount"></dd>
+                </dl>
+                <p>Choose what the agent reports for this test:</p>
+                <div class="actions">
+                    <button type="button" id="omt-paid" class="primary" data-action="Pay">Agent received the payment (simulated)</button>
+                    <button type="button" id="omt-unpaid" data-action="Decline">Not paid</button>
+                    <button type="button" id="omt-cancel" data-action="Cancel">Cancel</button>
+                </div>
+            </div>
+
+            <p id="error" role="alert" hidden></p>
+        </section>
+
+        <section id="return" hidden>
+            <p id="return-message">Return to SmartNutrition to see your payment status. Payment is confirmed only after SmartNutrition checks it.</p>
+            <p><a id="return-link" href="smartnutrition://payments/return">Open SmartNutrition</a></p>
+            <p>If the app does not open, you can close this page and return to SmartNutrition.</p>
+        </section>
+    </main>
+    <script src="/js/simulated-checkout-form.js"></script>
+    <script src="/js/simulated-checkout.js"></script>
+</body>
+</html>

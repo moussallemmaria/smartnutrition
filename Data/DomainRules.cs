@@ -243,8 +243,67 @@ internal static class DomainRules
 
     public static class PaymentStatuses
     {
+        public const string Pending = "Pending";
+        public const string Succeeded = "Succeeded";
+        public const string Failed = "Failed";
+        /// <summary>FR-065: a settled deposit returned after a dietitian cancellation.</summary>
+        public const string Refunded = "Refunded";
+        /// <summary>
+        /// FR-069 (BR-060): the provider confirmed a payment that cannot be used (late, duplicate or
+        /// wrong amount). It must be voided or refunded; the appointment is never confirmed by it.
+        /// </summary>
+        public const string RefundPending = "RefundPending";
+        /// <summary>FR-069 (BR-060): a RefundPending payment that the provider voided or refunded.</summary>
+        public const string Reversed = "Reversed";
+
         public static readonly string[] All =
-            ["Pending", "Succeeded", "Failed", "Refunded"];
+            [Pending, Succeeded, Failed, Refunded, RefundPending, Reversed];
+    }
+
+    /// <summary>FR-069: why a payment attempt ended as Failed or RefundPending.</summary>
+    /// <summary>FR-070: state of a payment confirmation email (PaymentConfirmationEmails.Status).</summary>
+    public static class PaymentConfirmationEmailStatuses
+    {
+        public const string Sending = "Sending";
+        public const string Sent = "Sent";
+        public const string Failed = "Failed";
+
+        public static readonly string[] All = [Sending, Sent, Failed];
+    }
+
+    public static class PaymentStatusReasons
+    {
+        public const string Declined = "Declined";
+        public const string Abandoned = "Abandoned";
+        public const string Expired = "Expired";
+        public const string Superseded = "Superseded";
+        public const string ProviderRecordLost = "ProviderRecordLost";
+        public const string ProviderUnavailable = "ProviderUnavailable";
+        public const string AppointmentCancelled = "AppointmentCancelled";
+        public const string LateAfterHold = "LateAfterHold";
+        public const string Duplicate = "Duplicate";
+        public const string AmountMismatch = "AmountMismatch";
+
+        public static readonly string[] All =
+        [
+            Declined, Abandoned, Expired, Superseded, ProviderRecordLost, ProviderUnavailable,
+            AppointmentCancelled, LateAfterHold, Duplicate, AmountMismatch,
+        ];
+    }
+
+    /// <summary>FR-069 (BR-058): what the backend did with an accepted provider callback.</summary>
+    public static class PaymentCallbackOutcomes
+    {
+        /// <summary>The provider's verified status changed the payment.</summary>
+        public const string Applied = "Applied";
+        /// <summary>Verified, but the payment already had that status.</summary>
+        public const string NoChange = "NoChange";
+        /// <summary>The provider did not confirm what the callback claimed; nothing changed.</summary>
+        public const string Unverified = "Unverified";
+        /// <summary>No payment matches the provider reference; nothing changed.</summary>
+        public const string PaymentNotFound = "PaymentNotFound";
+
+        public static readonly string[] All = [Applied, NoChange, Unverified, PaymentNotFound];
     }
 
     public static class ClinicFeeStatuses

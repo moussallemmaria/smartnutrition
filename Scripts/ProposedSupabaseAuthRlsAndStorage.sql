@@ -1618,6 +1618,11 @@ CREATE TRIGGER dietitians_protect_verification
 -- success only when ProviderReference matches the existing settled row.
 -- To refund, set the appointment to Cancelled before setting the payment to
 -- Refunded. A Booked appointment cannot keep a refunded deposit.
+--
+-- FR-069: Scripts/ApplyPaymentAttempts.sql adds payment-attempt columns, the RefundPending and Reversed
+-- statuses and the PaymentCallbackEvents table, and replaces this function with these same rules plus
+-- the payment-attempt rules. Apply it after this script and after Scripts/ApplyAppointmentHoldTimestamp.sql.
+-- This copy is kept as the pre-FR-069 base so it still works on a database without those columns.
 CREATE OR REPLACE FUNCTION public.protect_payment_write()
 RETURNS trigger
 LANGUAGE plpgsql
