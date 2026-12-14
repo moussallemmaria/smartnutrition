@@ -80,3 +80,57 @@ These follow from the rules above. They are recorded so reviewers can confirm or
 - "Cancelled automatically" uses the existing Cancelled status; no new appointment status was added.
 - Appointments created before FR-068 have no recorded booking time; their hold (if still unpaid) is treated as starting when the FR-068 database script is applied.
 - Real charging, payment history and receipts, and the remaining 50% of the fee are outside FR-068 (FR-069, FR-070, unspecified).
+
+# Addendum: FR-069 Payment Methods
+
+**Status:** BR-055 to BR-063 approved by the project team on 2026-12-13 (11:52 UTC), together with the six clarifications below. The record-loss decision was approved in the Phase 2 review and applied in Phase 3 (2026-12-13). The amendments to BR-058, BR-060 and BR-061 were approved on 2026-12-14 and are listed **separately**; the approved wording in the table is unchanged. **Not yet in the SRS**; SRS v0.2 has not been edited. IDs continue after BR-054.
+
+## Approved wording (2026-12-13)
+
+| ID | Rule | Related FR |
+|---|---|---|
+| BR-055 | **Methods.** Card/Visa, Whish and OMT are the supported methods for appointment deposits. Each method is turned on or off per environment, and users see only the methods that are on. In Phase A, all three use the simulated provider, and only in the isolated test environment. Everywhere else, no method is on, and the app says online payment isn't available. Real OMT stays off until OMT publishes official merchant documentation and a reliable verification method. | FR-069, BR-020 |
+| BR-056 | **Starting a payment.** Each attempt is a payment record with status Pending and a unique provider reference. The amount (50% of the price) and the currency always come from the appointment's saved price, never from the app. An attempt can start only while the appointment is awaiting its deposit and the 30-minute hold is still running. | FR-069, FR-068, BR-050, BR-052 |
+| BR-057 | **Proof of payment.** A deposit becomes Succeeded only after the backend asks the provider directly for the payment's status and the provider confirms that it was paid with the right amount and currency. A return to the app, a redirect, or a callback on its own is never proof. A callback whose signature fails is ignored. | FR-069, FR-068, BR-051 |
+| BR-058 | **No duplicates or replays.** A provider reference can never be used twice. A callback is accepted once, only within a short time window, and its event ID is recorded so a repeat is ignored. Applying a status that's already recorded changes nothing. An appointment has at most one settled deposit and at most one Pending attempt at a time. | FR-069, BR-053 |
+| BR-059 | **Retries.** If an attempt is declined, cancelled or abandoned, it is recorded as Failed with a reason, and the appointment is not confirmed. The user can start a new attempt, with any available method, while the hold is still running (up to 10 attempts per appointment). Switching method closes the previous Pending attempt first. | FR-069, BR-052 |
+| BR-060 | **Late payments.** If the provider confirms a payment after the hold has ended, the payment is recorded as Refund pending (reason: late). The appointment stays Cancelled and never becomes Booked. The system then tries to void or refund the payment with the provider. If that works, the payment becomes Reversed. If not, it stays Refund pending, is retried automatically, and is shown to the user. A second payment for an appointment that's already confirmed is handled the same way (reason: duplicate). | FR-069, FR-068, BR-052 |
+| BR-061 | **No sensitive payment data.** SmartNutrition never asks for, receives or stores card numbers, card security codes, wallet PINs or wallet logins. Payment details are entered only on the provider's own page. It stores only the method, the provider's name, the reference, the amount, the status and the times. | FR-069, NFR-004, NFR-005 |
+| BR-062 | **Labelling.** Simulated and sandbox payments are always shown as "Test payment – no money moved": on the payment page, in the app and in the API responses. The simulated provider can't be turned on outside the isolated test environment. The earlier test-only deposit (BR-054) stays labelled as before. | FR-069, BR-054 |
+| BR-063 | **Provider unavailable.** If a provider can't be reached, the user sees a clear error and can try again (NFR-008). A Pending attempt is checked again automatically. The appointment keeps waiting until its hold ends, and nothing already recorded is lost. Premium subscription payments are outside FR-069. | FR-069, NFR-008 |
+
+### Approval clarifications (2026-12-13, part of the approval)
+
+1. Keep the maximum of 10 payment attempts per appointment.
+2. A callback or app redirect must never independently confirm a payment. The backend must verify the provider's authoritative status, amount and currency.
+3. Late or duplicate payments must follow the RefundPending → Reversed flow. In Phase A, clearly label this as a simulated reversal, never a real refund.
+4. Test the simulated provider's API-restart behaviour. If its in-memory records disappear, pending attempts must fail or expire safely, appointments must never be falsely confirmed, and retry must remain possible while the hold is active.
+5. Preserve the existing settled deposit when displaying appointment payment information, even if newer attempts fail.
+6. Preserve all existing FR-063, FR-065 and FR-068 behaviour.
+
+### Record-loss decision (Phase 2 review, applied in Phase 3, 2026-12-13)
+
+When a RefundPending payment's simulator record is lost after an API restart, the payment stays RefundPending. It is never moved to Reversed automatically, is not retried again against the lost record, and is kept for manual review and future reconciliation. No refund or reversal is claimed without confirmation. As applied, the payment keeps its original reason (LateAfterHold, Duplicate or AppointmentCancelled) and `Payments.RecordLostAt` records once when the loss was found; the Phase 2 note's "a reason such as ProviderRecordLost" was replaced by this design (`Docs/implementation/payment-methods-fr069.md`, "Simulator record loss").
+
+## Amendments approved 2026-12-14 (additions; the approved wording above is unchanged)
+
+| Rule | Amendment |
+|---|---|
+| BR-058 (new final sentence) | Once an appointment has a settled deposit (Succeeded, or Refunded after a dietitian cancellation under FR-065), that deposit is the payment shown for the appointment, even if a later attempt fails or a later payment is Refund pending. Without a settled deposit, the newest attempt is shown. |
+| BR-060 (new paragraph) | *Other payments that cannot confirm an appointment.* The same Refund pending handling applies when the provider confirms a payment for an appointment that was cancelled in the meantime (reason: appointment cancelled), or with an amount or currency different from the attempt (reason: amount mismatch). An unpaid attempt that is closed because its appointment was cancelled is recorded as Failed (reason: appointment cancelled) and needs no reversal. |
+| BR-060 (new paragraph; exception to "retried automatically") | *Lost provider record.* If the provider no longer has the record of a Refund pending payment, the payment stays Refund pending with its original reason, the time the loss was found is recorded once, automatic reversal stops, and the payment is kept for manual review and reconciliation. A reversal is shown as complete only when the provider confirms it. A Pending attempt whose provider record is lost is closed as Failed (reason: provider record lost), and the user may start a new attempt while the hold is running. In Phase A, records are lost only when the simulated provider restarts; a real provider's "not found" response is not treated as final. |
+| BR-061 (replaces the last sentence) | It stores only non-sensitive payment metadata: the method, the provider's name, the provider's payment reference, the amount and currency, the purpose, the status and its reason, the attempt expiry, the verification and update times, any reversal reference and the number of reversal attempts, the time a lost provider record was found, and the IDs and outcomes of provider callback events. Checkout tokens and provider secrets are never stored in the database. |
+
+## Proposed clarification to BR-061 for the academic simulator (2026-12-14; not part of the approved wording)
+
+*Proposed, pending the project team's approval. It does not change BR-061 as approved above or its 2026-12-14 amendment.*
+
+> For the Phase A academic demonstration only, the simulated provider's checkout page may display a test card form (cardholder name, card number, expiry MM/YY, CVV) and accept **dummy test values only**: the page accepts only the published test card numbers (4242 4242 4242 4242 and 5555 5555 5555 4444 approve, 4000 0000 0000 0002 declines) and refuses every other number, including a valid real card. The values are checked only in that page, are never sent to the SmartNutrition backend (the only request body is the checkout token and the simulator's choice, and the backend rejects any other field), and are never stored, logged or kept in the browser; they are cleared after every outcome. The simulated Whish and OMT pages ask for nothing: Whish shows a simulated approval request and OMT a display-only test reference. A real provider, once approved, must use its hosted checkout or official SDK, and SmartNutrition must still never collect, receive or store real card numbers, CVVs, wallet PINs or logins.
+
+## Interpretation used by the implementation
+
+- "Settled deposit" means Succeeded, or Refunded after a dietitian cancellation (FR-065). It is shown first by the appointment response and by `GET …/payment-attempts/current`; that response also reports `OtherPaymentsBeingReturned` so a Refund pending payment stays visible (BR-060).
+- Switching method (BR-059) is done by starting an attempt with another method: the server closes the open checkout with the provider first (reason Superseded). If the open attempt was already paid, it is kept and the switch is refused ("already confirmed").
+- The 10-attempt limit counts every FR-069 attempt of the appointment, lost ones included.
+- BR-056 is enforced by `DepositPaymentService.StartAttemptAsync`, the unique provider-reference index and the `protect_payment_write` trigger; the code comments cite BR-058 and FR-068 for those checks.
+- Real charging, receipts and payment history (FR-070) are outside these rules. FR-070 is **Not Implemented**.

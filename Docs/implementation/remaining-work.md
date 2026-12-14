@@ -2,6 +2,8 @@
 
 This list is the outstanding integration work. It does not add product features. Facts below were checked against the local repository. Live database facts are included only where an earlier read-only check already established them. Those checks were not repeated for this document.
 
+> **Update 2026-12-15 (FR/NFR audit).** Requirement status lives in [`fr-status-fr001-fr082.md`](fr-status-fr001-fr082.md) (CV 55 · IT 9 · P 12 · M 6). Parts of the facts below predate FR-068–FR-070 and are stale for the **isolated** project `oyfkgluxjnflnppkijyb`: the `smartnutrition_trusted` login exists there and is used by the payment work, and the FR-068, FR-069 and FR-070 companion scripts are applied there (their migrations are not recorded; the pinned target is unchanged). Nothing here has been re-checked for the shared project, where none of those scripts is applied. Outstanding database work from the audit: apply the payment scripts to the shared project (approval needed), revoke the `authenticated` `TRUNCATE` grant on `Payments`, apply the RLS script, `UserConnection`/`SeedProfileLookups`, the usage-limit SQL (FR-023/FR-024), the swap-quota trigger (FR-016) and the client- and dietitian-name functions (FR-060/FR-061).
+
 ## Verified facts
 
 - The web app is ASP.NET Core MVC on .NET 9. EF Core and Npgsql are 9.0.0.

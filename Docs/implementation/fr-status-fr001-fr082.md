@@ -1,7 +1,7 @@
 # FR-001 – FR-082 implementation status (canonical)
 
-**Baseline:** `master` after SRS numbering alignment + independent FR-001–040 verification.  
-**SRS source of truth:** Desktop detailed FR tables (FR-001–FR-082). See [`Docs/requirements/srs-numbering-baseline.md`](../requirements/srs-numbering-baseline.md).  
+**Baseline:** full FR/NFR inspection of 2026-12-15 on `master` (HEAD `54995a1` plus the uncommitted FR-069/FR-070 work), reconciled against the 53-CV audit of 2026-12-14. Earlier: SRS numbering alignment and the independent FR-001–040 verification.  
+**SRS source of truth:** `Docs/requirements/Software_Requirements_Specification_Smart_Nutrition_v0.2_Merged_2026-12-12.docx` (82 FRs, 12 NFRs; checked 2026-12-15). [`srs-numbering-baseline.md`](../requirements/srs-numbering-baseline.md) still names the older Desktop tables and is stale on that point.  
 **FR-001–040 evidence matrix:** [`fr-verification-fr001-fr040.md`](fr-verification-fr001-fr040.md) — do not trust older Complete claims without that matrix.  
 **Repo SRS `.docx`:** outdated copy; do not use its FR-037+ summary numbering.  
 **Related feature docs:** files under `Docs/implementation/`.
@@ -37,37 +37,59 @@
 
 ## Executive summary
 
-### Status totals (82 FRs)
+### Status totals (82 FRs) — audit of 2026-12-15
 
 | Status | Count | FRs |
 |---|---:|---|
-| **CV** | 43 | FR-005, FR-007–FR-009, FR-011, FR-013–FR-020, FR-022, FR-025–FR-050, FR-063, FR-067, FR-068 |
-| **IT** | 5 | FR-001, FR-003, FR-012, FR-023, FR-024 |
-| **P** | 14 | FR-002, FR-004, FR-006, FR-010, FR-021, FR-051–FR-055, FR-058, FR-059, FR-081, FR-082 |
-| **M** | 20 | FR-056, FR-057, FR-060–FR-062, FR-064–FR-066, FR-069–FR-080 |
-| **Total** | **82** | |
+| **CV** | 55 | FR-005, FR-007–FR-009, FR-011, FR-013–FR-020, FR-022, FR-025–FR-051, FR-053, FR-055–FR-057, FR-059, FR-060, FR-063–FR-070 |
+| **IT** | 9 | FR-001, FR-003, FR-012, FR-023, FR-024, FR-058, FR-061, FR-062, FR-082 |
+| **P** | 12 | FR-002, FR-004, FR-006, FR-010, FR-021, FR-052, FR-054, FR-074, FR-076, FR-078, FR-079, FR-081 |
+| **M** | 6 | FR-071–FR-073, FR-075, FR-077, FR-080 |
+| **Total** | **82** | 55 + 9 + 12 + 6 = 82; each FR appears exactly once |
+
+*2026-12-15 (full inspection):* every FR was re-checked against SRS v0.2, the current code, the automated tests (backend 1,364 / 1,364, frontend 611 / 611, both run 2026-12-15), the implementation documents and the recorded manual evidence. Baseline: the audit of 2026-12-14 (CV 53 · IT 9 · P 12 · M 8). Changes:
+
+| FR | Baseline | Now | Reason |
+|---|---|---|---|
+| FR-069 Payment Methods | P | **CV** | Simulated Card, Whish and OMT flows, processing, verification, status handling, background workers and Expo screens complete; automated tests; iPhone checks with database evidence. Approved scope: the simulated university prototype; real merchant integrations are not implemented and no real money is collected ([`payment-methods-fr069.md`](payment-methods-fr069.md)) |
+| FR-070 Payment History and Receipts | M | **CV** | History, details, receipts, role access for Regular User, Dietitian and Clinic Administrator, confirmation email and duplicate prevention; automated tests; iPhone checks for all three roles; one delivered email. Isolated project only; SMTP needs sender credentials ([`payment-history-fr070.md`](payment-history-fr070.md)) |
+| FR-074 Clinic Statistics and Financial Information | M | **P** | New evidence, not a correction. The SRS acceptance criterion is "the clinic administrator can access the permitted clinic statistics and financial records". Since FR-070, a clinic administrator can list and open the payment records of their own clinic (deposits on appointments with its dietitians), scoped in the backend (`PaymentHistoryService` clinic filter; `PaymentHistoryTests` clinic-admin and cross-clinic cases) and checked on an iPhone 2026-12-14. Clinic statistics, totals and other financial information do not exist, so FR-074 is Partial, not CV |
+
+All other 79 FRs keep their baseline category. The only code changed since the baseline is FR-069/FR-070 work (payments, the pay and appointment screens, the hold sweeper now also running the payment background work, profile links); every test the baseline cites still exists and the full suites pass. Resulting totals: CV 55 · IT 9 · P 12 · M 6 (without the FR-074 change it would be P 11 · M 7).
+
+**Why this document's earlier totals differed.** Before this audit the table here still showed CV 45 · IT 5 · P 14 · M 18 because the FR-051–FR-066 and FR-076–FR-079 rows had not been updated after the 2026-12-14 audit (for example FR-060, FR-064–FR-066 were listed as Missing though implemented and verified, and FR-058/FR-059/FR-082 as Partial). Those rows are corrected below to the audited categories; they are corrections of this document, not changes to the requirements.
+
+### Complete and verified (55)
+
+FR-005, FR-007, FR-008, FR-009, FR-011, FR-013 (default three / BR-007), FR-014, FR-015, FR-016 (app), FR-017–FR-020, FR-022, FR-025–FR-050, FR-051, FR-053, FR-055, FR-056, FR-057, FR-059, FR-060, FR-063, FR-064, FR-065, FR-066, FR-067, FR-068, FR-069 (simulated prototype scope), FR-070 (isolated prototype scope).
+
+### Implemented but insufficiently tested (9)
+
+FR-001, FR-003, FR-012, FR-023, FR-024, FR-058, FR-061, FR-062, FR-082.
+
+### Partial (12)
+
+FR-002, FR-004, FR-006, FR-010, FR-021, FR-052, FR-054, FR-074, FR-076, FR-078, FR-079, FR-081.
+
+### Missing (6)
+
+FR-071, FR-072, FR-073, FR-075, FR-077, FR-080.
+
+### Earlier status history (dated notes, kept as recorded)
 
 *2026-12-13:* FR-068 moved **M → CV** (30-minute deposit hold, expiry for all users, background sweeper and database protections; companion script `Scripts/ApplyAppointmentHoldTimestamp.sql` applied to the isolated project only, rollback-only PostgreSQL check passed, manual phone verification by the project team 2026-12-13; [`deposit-fr068.md`](deposit-fr068.md)). Deposits remain test settlements; real charging is FR-069. Previous totals: CV 42 · IT 5 · P 14 · M 21.
+
+*2026-12-15 (FR-070):* FR-070 moved **P → CV** for the approved isolated university-project prototype scope: iPhone checks passed for the Regular User, Dietitian and Clinic Administrator; one confirmation email delivered (USJ Outlook classified it as Junk); duplicate prevention confirmed (one `PaymentConfirmationEmails` row, Sent, Attempts 1, unchanged after repeat access). Backend 1,364 / 1,364, frontend 611 / 611. Limitations: the table is applied to the isolated project only, its migration is not recorded and the pinned target is unchanged, the shared/production schema is not changed, trusted-connection query filters (no RLS for ordinary-user reads) remain, and email needs configured SMTP sender credentials ([`payment-history-fr070.md`](payment-history-fr070.md)). Previous totals: CV 44 · IT 5 · P 15 · M 18.
+
+*2026-12-14 (FR-070):* FR-070 moved **M → P**: payment history, details, receipts, role-based access and confirmation email processing implemented and tested; database script applied to the isolated project only, no email provider configured, no phone check yet ([`payment-history-fr070.md`](payment-history-fr070.md)). Previous totals: CV 44 · IT 5 · P 14 · M 19.
+
+*2026-12-14 (scope correction):* FR-069 moved **P → CV**. The approved FR-069 project scope is the simulated university prototype, not real-money payment processing; within that scope the acceptance criteria are met in code, covered by automated tests (1,309 backend, 600 frontend) and verified on an iPhone with database evidence. Real Card/Visa, Whish and OMT merchant integrations are **not implemented** and **no real money can be collected**; these are outside the approved simulated prototype scope (Phase B, `payment-methods-fr069.md`). Scenario I was intentionally skipped; Scenario X was reported passed by the user but has no database evidence (late-payment handling is evidenced by automated tests). Previous totals: CV 43 · IT 5 · P 15 · M 19.
+
+*2026-12-14 (earlier):* FR-069 moved **M → P**: Phase A (simulated provider, isolated environment only) is complete and tested; real Card/Visa, Whish and OMT collection needs a provider that has not been selected. FR-070 stays **M** (Not Implemented).
 
 *2026-12-13:* FR-067 moved **M → CV** (implementation 2026-12-12, automated tests and manual Android verification 2026-12-13; [`dietitian-pricing-fr067.md`](dietitian-pricing-fr067.md)). FR-063 moved **M → CV** the same day, confirmed complete by the project team after the duplicate-protection and deposit-screen correction ([`appointment-booking-idempotency-fr063.md`](appointment-booking-idempotency-fr063.md)). Previous totals: CV 40 · IT 5 · P 14 · M 23. FR-060–FR-062 and FR-064–FR-066 have code from the 2026-12-09 to 2026-12-12 work but were **not re-audited** in this pass, so they stay counted under M.
 
 *2026-12-10:* FR-050 moved **IT → CV** after the device chart pass. Previous totals: CV 39 · IT 6 · P 14 · M 23 (the summary below previously also listed FR-047/FR-048 as Missing, contradicting their CV rows; corrected to match the per-requirement table).
-
-### Complete and verified (independently verified in FR-001–040; FR-041–FR-050, FR-063, FR-067 and FR-068 complete)
-
-FR-005, FR-007, FR-008, FR-009, FR-011, FR-013 (default three / BR-007), FR-014, FR-015, FR-016 (app), FR-017–FR-020, FR-022, FR-025–FR-050, FR-063, FR-067, FR-068.
-
-### Implemented but insufficiently tested (FR-001–040)
-
-FR-001, FR-003, FR-012, FR-023, FR-024.
-
-### Partial
-
-FR-002, FR-004, FR-006, FR-010, FR-021, FR-051–FR-055, FR-058, FR-059, FR-081, FR-082.
-
-### Missing
-
-FR-056, FR-057, FR-060–FR-062, FR-064–FR-066 (code exists, not re-audited), FR-069–FR-080.
 
 ### Blocked / Pending Approval
 
@@ -201,31 +223,65 @@ View-based Expo Go charts on Progress Analytics (weight trend, per-measurement b
 
 ## Per-requirement status (FR-047 – FR-082)
 
-Not re-audited at the same depth as FR-001–040 in this pass. Prior inventory retained.
+Audited 2026-12-15 (code, tests, documents and recorded manual evidence; see the change table in the summary).
 
-| ID | Title | Status | Notes |
-|---|---|---|---|
-| FR-047 | Activity Tracking | CV | iPhone Expo Go manual pass 2026-12-04; Android + FitnessService untested (`activity-tracking-fr047.md`) |
-| FR-048 | Workout Tracking | CV | iPhone Expo Go manual pass 2026-12-04 incl. native date picker; invalid type UI N/A (`workout-tracking-fr048.md`) |
-| FR-049 | Progress Tracking | CV | iPhone Expo Go manual pass 2026-12-04; automated separate (`progress-tracking-fr049.md`) |
-| FR-050 | Visualization | CV | Device chart pass 2026-12-10; chronological date axis on all daily charts (`visualization-fr050.md`) |
-| FR-051 | Future Planning | P | Overlaps FR-025 |
-| FR-052 | Period Completion | P | Adaptive stack |
-| FR-053 | Next-Plan | P | |
-| FR-054 | Access Rule | P | `mainAppLocked` |
-| FR-055 | Next Plan Generation | P | |
-| FR-056 | Review/Modifying | M | |
-| FR-057 | Free Day | M | |
-| FR-058 | AI Assistant | P | Overlaps FR-023 |
-| FR-059 | AI Assistant Scope Restriction | P | `NutritionAssistantScope` |
-| FR-060–FR-062 | Dietitian search, clients, availability | M | Not re-audited in this pass; code and feature docs exist (`dietitian-directory-fr060.md`, `fr061-assigned-client-public-names.md`) |
-| FR-063 | Appointment Booking | CV | Select dietitian, type and available time; 50% deposit (test settlement, no payment provider) confirms the booking. Booking service tests incl. duplicate-request and concurrency tests; duplicate-protection and pay-screen correction 2026-12-12; manual Android booking 2026-12-13; confirmed complete by the project team 2026-12-13 (`appointment-booking-idempotency-fr063.md`) |
-| FR-064–FR-066 | Appointment types, cancellation/rescheduling, notifications | M | Not re-audited in this pass; code and feature docs exist (`appointment-cancellation-fr065.md`, `appointment-notifications-fr066.md`) |
-| FR-067 | Dietitian Pricing | CV | Own-price GET/PUT `api/account/consultation-price`, USD/LBP rules (BR-042–BR-049), dietitian screen; 35 backend + 11 frontend tests; manual Android pass 2026-12-13; isolated test price restored to 55 USD; no migration (`dietitian-pricing-fr067.md`) |
-| FR-068 | Deposit | CV | 50% deposit required before confirmation; unpaid reservations held 30 minutes (or until the start, if sooner), then released for all users by a background sweeper; late deposits refused in the API and by the database trigger (`clock_timestamp()`); deposit is a labelled test settlement in the isolated environment only (BR-050–BR-054). 18 new backend + 4 frontend tests; companion script applied to the isolated project; rollback-only PostgreSQL check 5/5; manual phone verification 2026-12-13 (`deposit-fr068.md`) |
-| FR-069–FR-080 | Payment methods / payments / clinic / admin / progress photos | M | No payment provider; FR-069 Phase A (simulated provider) planned |
-| FR-081 | Goal Progress | P | |
-| FR-082 | Goal Modification | P | |
+| ID | Title | Status | Evidence | Remaining / limitations |
+|---|---|---|---|---|
+| FR-047 | Activity Tracking | CV | `ActivityTrackingServiceTests`; iPhone Expo Go 2026-12-04 (`activity-tracking-fr047.md`) | Android and fitness services not verified |
+| FR-048 | Workout Tracking | CV | `WorkoutTrackingServiceTests`; iPhone 2026-12-04 incl. native date picker (`workout-tracking-fr048.md`) | — |
+| FR-049 | Progress Tracking | CV | `ProgressAnalyticsServiceTests` (`FR049_…`); iPhone 2026-12-04 (`progress-tracking-fr049.md`) | — |
+| FR-050 | Visualization | CV | `progressVisualization.test.js`; device chart pass 2026-12-10 (`visualization-fr050.md`) | — |
+| FR-051 | Future Planning | CV | `NextPlanHistory` feeds `MealPlanGenerator`; `NextPlanFr051To053Tests` | Water, steps and weight give explanations and suggestions only; no device check recorded |
+| FR-052 | Period Completion | P | Plan-period reminder (`planPeriodReminder.test.js`), Home renew tile, Plan redirects to review | **Intentional deviation (2026-12-08):** the app opens on Home, not on the planning review. Either show the review automatically or amend the SRS; check notification delivery on a device |
+| FR-053 | Next-Plan | CV | Core and dynamic questions one at a time; `NextPlanFr051To053Tests`, `adaptivePlanUi.test.js` | No device check recorded |
+| FR-054 | Access Rule | P | Server reports `mainAppLocked`; Plan redirects (`mainAppLock.test.js`) | **Intentional deviation:** the main app is not locked; restore the lock or amend the SRS. The "locked" section in `next-plan-cycle-fr051-fr055.md` is stale |
+| FR-055 | Next Plan Generation | CV | `AdaptiveMealPlanServiceTests`, `adaptivePlanUi.test.js` | — |
+| FR-056 | Review/Modifying | CV | Review & modify card (`describeDayModification`); `mealPlanUi.test.js`; actions from FR-014, FR-015, FR-034 | — |
+| FR-057 | Free Day | CV | `PUT …/days/{id}/flexible`; `FreeDayFr057Tests`, `mealPlanUi.test.js` | Drinks on a free day only via food photos. Priority: Should |
+| FR-058 | AI Assistant | IT | Ask AI on every tab; `bottomNav.test.js`, `AiAssistantServiceTests`, `NutritionAssistantUpstreamErrorTests` | Provider and host checks as for FR-023 |
+| FR-059 | AI Assistant Scope Restriction | CV | `NutritionAssistantScope`; `NutritionAssistantScopeFr059Tests` | Keyword-based classifier |
+| FR-060 | Dietitian Search and Profiles | CV | Directory and browse filters; `DietitianDirectoryFr060Tests`, `DietitianBrowseServiceTests`, `dietitianUi.test.js`; used in the Android FR-067 check and the FR-069/FR-070 iPhone bookings | Only Verified dietitians listed; name SQL function status per host not recorded |
+| FR-061 | Dietitian Client Management | IT | `DietitianClientManagementServiceTests`, `dietitianClientUi.test.js` (email never returned) | No recorded dietitian-side manual check; apply `ProposedAssignedClientPublicNames.sql`. The FR-070 dietitian phone check covered payments, not client management |
+| FR-062 | Dietitian Availability | IT | `DietitianAvailabilityServiceTests`, `AvailabilityEligibilityTests`, `dietitianAvailabilityUi.test.js` | No recorded dietitian-side device check of create, edit and remove |
+| FR-063 | Appointment Booking | CV | Booking service incl. duplicate-request and concurrency tests; Android 2026-12-13; iPhone bookings during FR-069/FR-070 (`appointment-booking-idempotency-fr063.md`) | When online methods are enabled the deposit is paid through the FR-069 simulated screens; otherwise the labelled isolated test deposit is offered |
+| FR-064 | Appointments | CV | Online and in-person modes; `AppointmentBookingServiceTests` (mode cases), `appointmentBookingUi.test.js`; Android booking check | — |
+| FR-065 | Appointment Cancellation and Rescheduling | CV | `AppointmentBookingServiceTests.Fr065`, rollback-only PostgreSQL checks; manual testing confirmed by the project team (`appointment-cancellation-fr065.md`) | `Refunded` is a record only; that document still has stale "not yet run" lines |
+| FR-066 | Appointments Notifications | CV | `AppointmentReminderServiceTests`, `appointmentReminders.test.js`; manual testing confirmed by the project team (`appointment-notifications-fr066.md`) | Device-local reminders; that document still says the Android check is to do |
+| FR-067 | Dietitian Pricing | CV | Own-price GET/PUT, USD/LBP rules BR-042–BR-049; 35 backend + 11 frontend tests; Android 2026-12-13 (`dietitian-pricing-fr067.md`) | Broad `dietitians_manage` RLS policy |
+| FR-068 | Deposit | CV | 50% deposit, 30-minute hold, sweeper, database trigger; isolated SQL applied; rollback-only check; phone check (`deposit-fr068.md`) | Shared project not applied. Since FR-069 the sweeper cycle also runs the payment background work after the sweep; hold rules unchanged |
+| FR-069 | Payment Methods | CV | Simulated Card (refused/approved), Whish and OMT, method switching and cancel; server amount and currency; provider verification; workers; Expo screens; automated tests; iPhone checks with database evidence 2026-12-14 (`payment-methods-fr069.md`) | **Approved scope: simulated university prototype.** Real Card/Visa, Whish and OMT merchant integrations not implemented; no real money collected; never collects real card or wallet details (BR-061). Schema on the isolated project only, migrations not recorded, pinned target unchanged, shared/production not applied; trusted-connection query filters instead of RLS for ordinary-user reads |
+| FR-070 | Payment History and Receipts | CV | History, details, in-app receipts; backend role scoping (user: own; dietitian: own appointments; clinic administrator: own clinic; others refused; out of view = 404); one confirmation email per verified Succeeded payment; iPhone checks for all three roles; one email delivered (USJ Outlook: Junk); one `PaymentConfirmationEmails` row Sent, Attempts 1, unchanged after repeat access; backend 1,364 / frontend 611 (`payment-history-fr070.md`) | `PaymentConfirmationEmails` on the isolated project only (migration not recorded, pinned target unchanged, shared/production not applied); trusted-connection query filters, no RLS for ordinary-user reads; SMTP needs configured sender credentials (password auth only); iPhone only |
+| FR-071 | Clinic Management | M | Clinic entities only; no controller or screen | The clinic administrator module (planned next) |
+| FR-072 | Dietitian Management Within Clinic | M | Entities only | Add and remove dietitians in a clinic |
+| FR-073 | Clinic Appointments and Availability | M | No clinic-scoped appointment or availability views (FR-070 shows appointment details only inside clinic payment records, without appointment access) | Views and management |
+| FR-074 | Clinic Statistics and Financial Information | P | Clinic payment records via FR-070 (`PaymentHistoryService` clinic filter; `PaymentHistoryTests`; iPhone clinic-admin check 2026-12-14) | No clinic statistics, totals or other financial reports |
+| FR-075 | Platform Clinic Fee | M | Entities only | Fee rules (amount undefined in the SRS) |
+| FR-076 | Independent Dietitian Accounts | P | Dietitians work without a clinic (`ClinicID` optional); booking and pricing tests | Self-service onboarding; dietitian accounts are seeded |
+| FR-077 | System Administration | M | `Admin` role value only (FR-070 refuses Admin) | The admin module |
+| FR-078 | Dietitian Verification | P | Only Verified dietitians shown or bookable; dietitians see their status | Administrator review and decision tool; no code writes `VerificationStatus` |
+| FR-079 | Notifications | P | Local water, planning-period and appointment reminders with preferences (FR-046, FR-052, FR-066) | Meal, drink, new-plan and progress notifications; server-side delivery. FR-070 payment emails are confirmations, not FR-079 notifications |
+| FR-080 | Progress Photos | M | `DomainRules` constant only | Save, view and compare (Priority: Should) |
+| FR-081 | Goal Progress | P | Goal interpretation in Premium Detailed analytics; `ProgressAnalyticsServiceTests` | Free users; history across goal changes |
+| FR-082 | Goal Modification | IT | Profile goal change records `GoalChanges`; assessment outdated, then recalculation and new plan; `NutritionAssessmentServiceTests.Goal_change_marks_assessment_outdated` | Test for the `GoalChanges` record; goal-to-plan journey test; device check |
+
+## Non-functional requirements (NFR-001 – NFR-012) — audit of 2026-12-15
+
+Not counted in the 82 FR totals. No NFR is CV: none has been measured or tested against its own criterion. NFR totals: IT 8 · P 2 · M 2 (unchanged categories from 2026-12-14).
+
+| ID | Name | Status | Evidence | Remaining / verification gap |
+|---|---|---|---|---|
+| NFR-001 | Mobile Platform Compatibility | IT | Expo SDK 58; iOS and Android configured; Android checks (FR-063, FR-067, FR-068) and iPhone Expo Go checks (FR-047–FR-050, FR-069, FR-070); Android, iOS and Web bundle exports 2026-12-14 | Define supported OS versions; compatibility matrix; development build |
+| NFR-002 | Performance | IT | Caching, indexes, paged payment history (limit 1–50) | No measurement of the response-time target |
+| NFR-003 | AI Processing Feedback | IT | Loading and processing states on AI screens | No test or recorded device check of those states |
+| NFR-004 | Security | P | JWT validation; roles from `Users.Role`; ownership and role checks; clinic administrators now have one scoped function (FR-070 clinic payments) and Admin is refused; payment endpoints rate-limited; callbacks verified; no card or wallet data collected | No admin or clinic-management functions; ordinary-user RLS unverified and not applied to the shared project; the `authenticated` `TRUNCATE` grant on `Payments` is not revoked by any script |
+| NFR-005 | Privacy | P | Owner and role scoping; payment reference hidden from professionals; client email never returned; SMTP values and recipients never logged; test-recipient override | Permanent deletion disabled; RLS unverified |
+| NFR-006 | Data Integrity | IT | Triggers, unique and exclusion indexes, conditional updates; rollback-only PostgreSQL checks (FR-041, FR-068, FR-069); email claim/mark prevents duplicate sends | Cross-session concurrency on PostgreSQL; shared project not applied |
+| NFR-007 | Availability | M | `/health` only | Hosting, monitoring, uptime measurement |
+| NFR-008 | Reliability of External Services | IT | AI and photo upstream-error tests; payments answer 503 with Retry-After and keep data; email retries with a maximum attempt count | No end-to-end outage tests on a device; fitness service not integrated |
+| NFR-009 | Usability | IT | Labelled primary actions; status labels and receipts in plain language | No usability study |
+| NFR-010 | Accessibility | IT | `accessibilityRole` and labels across interactive screens, including the new payment screens; font scaling not disabled | No contrast check or screen-reader test |
+| NFR-011 | Scalability | IT | Stateless API; indexes; paged queries | Per-instance rate limits; no load test |
+| NFR-012 | Data Backup and Recovery | M | Nothing in the project | Recovery policy and a restore test |
 
 ---
 
@@ -262,8 +318,9 @@ Not re-audited at the same depth as FR-001–040 in this pass. Prior inventory r
 | FR-041 | Confirmation (**CV**) — confirm + concurrency/quantity hardening complete |
 | FR-023/024 | **IT** until host UsageLimit proven |
 | FR-067 | Dietitian Pricing (**CV**) — no migration; existing appointment snapshots preserved; only the isolated Supabase project used |
+| FR-069 / FR-070 | **CV** for the approved prototype scope; limitations kept in their rows |
 | FR-068 | Deposit (**CV**) — migration `20261213120000_AddAppointmentCreatedAt` + companion SQL applied to the isolated project only (shared project **Pending Approval**); existing appointment and payment records verified unchanged; TargetMigration unchanged |
-| Coverage | All 82 FRs listed |
+| Coverage | All 82 FRs listed exactly once (FR-001–FR-046 by section, FR-047–FR-082 in the table); totals 55 + 9 + 12 + 6 = 82 (2026-12-15) |
 | TargetMigration / app behavior | Unchanged in docs/verification passes |
 
 ---
