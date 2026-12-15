@@ -171,6 +171,10 @@ namespace SmartNutrition
             builder.Services.AddScoped<SmartNutrition.Payments.DepositPaymentService>();
             // FR-070: payment records and confirmations (read-only over the FR-069 Payments table).
             builder.Services.AddScoped<SmartNutrition.Payments.PaymentHistoryService>();
+            // FR-071: clinic information and the clinic administrator dashboard (owner-filtered, trusted login).
+            builder.Services.AddScoped<SmartNutrition.Clinics.ClinicManagementService>();
+            // FR-072: the clinic's dietitian roster (add and remove; only Dietitians.ClinicID changes).
+            builder.Services.AddScoped<SmartNutrition.Clinics.ClinicDietitianService>();
             // FR-070: confirmation emails. Without PaymentConfirmationEmail:SmtpHost and FromAddress (secrets or
             // environment only) nothing is sent and the worker is not started.
             builder.Services.Configure<SmartNutrition.Payments.PaymentConfirmationEmailOptions>(

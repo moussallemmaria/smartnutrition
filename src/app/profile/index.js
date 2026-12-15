@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { signIn } from '../../api/auth';
 import { cancelDeletion, requestDeletion } from '../../api/deletion';
+import { listManagedClinics } from '../../api/clinicAdmin';
 import { listDietitianClients } from '../../api/dietitianClients';
 import { getProfileOptions } from '../../api/profile';
 import { getSubscription } from '../../api/subscription';
@@ -208,7 +209,7 @@ export default function Profile() {
     }
 
     setState((current) =>
-      current.status === 'ready' || current.status === 'empty' || current.status === 'dietitian'
+      current.status === 'ready' || current.status === 'empty' || current.status === 'dietitian' || current.status === 'clinicAdmin'
         ? current
         : { status: 'loading' },
     );
@@ -241,6 +242,16 @@ export default function Profile() {
             session,
             clientCount: Array.isArray(clientsResult.items) ? clientsResult.items.length : 0,
           });
+          return;
+        }
+        // FR-071: clinic administrators get their own account view instead of the Regular User error.
+        const clinicsResult = await listManagedClinics(session.accessToken);
+        if (clinicsResult.unauthorized) {
+          await signOut(true);
+          return;
+        }
+        if (clinicsResult.ok) {
+          setState({ status: 'clinicAdmin', session, clinics: clinicsResult.clinics });
           return;
         }
       }
@@ -539,6 +550,66 @@ export default function Profile() {
         <GhostButton title="Try again" onPress={load} />
         {/* FR-070: clinic administrators have no profile here, but can see their clinic's payments. */}
         <GhostButton title="Payments" onPress={() => router.push('/payments')} />
+      </ScreenShell>
+    );
+  }
+
+  if (state.status === 'clinicAdmin') {
+    const name = state.session?.user?.fullName || state.session?.user?.FullName || null;
+    const email = state.session?.user?.email || state.session?.user?.Email || null;
+    const firstName = name?.split(/\s+/)[0] || null;
+    const clinicNames = state.clinics.map((clinic) => clinic.name);
+    const firstClinicId = state.clinics[0]?.clinicId ?? null;
+    const withClinic = (pathname) => (firstClinicId ? { pathname, params: { clinicId: firstClinicId } } : pathname);
+    return (
+      <ScreenShell variant="modern" title="Your profile" right={signOutButton}>
+        <View style={styles.welcome}>
+          <Text style={styles.welcomeEmoji}>🏥</Text>
+          <Text style={styles.welcomeTitle} accessibilityRole="header">
+            {firstName ? `${firstName}'s clinic administrator account` : 'Clinic administrator account'}
+          </Text>
+          <Text style={styles.welcomeText}>
+            This Profile shows your clinic administrator account. Nutrition tracking is for user accounts, so it is
+            not shown here.
+          </Text>
+        </View>
+        <RowGroup label="Account">
+          <FoldRow
+            key="account"
+            iconName="person-outline"
+            tone="mist"
+            title={name || 'Clinic administrator'}
+            summary={email || 'Signed in'}
+          >
+            <InfoRow label="Name" value={name} />
+            <InfoRow label="Email" value={email} />
+            <InfoRow label="Role" value="Clinic administrator" />
+            <InfoRow label={clinicNames.length > 1 ? 'Clinics' : 'Clinic'} value={clinicNames.length ? clinicNames.join(', ') : 'No clinic linked yet'} />
+          </FoldRow>
+        </RowGroup>
+        <RowGroup label="Clinic">
+          <FoldRow
+            key="clinic-tools"
+            iconName="business-outline"
+            tone="sage"
+            title="Clinic tools"
+            summary="Dashboard, clinic information, clients and payments"
+          >
+            <TextLinks>
+              <TextLink title="Clinic dashboard" icon="grid-outline" onPress={() => router.push('/home')} />
+              {firstClinicId ? (
+                <TextLink title="Clinic information" icon="business-outline" onPress={() => router.push(withClinic('/clinic/edit'))} />
+              ) : null}
+              {firstClinicId ? (
+                <TextLink title="Clinic clients" icon="people-outline" onPress={() => router.push(withClinic('/clinic/clients'))} />
+              ) : null}
+              {firstClinicId ? (
+                <TextLink title="Clinic dietitians" icon="medkit-outline" onPress={() => router.push(withClinic('/clinic/dietitians'))} />
+              ) : null}
+              <TextLink title="Payments" icon="receipt-outline" onPress={() => router.push('/payments')} />
+            </TextLinks>
+          </FoldRow>
+        </RowGroup>
       </ScreenShell>
     );
   }

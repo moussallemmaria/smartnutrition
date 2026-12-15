@@ -37,15 +37,23 @@
 
 ## Executive summary
 
-### Status totals (82 FRs) — audit of 2026-12-15
+### Status totals (82 FRs) — updated 2026-12-15 (FR-072 verified)
 
 | Status | Count | FRs |
 |---|---:|---|
-| **CV** | 55 | FR-005, FR-007–FR-009, FR-011, FR-013–FR-020, FR-022, FR-025–FR-051, FR-053, FR-055–FR-057, FR-059, FR-060, FR-063–FR-070 |
+| **CV** | 57 | FR-005, FR-007–FR-009, FR-011, FR-013–FR-020, FR-022, FR-025–FR-051, FR-053, FR-055–FR-057, FR-059, FR-060, FR-063–FR-072 |
 | **IT** | 9 | FR-001, FR-003, FR-012, FR-023, FR-024, FR-058, FR-061, FR-062, FR-082 |
 | **P** | 12 | FR-002, FR-004, FR-006, FR-010, FR-021, FR-052, FR-054, FR-074, FR-076, FR-078, FR-079, FR-081 |
-| **M** | 6 | FR-071–FR-073, FR-075, FR-077, FR-080 |
-| **Total** | **82** | 55 + 9 + 12 + 6 = 82; each FR appears exactly once |
+| **M** | 4 | FR-073, FR-075, FR-077, FR-080 |
+| **Total** | **82** | 57 + 9 + 12 + 4 = 82; each FR appears exactly once |
+
+*2026-12-15 (FR-072 verified):* FR-072 moved **IT → CV** for the approved isolated university-project prototype scope. All 10 checks passed. The iPhone checks were user-confirmed: roster view; removal blocked for the demo dietitian with upcoming appointments; search-length validation; successful add of a temporary Verified test dietitian (dashboard count 1 → 2); duplicate prevention; cancelled removal; confirmed removal (count 2 → 1); FR-071 and FR-070 regression. The database checks were database-confirmed: the test account was kept with no clinic and no related records, and the original data was unchanged. The temporary account (Auth user plus one `Users` and one `Dietitians` row) was created with approval, then removed with a guarded cleanup. The final read-only check matched the pre-seed baseline: Auth users 6, and Users, Dietitians, Appointments, Payments, ClientAssignments and Clinics counts and fingerprints. Business rule recorded: removal is blocked while the dietitian has upcoming Booked or PendingDeposit appointments, with no automatic cancellation, refund or reassignment. Limitation kept for later requirements (FR-073/FR-074): after removal, the clinic's views no longer show that dietitian's history. FR-071 stays CV. Totals: CV 57 · IT 9 · P 12 · M 4.
+
+*2026-12-15 (FR-072):* FR-072 moved **M → IT**: the clinic administrator's Dietitians tile now opens the clinic's dietitian roster (name, specialization, visit modes, languages, verification status, upcoming appointment count; no contact details), with add (search among Verified dietitian accounts that belong to no clinic) and remove (after confirmation). Only `Dietitians.ClinicID` changes; no account, appointment, assignment or payment is created, cancelled, moved or deleted. A dietitian with upcoming Booked or PendingDeposit appointments cannot be removed (interim rule; decision pending, see `dietitian-management-within-clinic-fr072.md`). Role and ownership checked on every call (`ClinicDietitianService`); other clinics, unknown and ineligible dietitians answer 404 without saying why; other roles 403; duplicates 409; the dietitian row is locked during add and remove. No schema change. 26 backend and 7 frontend tests; backend 1,421 / 1,421 and frontend 632 / 632 (run 2026-12-15); Android, iOS and Web exports succeed. Not CV until the iPhone checks are confirmed. FR-071 stays CV. Totals: CV 56 · IT 10 · P 12 · M 4.
+
+*2026-12-15 (FR-071 verified):* FR-071 moved **IT → CV** for the approved isolated university-project prototype scope. iPhone checks passed (user-confirmed): clinic administrator dashboard with clinic card and overview counts, no Regular User Today screen; FR-072–FR-075 tiles labelled and not openable; invalid name refused; name edit saved and the original name restored (database check: name, address and manager identical to the pre-test baseline); clients list without contact or health data; FR-070 payments scoped to the clinic; clinic administrator Profile; Dietitian and Regular User Home and Profile unchanged. Backend 1,395 / 1,395, frontend 625 / 625. FR-072–FR-075 unchanged (M, M, P, M). Previous totals: CV 55 · IT 10 · P 12 · M 5 (FR-071 was already counted under IT, so Missing stays 5).
+
+*2026-12-15 (FR-071):* FR-071 moved **M → IT**: clinic administrator dashboard (Home no longer shows the Regular User Today screen to this role), clinic information view and edit, read-only clinic clients list, Profile view, and backend role and ownership checks on every call (other clinics answer 404, other roles 403). No schema change. 31 backend and 14 frontend tests; backend 1,395 / 1,395, frontend 625 / 625; Android, iOS and Web exports succeeded. CV after the iPhone checks in [`clinic-management-fr071.md`](clinic-management-fr071.md). FR-072–FR-075 have labelled dashboard entry points only. Previous totals: CV 55 · IT 9 · P 12 · M 6.
 
 *2026-12-15 (full inspection):* every FR was re-checked against SRS v0.2, the current code, the automated tests (backend 1,364 / 1,364, frontend 611 / 611, both run 2026-12-15), the implementation documents and the recorded manual evidence. Baseline: the audit of 2026-12-14 (CV 53 · IT 9 · P 12 · M 8). Changes:
 
@@ -59,9 +67,9 @@ All other 79 FRs keep their baseline category. The only code changed since the b
 
 **Why this document's earlier totals differed.** Before this audit the table here still showed CV 45 · IT 5 · P 14 · M 18 because the FR-051–FR-066 and FR-076–FR-079 rows had not been updated after the 2026-12-14 audit (for example FR-060, FR-064–FR-066 were listed as Missing though implemented and verified, and FR-058/FR-059/FR-082 as Partial). Those rows are corrected below to the audited categories; they are corrections of this document, not changes to the requirements.
 
-### Complete and verified (55)
+### Complete and verified (57)
 
-FR-005, FR-007, FR-008, FR-009, FR-011, FR-013 (default three / BR-007), FR-014, FR-015, FR-016 (app), FR-017–FR-020, FR-022, FR-025–FR-050, FR-051, FR-053, FR-055, FR-056, FR-057, FR-059, FR-060, FR-063, FR-064, FR-065, FR-066, FR-067, FR-068, FR-069 (simulated prototype scope), FR-070 (isolated prototype scope).
+FR-005, FR-007, FR-008, FR-009, FR-011, FR-013 (default three / BR-007), FR-014, FR-015, FR-016 (app), FR-017–FR-020, FR-022, FR-025–FR-050, FR-051, FR-053, FR-055, FR-056, FR-057, FR-059, FR-060, FR-063, FR-064, FR-065, FR-066, FR-067, FR-068, FR-069 (simulated prototype scope), FR-070 (isolated prototype scope), FR-071 (isolated prototype scope), FR-072 (isolated prototype scope).
 
 ### Implemented but insufficiently tested (9)
 
@@ -71,9 +79,9 @@ FR-001, FR-003, FR-012, FR-023, FR-024, FR-058, FR-061, FR-062, FR-082.
 
 FR-002, FR-004, FR-006, FR-010, FR-021, FR-052, FR-054, FR-074, FR-076, FR-078, FR-079, FR-081.
 
-### Missing (6)
+### Missing (4)
 
-FR-071, FR-072, FR-073, FR-075, FR-077, FR-080.
+FR-073, FR-075, FR-077, FR-080.
 
 ### Earlier status history (dated notes, kept as recorded)
 
@@ -251,8 +259,8 @@ Audited 2026-12-15 (code, tests, documents and recorded manual evidence; see the
 | FR-068 | Deposit | CV | 50% deposit, 30-minute hold, sweeper, database trigger; isolated SQL applied; rollback-only check; phone check (`deposit-fr068.md`) | Shared project not applied. Since FR-069 the sweeper cycle also runs the payment background work after the sweep; hold rules unchanged |
 | FR-069 | Payment Methods | CV | Simulated Card (refused/approved), Whish and OMT, method switching and cancel; server amount and currency; provider verification; workers; Expo screens; automated tests; iPhone checks with database evidence 2026-12-14 (`payment-methods-fr069.md`) | **Approved scope: simulated university prototype.** Real Card/Visa, Whish and OMT merchant integrations not implemented; no real money collected; never collects real card or wallet details (BR-061). Schema on the isolated project only, migrations not recorded, pinned target unchanged, shared/production not applied; trusted-connection query filters instead of RLS for ordinary-user reads |
 | FR-070 | Payment History and Receipts | CV | History, details, in-app receipts; backend role scoping (user: own; dietitian: own appointments; clinic administrator: own clinic; others refused; out of view = 404); one confirmation email per verified Succeeded payment; iPhone checks for all three roles; one email delivered (USJ Outlook: Junk); one `PaymentConfirmationEmails` row Sent, Attempts 1, unchanged after repeat access; backend 1,364 / frontend 611 (`payment-history-fr070.md`) | `PaymentConfirmationEmails` on the isolated project only (migration not recorded, pinned target unchanged, shared/production not applied); trusted-connection query filters, no RLS for ordinary-user reads; SMTP needs configured sender credentials (password auth only); iPhone only |
-| FR-071 | Clinic Management | M | Clinic entities only; no controller or screen | The clinic administrator module (planned next) |
-| FR-072 | Dietitian Management Within Clinic | M | Entities only | Add and remove dietitians in a clinic |
+| FR-071 | Clinic Management | CV | Clinic administrator dashboard; clinic information view and edit; read-only clinic clients; Profile view; `api/clinic-admin/clinics` with role and ownership checks (`ClinicManagementService`); `ClinicManagementTests` (31), `clinicAdminUi.test.js` (14); iPhone checks passed 2026-12-15 (user-confirmed; edit and restore checked in the database) (`clinic-management-fr071.md`) | Isolated prototype scope. FR-072–FR-075 entry points labelled, not built. Clinics, managers and the ClinicAdmin role are still seeded (FR-077). Tab bar still shows user tabs to this role; no Google-linking section on this Profile |
+| FR-072 | Dietitian Management Within Clinic | CV | Clinic dietitian roster, add (Verified dietitians in no clinic) and remove after confirmation; only `Dietitians.ClinicID` changes; removal blocked while upcoming Booked/PendingDeposit appointments exist; `api/clinic-admin/clinics/{id}/dietitians` with role and ownership checks (`ClinicDietitianService`); `ClinicDietitianTests` (26), `clinicAdminUi.test.js` (+7); iPhone checks passed 2026-12-15 (user-confirmed), test account removed and baseline restored (database-confirmed) (`dietitian-management-within-clinic-fr072.md`) | After removal the clinic's views no longer show that dietitian's history (schema change proposed for later requirements) |
 | FR-073 | Clinic Appointments and Availability | M | No clinic-scoped appointment or availability views (FR-070 shows appointment details only inside clinic payment records, without appointment access) | Views and management |
 | FR-074 | Clinic Statistics and Financial Information | P | Clinic payment records via FR-070 (`PaymentHistoryService` clinic filter; `PaymentHistoryTests`; iPhone clinic-admin check 2026-12-14) | No clinic statistics, totals or other financial reports |
 | FR-075 | Platform Clinic Fee | M | Entities only | Fee rules (amount undefined in the SRS) |
@@ -320,7 +328,7 @@ Not counted in the 82 FR totals. No NFR is CV: none has been measured or tested 
 | FR-067 | Dietitian Pricing (**CV**) — no migration; existing appointment snapshots preserved; only the isolated Supabase project used |
 | FR-069 / FR-070 | **CV** for the approved prototype scope; limitations kept in their rows |
 | FR-068 | Deposit (**CV**) — migration `20261213120000_AddAppointmentCreatedAt` + companion SQL applied to the isolated project only (shared project **Pending Approval**); existing appointment and payment records verified unchanged; TargetMigration unchanged |
-| Coverage | All 82 FRs listed exactly once (FR-001–FR-046 by section, FR-047–FR-082 in the table); totals 55 + 9 + 12 + 6 = 82 (2026-12-15) |
+| Coverage | All 82 FRs listed exactly once (FR-001–FR-046 by section, FR-047–FR-082 in the table); totals 57 + 9 + 12 + 4 = 82 (2026-12-15, after FR-072 verification) |
 | TargetMigration / app behavior | Unchanged in docs/verification passes |
 
 ---

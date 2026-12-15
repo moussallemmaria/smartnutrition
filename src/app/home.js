@@ -3,11 +3,13 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { getPlanningReviewStatus } from '../api/adaptivePlan';
+import { listManagedClinics } from '../api/clinicAdmin';
 import { listDietitianClients } from '../api/dietitianClients';
 import { getCurrentMealPlan, setWaterIntakeStatus } from '../api/mealPlan';
 import { schedulePlanPeriodReminder } from '../lib/planPeriodReminderScheduler';
 import { getNutritionAssessmentReadiness } from '../api/nutritionAssessment';
 import { getSync } from '../api/sync';
+import { ClinicAdminHome } from '../components/ClinicAdminHome';
 import { ScreenShell } from '../components/ScreenShell';
 import { PillButton, Ring, Tile, TileLabel, TONES } from '../components/modern';
 import { dishPhotoFor, otherMealPhotoFor } from '../components/mealPhotos';
@@ -92,6 +94,19 @@ export default function Home() {
           clientCount: Array.isArray(clientsResult.items) ? clientsResult.items.length : 0,
         });
         timer.end({ sync: 'dietitian-hub' });
+        return;
+      }
+      // FR-071: clinic administrators get their clinic dashboard, never the Regular User Today screen.
+      const clinicsResult = await listManagedClinics(session.accessToken);
+      if (clinicsResult.unauthorized) {
+        await clearSession();
+        router.replace('/sign-in?expired=1');
+        return;
+      }
+      if (clinicsResult.ok) {
+        readyRef.current = true;
+        setState({ status: 'clinicAdmin', session, clinics: clinicsResult.clinics });
+        timer.end({ sync: 'clinic-admin-hub' });
         return;
       }
       if (!keepVisible) {
@@ -213,6 +228,10 @@ export default function Home() {
         <PillButton title="Try again" onPress={load} />
       </ScreenShell>
     );
+  }
+
+  if (state.status === 'clinicAdmin') {
+    return <ClinicAdminHome session={state.session} clinics={state.clinics} onRetry={load} />;
   }
 
   if (state.status === 'dietitian') {

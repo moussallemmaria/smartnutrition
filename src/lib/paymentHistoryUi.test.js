@@ -202,5 +202,6 @@ test('source 2. the screens show loading, error and empty states, share safely a
 
 test('source 3. every role can reach Payments from the profile', () => {
   const profile = read('src/app/profile/index.js');
-  assert.equal((profile.match(/router\.push\('\/payments'\)/g) || []).length, 3);
+  // User, dietitian and the error-state fallback (FR-070), plus the FR-071 clinic administrator view.
+  assert.equal((profile.match(/router\.push\('\/payments'\)/g) || []).length, 4);
 });
