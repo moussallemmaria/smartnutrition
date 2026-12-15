@@ -10,6 +10,8 @@ import {
   pickAvailabilityChange,
   pickClinicAppointments,
   pickClinicAvailability,
+  pickClinicStatistics,
+  statisticsQuery,
 } from '../lib/clinicAdminUi';
 import { describeFailure, networkFailure, request } from './http';
 
@@ -184,4 +186,26 @@ export async function removeClinicAvailability(token, clinicId, availabilityId, 
     retry: false,
   });
   return availabilityResult(response, CLINIC_ADMIN_MESSAGES.availabilityRemoveFailed);
+}
+
+// ---- FR-074 Clinic Statistics and Financial Information (Controllers/ClinicStatisticsController.cs, read-only) ----
+
+const STATISTICS_FIELDS = ['period', 'month', 'from', 'to'];
+
+/**
+ * GET …/statistics?period=month[&month=yyyy-MM] | range&from=&to= | all: one clinic's figures, computed by the server.
+ * A response for a different clinic than the one asked for is refused.
+ */
+export async function getClinicStatistics(token, clinicId, selection) {
+  const response = await request(`${clinicPath(clinicId)}/statistics?${statisticsQuery(selection)}`, { token });
+  const failed = common(response, CLINIC_ADMIN_MESSAGES.statisticsFailed);
+  if (failed) return failed;
+  if (response.status === 400) {
+    return { ok: false, ...describeFailure(response.status, response.body, CLINIC_ADMIN_MESSAGES.statisticsFailed, STATISTICS_FIELDS), invalid: true, kind: 'warning' };
+  }
+  const statistics = response.status === 200 ? pickClinicStatistics(response.body) : null;
+  if (statistics && statistics.clinicId !== clinicId) {
+    return { ok: false, title: CLINIC_ADMIN_MESSAGES.statisticsMismatch, errors: [], mismatch: true };
+  }
+  return statistics ? { ok: true, statistics } : failure(response.status, response.body, CLINIC_ADMIN_MESSAGES.statisticsFailed);
 }

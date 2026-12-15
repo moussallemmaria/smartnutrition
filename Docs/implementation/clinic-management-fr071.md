@@ -17,13 +17,13 @@ FR-071 is the umbrella. Its detailed parts have their own requirements, which ar
 | Clinic information | FR-071 | **Implemented:** view and edit name and address |
 | Dashboard and navigation | FR-071 | **Implemented** |
 | Clients | FR-071 (no later FR covers it) | **Implemented:** read-only list |
-| Clinic financial records | FR-070 / FR-074 | Clinic payments (FR-070) linked from the dashboard |
+| Clinic financial records | FR-070 / FR-074 | Clinic payments (FR-070) linked from the dashboard; totals by period under FR-074 |
 | Dietitians (add/remove) | FR-072 | Entry point at FR-071 time; **implemented under FR-072** (CV 2026-12-15) |
 | Appointments and availability | FR-073 | Entry point at FR-071 time; **implemented under FR-073** (CV 2026-12-15) |
-| Statistics, reports, finances | FR-074 | Entry point only, labelled "planned under FR-074" |
+| Statistics, reports, finances | FR-074 | Entry point at FR-071 time; **implemented under FR-074** (CV 2026-12-16; tile now titled "Statistics & finances") |
 | Platform fee | FR-075 | Entry point only, labelled "planned under FR-075" |
 
-Entry points for later requirements are visible but cannot be opened, and say which requirement delivers them. No placeholder screen or invented value is shown. (As of 2026-12-15, the FR-072 and FR-073 tiles open their screens; FR-074 and FR-075 remain labelled entry points.)
+Entry points for later requirements are visible but cannot be opened, and say which requirement delivers them. No placeholder screen or invented value is shown. (As of 2026-12-16, the FR-072, FR-073 and FR-074 tiles open their screens; FR-075 remains a labelled entry point.)
 
 ## Design
 

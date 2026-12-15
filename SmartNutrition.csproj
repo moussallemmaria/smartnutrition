@@ -36,4 +36,9 @@
     <Content Update="Data\RestaurantCatalog\**\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- FR-074: lets the test project check internal query helpers (offline SQL translation) without making them public. -->
+    <InternalsVisibleTo Include="SmartNutrition.Tests" />
+  </ItemGroup>
+
 </Project>

@@ -176,6 +176,7 @@ namespace SmartNutrition
             // FR-072: the clinic's dietitian roster (add and remove; only Dietitians.ClinicID changes).
             builder.Services.AddScoped<SmartNutrition.Clinics.ClinicDietitianService>();
             builder.Services.AddScoped<SmartNutrition.Clinics.ClinicAppointmentService>();
+            builder.Services.AddScoped<SmartNutrition.Clinics.ClinicStatisticsService>();
             builder.Services.AddScoped<SmartNutrition.Clinics.ClinicAvailabilityService>();
             // FR-070: confirmation emails. Without PaymentConfirmationEmail:SmtpHost and FromAddress (secrets or
             // environment only) nothing is sent and the worker is not started.

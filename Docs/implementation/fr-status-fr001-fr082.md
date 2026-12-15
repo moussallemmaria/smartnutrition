@@ -37,15 +37,35 @@
 
 ## Executive summary
 
-### Status totals (82 FRs) — updated 2026-12-15 (FR-073 verified)
+### Status totals (82 FRs) — updated 2026-12-16 (FR-074 verified)
 
 | Status | Count | FRs |
 |---|---:|---|
-| **CV** | 58 | FR-005, FR-007–FR-009, FR-011, FR-013–FR-020, FR-022, FR-025–FR-051, FR-053, FR-055–FR-057, FR-059, FR-060, FR-063–FR-073 |
+| **CV** | 59 | FR-005, FR-007–FR-009, FR-011, FR-013–FR-020, FR-022, FR-025–FR-051, FR-053, FR-055–FR-057, FR-059, FR-060, FR-063–FR-074 |
 | **IT** | 9 | FR-001, FR-003, FR-012, FR-023, FR-024, FR-058, FR-061, FR-062, FR-082 |
-| **P** | 12 | FR-002, FR-004, FR-006, FR-010, FR-021, FR-052, FR-054, FR-074, FR-076, FR-078, FR-079, FR-081 |
+| **P** | 11 | FR-002, FR-004, FR-006, FR-010, FR-021, FR-052, FR-054, FR-076, FR-078, FR-079, FR-081 |
 | **M** | 3 | FR-075, FR-077, FR-080 |
-| **Total** | **82** | 58 + 9 + 12 + 3 = 82; each FR appears exactly once |
+| **Total** | **82** | 59 + 9 + 11 + 3 = 82; each FR appears exactly once |
+
+*2026-12-16 (FR-074 verified):* FR-074 moved **P → CV** for the approved isolated university-project prototype scope.
+- **Implemented:**
+  - read-only clinic statistics and financial information for one managed clinic and a selected period (current month by default, earlier months, custom range, all time; `Asia/Beirut` boundaries);
+  - appointment counts by status, with "Past Booked — completion not confirmed";
+  - distinct clients, and per-dietitian figures with Former marked;
+  - booked consultation value, labelled as not collected;
+  - deposits received, refunded and being returned by currency, plus counts only for Reversed, Failed and Pending;
+  - test-payment notice, and a link to FR-070 Payments.
+- **Rules:** approved business rules BR-064 to BR-076 and the clarifications of 2026-12-15. No schema, migration, RLS or configuration change.
+- **NFR-002:** the endpoint makes one query, and its data rows are gated on clinic ownership inside the database. Over HTTP against the isolated project: median about 0.9–1.0 s, p95 up to 1.6 s, none of 60 calls over 2 s.
+- **Phone:** all 17 iPhone checks passed for the Clinic Admin (user-confirmed 2026-12-16).
+- **Final read-only database verification:** passed. Independent SQL matched the endpoint for 11 periods, every listed figure and rule check passed, and the database was unchanged (70 table counts, content hashes, auth sessions).
+- **Automated tests:** backend 1,553 / 1,553, frontend 644 / 644.
+- **Not claimed as passed on PostgreSQL:**
+  - LBP and unexpected-currency separation, refund/failed/reversed/pending amounts and platform-fee exclusion are **NOT VERIFIED** on PostgreSQL, because the isolated database has USD Succeeded deposits only and no fee records. They are covered by automated tests.
+  - The platform Admin actor is **NOT TESTED** on the phone.
+- FR-070 to FR-073 stay CV. FR-075 stays **M**.
+- Totals: CV 59 · IT 9 · P 11 · M 3 (previously CV 58 · IT 9 · P 12 · M 3).
+- See [`clinic-statistics-financial-fr074.md`](clinic-statistics-financial-fr074.md).
 
 *2026-12-15 (FR-073 verified):* FR-073 moved **M → CV** for the approved isolated university-project prototype scope.
 - **Implemented:** stored appointment ownership with historical attribution; read-only clinic appointments with former dietitians marked; clinic availability management; append-only membership history and availability audit; stored-ownership RLS policies; reschedules keep the original's clinic, attribution, price and deposit; FR-070/FR-071 clinic views read the stored ownership.
@@ -80,17 +100,17 @@ All other 79 FRs keep their baseline category. The only code changed since the b
 
 **Why this document's earlier totals differed.** Before this audit the table here still showed CV 45 · IT 5 · P 14 · M 18 because the FR-051–FR-066 and FR-076–FR-079 rows had not been updated after the 2026-12-14 audit (for example FR-060, FR-064–FR-066 were listed as Missing though implemented and verified, and FR-058/FR-059/FR-082 as Partial). Those rows are corrected below to the audited categories; they are corrections of this document, not changes to the requirements.
 
-### Complete and verified (58)
+### Complete and verified (59)
 
-FR-005, FR-007, FR-008, FR-009, FR-011, FR-013 (default three / BR-007), FR-014, FR-015, FR-016 (app), FR-017–FR-020, FR-022, FR-025–FR-050, FR-051, FR-053, FR-055, FR-056, FR-057, FR-059, FR-060, FR-063, FR-064, FR-065, FR-066, FR-067, FR-068, FR-069 (simulated prototype scope), FR-070 (isolated prototype scope), FR-071 (isolated prototype scope), FR-072 (isolated prototype scope), FR-073 (isolated prototype scope).
+FR-005, FR-007, FR-008, FR-009, FR-011, FR-013 (default three / BR-007), FR-014, FR-015, FR-016 (app), FR-017–FR-020, FR-022, FR-025–FR-050, FR-051, FR-053, FR-055, FR-056, FR-057, FR-059, FR-060, FR-063, FR-064, FR-065, FR-066, FR-067, FR-068, FR-069 (simulated prototype scope), FR-070 (isolated prototype scope), FR-071 (isolated prototype scope), FR-072 (isolated prototype scope), FR-073 (isolated prototype scope), FR-074 (isolated prototype scope).
 
 ### Implemented but insufficiently tested (9)
 
 FR-001, FR-003, FR-012, FR-023, FR-024, FR-058, FR-061, FR-062, FR-082.
 
-### Partial (12)
+### Partial (11)
 
-FR-002, FR-004, FR-006, FR-010, FR-021, FR-052, FR-054, FR-074, FR-076, FR-078, FR-079, FR-081.
+FR-002, FR-004, FR-006, FR-010, FR-021, FR-052, FR-054, FR-076, FR-078, FR-079, FR-081.
 
 ### Missing (3)
 
@@ -273,10 +293,10 @@ Audited 2026-12-15 (code, tests, documents and recorded manual evidence; see the
 | FR-068 | Deposit | CV | 50% deposit, 30-minute hold, sweeper, database trigger; isolated SQL applied; rollback-only check; phone check (`deposit-fr068.md`) | Shared project not applied. Since FR-069 the sweeper cycle also runs the payment background work after the sweep; hold rules unchanged |
 | FR-069 | Payment Methods | CV | Simulated Card (refused/approved), Whish and OMT, method switching and cancel; server amount and currency; provider verification; workers; Expo screens; automated tests; iPhone checks with database evidence 2026-12-14 (`payment-methods-fr069.md`) | **Approved scope: simulated university prototype.** Real Card/Visa, Whish and OMT merchant integrations not implemented; no real money collected; never collects real card or wallet details (BR-061). Schema on the isolated project only, migrations not recorded, pinned target unchanged, shared/production not applied; trusted-connection query filters instead of RLS for ordinary-user reads |
 | FR-070 | Payment History and Receipts | CV | History, details, in-app receipts; backend role scoping (user: own; dietitian: own appointments; clinic administrator: own clinic; others refused; out of view = 404); one confirmation email per verified Succeeded payment; iPhone checks for all three roles; one email delivered (USJ Outlook: Junk); one `PaymentConfirmationEmails` row Sent, Attempts 1, unchanged after repeat access; backend 1,364 / frontend 611 (`payment-history-fr070.md`) | `PaymentConfirmationEmails` on the isolated project only (migration not recorded, pinned target unchanged, shared/production not applied); trusted-connection query filters, no RLS for ordinary-user reads; SMTP needs configured sender credentials (password auth only); iPhone only |
-| FR-071 | Clinic Management | CV | Clinic administrator dashboard; clinic information view and edit; read-only clinic clients; Profile view; `api/clinic-admin/clinics` with role and ownership checks (`ClinicManagementService`); `ClinicManagementTests` (31), `clinicAdminUi.test.js` (14); iPhone checks passed 2026-12-15 (user-confirmed; edit and restore checked in the database) (`clinic-management-fr071.md`) | Isolated prototype scope. FR-074 and FR-075 entry points labelled, not built (FR-072 and FR-073 now built). Clinics, managers and the ClinicAdmin role are still seeded (FR-077). Tab bar still shows user tabs to this role; no Google-linking section on this Profile |
+| FR-071 | Clinic Management | CV | Clinic administrator dashboard; clinic information view and edit; read-only clinic clients; Profile view; `api/clinic-admin/clinics` with role and ownership checks (`ClinicManagementService`); `ClinicManagementTests` (31), `clinicAdminUi.test.js` (14); iPhone checks passed 2026-12-15 (user-confirmed; edit and restore checked in the database) (`clinic-management-fr071.md`) | Isolated prototype scope. FR-075 entry point labelled, not built (FR-072, FR-073 and FR-074 now built). Clinics, managers and the ClinicAdmin role are still seeded (FR-077). Tab bar still shows user tabs to this role; no Google-linking section on this Profile |
 | FR-072 | Dietitian Management Within Clinic | CV | Clinic dietitian roster, add (Verified dietitians in no clinic) and remove after confirmation; only `Dietitians.ClinicID` changes; removal blocked while upcoming Booked/PendingDeposit appointments exist; `api/clinic-admin/clinics/{id}/dietitians` with role and ownership checks (`ClinicDietitianService`); `ClinicDietitianTests` (26), `clinicAdminUi.test.js` (+7); iPhone checks passed 2026-12-15 (user-confirmed), test account removed and baseline restored (database-confirmed) (`dietitian-management-within-clinic-fr072.md`) | Resolved by FR-073 (2026-12-15): appointments booked with the clinic stay with it after removal, marked as a former dietitian; each add and remove is recorded in the membership history |
 | FR-073 | Clinic Appointments and Availability | CV | Stored appointment ownership and attribution, read-only clinic appointments (former dietitians marked), clinic availability management, append-only membership history and availability audit, stored-ownership RLS, reschedule keeps ownership; schema applied to the isolated project; rolled-back database verification 168 / 168; iPhone checks for Clinic Admin, Regular User and Dietitian (user-confirmed); final read-only database verification 2026-12-15; `ClinicAppointmentsTests`, `ClinicAvailabilityTests`, `ClinicOwnershipSchemaTests`, `AppointmentBookingServiceTests.Fr073`/`.ListBatching`/`.RescheduleSlots`, `PaymentHistoryFr073Tests`, `DeletionProfessionalAuditTests`, `clinicAdminUi.test.js` (`clinic-appointments-availability-fr073.md`) | Isolated prototype scope; shared/production not applied, migration not recorded. RLS policy byte-identity **NOT VERIFIED** (no snapshot of the applied text); platform Admin actor **NOT TESTED** (no Admin account). The 29 earlier appointments stay Unresolved (NULL `ClinicID`) by approved decision, with no backfill. In-person address still from the dietitian's current clinic |
-| FR-074 | Clinic Statistics and Financial Information | P | Clinic payment records via FR-070 (`PaymentHistoryService` clinic filter; `PaymentHistoryTests`; iPhone clinic-admin check 2026-12-14) | No clinic statistics, totals or other financial reports |
+| FR-074 | Clinic Statistics and Financial Information | CV | Read-only statistics and financial information for one managed clinic by period (BR-064–BR-076); `api/clinic-admin/clinics/{id}/statistics`, one ownership-gated query (`ClinicStatisticsService`); `ClinicStatisticsTests` (40), `clinicAdminUi.test.js` (+7); isolated PostgreSQL: endpoint = independent SQL for 11 periods, all 60 timed calls under 2 s; iPhone checks passed 2026-12-16 (user-confirmed); final read-only database verification passed, database unchanged (`clinic-statistics-financial-fr074.md`) | Isolated prototype scope. LBP, unexpected currencies, refunds and other non-Succeeded deposits and platform-fee exclusion NOT VERIFIED on PostgreSQL (USD Succeeded data only; automated tests only). On-screen only (no CSV/PDF). The 29 pre-FR-073 appointments are not in any clinic's statistics |
 | FR-075 | Platform Clinic Fee | M | Entities only | Fee rules (amount undefined in the SRS) |
 | FR-076 | Independent Dietitian Accounts | P | Dietitians work without a clinic (`ClinicID` optional); booking and pricing tests | Self-service onboarding; dietitian accounts are seeded |
 | FR-077 | System Administration | M | `Admin` role value only (FR-070 refuses Admin) | The admin module |

@@ -46,6 +46,7 @@ internal static class PaymentEndpointHost
                     services.AddScoped(_ => new SmartNutrition.Clinics.ClinicDietitianService(fx, fx.Clock));
                     services.AddScoped(_ => new SmartNutrition.Clinics.ClinicAppointmentService(fx, fx.Clock));
                     services.AddScoped(_ => new SmartNutrition.Clinics.ClinicAvailabilityService(fx, fx.Clock));
+                    services.AddScoped(_ => new SmartNutrition.Clinics.ClinicStatisticsService(fx, fx.Clock));
                     services.AddControllersWithViews().AddApplicationPart(typeof(PaymentAttemptsController).Assembly);
                     services.AddAuthentication(TestAuthHandler.Name)
                         .AddScheme<AuthenticationSchemeOptions, TestAuthHandler>(TestAuthHandler.Name, null);

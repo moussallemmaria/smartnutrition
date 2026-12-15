@@ -1,6 +1,8 @@
 // FR-071 Clinic Management: pure helpers for the clinic administrator screens (CommonJS, unit tested).
 // Every value shown comes from the server; nothing here invents a count, a statistic or an amount.
 
+const { moneyLabel } = require('./appointmentBookingUi');
+
 const CLINIC_NAME_MIN = 2;
 const CLINIC_NAME_MAX = 160;
 const CLINIC_ADDRESS_MAX = 300;
@@ -33,6 +35,15 @@ const CLINIC_ADMIN_MESSAGES = Object.freeze({
   availabilityRemoveFailed: 'The availability could not be removed.',
   noAvailabilityDietitians: 'No dietitians are part of this clinic yet. Add a dietitian first.',
   noAvailability: 'No upcoming availability. Use Add availability to open a time.',
+  // FR-074
+  statisticsFailed: 'The clinic statistics could not be loaded.',
+  statisticsEmpty: 'No appointments booked with this clinic start in this period.',
+  statisticsScope:
+    'Figures cover appointments booked with this clinic only. Appointments booked before clinic records began are not included.',
+  statisticsMismatch: 'These statistics belong to a different clinic. Reload to see the selected clinic.',
+  statisticsRangeInvalid: 'Enter a start and an end date as YYYY-MM-DD (2000–2100), with the end on or after the start.',
+  statisticsNotCollected: 'This is the price of booked consultations, not money received.',
+  statisticsUnexpectedCurrency: 'Not USD or LBP. Shown separately as recorded; never converted.',
 });
 
 // Dashboard entry points. `available` is true only where the feature exists in this app; the others show
@@ -43,7 +54,7 @@ const CLINIC_SECTIONS = Object.freeze([
   { key: 'payments', title: 'Payments', fr: 'FR-070', available: true, route: '/payments', iconName: 'receipt-outline', tone: 'lavender', body: 'Deposit payments and receipts for appointments booked with this clinic.' },
   { key: 'dietitians', title: 'Dietitians', fr: 'FR-072', available: true, route: '/clinic/dietitians', iconName: 'medkit-outline', tone: 'sand', body: 'View, add and remove the clinic’s dietitians.' },
   { key: 'appointments', title: 'Appointments & availability', fr: 'FR-073', available: true, route: '/clinic/appointments', iconName: 'calendar-outline', tone: 'white', body: 'View clinic appointments and manage your dietitians’ availability.' },
-  { key: 'statistics', title: 'Statistics, reports & finances', fr: 'FR-074', available: false, iconName: 'stats-chart-outline', tone: 'white', body: 'Clinic statistics, reports and financial information.' },
+  { key: 'statistics', title: 'Statistics & finances', fr: 'FR-074', available: true, route: '/clinic/statistics', iconName: 'stats-chart-outline', tone: 'mist', body: 'Appointment statistics and deposit totals for this clinic, by period.' },
   { key: 'fee', title: 'Platform fee', fr: 'FR-075', available: false, iconName: 'card-outline', tone: 'white', body: 'The clinic’s monthly platform fee.' },
 ]);
 
@@ -416,6 +427,253 @@ function modesForDietitian(dietitian) {
   return modes;
 }
 
+// ---- FR-074 Clinic Statistics and Financial Information (BR-064 to BR-076) ----
+// Every count and amount is the server's (ClinicStatisticsService). Nothing here adds, converts or recomputes a
+// total; the helpers only check the payload's shape and turn it into rows with the approved wording.
+
+const STATISTICS_PERIODS = Object.freeze(['month', 'range', 'all']);
+const EXPECTED_CURRENCIES = Object.freeze(['USD', 'LBP']);
+const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const STATUS_COUNT_KEYS = Object.freeze(['total', 'pendingDeposit', 'upcomingBooked', 'pastBooked', 'completed', 'cancelled', 'rescheduled', 'other']);
+
+const isMonth = (value) => typeof value === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
+const isDay = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+const decimal = (value) => (typeof value === 'number' && Number.isFinite(value) ? value : null);
+
+// A calendar day as YYYY-MM-DD, checked for a real date between 2000 and 2100 (the server checks again).
+function validDay(value) {
+  const trimmed = typeof value === 'string' ? value.trim() : '';
+  if (!isDay(trimmed)) return null;
+  const [year, month, day] = trimmed.split('-').map(Number);
+  if (year < 2000 || year > 2100) return null;
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day ? trimmed : null;
+}
+
+// Mirrors ClinicStatisticsService's range rules so a mistake is shown before the request.
+function validateStatisticsRange({ from, to } = {}) {
+  const start = validDay(from);
+  const end = validDay(to);
+  if (!start || !end || end < start) return { ok: false, error: CLINIC_ADMIN_MESSAGES.statisticsRangeInvalid };
+  return { ok: true, from: start, to: end };
+}
+
+// The query string for GET …/statistics. A month of null asks the server for its current month (Asia/Beirut).
+function statisticsQuery(selection) {
+  const kind = STATISTICS_PERIODS.includes(selection?.kind) ? selection.kind : 'month';
+  if (kind === 'all') return 'period=all';
+  if (kind === 'range') return `period=range&from=${encodeURIComponent(selection.from)}&to=${encodeURIComponent(selection.to)}`;
+  return isMonth(selection?.month) ? `period=month&month=${encodeURIComponent(selection.month)}` : 'period=month';
+}
+
+// Moves a yyyy-MM month by whole months (no time zone involved: the server named the current month).
+function shiftMonth(month, delta) {
+  if (!isMonth(month) || !Number.isInteger(delta)) return null;
+  const [year, number] = month.split('-').map(Number);
+  const index = year * 12 + (number - 1) + delta;
+  const next = `${String(Math.floor(index / 12)).padStart(4, '0')}-${String((index % 12) + 1).padStart(2, '0')}`;
+  return next >= '2000-01' && next <= '2100-12' ? next : null;
+}
+
+function monthTitle(month) {
+  if (!isMonth(month)) return null;
+  const [year, number] = month.split('-').map(Number);
+  return `${MONTH_NAMES[number - 1]} ${year}`;
+}
+
+function dayTitle(day) {
+  if (!isDay(day)) return null;
+  const [year, month, date] = day.split('-').map(Number);
+  return `${date} ${MONTH_NAMES[month - 1].slice(0, 3)} ${year}`;
+}
+
+function pickStatusCounts(raw) {
+  if (!raw) return null;
+  const counts = {};
+  for (const key of STATUS_COUNT_KEYS) {
+    counts[key] = count(raw[key]);
+    if (counts[key] === null) return null;
+  }
+  return counts;
+}
+
+function pickMoney(raw) {
+  const amount = decimal(raw?.amount);
+  const n = count(raw?.count);
+  return amount === null || n === null ? null : { amount, count: n };
+}
+
+function pickCurrencyTotals(raw) {
+  if (!raw || typeof raw.currency !== 'string') return null;
+  const consultation = pickMoney(raw.bookedConsultationValue);
+  const received = pickMoney(raw.receivedDeposits);
+  const refunded = pickMoney(raw.refundedDeposits);
+  const returning = pickMoney(raw.beingReturned);
+  const excluded = raw.notReceived;
+  const reversed = count(excluded?.reversed);
+  const failed = count(excluded?.failed);
+  const pending = count(excluded?.pending);
+  const other = count(excluded?.other);
+  const tests = count(raw.testPaymentCount);
+  if (!consultation || !received || !refunded || !returning || [reversed, failed, pending, other, tests].includes(null)) return null;
+  return {
+    currency: raw.currency,
+    isExpectedCurrency: raw.isExpectedCurrency === true,
+    bookedConsultationValue: consultation,
+    receivedDeposits: received,
+    refundedDeposits: refunded,
+    beingReturned: returning,
+    notReceived: { reversed, failed, pending, other },
+    testPaymentCount: tests,
+  };
+}
+
+const LABEL_KEYS = Object.freeze(['pastBooked', 'bookedConsultationValue', 'dateBasis', 'testPayments', 'formerDietitian']);
+
+// Accepts only a complete payload; a missing count or amount rejects it rather than showing a guess.
+function pickClinicStatistics(raw) {
+  if (!raw || !isGuid(raw.clinicId) || !text(raw.clinicName)) return null;
+  const period = raw.period;
+  if (!period || !STATISTICS_PERIODS.includes(period.kind) || period.timeZone !== 'Asia/Beirut') return null;
+  if (period.kind === 'month' && !isMonth(period.month)) return null;
+  if (period.kind !== 'all' && (!isDay(period.from) || !isDay(period.to))) return null;
+  const labels = {};
+  for (const key of LABEL_KEYS) {
+    labels[key] = text(raw.labels?.[key]);
+    if (!labels[key]) return null;
+  }
+  const appointments = pickStatusCounts(raw.appointments);
+  const clients = count(raw.distinctClientCount);
+  if (!appointments || clients === null || !Array.isArray(raw.dietitians) || !Array.isArray(raw.currencies)) return null;
+  const dietitians = [];
+  for (const item of raw.dietitians) {
+    const counts = pickStatusCounts(item?.appointments);
+    const itemClients = count(item?.distinctClientCount);
+    if (!item || !isGuid(item.dietitianId) || !counts || itemClients === null) return null;
+    dietitians.push({
+      dietitianId: item.dietitianId,
+      name: text(item.name) ?? 'Dietitian',
+      isFormer: item.isFormer === true,
+      appointments: counts,
+      distinctClientCount: itemClients,
+    });
+  }
+  const currencies = [];
+  for (const item of raw.currencies) {
+    const totals = pickCurrencyTotals(item);
+    if (!totals) return null;
+    currencies.push(totals);
+  }
+  return {
+    clinicId: raw.clinicId,
+    clinicName: text(raw.clinicName),
+    period: {
+      kind: period.kind,
+      month: period.kind === 'month' ? period.month : null,
+      from: period.kind === 'all' ? null : period.from,
+      to: period.kind === 'all' ? null : period.to,
+      timeZone: period.timeZone,
+    },
+    asOf: text(raw.asOf),
+    labels,
+    appointments,
+    distinctClientCount: clients,
+    dietitians,
+    currencies,
+    unexpectedCurrencies: Array.isArray(raw.unexpectedCurrencies) ? raw.unexpectedCurrencies.filter((code) => typeof code === 'string') : [],
+    includesTestPayments: raw.includesTestPayments === true,
+  };
+}
+
+// "December 2026", "1 Dec 2026 – 9 Dec 2026" or "All time", with the calendar the boundaries use.
+function statisticsPeriodTitle(period) {
+  if (!period) return null;
+  const when =
+    period.kind === 'all'
+      ? 'All time'
+      : period.kind === 'month'
+        ? monthTitle(period.month)
+        : period.from === period.to
+          ? dayTitle(period.from)
+          : `${dayTitle(period.from)} – ${dayTitle(period.to)}`;
+  return { title: when, detail: `By appointment start time · calendar days in Beirut (${period.timeZone})` };
+}
+
+// Status rows in a fixed order. Past Booked uses the server's approved label (BR-067); Completed is only the stored status.
+function appointmentStatusRows(counts, labels) {
+  if (!counts) return [];
+  const rows = [
+    { key: 'upcomingBooked', label: 'Upcoming Booked', value: counts.upcomingBooked },
+    { key: 'pastBooked', label: labels?.pastBooked ?? 'Past Booked — completion not confirmed', value: counts.pastBooked },
+    { key: 'completed', label: 'Completed', value: counts.completed },
+    { key: 'pendingDeposit', label: 'Awaiting deposit', value: counts.pendingDeposit },
+    { key: 'cancelled', label: 'Cancelled', value: counts.cancelled },
+    { key: 'rescheduled', label: 'Rescheduled (original replaced)', value: counts.rescheduled },
+  ];
+  if (counts.other > 0) rows.push({ key: 'other', label: 'Other status', value: counts.other });
+  return rows.map((row) => ({ ...row, value: String(row.value) }));
+}
+
+function dietitianStatisticsRow(item, labels) {
+  const counts = item.appointments;
+  const parts = [];
+  if (counts.upcomingBooked) parts.push(`${counts.upcomingBooked} upcoming`);
+  if (counts.pastBooked) parts.push(`${counts.pastBooked} past booked`);
+  if (counts.completed) parts.push(`${counts.completed} completed`);
+  if (counts.pendingDeposit) parts.push(`${counts.pendingDeposit} awaiting deposit`);
+  if (counts.cancelled) parts.push(`${counts.cancelled} cancelled`);
+  if (counts.rescheduled) parts.push(`${counts.rescheduled} rescheduled`);
+  if (counts.other) parts.push(`${counts.other} other`);
+  return {
+    key: item.dietitianId,
+    title: item.name,
+    tag: item.isFormer ? labels?.formerDietitian ?? 'Former' : null,
+    former: item.isFormer,
+    summary: `${plural(counts.total, 'appointment', 'appointments')} · ${plural(item.distinctClientCount, 'client', 'clients')}`,
+    breakdown: parts.length ? parts.join(' · ') : 'No appointments in this period',
+  };
+}
+
+const moneyText = (money, currency) => moneyLabel(money.amount, currency) ?? `${money.amount} ${currency}`;
+
+// One card per currency, exactly as the server grouped it (BR-068, BR-069, BR-071). Reversed, Failed and Pending
+// payments are counts only, with no amount.
+function currencyCard(totals, labels) {
+  const code = totals.currency || 'Unknown currency';
+  return {
+    key: code,
+    title: code,
+    unexpected: !totals.isExpectedCurrency,
+    unexpectedNote: totals.isExpectedCurrency ? null : CLINIC_ADMIN_MESSAGES.statisticsUnexpectedCurrency,
+    consultation: {
+      label: labels?.bookedConsultationValue ?? 'Booked Consultation Value — Not Amount Collected',
+      value: moneyText(totals.bookedConsultationValue, code),
+      detail: `${plural(totals.bookedConsultationValue.count, 'booked appointment', 'booked appointments')} · ${CLINIC_ADMIN_MESSAGES.statisticsNotCollected}`,
+    },
+    rows: [
+      { key: 'received', label: 'Received deposits', value: moneyText(totals.receivedDeposits, code), detail: `${plural(totals.receivedDeposits.count, 'payment', 'payments')} · includes deposits kept after a client cancelled` },
+      { key: 'refunded', label: 'Refunded deposits', value: moneyText(totals.refundedDeposits, code), detail: `${plural(totals.refundedDeposits.count, 'payment', 'payments')} · shown separately, not subtracted` },
+      { key: 'returning', label: 'Being returned (refund pending)', value: moneyText(totals.beingReturned, code), detail: plural(totals.beingReturned.count, 'payment', 'payments') },
+    ],
+    notReceived: [
+      { key: 'reversed', label: 'Reversed', value: String(totals.notReceived.reversed) },
+      { key: 'failed', label: 'Failed', value: String(totals.notReceived.failed) },
+      { key: 'pending', label: 'Pending', value: String(totals.notReceived.pending) },
+      ...(totals.notReceived.other ? [{ key: 'other', label: 'Other status', value: String(totals.notReceived.other) }] : []),
+    ],
+    tests: totals.testPaymentCount > 0 ? `${plural(totals.testPaymentCount, 'test payment', 'test payments')} included` : null,
+  };
+}
+
+function describeStatisticsState({ loading, error, statistics, clinicId }) {
+  if (loading && !statistics) return { kind: 'loading' };
+  if (error) return { kind: 'error', message: error };
+  if (!statistics) return { kind: 'loading' };
+  // Never show one clinic's figures under another clinic.
+  if (clinicId && statistics.clinicId !== clinicId) return { kind: 'error', message: { title: CLINIC_ADMIN_MESSAGES.statisticsMismatch } };
+  return { kind: 'ready', empty: statistics.appointments.total === 0 && statistics.currencies.length === 0 };
+}
+
 // Which signed-in experience Home and Profile show. Regular Users succeed on sync; dietitians on the
 // FR-061 clients API; clinic administrators on the FR-071 clinics API. Anything else keeps the error.
 function accountKindFrom({ syncOk, dietitianOk, clinicAdminOk }) {
@@ -432,7 +690,19 @@ module.exports = {
   CLINIC_NAME_MIN,
   APPOINTMENT_STATUS_LABELS,
   CLINIC_SECTIONS,
+  EXPECTED_CURRENCIES,
+  STATISTICS_PERIODS,
   accountKindFrom,
+  appointmentStatusRows,
+  currencyCard,
+  describeStatisticsState,
+  dietitianStatisticsRow,
+  monthTitle,
+  pickClinicStatistics,
+  shiftMonth,
+  statisticsPeriodTitle,
+  statisticsQuery,
+  validateStatisticsRange,
   appointmentRow,
   availabilityRow,
   chooseClinic,

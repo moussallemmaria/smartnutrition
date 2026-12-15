@@ -108,7 +108,7 @@ test('FR-071 dashboard sections: built features open, later requirements are lab
     ui.CLINIC_SECTIONS.map((section) => section.key),
     ['information', 'clients', 'payments', 'dietitians', 'appointments', 'statistics', 'fee'],
   );
-  for (const key of ['information', 'clients', 'payments', 'dietitians', 'appointments']) {
+  for (const key of ['information', 'clients', 'payments', 'dietitians', 'appointments', 'statistics']) {
     assert.equal(byKey[key].available, true, key);
     assert.ok(byKey[key].route, key);
     assert.equal(ui.plannedLabel(byKey[key]), null);
@@ -117,7 +117,9 @@ test('FR-071 dashboard sections: built features open, later requirements are lab
   // FR-072 activated the Dietitians tile; FR-073 the Appointments & availability tile.
   assert.equal(byKey.dietitians.route, '/clinic/dietitians');
   assert.equal(byKey.appointments.route, '/clinic/appointments');
-  for (const [key, fr] of [['statistics', 'FR-074'], ['fee', 'FR-075']]) {
+  // FR-074 activated the Statistics & finances tile.
+  assert.equal(byKey.statistics.route, '/clinic/statistics');
+  for (const [key, fr] of [['fee', 'FR-075']]) {
     assert.equal(byKey[key].available, false, key);
     assert.equal(byKey[key].route, undefined, key);
     assert.equal(ui.plannedLabel(byKey[key]), `Not available yet · planned under ${fr}`);
@@ -400,4 +402,202 @@ test('FR-073 screens: read-only appointments, notice, filters, states, and avail
   assert.match(profile, /title="Clinic availability"/);
   assert.match(read('src/app/clinic/clients.js'), /unresolvedNotice/);
   assert.match(read('src/app/payments/index.js'), /role === 'ClinicAdmin' \? <Text style=\{styles\.lead\}>\{CLINIC_ADMIN_MESSAGES\.unresolvedNotice\}/);
+});
+
+// ---- FR-074 Clinic Statistics and Financial Information ----
+
+const counts = (overrides = {}) => ({
+  total: 13, pendingDeposit: 1, upcomingBooked: 5, pastBooked: 2, completed: 1, cancelled: 3, rescheduled: 1, other: 0, ...overrides,
+});
+const money = (amount, n) => ({ amount, count: n });
+const LABELS = {
+  pastBooked: 'Past Booked — completion not confirmed',
+  bookedConsultationValue: 'Booked Consultation Value — Not Amount Collected',
+  dateBasis: 'Financial totals relate to appointments scheduled in the selected period, not necessarily payments received during that period.',
+  testPayments: 'TEST PAYMENTS — NO MONEY MOVED',
+  formerDietitian: 'Former',
+};
+const currencyRaw = (currency, expected, extra = {}) => ({
+  currency,
+  isExpectedCurrency: expected,
+  bookedConsultationValue: money(300, 5),
+  receivedDeposits: money(120, 4),
+  refundedDeposits: money(30, 1),
+  beingReturned: money(30, 1),
+  notReceived: { reversed: 1, failed: 1, pending: 1, other: 0 },
+  testPaymentCount: 8,
+  ...extra,
+});
+const statisticsRaw = (overrides = {}) => ({
+  clinicId: ID,
+  clinicName: 'Clinic A',
+  period: { kind: 'month', month: '2026-12', from: '2026-12-01', to: '2026-12-31', startsFromUtc: '2026-11-30T22:00:00Z', startsBeforeUtc: '2026-12-31T22:00:00Z', timeZone: 'Asia/Beirut' },
+  asOf: '2026-12-13T10:00:00Z',
+  labels: LABELS,
+  appointments: counts(),
+  distinctClientCount: 3,
+  dietitians: [
+    { dietitianId: ID2, name: 'Alice Current', isFormer: false, appointments: counts({ total: 11 }), distinctClientCount: 3 },
+    { dietitianId: '77777777-2222-4333-8444-555555555555', name: 'Bea Current', isFormer: false, appointments: counts({ total: 0, pendingDeposit: 0, upcomingBooked: 0, pastBooked: 0, completed: 0, cancelled: 0, rescheduled: 0 }), distinctClientCount: 0 },
+    { dietitianId: '88888888-2222-4333-8444-555555555555', name: 'Dana Former', isFormer: true, appointments: counts({ total: 2 }), distinctClientCount: 2 },
+  ],
+  currencies: [currencyRaw('USD', true), currencyRaw('LBP', true, { receivedDeposits: money(2250000, 1) }), currencyRaw('EUR', false)],
+  unexpectedCurrencies: ['EUR'],
+  includesTestPayments: true,
+  ...overrides,
+});
+
+test('FR-074 statistics payload: complete payloads only; server figures kept exactly', () => {
+  const stats = ui.pickClinicStatistics(statisticsRaw());
+  assert.equal(stats.clinicId, ID);
+  assert.deepEqual(stats.period, { kind: 'month', month: '2026-12', from: '2026-12-01', to: '2026-12-31', timeZone: 'Asia/Beirut' });
+  assert.deepEqual(stats.appointments, counts());
+  assert.equal(stats.distinctClientCount, 3);
+  assert.deepEqual(stats.dietitians.map((item) => [item.name, item.isFormer, item.appointments.total, item.distinctClientCount]), [
+    ['Alice Current', false, 11, 3],
+    ['Bea Current', false, 0, 0],
+    ['Dana Former', true, 2, 2],
+  ]);
+  assert.deepEqual(stats.currencies.map((item) => [item.currency, item.isExpectedCurrency, item.receivedDeposits.amount]), [
+    ['USD', true, 120],
+    ['LBP', true, 2250000],
+    ['EUR', false, 120],
+  ]);
+  assert.deepEqual(stats.unexpectedCurrencies, ['EUR']);
+  assert.equal(stats.includesTestPayments, true);
+  assert.equal(stats.labels.testPayments, 'TEST PAYMENTS — NO MONEY MOVED');
+  // A missing count, amount, label or the wrong calendar rejects the whole payload: nothing is guessed.
+  assert.equal(ui.pickClinicStatistics(statisticsRaw({ appointments: counts({ pastBooked: undefined }) })), null);
+  assert.equal(ui.pickClinicStatistics(statisticsRaw({ distinctClientCount: -1 })), null);
+  assert.equal(ui.pickClinicStatistics(statisticsRaw({ labels: { ...LABELS, testPayments: '' } })), null);
+  assert.equal(ui.pickClinicStatistics(statisticsRaw({ currencies: [currencyRaw('USD', true, { receivedDeposits: { count: 1 } })] })), null);
+  assert.equal(ui.pickClinicStatistics(statisticsRaw({ currencies: [currencyRaw('USD', true, { notReceived: { reversed: 1 } })] })), null);
+  assert.equal(ui.pickClinicStatistics(statisticsRaw({ period: { kind: 'month', month: '2026-12', from: '2026-12-01', to: '2026-12-31', timeZone: 'UTC' } })), null);
+  assert.equal(ui.pickClinicStatistics(statisticsRaw({ clinicId: 'x' })), null);
+  // All time has no days.
+  const all = ui.pickClinicStatistics(statisticsRaw({ period: { kind: 'all', timeZone: 'Asia/Beirut' } }));
+  assert.deepEqual(all.period, { kind: 'all', month: null, from: null, to: null, timeZone: 'Asia/Beirut' });
+  // The test notice follows the server, not an assumption.
+  assert.equal(ui.pickClinicStatistics(statisticsRaw({ includesTestPayments: false })).includesTestPayments, false);
+});
+
+test('FR-074 period selection: query, months and custom range checks', () => {
+  assert.equal(ui.statisticsQuery({ kind: 'month', month: null }), 'period=month');
+  assert.equal(ui.statisticsQuery({ kind: 'month', month: '2026-11' }), 'period=month&month=2026-11');
+  assert.equal(ui.statisticsQuery({ kind: 'range', from: '2026-12-01', to: '2026-12-09' }), 'period=range&from=2026-12-01&to=2026-12-09');
+  assert.equal(ui.statisticsQuery({ kind: 'all' }), 'period=all');
+  assert.equal(ui.statisticsQuery(undefined), 'period=month');
+  assert.equal(ui.shiftMonth('2026-12', -1), '2026-11');
+  assert.equal(ui.shiftMonth('2026-01', -1), '2025-12');
+  assert.equal(ui.shiftMonth('2026-12', 1), '2027-01');
+  assert.equal(ui.shiftMonth('2000-01', -1), null);
+  assert.equal(ui.shiftMonth('2026-13', -1), null);
+  assert.equal(ui.monthTitle('2026-11'), 'November 2026');
+  assert.deepEqual(ui.validateStatisticsRange({ from: ' 2026-12-01 ', to: '2026-12-09' }), { ok: true, from: '2026-12-01', to: '2026-12-09' });
+  assert.equal(ui.validateStatisticsRange({ from: '2026-12-01', to: '2026-12-01' }).ok, true);
+  for (const [from, to] of [
+    ['2026-12-10', '2026-12-09'],
+    ['2026-02-30', '2026-03-01'],
+    ['2026-12-1', '2026-12-09'],
+    ['1999-12-31', '2026-12-09'],
+    ['2026-12-01', '2101-01-01'],
+    ['', '2026-12-09'],
+  ]) {
+    const result = ui.validateStatisticsRange({ from, to });
+    assert.equal(result.ok, false, `${from}..${to}`);
+    assert.equal(result.error, ui.CLINIC_ADMIN_MESSAGES.statisticsRangeInvalid);
+  }
+  assert.deepEqual(ui.statisticsPeriodTitle({ kind: 'month', month: '2026-12', timeZone: 'Asia/Beirut' }), {
+    title: 'December 2026',
+    detail: 'By appointment start time · calendar days in Beirut (Asia/Beirut)',
+  });
+  assert.equal(ui.statisticsPeriodTitle({ kind: 'range', from: '2026-12-01', to: '2026-12-09', timeZone: 'Asia/Beirut' }).title, '1 Dec 2026 – 9 Dec 2026');
+  assert.equal(ui.statisticsPeriodTitle({ kind: 'range', from: '2026-12-10', to: '2026-12-10', timeZone: 'Asia/Beirut' }).title, '10 Dec 2026');
+  assert.equal(ui.statisticsPeriodTitle({ kind: 'all', timeZone: 'Asia/Beirut' }).title, 'All time');
+});
+
+test('FR-074 appointment and dietitian rows: approved Past Booked wording, Former marked, zero rows kept', () => {
+  const stats = ui.pickClinicStatistics(statisticsRaw());
+  const rows = ui.appointmentStatusRows(stats.appointments, stats.labels);
+  assert.deepEqual(rows.map((row) => [row.label, row.value]), [
+    ['Upcoming Booked', '5'],
+    ['Past Booked — completion not confirmed', '2'],
+    ['Completed', '1'],
+    ['Awaiting deposit', '1'],
+    ['Cancelled', '3'],
+    ['Rescheduled (original replaced)', '1'],
+  ]);
+  assert.equal(ui.appointmentStatusRows(counts({ other: 2 }), stats.labels).at(-1).label, 'Other status');
+  const [alice, bea, dana] = stats.dietitians.map((item) => ui.dietitianStatisticsRow(item, stats.labels));
+  assert.equal(alice.tag, null);
+  assert.equal(alice.summary, '11 appointments · 3 clients');
+  assert.equal(bea.summary, '0 appointments · 0 clients');
+  assert.equal(bea.breakdown, 'No appointments in this period');
+  assert.equal(dana.tag, 'Former');
+  assert.equal(dana.former, true);
+});
+
+test('FR-074 currency cards: no conversion, consultation value never shown as collected, exclusions are counts only', () => {
+  const stats = ui.pickClinicStatistics(statisticsRaw());
+  const [usd, lbp, eur] = stats.currencies.map((item) => ui.currencyCard(item, stats.labels));
+  assert.equal(usd.title, 'USD');
+  assert.equal(usd.consultation.label, 'Booked Consultation Value — Not Amount Collected');
+  assert.match(usd.consultation.value, /^300\.00 USD$/);
+  assert.match(usd.consultation.detail, /not money received/);
+  assert.deepEqual(usd.rows.map((row) => row.label), ['Received deposits', 'Refunded deposits', 'Being returned (refund pending)']);
+  assert.match(usd.rows[0].value, /^120\.00 USD$/);
+  // Reversed, Failed and Pending are counts with no amount.
+  assert.deepEqual(usd.notReceived.map((row) => [row.label, row.value]), [['Reversed', '1'], ['Failed', '1'], ['Pending', '1']]);
+  assert.ok(usd.notReceived.every((row) => !/USD|LBP|EUR|\./.test(row.value)));
+  assert.equal(usd.unexpected, false);
+  // LBP stays in LBP; EUR is shown separately and marked, never converted.
+  assert.match(lbp.rows[0].value, /2,?250,?000\.00 LBP/);
+  assert.equal(eur.unexpected, true);
+  assert.equal(eur.unexpectedNote, ui.CLINIC_ADMIN_MESSAGES.statisticsUnexpectedCurrency);
+  assert.match(eur.rows[0].value, /EUR$/);
+  assert.equal(usd.tests, '8 test payments included');
+  assert.deepEqual(ui.EXPECTED_CURRENCIES, ['USD', 'LBP']);
+});
+
+test('FR-074 screen state: loading, error, empty, ready, and never another clinic', () => {
+  const stats = ui.pickClinicStatistics(statisticsRaw());
+  assert.equal(ui.describeStatisticsState({ loading: true, statistics: null }).kind, 'loading');
+  assert.equal(ui.describeStatisticsState({ loading: false, error: { title: 'x' }, statistics: null }).kind, 'error');
+  assert.deepEqual(ui.describeStatisticsState({ loading: false, statistics: stats, clinicId: ID }), { kind: 'ready', empty: false });
+  const other = ui.describeStatisticsState({ loading: false, statistics: stats, clinicId: ID2 });
+  assert.equal(other.kind, 'error');
+  assert.equal(other.message.title, ui.CLINIC_ADMIN_MESSAGES.statisticsMismatch);
+  const empty = ui.pickClinicStatistics(statisticsRaw({ appointments: counts({ total: 0, pendingDeposit: 0, upcomingBooked: 0, pastBooked: 0, completed: 0, cancelled: 0, rescheduled: 0 }), distinctClientCount: 0, currencies: [], unexpectedCurrencies: [], includesTestPayments: false }));
+  assert.deepEqual(ui.describeStatisticsState({ loading: false, statistics: empty, clinicId: ID }), { kind: 'ready', empty: true });
+});
+
+test('FR-074 statistics screen: server figures only, approved notices, payments link, all states', () => {
+  const screen = read('src/app/clinic/statistics.js');
+  assert.match(screen, /getClinicStatistics\(session\.accessToken, id, selection\)/);
+  assert.match(screen, /describeStatisticsState\(\{ loading, error, statistics, clinicId \}\)/);
+  // The test notice and the date-basis note are the server's labels, shown only when the server says so.
+  assert.match(screen, /ready\.includesTestPayments \? \(/);
+  assert.match(screen, /\{ready\.labels\.testPayments\}/);
+  assert.match(screen, /\{ready\.labels\.dateBasis\}/);
+  assert.match(screen, /router\.push\('\/payments'\)/);
+  assert.match(screen, /ActivityIndicator/);
+  assert.match(screen, /title="Try again"/);
+  assert.match(screen, /CLINIC_ADMIN_MESSAGES\.statisticsEmpty/);
+  assert.match(screen, /\/sign-in\?expired=1/);
+  // Figures are cleared before each load and a late response is dropped.
+  assert.match(screen, /setState\(\{ loading: true, statistics: null, error: null, noClinic: false \}\)/);
+  assert.match(screen, /if \(run !== generation\.current\) return;/);
+  // No arithmetic on amounts or counts, no export, no conversion.
+  assert.equal(/\.reduce\(|\.amount\s*[-+*/]|toFixed|exchange|convert|csv|pdf/i.test(screen.replace(/never adds, converts or recomputes/, '')), false);
+  const profile = read('src/app/profile/index.js');
+  assert.match(profile, /title="Clinic statistics"/);
+  assert.match(profile, /withClinic\('\/clinic\/statistics'\)/);
+});
+
+test('FR-074 API client: one clinic per request, response for another clinic refused, no user id sent', () => {
+  const api = read('src/api/clinicAdmin.js');
+  assert.match(api, /\$\{clinicPath\(clinicId\)\}\/statistics\?\$\{statisticsQuery\(selection\)\}/);
+  assert.match(api, /statistics\.clinicId !== clinicId/);
+  assert.match(api, /mismatch: true/);
+  assert.equal(/userId|UserID|method: 'POST'.*statistics/i.test(api.slice(api.indexOf('FR-074'))), false);
 });
