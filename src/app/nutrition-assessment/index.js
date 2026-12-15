@@ -19,6 +19,7 @@ import {
   resolveNutritionAssessmentState,
 } from '../../lib/nutritionAssessmentUi';
 import { checklistProgress, firstSentence, profileChips } from '../../lib/nutritionPageUi';
+import { PROFILE_SECTIONS, profileSectionHref, sectionForMissingFields } from '../../lib/profileSections';
 import { clearSession, loadSession } from '../../session';
 import { font, ui } from '../../theme';
 
@@ -29,7 +30,22 @@ const MACROS = [
   { key: 'fatTargetG', short: 'F', perGram: 9, tone: 'blush' },
 ];
 
-const SHEET_TITLES = { direction: 'Your direction', profile: 'From your profile', plan: 'Before your personal plan' };
+const SHEET_TITLES = {
+  direction: 'Your direction',
+  profile: 'From your profile',
+  plan: 'Before your personal plan',
+  edit: 'What would you like to change?',
+};
+
+// Edit profile opens one section, not the whole step-by-step form (2026-12-15).
+const EDIT_SECTIONS = [
+  { key: 'you', icon: 'person-outline', tone: 'sage' },
+  { key: 'activity', icon: 'walk-outline', tone: 'mist' },
+  { key: 'food', icon: 'restaurant-outline', tone: 'sand' },
+  { key: 'planning', icon: 'calendar-outline', tone: 'lavender' },
+  { key: 'health', icon: 'medkit-outline', tone: 'blush' },
+];
+const RETURN_HERE = { returnTo: 'nutrition-assessment' };
 
 function Card({ title, children, style }) {
   return (
@@ -207,7 +223,16 @@ export default function NutritionAssessmentScreen() {
   const outdatedNotice = describeOutdatedNotice(assessment);
   const planChecklist = readiness && !readiness.missingFields?.length ? buildPlanChecklist(readiness) : null;
   // FR-009: editing from the review returns here after saving.
-  const editProfile = () => router.push('/profile/edit?returnTo=nutrition-assessment');
+  const editProfile = () => setSheet('edit');
+  const editSection = (section) => {
+    setSheet(null);
+    router.push(profileSectionHref(section, RETURN_HERE));
+  };
+  // Missing details open only the section that holds them; spread over several, the full editor.
+  const completeProfile = () => {
+    const section = sectionForMissingFields(readiness?.missingFields);
+    router.push(section ? profileSectionHref(section, RETURN_HERE) : '/profile/edit?returnTo=nutrition-assessment');
+  };
   const recalculate = () => runCalculation({ isRecalculation: true });
 
   const { height } = useWindowDimensions();
@@ -357,7 +382,7 @@ export default function NutritionAssessmentScreen() {
                   </View>
                 </View>
               ))}
-              <PillButton title="Complete profile" onPress={editProfile} />
+              <PillButton title="Complete profile" onPress={completeProfile} />
               <TextLinks>
                 <TextLink title="Refresh" icon="refresh" onPress={refresh} />
               </TextLinks>
@@ -415,6 +440,29 @@ export default function NutritionAssessmentScreen() {
             <View style={styles.sheetHandle} />
             <Text style={styles.sheetTitle}>{SHEET_TITLES[sheet] ?? ''}</Text>
             <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetContent} showsVerticalScrollIndicator={false}>
+              {sheet === 'edit' ? (
+                <View style={styles.group}>
+                  {EDIT_SECTIONS.map((item, index) => (
+                    <View key={item.key}>
+                      {index ? <View style={styles.divider} /> : null}
+                      <Pressable
+                        accessibilityRole="button"
+                        onPress={() => editSection(item.key)}
+                        style={({ pressed }) => [styles.editRow, pressed && { opacity: 0.7 }]}
+                      >
+                        <View style={[styles.rowIcon, { backgroundColor: TONES[item.tone].bg }]}>
+                          <Ionicons name={item.icon} size={16} color={TONES[item.tone].ink} />
+                        </View>
+                        <View style={styles.rowText}>
+                          <Text style={styles.rowTitle}>{PROFILE_SECTIONS[item.key].title}</Text>
+                          <Text style={styles.tiny} numberOfLines={2}>{PROFILE_SECTIONS[item.key].description}</Text>
+                        </View>
+                        <Ionicons name="chevron-forward" size={16} color={ui.muted} />
+                      </Pressable>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
               {sheet === 'direction' ? (
                 <Text style={styles.bodyLarge}>{assessment?.nutritionalDirection}</Text>
               ) : null}
@@ -452,7 +500,7 @@ export default function NutritionAssessmentScreen() {
                 </>
               ) : null}
             </ScrollView>
-            {sheet === 'profile' ? <PillButton title="Edit profile" onPress={() => { setSheet(null); editProfile(); }} /> : null}
+            {sheet === 'profile' ? <PillButton title="Edit food preferences" onPress={() => editSection('food')} /> : null}
           </View>
         </View>
       </Modal>
@@ -496,6 +544,7 @@ const styles = StyleSheet.create({
   tileValueCompact: { fontSize: 17 },
   group: { backgroundColor: ui.card, borderRadius: 18, borderWidth: 1, borderColor: ui.line, paddingHorizontal: 12 },
   linkRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
+  editRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },
   rowIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   rowText: { flex: 1, gap: 1 },
   rowTitle: { flex: 1, fontFamily: font.semibold, fontSize: 14, color: ui.ink },

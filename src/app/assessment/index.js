@@ -12,7 +12,7 @@ import {
   uploadBodyPhoto,
 } from '../../api/bodyAssessment';
 import { ScreenShell } from '../../components/ScreenShell';
-import { InfoNote } from '../../components/modern';
+import { InfoNote, TextLink, TextLinks } from '../../components/modern';
 import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
 import { showDevTools } from '../../lib/devFlags';
 import {
@@ -581,6 +581,11 @@ export default function AssessmentScreen() {
           'Photos up to 5 MB · JPEG, PNG or WebP.',
         ]}
       />
+
+      {/* FR-008: comparing two scans moved here from the Compare tab (2026-12-15). */}
+      <TextLinks>
+        <TextLink title="Compare scans" icon="git-compare-outline" onPress={() => router.push('/assessment/compare')} />
+      </TextLinks>
 
       {DEV_TOOLS ? (
         <Text style={styles.hint}>

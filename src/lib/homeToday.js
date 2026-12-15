@@ -280,6 +280,8 @@ const MENU_SECTIONS = Object.freeze([
     title: 'Insights',
     links: [
       { key: 'progress', iconName: 'trending-up-outline', label: 'Progress', tone: 'sage', href: '/progress' },
+      // 2026-12-15: every progress chart and section, moved off the one-screen Progress page.
+      { key: 'progressDetails', iconName: 'list-outline', label: 'Progress details', tone: 'mist', href: '/progress/details' },
       { key: 'weekly', iconName: 'calendar-outline', label: 'Weekly report', tone: 'lavender', href: '/weekly-report' },
     ],
   },
