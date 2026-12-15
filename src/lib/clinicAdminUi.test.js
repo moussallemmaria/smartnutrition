@@ -82,7 +82,7 @@ test('FR-071 clients: names and counts only, with honest empty values', () => {
     truncated: false,
     items: [
       { clientId: ID2, name: 'Rana', dietitianNames: ['Dr. Lina'], appointmentCount: 3, upcomingBookedAppointmentCount: 1, nextAppointmentAt: '2026-12-20T10:00:00Z', lastAppointmentAt: '2026-12-01T10:00:00Z', email: 'leak@x.test' },
-      { clientId: ID, name: 'Assigned', dietitianNames: [], appointmentCount: 0, upcomingBookedAppointmentCount: 0 },
+      { clientId: ID, name: 'Assigned', dietitianNames: ['Dr. Omar'], appointmentCount: 0, upcomingBookedAppointmentCount: 0, hasCurrentAssignment: true, assignedDietitianNames: ['Dr. Omar'] },
       { clientId: 'bad', name: 'Bad' },
     ],
   });
@@ -92,10 +92,13 @@ test('FR-071 clients: names and counts only, with honest empty values', () => {
   assert.equal(rana.summary, '3 appointments · 1 upcoming');
   assert.equal(rana.dietitians, 'With Dr. Lina');
   assert.match(rana.when, /^Next: /);
+  assert.equal(rana.relationship, null);
+  // FR-073: a current assignment is shown as a current relationship, separate from clinic appointment history.
   const assigned = ui.clientRow(page.items[1]);
   assert.equal(assigned.summary, '0 appointments');
-  assert.equal(assigned.dietitians, null);
-  assert.equal(assigned.when, 'No appointments yet');
+  assert.equal(assigned.dietitians, 'With Dr. Omar');
+  assert.equal(assigned.relationship, 'Current client of Dr. Omar');
+  assert.equal(assigned.when, 'No clinic appointments yet');
   assert.equal(ui.pickClinicClients({ clinicId: ID }), null);
 });
 
@@ -105,15 +108,16 @@ test('FR-071 dashboard sections: built features open, later requirements are lab
     ui.CLINIC_SECTIONS.map((section) => section.key),
     ['information', 'clients', 'payments', 'dietitians', 'appointments', 'statistics', 'fee'],
   );
-  for (const key of ['information', 'clients', 'payments', 'dietitians']) {
+  for (const key of ['information', 'clients', 'payments', 'dietitians', 'appointments']) {
     assert.equal(byKey[key].available, true, key);
     assert.ok(byKey[key].route, key);
     assert.equal(ui.plannedLabel(byKey[key]), null);
   }
   assert.equal(byKey.payments.route, '/payments');
-  // FR-072 activated the Dietitians tile.
+  // FR-072 activated the Dietitians tile; FR-073 the Appointments & availability tile.
   assert.equal(byKey.dietitians.route, '/clinic/dietitians');
-  for (const [key, fr] of [['appointments', 'FR-073'], ['statistics', 'FR-074'], ['fee', 'FR-075']]) {
+  assert.equal(byKey.appointments.route, '/clinic/appointments');
+  for (const [key, fr] of [['statistics', 'FR-074'], ['fee', 'FR-075']]) {
     assert.equal(byKey[key].available, false, key);
     assert.equal(byKey[key].route, undefined, key);
     assert.equal(ui.plannedLabel(byKey[key]), `Not available yet · planned under ${fr}`);
@@ -242,7 +246,9 @@ test('FR-072 removal confirmation: blocked with upcoming appointments, otherwise
   const allowed = ui.describeRemoval({ name: 'Dr. Lina', upcomingAppointmentCount: 0 });
   assert.equal(allowed.blocked, false);
   assert.equal(allowed.title, 'Remove Dr. Lina from your clinic?');
-  assert.match(allowed.body, /account, past appointments, payments and clients are kept/);
+  assert.match(allowed.body, /account and history are kept/);
+  // FR-073: their appointments booked with the clinic stay with the clinic.
+  assert.match(allowed.body, /stay in its appointments, clients and payments, marked as a former dietitian/);
   assert.equal(ui.describeRemoval(null), null);
 });
 
@@ -277,4 +283,121 @@ test('FR-072 dietitians screen: session gate, states, confirmation before remova
   assert.equal(/Math\.random|placeholder/i.test(screen), false);
   const profile = read('src/app/profile/index.js');
   assert.match(profile, /title="Clinic dietitians"/);
+});
+
+// ---- FR-073 Clinic Appointments and Availability ----
+
+const ID3 = '77777777-2222-4333-8444-555555555555';
+
+test('FR-073 appointments: pick rows, keep only safe fields, mark former dietitians', () => {
+  const page = ui.pickClinicAppointments({
+    clinicId: ID,
+    scope: 'upcoming',
+    nextCursor: '50',
+    items: [
+      { appointmentId: ID2, startsAt: '2026-12-20T10:00:00Z', endsAt: '2026-12-20T11:00:00Z', mode: 'InPerson', status: 'Booked', isPast: false, clientName: 'Rana', dietitianId: ID3, dietitianName: 'Dr. Lina', dietitianInClinic: false, email: 'leak@x.test', consultationPriceSnapshot: 55 },
+      { appointmentId: 'bad', startsAt: '2026-12-20T10:00:00Z', endsAt: '2026-12-20T11:00:00Z', dietitianId: ID3 },
+      { appointmentId: ID3, startsAt: 'not a date', endsAt: '2026-12-20T11:00:00Z', dietitianId: ID3 },
+    ],
+    dietitians: [{ dietitianId: ID3, name: 'Dr. Lina', inClinic: false }, { dietitianId: 'bad', name: 'X' }],
+  });
+  assert.equal(page.items.length, 1);
+  assert.equal(page.nextCursor, '50');
+  const item = page.items[0];
+  for (const leaked of ['email', 'consultationPriceSnapshot']) assert.equal(leaked in item, false, leaked);
+  const row = ui.appointmentRow(item);
+  assert.equal(row.client, 'Rana');
+  assert.equal(row.dietitian, 'With Dr. Lina (former dietitian)');
+  assert.equal(row.former, true);
+  assert.equal(row.mode, 'In person');
+  assert.equal(row.status, 'Booked');
+  assert.match(row.title, /–/);
+  assert.deepEqual(
+    ui.dietitianFilterOptions(page.dietitians).map((option) => option.label),
+    ['All dietitians', 'Dr. Lina (former)'],
+  );
+  assert.equal(ui.pickClinicAppointments({ clinicId: ID, scope: 'later', items: [] }), null);
+  assert.equal(ui.pickClinicAppointments({ clinicId: ID, scope: 'past', items: [], nextCursor: 'abc' }).nextCursor, null);
+  assert.equal(ui.appointmentRow({ ...item, status: 'PendingDeposit', dietitianInClinic: true }).status, 'Awaiting deposit');
+  assert.equal(ui.appointmentRow({ ...item, dietitianInClinic: true }).dietitian, 'With Dr. Lina');
+});
+
+test('FR-073 appointments: pages merge without repeats and empty states name the scope', () => {
+  const first = { items: [{ appointmentId: ID }, { appointmentId: ID2 }], nextCursor: '50' };
+  const second = { items: [{ appointmentId: ID2 }, { appointmentId: ID3 }], nextCursor: null };
+  const merged = ui.mergeAppointmentPages(first, second);
+  assert.deepEqual(merged.items.map((item) => item.appointmentId), [ID, ID2, ID3]);
+  assert.equal(merged.nextCursor, null);
+  assert.equal(ui.mergeAppointmentPages(null, second), second);
+  assert.equal(ui.emptyAppointmentsMessage('upcoming'), ui.CLINIC_ADMIN_MESSAGES.noUpcomingAppointments);
+  assert.equal(ui.emptyAppointmentsMessage('past'), ui.CLINIC_ADMIN_MESSAGES.noPastAppointments);
+  assert.equal(ui.CLINIC_ADMIN_MESSAGES.unresolvedNotice, 'Appointments booked before clinic records began are not shown here.');
+  assert.equal(/\d/.test(ui.CLINIC_ADMIN_MESSAGES.unresolvedNotice), false);
+});
+
+test('FR-073 availability: windows, edit and removal flags, expected values exactly as loaded', () => {
+  const page = ui.pickClinicAvailability({
+    clinicId: ID,
+    truncated: false,
+    dietitians: [{ dietitianId: ID3, name: 'Dr. Lina', offersOnline: true, offersInPerson: false }],
+    items: [
+      { availabilityId: ID2, dietitianId: ID3, dietitianName: 'Dr. Lina', startsAt: '2026-12-20T10:00:00.000Z', endsAt: '2026-12-20T12:00:00Z', mode: 'Online', status: 'Open', hasBlockingAppointment: true, canEdit: false, canRemove: false },
+      { availabilityId: 'bad', dietitianId: ID3, startsAt: '2026-12-20T10:00:00Z', endsAt: '2026-12-20T12:00:00Z' },
+    ],
+  });
+  assert.equal(page.items.length, 1);
+  const row = ui.availabilityRow(page.items[0]);
+  assert.equal(row.canEdit, false);
+  assert.equal(row.canRemove, false);
+  assert.match(row.note, /cannot be changed or removed/);
+  assert.deepEqual(ui.expectedFromWindow(page.items[0]), {
+    startsAt: '2026-12-20T10:00:00.000Z',
+    endsAt: '2026-12-20T12:00:00Z',
+    mode: 'Online',
+    status: 'Open',
+  });
+  assert.deepEqual(ui.modesForDietitian(page.dietitians[0]).map((option) => option.value), ['Online']);
+  assert.deepEqual(ui.modesForDietitian({ offersOnline: true, offersInPerson: true }).map((option) => option.value), ['Online', 'InPerson', 'Either']);
+  assert.deepEqual(ui.modesForDietitian({ offersOnline: false, offersInPerson: false }), []);
+  assert.equal(ui.pickClinicAvailability({ clinicId: ID, items: [] }), null);
+  assert.equal(ui.pickAvailabilityChange({ message: 'Availability added.', window: page.items[0] }).message, 'Availability added.');
+  assert.equal(ui.pickAvailabilityChange({ window: null }), null);
+});
+
+test('FR-073 API client: read-only appointments, availability changes never retried, no actor in requests', () => {
+  const api = read('src/api/clinicAdmin.js');
+  assert.match(api, /\/appointments\?\$\{query\.join\('&'\)\}/);
+  assert.equal(/listClinicAppointments[\s\S]*?method:/.test(api.slice(api.indexOf('listClinicAppointments'), api.indexOf('const availabilityPath'))), false);
+  assert.match(api, /method: 'POST',\s+body: \{ expected \},\s+retry: false/);
+  assert.match(api, /method: 'PUT',\s+body: payload,\s+retry: false/);
+  assert.match(api, /availabilityPath\(clinicId\), \{ token, method: 'POST', body: payload, retry: false \}/);
+  const code = api.replace(/\/\/.*$/gm, '').replace(/\/\*\*[\s\S]*?\*\//g, '');
+  assert.equal(/actor|userId|managerUserId/i.test(code), false);
+  assert.equal(/URLSearchParams/.test(code), false);
+});
+
+test('FR-073 screens: read-only appointments, notice, filters, states, and availability with confirmation', () => {
+  const appointments = read('src/app/clinic/appointments.js');
+  for (const pattern of [/loadSession/, /unauthorized/, /\/sign-in\?expired=1/, /noClinic/, /Try again/, /ActivityIndicator/, /unresolvedNotice/, /dietitianFilterOptions/, /emptyAppointmentsMessage/, /Show more/, /nextCursor/]) {
+    assert.match(appointments, pattern);
+  }
+  // Read-only: no cancel, reschedule, price, deposit or contact details.
+  assert.equal(/cancel|reschedul|price|deposit|email|phone/i.test(appointments.replace(/\/\/.*$/gm, '').replace(/contact details, prices and payments are not\s+shown, and appointments cannot be changed here/, '')), false);
+
+  const availability = read('src/app/clinic/availability.js');
+  for (const pattern of [/loadSession/, /unauthorized/, /noClinic/, /Try again/, /Remove this availability\?/, /expectedFromWindow\(item\)/, /canEdit/]) {
+    assert.match(availability, pattern);
+  }
+  assert.equal((availability.match(/onPress=\{\(\) => remove\(item\)\}/g) || []).length, 1);
+
+  const editor = read('src/app/clinic/availability-edit.js');
+  assert.match(editor, /expected: expectedFromWindow\(loaded\)/);
+  assert.match(editor, /validateAvailabilityWindow/);
+  assert.match(editor, /modesForDietitian/);
+
+  const profile = read('src/app/profile/index.js');
+  assert.match(profile, /title="Clinic appointments"/);
+  assert.match(profile, /title="Clinic availability"/);
+  assert.match(read('src/app/clinic/clients.js'), /unresolvedNotice/);
+  assert.match(read('src/app/payments/index.js'), /role === 'ClinicAdmin' \? <Text style=\{styles\.lead\}>\{CLINIC_ADMIN_MESSAGES\.unresolvedNotice\}/);
 });

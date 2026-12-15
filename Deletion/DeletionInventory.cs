@@ -14,7 +14,8 @@ public sealed record DeletionInventoryItem(
     bool PersonalOrSensitive,
     DeletionAction ProposedAction,
     string Dependencies,
-    string ApprovalNote);
+    string ApprovalNote,
+    bool BlocksDeletion = false);
 
 // FR-004 inventory. Activation is blocked only while any category stays Unresolved.
 public static class DeletionInventory
@@ -38,6 +39,7 @@ public static class DeletionInventory
         new("Medical conditions", "public.MedicalConditions", true, DeletionAction.Anonymize, "UserID is cleared. The clinical row stays without the account link.", "Anonymize so a future Users delete is not blocked."),
         new("Billing", "public.Payments, Subscriptions, FeatureUsageEvents, ClinicPlatformFees", true, DeletionAction.Anonymize, "UserID and payment provider and reversal references are cleared, after any pending payment or reversal is resolved. Shared plan catalogs stay.", "Keep a minimized financial trail without the user link."),
         new("Care relationships", "public.Appointments, ClientAssignments", true, DeletionAction.Anonymize, "Appointment UserID is cleared. ClientAssignments for the user are removed. Clinics and dietitians stay.", "Clinic history stays without identifying the client account."),
+        new("Professional audit", "public.DietitianClinicChanges (ChangedByUserID), public.DietitianAvailabilityChanges (ActorUserID)", true, DeletionAction.Retain, "FR-073 append-only histories. The actor FK to Users is ON DELETE RESTRICT and the rows are never updated or deleted, so an account recorded as an actor is not removed.", "Retain unchanged for audit integrity. Deletion stops with blocking_retention_reference before Auth or the Users row is touched.", BlocksDeletion: true),
         new("Notifications", "public.Notifications", false, DeletionAction.Delete, "UserID FK. Reminder text must not contain the email or health details.", "Deleted with the account."),
         new("Auth", "Supabase auth.users", true, DeletionAction.Delete, "Separate from PostgreSQL. Requires a server-only admin key.", "Removed after application data steps succeed."),
         new("Backups", "Supabase project backups", true, DeletionAction.Retain, "Not reachable from this API.", "Operator keeps the dashboard backup schedule. After restore, SubjectFingerprint blocks access until reconciled."),

@@ -113,6 +113,22 @@ internal static class ProfessionalModel
             entity.ToTable(table => table.HasCheckConstraint(
                 "CK_Appointments_CurrencyCode",
                 CheckSql.CurrencyCode("ConsultationCurrency")));
+            // FR-073: clinic ownership recorded at creation. The constant default covers existing rows
+            // (Unresolved, no clinic); the trigger in Scripts/ApplyAppointmentClinicOwnership.sql sets
+            // both values on every insert and makes them immutable.
+            entity.Property(appointment => appointment.ClinicAttribution)
+                .HasMaxLength(20)
+                .IsRequired()
+                .HasDefaultValue(DomainRules.ClinicAttributions.Unresolved);
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_Appointments_ClinicAttribution",
+                CheckSql.In("ClinicAttribution", DomainRules.ClinicAttributions.All)));
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_Appointments_ClinicAttributionClinic",
+                "(\"ClinicAttribution\" = 'Booking' AND \"ClinicID\" IS NOT NULL) OR (\"ClinicAttribution\" IN ('Independent', 'Unresolved') AND \"ClinicID\" IS NULL)"));
+            entity.HasIndex(appointment => new { appointment.ClinicID, appointment.StartsAt })
+                .HasFilter("\"ClinicID\" IS NOT NULL");
+            entity.HasOne<Clinic>().WithMany().HasForeignKey(appointment => appointment.ClinicID);
             entity.HasIndex(appointment => new { appointment.DietitianID, appointment.StartsAt });
             entity.HasIndex(appointment => new { appointment.UserID, appointment.StartsAt });
             entity.HasOne<User>().WithMany().HasForeignKey(appointment => appointment.UserID);
@@ -120,6 +136,58 @@ internal static class ProfessionalModel
             entity.HasOne(appointment => appointment.RescheduledFrom)
                 .WithMany()
                 .HasForeignKey(appointment => appointment.RescheduledFromAppointmentID);
+        });
+
+        // FR-073: append-only membership history (written by the database trigger only).
+        modelBuilder.Entity<DietitianClinicChange>(entity =>
+        {
+            entity.ToTable("DietitianClinicChanges", "public");
+            entity.HasKey(change => change.ChangeID);
+            entity.Property(change => change.ChangeID).HasDefaultValueSql("gen_random_uuid()");
+            entity.Property(change => change.ChangedAt).HasDefaultValueSql("clock_timestamp()");
+            entity.Property(change => change.Source).HasMaxLength(20).IsRequired();
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_DietitianClinicChanges_Source",
+                CheckSql.In("Source", DomainRules.ClinicChangeSources.All)));
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_DietitianClinicChanges_Shape",
+                "(\"Source\" = 'ClinicAdmin' AND \"ChangedByUserID\" IS NOT NULL AND \"PreviousClinicID\" IS DISTINCT FROM \"NewClinicID\") OR (\"Source\" = 'Baseline' AND \"ChangedByUserID\" IS NULL AND \"PreviousClinicID\" IS NULL AND \"NewClinicID\" IS NOT NULL)"));
+            entity.HasIndex(change => new { change.DietitianID, change.ChangedAt });
+            entity.HasIndex(change => change.PreviousClinicID);
+            entity.HasIndex(change => change.NewClinicID);
+            entity.HasOne<Dietitian>().WithMany().HasForeignKey(change => change.DietitianID);
+            entity.HasOne<Clinic>().WithMany().HasForeignKey(change => change.PreviousClinicID);
+            entity.HasOne<Clinic>().WithMany().HasForeignKey(change => change.NewClinicID);
+            entity.HasOne<User>().WithMany().HasForeignKey(change => change.ChangedByUserID);
+        });
+
+        // FR-073: append-only availability audit (written by the database trigger only). AvailabilityID has
+        // no foreign key so the history outlives a window that is ever hard-deleted.
+        modelBuilder.Entity<DietitianAvailabilityChange>(entity =>
+        {
+            entity.ToTable("DietitianAvailabilityChanges", "public");
+            entity.HasKey(change => change.ChangeID);
+            entity.Property(change => change.ChangeID).HasDefaultValueSql("gen_random_uuid()");
+            entity.Property(change => change.ChangedAt).HasDefaultValueSql("clock_timestamp()");
+            entity.Property(change => change.Action).HasMaxLength(20).IsRequired();
+            entity.Property(change => change.ActorType).HasMaxLength(20).IsRequired();
+            entity.Property(change => change.PreviousMode).HasMaxLength(20);
+            entity.Property(change => change.PreviousStatus).HasMaxLength(25);
+            entity.Property(change => change.NewMode).HasMaxLength(20);
+            entity.Property(change => change.NewStatus).HasMaxLength(25);
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_DietitianAvailabilityChanges_Action",
+                CheckSql.In("Action", DomainRules.AvailabilityChangeActions.All)));
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_DietitianAvailabilityChanges_ActorType",
+                CheckSql.In("ActorType", DomainRules.AvailabilityChangeActors.All)));
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_DietitianAvailabilityChanges_Actor",
+                "(\"ActorType\" IN ('Dietitian', 'ClinicAdmin', 'Admin') AND \"ActorUserID\" IS NOT NULL) OR (\"ActorType\" IN ('Backend', 'Database') AND \"ActorUserID\" IS NULL)"));
+            entity.HasIndex(change => new { change.AvailabilityID, change.ChangedAt });
+            entity.HasIndex(change => new { change.DietitianID, change.ChangedAt });
+            entity.HasOne<Dietitian>().WithMany().HasForeignKey(change => change.DietitianID);
+            entity.HasOne<User>().WithMany().HasForeignKey(change => change.ActorUserID);
         });
     }
 }

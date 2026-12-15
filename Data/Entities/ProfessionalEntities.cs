@@ -69,5 +69,52 @@ public class Appointment
     // 30-minute deposit hold. Null for appointments created before FR-068; nothing is invented for them.
     public DateTime? CreatedAt { get; set; }
 
+    // FR-073: the clinic the appointment belongs to, recorded when it is created (database trigger
+    // appointments_clinic_ownership). Never changed afterwards. NULL for Independent and Unresolved.
+    public Guid? ClinicID { get; set; }
+
+    // FR-073: where ClinicID comes from. Booking (clinic recorded at booking), Independent (the
+    // dietitian had no clinic at booking) or Unresolved (created before clinic ownership was recorded).
+    public string ClinicAttribution { get; set; } = "Unresolved";
+
     public Appointment? RescheduledFrom { get; set; }
+}
+
+/// <summary>
+/// FR-073. Append-only history of Dietitians.ClinicID, written only by the database trigger
+/// dietitians_record_clinic_change. A Baseline row records a membership observed when the FR-073
+/// script was applied; it is not the date the dietitian joined.
+/// </summary>
+public class DietitianClinicChange
+{
+    public Guid ChangeID { get; set; }
+    public Guid DietitianID { get; set; }
+    public Guid? PreviousClinicID { get; set; }
+    public Guid? NewClinicID { get; set; }
+    public DateTime ChangedAt { get; set; }
+    public Guid? ChangedByUserID { get; set; }
+    public string Source { get; set; } = "ClinicAdmin";
+}
+
+/// <summary>
+/// FR-073. Append-only history of DietitianAvailability changes, written only by the database trigger
+/// dietitian_availability_record_change, for the dietitian's own flow and the clinic administrator's.
+/// </summary>
+public class DietitianAvailabilityChange
+{
+    public Guid ChangeID { get; set; }
+    public Guid AvailabilityID { get; set; }
+    public Guid DietitianID { get; set; }
+    public string Action { get; set; } = "Created";
+    public Guid? ActorUserID { get; set; }
+    public string ActorType { get; set; } = "Dietitian";
+    public DateTime ChangedAt { get; set; }
+    public DateTime? PreviousStartsAt { get; set; }
+    public DateTime? PreviousEndsAt { get; set; }
+    public string? PreviousMode { get; set; }
+    public string? PreviousStatus { get; set; }
+    public DateTime? NewStartsAt { get; set; }
+    public DateTime? NewEndsAt { get; set; }
+    public string? NewMode { get; set; }
+    public string? NewStatus { get; set; }
 }

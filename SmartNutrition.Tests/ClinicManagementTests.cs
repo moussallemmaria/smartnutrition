@@ -70,22 +70,28 @@ public sealed class ClinicManagementTests
                 new Dietitian { DietitianID = world.SecondDietitianId, VerificationStatus = "Pending", ClinicID = world.ClinicId },
                 new Dietitian { DietitianID = world.OtherClinicDietitianId, VerificationStatus = "Verified", ClinicID = world.OtherClinicId });
 
-            // Clinic A: 2 upcoming Booked appointments count; past, cancelled and pending ones do not.
+            // FR-073: ownership is the clinic recorded on each appointment. Clinic A: 3 upcoming Booked appointments
+            // count (one by a dietitian who has since moved to clinic B); past, cancelled and pending ones do not.
             db.Appointments.AddRange(
-                Appointment(world.Fx.DietitianId, "Booked", Now.AddDays(1)),
-                Appointment(world.SecondDietitianId, "Booked", Now.AddHours(3)),
-                Appointment(world.Fx.DietitianId, "Booked", Now.AddDays(-1)),
-                Appointment(world.Fx.DietitianId, "Cancelled", Now.AddDays(4)),
-                Appointment(world.Fx.DietitianId, "Completed", Now.AddDays(-3)),
+                Appointment(world.Fx.DietitianId, "Booked", Now.AddDays(1), world.ClinicId),
+                Appointment(world.SecondDietitianId, "Booked", Now.AddHours(3), world.ClinicId),
+                Appointment(world.Fx.DietitianId, "Booked", Now.AddDays(-1), world.ClinicId),
+                Appointment(world.Fx.DietitianId, "Cancelled", Now.AddDays(4), world.ClinicId),
+                Appointment(world.Fx.DietitianId, "Completed", Now.AddDays(-3), world.ClinicId),
+                // Former dietitian of clinic A, now in clinic B: still clinic A's appointment.
+                Appointment(world.OtherClinicDietitianId, "Booked", Now.AddDays(6), world.ClinicId),
                 // Clinic B.
-                Appointment(world.OtherClinicDietitianId, "Booked", Now.AddDays(2)),
-                Appointment(world.OtherClinicDietitianId, "Booked", Now.AddDays(3)),
+                Appointment(world.OtherClinicDietitianId, "Booked", Now.AddDays(2), world.OtherClinicId),
+                Appointment(world.OtherClinicDietitianId, "Booked", Now.AddDays(3), world.OtherClinicId),
+                // Booked before ownership was recorded (Unresolved): belongs to no clinic, although the dietitian
+                // is in clinic A now. Before FR-073 this was counted for clinic A.
+                Appointment(world.Fx.DietitianId, "Booked", Now.AddDays(5), null),
                 // A deleted (anonymised) client's appointment in clinic A: no account, never listed.
-                Anonymised(world.Fx.DietitianId, Now.AddDays(-10)));
+                Anonymised(world.Fx.DietitianId, Now.AddDays(-10), world.ClinicId));
             await db.SaveChangesAsync();
             return world;
 
-            Appointment Appointment(Guid dietitianId, string status, DateTime starts) => new()
+            Appointment Appointment(Guid dietitianId, string status, DateTime starts, Guid? clinicId) => new()
             {
                 AppointmentID = Guid.NewGuid(),
                 UserID = world.Fx.UserId,
@@ -98,10 +104,12 @@ public sealed class ClinicManagementTests
                 ConsultationCurrency = "USD",
                 RequiredDepositAmount = 27.50m,
                 CreatedAt = Created,
+                ClinicID = clinicId,
+                ClinicAttribution = clinicId is null ? "Unresolved" : "Booking",
             };
         }
 
-        private static Appointment Anonymised(Guid dietitianId, DateTime starts) => new()
+        private static Appointment Anonymised(Guid dietitianId, DateTime starts, Guid clinicId) => new()
         {
             AppointmentID = Guid.NewGuid(),
             UserID = null,
@@ -114,6 +122,8 @@ public sealed class ClinicManagementTests
             ConsultationCurrency = "USD",
             RequiredDepositAmount = 27.50m,
             CreatedAt = Created,
+            ClinicID = clinicId,
+            ClinicAttribution = "Booking",
         };
 
         private static User User(Guid id, string role) =>
@@ -173,8 +183,9 @@ public sealed class ClinicManagementTests
         Assert.Equal((world.ClinicId, "Clinic A", "Beirut"), (dashboard.Clinic.ClinicId, dashboard.Clinic.Name, dashboard.Clinic.Address));
         Assert.Equal(2, dashboard.Overview.DietitianCount);
         Assert.Equal(1, dashboard.Overview.VerifiedDietitianCount);
-        // The fixture's own appointment is PendingDeposit, so it is not counted.
-        Assert.Equal(2, dashboard.Overview.UpcomingBookedAppointmentCount);
+        // FR-073: recorded ownership. The former dietitian's booking counts; the Unresolved booking and the
+        // fixture's own (Unresolved, PendingDeposit) appointment do not.
+        Assert.Equal(3, dashboard.Overview.UpcomingBookedAppointmentCount);
         Assert.Equal(Now, dashboard.Overview.AsOf);
     }
 
@@ -222,18 +233,24 @@ public sealed class ClinicManagementTests
         var page = result.Value!;
         Assert.False(page.Truncated);
         Assert.Equal(["Amal Assigned", "Payer"], page.Items.Select(item => item.Name));
+        // A current relationship only: an active assignment with a dietitian in the clinic now, no appointments.
         var assigned = page.Items[0];
         Assert.Equal((0, 0, (DateTime?)null, (DateTime?)null), (assigned.AppointmentCount, assigned.UpcomingBookedAppointmentCount, assigned.NextAppointmentAt, assigned.LastAppointmentAt));
         Assert.Single(assigned.DietitianNames);
+        Assert.True(assigned.HasCurrentAssignment);
+        Assert.Single(assigned.AssignedDietitianNames);
 
-        // Payer: the fixture's PendingDeposit appointment plus five clinic A appointments; Clinic B's are not counted.
+        // Payer: the six appointments recorded for clinic A (one with the former dietitian). Clinic B's, the
+        // Unresolved booking and the fixture's own Unresolved appointment are not counted.
         var payer = page.Items[1];
         Assert.Equal(world.Fx.UserId, payer.ClientId);
         Assert.Equal(6, payer.AppointmentCount);
-        Assert.Equal(2, payer.UpcomingBookedAppointmentCount);
+        Assert.Equal(3, payer.UpcomingBookedAppointmentCount);
         Assert.Equal(Now.AddHours(3), payer.NextAppointmentAt);
         Assert.Equal(Now.AddDays(-1), payer.LastAppointmentAt);
-        Assert.Equal(2, payer.DietitianNames.Count);
+        Assert.Equal(3, payer.DietitianNames.Count);
+        Assert.False(payer.HasCurrentAssignment);
+        Assert.Empty(payer.AssignedDietitianNames);
     }
 
     [Fact]
@@ -455,7 +472,7 @@ public sealed class ClinicManagementTests
         {
             Assert.Equal("Clinic A", json.RootElement.GetProperty("clinic").GetProperty("name").GetString());
             Assert.Equal(2, json.RootElement.GetProperty("overview").GetProperty("dietitianCount").GetInt32());
-            Assert.Equal(2, json.RootElement.GetProperty("overview").GetProperty("upcomingBookedAppointmentCount").GetInt32());
+            Assert.Equal(3, json.RootElement.GetProperty("overview").GetProperty("upcomingBookedAppointmentCount").GetInt32());
         }
 
         var invalid = await Send(HttpMethod.Put, own, world.AdminId, """{"name":"A","address":null}""");
@@ -502,8 +519,10 @@ public sealed class ClinicManagementTests
         Assert.Contains("[Authorize]", controller);
         Assert.Contains("[Route(\"api/clinic-admin/clinics\")]", controller);
         Assert.DoesNotContain("AllowAnonymous", controller);
-        // No new migration: FR-071 uses the existing Clinics table.
-        Assert.Empty(Directory.GetFiles(Path.Combine(RepoRoot(), "Migrations"), "*Clinic*"));
+        // FR-071 added no migration; the only clinic migration is FR-073's appointment ownership.
+        Assert.All(
+            Directory.GetFiles(Path.Combine(RepoRoot(), "Migrations"), "*Clinic*"),
+            file => Assert.StartsWith("20261215122420_AddAppointmentClinicOwnership", Path.GetFileName(file), StringComparison.Ordinal));
     }
 
     private static string RepoRoot()

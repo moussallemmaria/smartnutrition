@@ -61,9 +61,22 @@ public sealed class ClinicClientSummary
     public required Guid ClientId { get; init; }
     public required string Name { get; init; }
 
-    /// <summary>The clinic's dietitians this client has an appointment or active assignment with.</summary>
+    /// <summary>
+    /// Dietitians of this clinic's appointments with the client (FR-073: by the clinic recorded on each
+    /// appointment, so a former dietitian can appear) plus current dietitians with an active assignment.
+    /// </summary>
     public required IReadOnlyList<string> DietitianNames { get; init; }
 
+    /// <summary>
+    /// FR-073. Current relationship, not appointment history: dietitians now in this clinic who have an active
+    /// assignment with the client. Empty when the client is listed only through this clinic's appointments.
+    /// </summary>
+    public IReadOnlyList<string> AssignedDietitianNames { get; init; } = [];
+
+    /// <summary>FR-073. True when <see cref="AssignedDietitianNames"/> is not empty.</summary>
+    public bool HasCurrentAssignment { get; init; }
+
+    /// <summary>Appointments recorded for this clinic (FR-073 stored ownership); Unresolved ones are not counted.</summary>
     public required int AppointmentCount { get; init; }
     public required int UpcomingBookedAppointmentCount { get; init; }
     public DateTime? NextAppointmentAt { get; init; }

@@ -570,6 +570,9 @@ public sealed partial class AppointmentBookingServiceTests
     private sealed class Fixture : IUserDatabase, ITrustedDatabase
     {
         private readonly string _name = Guid.NewGuid().ToString("N");
+        // Shared by every fixture (each still has its own database name), so EF keeps one internal service
+        // provider; the root is passed explicitly so contexts with and without the query counter share data.
+        private static readonly Microsoft.EntityFrameworkCore.Storage.InMemoryDatabaseRoot _root = new();
         private readonly bool _isolatedDeposits;
 
         public Guid DietitianId { get; private set; } = Guid.NewGuid();
@@ -701,12 +704,20 @@ public sealed partial class AppointmentBookingServiceTests
             await db.SaveChangesAsync();
         }
 
+        /// <summary>When set, every query run through the fixture's contexts is counted (list batching tests).</summary>
+        public QueryCounter? Queries { get; set; }
+
         public ApplicationDbContext CreateContext()
         {
-            var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-                .UseInMemoryDatabase(_name)
-                .Options;
-            return new ApplicationDbContext(options);
+            var builder = new DbContextOptionsBuilder<ApplicationDbContext>()
+                .UseInMemoryDatabase(_name, _root);
+            if (Queries is not null)
+            {
+                // No compiled-query cache, so each execution is compiled (and counted) again.
+                builder.UseMemoryCache(QueryCounter.NoQueryCache).AddInterceptors(Queries);
+            }
+
+            return new ApplicationDbContext(builder.Options);
         }
 
         public AppointmentBookingService CreateService(DateTimeOffset? now = null) =>

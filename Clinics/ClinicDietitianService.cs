@@ -185,6 +185,8 @@ public sealed class ClinicDietitianService
             return Fail<ClinicDietitianChangeResponse>(ClinicManagementOutcome.NotFound, Messages.NotAvailable);
         }
 
+        // FR-073: the database only accepts the change for an authorised clinic administrator and records it.
+        await ClinicActorSession.DeclareClinicAdminAsync(db, viewerId, cancellationToken);
         dietitian.ClinicID = clinicId;
         await db.SaveChangesAsync(cancellationToken);
         var roster = await RosterAsync(db, clinicId, cancellationToken);
@@ -243,6 +245,8 @@ public sealed class ClinicDietitianService
             return Fail<ClinicDietitianChangeResponse>(ClinicManagementOutcome.Conflict, Messages.HasUpcoming(upcoming));
         }
 
+        // FR-073: the database only accepts the change for an authorised clinic administrator and records it.
+        await ClinicActorSession.DeclareClinicAdminAsync(db, viewerId, cancellationToken);
         dietitian.ClinicID = null;
         await db.SaveChangesAsync(cancellationToken);
         var roster = await RosterAsync(db, clinicId, cancellationToken);

@@ -5,6 +5,7 @@ import { listPayments } from '../../api/paymentHistory';
 import { ScreenShell } from '../../components/ScreenShell';
 import { PaymentStatusBadge } from '../../components/PaymentStatusBadge';
 import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
+import { CLINIC_ADMIN_MESSAGES } from '../../lib/clinicAdminUi';
 import { describeHistoryState, PAYMENT_HISTORY_MESSAGES } from '../../lib/paymentHistoryUi';
 import { clearSession, loadSession } from '../../session';
 import { colors, radius } from '../../theme';
@@ -79,9 +80,10 @@ export default function PaymentHistoryScreen() {
         {role === 'Dietitian'
           ? 'Deposits for appointments booked with you.'
           : role === 'ClinicAdmin'
-            ? "Deposits for appointments with your clinic's dietitians."
+            ? 'Deposits for appointments booked with your clinic.'
             : 'Every payment you started, newest first. Open a completed payment to see its confirmation.'}
       </Text>
+      {role === 'ClinicAdmin' ? <Text style={styles.lead}>{CLINIC_ADMIN_MESSAGES.unresolvedNotice}</Text> : null}
 
       {list.kind === 'loading' ? <ActivityIndicator color={colors.focus} style={{ marginTop: 24 }} /> : null}
       {list.kind === 'error' ? (

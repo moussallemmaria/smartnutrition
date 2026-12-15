@@ -217,6 +217,34 @@ internal static class DomainRules
         public static readonly string[] All = ["Active", "Ended"];
     }
 
+    // FR-073: provenance of Appointments.ClinicID.
+    public static class ClinicAttributions
+    {
+        public const string Booking = "Booking";
+        public const string Independent = "Independent";
+        public const string Unresolved = "Unresolved";
+        public static readonly string[] All = [Booking, Independent, Unresolved];
+    }
+
+    // FR-073: DietitianClinicChanges.Source.
+    public static class ClinicChangeSources
+    {
+        public const string ClinicAdmin = "ClinicAdmin";
+        public const string Baseline = "Baseline";
+        public static readonly string[] All = [ClinicAdmin, Baseline];
+    }
+
+    // FR-073: DietitianAvailabilityChanges.Action and ActorType.
+    public static class AvailabilityChangeActions
+    {
+        public static readonly string[] All = ["Created", "Edited", "Removed", "Deleted"];
+    }
+
+    public static class AvailabilityChangeActors
+    {
+        public static readonly string[] All = ["Dietitian", "ClinicAdmin", "Admin", "Backend", "Database"];
+    }
+
     public static class SubscriptionStatuses
     {
         public static readonly string[] All = ["Active", "Expired", "Cancelled"];

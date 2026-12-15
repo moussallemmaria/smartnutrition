@@ -22,17 +22,27 @@ const CLINIC_ADMIN_MESSAGES = Object.freeze({
   noDietitians: 'No dietitians are part of this clinic yet. Use Add a dietitian to add one.',
   noCandidates: 'No verified dietitian without a clinic matches. Only verified dietitians who are not part of a clinic can be added.',
   searchLength: 'Search with 2 to 80 characters.',
-  noClients: 'No clients yet. Clients appear here after they book an appointment with, or are assigned to, one of this clinic’s dietitians.',
+  noClients: 'No clients yet. Clients appear here after they book an appointment with this clinic, or are assigned to one of its dietitians.',
+  // FR-073
+  appointmentsFailed: 'The clinic appointments could not be loaded.',
+  noUpcomingAppointments: 'No upcoming appointments for this clinic.',
+  noPastAppointments: 'No past appointments for this clinic.',
+  unresolvedNotice: 'Appointments booked before clinic records began are not shown here.',
+  availabilityFailed: 'Clinic availability could not be loaded.',
+  availabilitySaveFailed: 'The availability could not be saved.',
+  availabilityRemoveFailed: 'The availability could not be removed.',
+  noAvailabilityDietitians: 'No dietitians are part of this clinic yet. Add a dietitian first.',
+  noAvailability: 'No upcoming availability. Use Add availability to open a time.',
 });
 
 // Dashboard entry points. `available` is true only where the feature exists in this app; the others show
 // which requirement will deliver them and never open a placeholder screen.
 const CLINIC_SECTIONS = Object.freeze([
   { key: 'information', title: 'Clinic information', fr: 'FR-071', available: true, route: '/clinic/edit', iconName: 'business-outline', tone: 'sage', body: 'View and edit the clinic name and address.' },
-  { key: 'clients', title: 'Clients', fr: 'FR-071', available: true, route: '/clinic/clients', iconName: 'people-outline', tone: 'mist', body: 'People with appointments or an active assignment with this clinic’s dietitians.' },
-  { key: 'payments', title: 'Payments', fr: 'FR-070', available: true, route: '/payments', iconName: 'receipt-outline', tone: 'lavender', body: 'Deposit payments and receipts for appointments with this clinic’s dietitians.' },
+  { key: 'clients', title: 'Clients', fr: 'FR-071', available: true, route: '/clinic/clients', iconName: 'people-outline', tone: 'mist', body: 'People with appointments booked with this clinic, or an active assignment with its dietitians.' },
+  { key: 'payments', title: 'Payments', fr: 'FR-070', available: true, route: '/payments', iconName: 'receipt-outline', tone: 'lavender', body: 'Deposit payments and receipts for appointments booked with this clinic.' },
   { key: 'dietitians', title: 'Dietitians', fr: 'FR-072', available: true, route: '/clinic/dietitians', iconName: 'medkit-outline', tone: 'sand', body: 'View, add and remove the clinic’s dietitians.' },
-  { key: 'appointments', title: 'Appointments & availability', fr: 'FR-073', available: false, iconName: 'calendar-outline', tone: 'white', body: 'View clinic appointments and manage availability.' },
+  { key: 'appointments', title: 'Appointments & availability', fr: 'FR-073', available: true, route: '/clinic/appointments', iconName: 'calendar-outline', tone: 'white', body: 'View clinic appointments and manage your dietitians’ availability.' },
   { key: 'statistics', title: 'Statistics, reports & finances', fr: 'FR-074', available: false, iconName: 'stats-chart-outline', tone: 'white', body: 'Clinic statistics, reports and financial information.' },
   { key: 'fee', title: 'Platform fee', fr: 'FR-075', available: false, iconName: 'card-outline', tone: 'white', body: 'The clinic’s monthly platform fee.' },
 ]);
@@ -82,6 +92,9 @@ function pickClinicClients(raw) {
         upcomingBookedAppointmentCount: count(item.upcomingBookedAppointmentCount) ?? 0,
         nextAppointmentAt: text(item.nextAppointmentAt),
         lastAppointmentAt: text(item.lastAppointmentAt),
+        // FR-073: a current relationship (active assignment with a dietitian in the clinic now), not history.
+        hasCurrentAssignment: item.hasCurrentAssignment === true,
+        assignedDietitianNames: Array.isArray(item.assignedDietitianNames) ? item.assignedDietitianNames.map(text).filter(Boolean) : [],
       };
     })
     .filter(Boolean);
@@ -121,12 +134,16 @@ function clientRow(client) {
   if (client.upcomingBookedAppointmentCount > 0) parts.push(`${client.upcomingBookedAppointmentCount} upcoming`);
   const next = formatDateTime(client.nextAppointmentAt);
   const last = formatDateTime(client.lastAppointmentAt);
+  const assigned = client.hasCurrentAssignment && client.assignedDietitianNames?.length
+    ? `Current client of ${client.assignedDietitianNames.join(', ')}`
+    : null;
   return {
     key: client.clientId,
     title: client.name,
     summary: parts.join(' · '),
     dietitians: client.dietitianNames.length ? `With ${client.dietitianNames.join(', ')}` : null,
-    when: next ? `Next: ${next}` : last ? `Last: ${last}` : 'No appointments yet',
+    relationship: assigned,
+    when: next ? `Next: ${next}` : last ? `Last: ${last}` : client.appointmentCount === 0 ? 'No clinic appointments yet' : 'No appointments yet',
   };
 }
 
@@ -235,7 +252,7 @@ function describeRemoval(item) {
   return {
     blocked: false,
     title: `Remove ${item.name} from your clinic?`,
-    body: 'Their account, past appointments, payments and clients are kept. They stop appearing in this clinic’s dietitians, clients and payments, and you can add them again later.',
+    body: 'Their account and history are kept. Appointments booked with your clinic stay in its appointments, clients and payments, marked as a former dietitian. You can add them again later.',
   };
 }
 
@@ -244,6 +261,159 @@ function validateDietitianSearch(value) {
   if (!trimmed) return { ok: true, query: '' };
   if (trimmed.length < 2 || trimmed.length > 80) return { ok: false, error: CLINIC_ADMIN_MESSAGES.searchLength };
   return { ok: true, query: trimmed };
+}
+
+// ---- FR-073 Clinic Appointments and Availability ----
+
+const APPOINTMENT_STATUS_LABELS = Object.freeze({
+  PendingDeposit: 'Awaiting deposit',
+  Booked: 'Booked',
+  Cancelled: 'Cancelled',
+  Completed: 'Completed',
+  Rescheduled: 'Rescheduled',
+});
+const MODE_LABELS = Object.freeze({ Online: 'Online', InPerson: 'In person', Either: 'Online or in person' });
+const APPOINTMENT_SCOPES = Object.freeze(['upcoming', 'past']);
+
+const isInstant = (value) => typeof value === 'string' && !Number.isNaN(new Date(value).getTime());
+
+function pickClinicAppointment(item) {
+  if (!item || !isGuid(item.appointmentId) || !isGuid(item.dietitianId) || !isInstant(item.startsAt) || !isInstant(item.endsAt)) return null;
+  return {
+    appointmentId: item.appointmentId,
+    startsAt: item.startsAt,
+    endsAt: item.endsAt,
+    mode: text(item.mode) ?? 'Online',
+    status: text(item.status) ?? 'Booked',
+    isPast: item.isPast === true,
+    clientName: text(item.clientName) ?? 'Deleted account',
+    dietitianId: item.dietitianId,
+    dietitianName: text(item.dietitianName) ?? 'Dietitian',
+    dietitianInClinic: item.dietitianInClinic !== false,
+  };
+}
+
+function pickClinicAppointments(raw) {
+  if (!raw || !isGuid(raw.clinicId) || !Array.isArray(raw.items) || !APPOINTMENT_SCOPES.includes(raw.scope)) return null;
+  const dietitians = Array.isArray(raw.dietitians)
+    ? raw.dietitians
+        .filter((item) => item && isGuid(item.dietitianId) && text(item.name))
+        .map((item) => ({ dietitianId: item.dietitianId, name: text(item.name), inClinic: item.inClinic !== false }))
+    : [];
+  return {
+    clinicId: raw.clinicId,
+    scope: raw.scope,
+    items: raw.items.map(pickClinicAppointment).filter(Boolean),
+    nextCursor: typeof raw.nextCursor === 'string' && /^\d+$/.test(raw.nextCursor) ? raw.nextCursor : null,
+    dietitians,
+  };
+}
+
+// Appends a further page; an appointment already shown is not repeated.
+function mergeAppointmentPages(previous, next) {
+  if (!previous) return next;
+  if (!next) return previous;
+  const seen = new Set(previous.items.map((item) => item.appointmentId));
+  return { ...next, items: [...previous.items, ...next.items.filter((item) => !seen.has(item.appointmentId))] };
+}
+
+function formatTime(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  return date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+}
+
+function formatRange(startsAt, endsAt) {
+  const start = formatDateTime(startsAt);
+  const end = formatTime(endsAt);
+  return start && end ? `${start} – ${end}` : start;
+}
+
+// Read-only row: time, client, dietitian, mode and status. No contact, price, deposit or payment data.
+function appointmentRow(item) {
+  return {
+    key: item.appointmentId,
+    title: formatRange(item.startsAt, item.endsAt),
+    client: item.clientName,
+    dietitian: item.dietitianInClinic ? `With ${item.dietitianName}` : `With ${item.dietitianName} (former dietitian)`,
+    former: !item.dietitianInClinic,
+    mode: MODE_LABELS[item.mode] ?? item.mode,
+    status: APPOINTMENT_STATUS_LABELS[item.status] ?? item.status,
+  };
+}
+
+function dietitianFilterOptions(dietitians) {
+  const options = [{ key: 'all', dietitianId: null, label: 'All dietitians' }];
+  for (const item of dietitians ?? []) {
+    options.push({ key: item.dietitianId, dietitianId: item.dietitianId, label: item.inClinic ? item.name : `${item.name} (former)` });
+  }
+  return options;
+}
+
+function emptyAppointmentsMessage(scope) {
+  return scope === 'past' ? CLINIC_ADMIN_MESSAGES.noPastAppointments : CLINIC_ADMIN_MESSAGES.noUpcomingAppointments;
+}
+
+function pickAvailabilityWindow(item) {
+  if (!item || !isGuid(item.availabilityId) || !isGuid(item.dietitianId) || !isInstant(item.startsAt) || !isInstant(item.endsAt)) return null;
+  return {
+    availabilityId: item.availabilityId,
+    dietitianId: item.dietitianId,
+    dietitianName: text(item.dietitianName) ?? 'Dietitian',
+    startsAt: item.startsAt,
+    endsAt: item.endsAt,
+    mode: text(item.mode) ?? 'Online',
+    status: text(item.status) ?? 'Open',
+    hasBlockingAppointment: item.hasBlockingAppointment === true,
+    canEdit: item.canEdit === true,
+    canRemove: item.canRemove === true,
+  };
+}
+
+function pickClinicAvailability(raw) {
+  if (!raw || !isGuid(raw.clinicId) || !Array.isArray(raw.items) || !Array.isArray(raw.dietitians)) return null;
+  return {
+    clinicId: raw.clinicId,
+    dietitians: raw.dietitians
+      .filter((item) => item && isGuid(item.dietitianId) && text(item.name))
+      .map((item) => ({ dietitianId: item.dietitianId, name: text(item.name), offersOnline: item.offersOnline === true, offersInPerson: item.offersInPerson === true })),
+    items: raw.items.map(pickAvailabilityWindow).filter(Boolean),
+    truncated: raw.truncated === true,
+  };
+}
+
+function pickAvailabilityChange(raw) {
+  const window = pickAvailabilityWindow(raw?.window);
+  return window ? { window, message: text(raw.message) } : null;
+}
+
+function availabilityRow(item) {
+  return {
+    key: item.availabilityId,
+    title: formatRange(item.startsAt, item.endsAt),
+    dietitian: item.dietitianName,
+    mode: MODE_LABELS[item.mode] ?? item.mode,
+    status: item.status === 'Open' ? 'Open' : 'Removed',
+    note: item.hasBlockingAppointment ? 'Has a pending or booked appointment, so it cannot be changed or removed.' : null,
+    canEdit: item.canEdit,
+    canRemove: item.canRemove,
+  };
+}
+
+// The window exactly as the server last returned it. The server refuses an edit or removal (409) when the stored
+// window differs, so two people cannot silently overwrite each other's change.
+function expectedFromWindow(item) {
+  return { startsAt: item.startsAt, endsAt: item.endsAt, mode: item.mode, status: item.status };
+}
+
+// Which visit types a dietitian can open windows for (the server checks again with the FR-062 messages).
+function modesForDietitian(dietitian) {
+  if (!dietitian) return [];
+  const modes = [];
+  if (dietitian.offersOnline) modes.push({ value: 'Online', label: 'Online' });
+  if (dietitian.offersInPerson) modes.push({ value: 'InPerson', label: 'In person' });
+  if (dietitian.offersOnline && dietitian.offersInPerson) modes.push({ value: 'Either', label: 'Either' });
+  return modes;
 }
 
 // Which signed-in experience Home and Profile show. Regular Users succeed on sync; dietitians on the
@@ -260,10 +430,21 @@ module.exports = {
   CLINIC_ADMIN_MESSAGES,
   CLINIC_NAME_MAX,
   CLINIC_NAME_MIN,
+  APPOINTMENT_STATUS_LABELS,
   CLINIC_SECTIONS,
   accountKindFrom,
+  appointmentRow,
+  availabilityRow,
   chooseClinic,
   clientRow,
+  dietitianFilterOptions,
+  emptyAppointmentsMessage,
+  expectedFromWindow,
+  mergeAppointmentPages,
+  modesForDietitian,
+  pickAvailabilityChange,
+  pickClinicAppointments,
+  pickClinicAvailability,
   describeHubState,
   describeRemoval,
   dietitianRow,

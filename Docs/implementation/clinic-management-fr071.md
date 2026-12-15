@@ -18,12 +18,12 @@ FR-071 is the umbrella. Its detailed parts have their own requirements, which ar
 | Dashboard and navigation | FR-071 | **Implemented** |
 | Clients | FR-071 (no later FR covers it) | **Implemented:** read-only list |
 | Clinic financial records | FR-070 / FR-074 | Clinic payments (FR-070) linked from the dashboard |
-| Dietitians (add/remove) | FR-072 | Entry point only, labelled "planned under FR-072" |
-| Appointments and availability | FR-073 | Entry point only, labelled "planned under FR-073" |
+| Dietitians (add/remove) | FR-072 | Entry point at FR-071 time; **implemented under FR-072** (CV 2026-12-15) |
+| Appointments and availability | FR-073 | Entry point at FR-071 time; **implemented under FR-073** (CV 2026-12-15) |
 | Statistics, reports, finances | FR-074 | Entry point only, labelled "planned under FR-074" |
 | Platform fee | FR-075 | Entry point only, labelled "planned under FR-075" |
 
-Entry points for later requirements are visible but cannot be opened, and say which requirement delivers them. No placeholder screen or invented value is shown.
+Entry points for later requirements are visible but cannot be opened, and say which requirement delivers them. No placeholder screen or invented value is shown. (As of 2026-12-15, the FR-072 and FR-073 tiles open their screens; FR-074 and FR-075 remain labelled entry points.)
 
 ## Design
 
@@ -109,3 +109,17 @@ Other records unchanged (read-only, before and after): 1 dietitian linked to a c
 - **Sign-in methods:** the clinic administrator Profile shows account details but not the Google-linking section the user and dietitian views have.
 - **Reports:** grouped with FR-074 (statistics, reports and finances).
 - Row-level security for ordinary-user reads is not used; access goes through the trusted login with filters in every query (the same documented limitation as FR-069/FR-070).
+
+## FR-073 change to the dashboard and clients (2026-12-15, applied to the isolated project and verified)
+
+FR-073 fixes a verified cross-clinic leak. The upcoming count and the clients list found appointments through the dietitian's **current** clinic. In code (`ClinicManagementService`):
+- The **upcoming count** is the number of Booked appointments from now on whose **stored** `Appointments.ClinicID` is this clinic. On the isolated demo clinic it is expected to go **from 8 to 0**, because all 29 existing appointments are Unresolved (booked before ownership was recorded).
+- **Clients** are people with an appointment stored for this clinic, including appointments with a former dietitian. Active assignments with dietitians currently in the clinic stay visible, flagged as a current relationship: `hasCurrentAssignment` and `assignedDietitianNames` in the API, and "Current client of …" in the app.
+- The clients screen shows the notice "Appointments booked before clinic records began are not shown here."
+- The dashboard's FR-073 tile is now enabled.
+
+**Status:** FR-071 stays **CV**. The condition is met: on 2026-12-15 `Scripts/ApplyAppointmentClinicOwnership.sql` was applied to the isolated project `oyfkgluxjnflnppkijyb` only, and the FR-071 regression and iPhone checks passed (user-confirmed).
+- The dashboard's upcoming count and the clients list now follow the stored appointment ownership.
+- The 29 Unresolved appointments are not counted. At the final read-only check, the clinic owned 4 appointments; the 29 legacy appointments were unchanged and invisible to the clinic.
+
+The shared and production projects do not have the script. See [`clinic-appointments-availability-fr073.md`](clinic-appointments-availability-fr073.md).

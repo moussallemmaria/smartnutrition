@@ -132,3 +132,25 @@ All test appointments, payments and the email row are kept in the isolated datab
 - Reads use the trusted connection with the access filters in every query; row-level security for ordinary-user reads is not used (the same documented limitation as FR-069). Supabase's default privileges leave `service_role` with REFERENCES, TRIGGER and TRUNCATE on the new table.
 - Email needs configured SMTP sender credentials (User Secrets in Fr060Isolated, or environment variables). Without them nothing is sent. The .NET `SmtpClient` supports password authentication only, so Microsoft 365 accounts that require OAuth cannot be the sender; the test used a Gmail sender with an app password. Delivery into the recipient's inbox is not guaranteed: USJ Outlook classified the test message as Junk.
 - The phone checks were on an iPhone (Expo Go). Android and Web are covered by successful bundle exports and automated tests, not by a device check.
+
+## FR-073 change to clinic administrator access (2026-12-15, applied to the isolated project and verified)
+
+FR-073 fixes a verified cross-clinic leak. A clinic administrator saw deposits through the dietitian's **current** clinic, so a clinic that a dietitian joined later saw that dietitian's earlier deposits. In code (`PaymentHistoryService.Visible`), a clinic administrator now sees:
+- payments recorded for their clinics (`Payments.ClinicID`, for clinic-level records such as fees);
+- appointment deposits whose appointment's **stored** `Appointments.ClinicID` is one of their clinics.
+
+The dietitian's current clinic is no longer used.
+
+- Deposits on the 29 pre-FR-073 (Unresolved) appointments are therefore not shown to any clinic.
+- Existing deposits keep `Payments.ClinicID` NULL; nothing is populated.
+- Payer and dietitian access are unchanged.
+- The matching `payments_access` RLS policy is in `Scripts/ApplyAppointmentClinicOwnership.sql`.
+- The clinic administrator's Payments list now reads "Deposits for appointments booked with your clinic" and shows the notice "Appointments booked before clinic records began are not shown here."
+
+**Status:** FR-070 stays **CV**. The condition is met: on 2026-12-15 the FR-073 script was applied to the isolated project `oyfkgluxjnflnppkijyb` only, and the FR-070 regression and iPhone checks passed (user-confirmed).
+
+Database evidence from the final read-only FR-073 verification:
+- The clinic manager sees exactly the 3 deposits on clinic-owned appointments, including the deposit of a former dietitian's appointment through its stored clinic. They see no deposit of the 29 Unresolved appointments.
+- The simulated Card payment `e222d4ca…` is Succeeded, verified, with a provider reference, and its amount equals the appointment's required deposit.
+
+The shared and production projects do not have the script. See [`clinic-appointments-availability-fr073.md`](clinic-appointments-availability-fr073.md).

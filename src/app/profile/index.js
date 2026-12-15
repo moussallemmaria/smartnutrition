@@ -593,7 +593,7 @@ export default function Profile() {
             iconName="business-outline"
             tone="sage"
             title="Clinic tools"
-            summary="Dashboard, clinic information, clients and payments"
+            summary="Dashboard, clinic information, clients, appointments and payments"
           >
             <TextLinks>
               <TextLink title="Clinic dashboard" icon="grid-outline" onPress={() => router.push('/home')} />
@@ -605,6 +605,12 @@ export default function Profile() {
               ) : null}
               {firstClinicId ? (
                 <TextLink title="Clinic dietitians" icon="medkit-outline" onPress={() => router.push(withClinic('/clinic/dietitians'))} />
+              ) : null}
+              {firstClinicId ? (
+                <TextLink title="Clinic appointments" icon="calendar-outline" onPress={() => router.push(withClinic('/clinic/appointments'))} />
+              ) : null}
+              {firstClinicId ? (
+                <TextLink title="Clinic availability" icon="time-outline" onPress={() => router.push(withClinic('/clinic/availability'))} />
               ) : null}
               <TextLink title="Payments" icon="receipt-outline" onPress={() => router.push('/payments')} />
             </TextLinks>

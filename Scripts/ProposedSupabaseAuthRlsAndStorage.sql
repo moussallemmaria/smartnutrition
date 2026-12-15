@@ -1303,6 +1303,9 @@ CREATE POLICY dietitians_read ON public."Dietitians"
     FOR SELECT TO authenticated USING (true);
 -- Profile edits stay on this policy. VerificationStatus changes are rejected
 -- for every JWT by dietitians_protect_verification, including clinic managers.
+-- FR-073: Scripts/ApplyAppointmentClinicOwnership.sql adds dietitians_protect_clinic, which rejects a
+-- ClinicID change from every JWT on this policy too; only the trusted backend acting for an authorised
+-- clinic administrator may change it, and each change is recorded in DietitianClinicChanges.
 DROP POLICY IF EXISTS dietitians_manage ON public."Dietitians";
 CREATE POLICY dietitians_manage ON public."Dietitians"
     FOR ALL TO authenticated
@@ -1345,8 +1348,9 @@ CREATE POLICY availability_manage ON public."DietitianAvailability"
     USING ("DietitianID" = auth.uid() OR public.is_admin())
     WITH CHECK ("DietitianID" = auth.uid() OR public.is_admin());
 
--- FR-074: a clinic administrator manages availability for dietitians in that
--- clinic. FR-063 still lets each dietitian manage their own rows. Appointment
+-- FR-073: a clinic administrator manages availability for dietitians in that
+-- clinic. (The API does this through the trusted backend; Scripts/ApplyAppointmentClinicOwnership.sql
+-- adds the open-window exclusion constraint and the DietitianAvailabilityChanges audit trigger.) FR-063 still lets each dietitian manage their own rows. Appointment
 -- rows stay readable by the clinic manager and are not writable here; the
 -- appointment trigger only allows the client, the dietitian, or the trusted
 -- login to change status.
@@ -1374,6 +1378,10 @@ CREATE POLICY availability_clinic_manage ON public."DietitianAvailability"
         )
     );
 
+-- FR-073: Scripts/ApplyAppointmentClinicOwnership.sql replaces this policy so a clinic manager reads
+-- only appointments whose stored "ClinicID" is their clinic (recorded at booking; never through the
+-- dietitian's current clinic). Apply it after this script and after Scripts/ApplyAppointmentHoldTimestamp.sql.
+-- This copy is kept as the pre-FR-073 base so it still works on a database without that column.
 DROP POLICY IF EXISTS appointments_read ON public."Appointments";
 CREATE POLICY appointments_read ON public."Appointments"
     FOR SELECT TO authenticated
@@ -1420,6 +1428,9 @@ CREATE POLICY appointments_update ON public."Appointments"
         OR "DietitianID" = auth.uid()
     );
 
+-- FR-073: Scripts/ApplyAppointmentClinicOwnership.sql replaces this policy with the same branches plus
+-- appointment deposits whose appointment's stored "ClinicID" is the manager's clinic. Payments."ClinicID"
+-- stays for clinic-level records. This copy is the pre-FR-073 base.
 DROP POLICY IF EXISTS payments_access ON public."Payments";
 CREATE POLICY payments_access ON public."Payments"
     FOR SELECT TO authenticated

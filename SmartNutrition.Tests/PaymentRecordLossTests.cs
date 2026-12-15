@@ -39,10 +39,11 @@ public class PaymentRecordLossTests
         using var context = OfflineContext();
         var migrations = context.Database.GetMigrations().ToList();
 
-        // FR-069's last migration; only the FR-070 confirmation email table follows it.
-        Assert.Equal(MigrationId, migrations[^2]);
-        Assert.Equal("20261213180000_AddPaymentAttempts", migrations[^3]);
-        Assert.Equal("20261214120000_AddPaymentConfirmationEmails", migrations[^1]);
+        // FR-069's last migration; only the FR-070 confirmation email table and then FR-073 follow it.
+        Assert.Equal(MigrationId, migrations[^3]);
+        Assert.Equal("20261213180000_AddPaymentAttempts", migrations[^4]);
+        Assert.Equal("20261214120000_AddPaymentConfirmationEmails", migrations[^2]);
+        Assert.Equal("20261215122420_AddAppointmentClinicOwnership", migrations[^1]);
         Assert.Equal("20261114105432_AddMealCatalogSeed", DatabaseMigrationRunner.TargetMigration);
     }
 

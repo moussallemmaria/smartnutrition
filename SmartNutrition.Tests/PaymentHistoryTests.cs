@@ -48,6 +48,10 @@ public sealed class PaymentHistoryTests
                 new Clinic { ClinicID = world.OtherClinicId, ClinicName = "Clinic B", ManagerUserID = world.OtherClinicAdminId });
             var dietitian = await db.Dietitians.SingleAsync(item => item.DietitianID == world.Fx.DietitianId);
             dietitian.ClinicID = world.ClinicId;
+            // FR-073: deposits belong to the clinic recorded on their appointment at booking.
+            var appointment = await db.Appointments.SingleAsync(item => item.AppointmentID == world.Fx.AppointmentId);
+            appointment.ClinicID = world.ClinicId;
+            appointment.ClinicAttribution = "Booking";
             db.Dietitians.Add(new Dietitian
             {
                 DietitianID = world.OtherDietitianId,
@@ -71,6 +75,8 @@ public sealed class PaymentHistoryTests
                 ConsultationCurrency = "USD",
                 RequiredDepositAmount = 40m,
                 CreatedAt = Created,
+                ClinicID = world.OtherClinicId,
+                ClinicAttribution = "Booking",
             });
             await db.SaveChangesAsync();
             return world;

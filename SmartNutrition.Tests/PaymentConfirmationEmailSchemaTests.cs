@@ -16,13 +16,14 @@ public sealed class PaymentConfirmationEmailSchemaTests
     private const string MigrationId = "20261214120000_AddPaymentConfirmationEmails";
 
     [Fact]
-    public void Migration_is_last_follows_fr069_and_the_target_stays_pinned()
+    public void Migration_follows_fr069_only_fr073_follows_it_and_the_target_stays_pinned()
     {
         using var context = OfflineContext();
         var migrations = context.Database.GetMigrations().ToList();
 
-        Assert.Equal(MigrationId, migrations[^1]);
-        Assert.Equal("20261213200000_AddPaymentRecordLost", migrations[^2]);
+        Assert.Equal("20261215122420_AddAppointmentClinicOwnership", migrations[^1]);
+        Assert.Equal(MigrationId, migrations[^2]);
+        Assert.Equal("20261213200000_AddPaymentRecordLost", migrations[^3]);
         Assert.Equal("20261114105432_AddMealCatalogSeed", DatabaseMigrationRunner.TargetMigration);
     }
 

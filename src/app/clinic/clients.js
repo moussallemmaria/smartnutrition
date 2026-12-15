@@ -8,8 +8,9 @@ import { CLINIC_ADMIN_MESSAGES, chooseClinic, clientRow } from '../../lib/clinic
 import { clearSession, loadSession } from '../../session';
 import { colors, radius } from '../../theme';
 
-// FR-071 clinic clients: read-only list of people with an appointment or an active assignment with one of the
-// clinic's dietitians. Names and appointment counts only; contact and health data are never loaded here.
+// FR-071 clinic clients: read-only list of people with an appointment booked with this clinic (FR-073: the clinic
+// recorded at booking) or an active assignment with one of its current dietitians, shown as a current relationship.
+// Names and appointment counts only; contact and health data are never loaded here.
 export default function ClinicClientsScreen() {
   const params = useLocalSearchParams();
   const requestedId = typeof params.clinicId === 'string' ? params.clinicId : null;
@@ -65,9 +66,12 @@ export default function ClinicClientsScreen() {
 
   return (
     <ScreenShell title="Clinic clients" onBack={back}>
+      <View style={styles.notice}>
+        <Text style={styles.noticeText}>{CLINIC_ADMIN_MESSAGES.unresolvedNotice}</Text>
+      </View>
       <Text style={styles.lead}>
-        People who booked with, or are assigned to, one of your clinic&apos;s dietitians. Contact details and health data
-        are not shown here.
+        People who booked with your clinic, or are currently assigned to one of its dietitians. Contact details and health
+        data are not shown here.
       </Text>
       {loading && !page ? <ActivityIndicator color={colors.text} accessibilityLabel="Loading clinic clients" /> : null}
       {error ? (
@@ -83,10 +87,11 @@ export default function ClinicClientsScreen() {
       {page?.items.map((client) => {
         const row = clientRow(client);
         return (
-          <View key={row.key} style={styles.row} accessible accessibilityLabel={[row.title, row.summary, row.dietitians, row.when].filter(Boolean).join('. ')}>
+          <View key={row.key} style={styles.row} accessible accessibilityLabel={[row.title, row.summary, row.dietitians, row.relationship, row.when].filter(Boolean).join('. ')}>
             <Text style={styles.name}>{row.title}</Text>
             <Text style={styles.detail}>{row.summary}</Text>
             {row.dietitians ? <Text style={styles.detail}>{row.dietitians}</Text> : null}
+            {row.relationship ? <Text style={styles.detail}>{row.relationship}</Text> : null}
             <Text style={styles.when}>{row.when}</Text>
           </View>
         );
@@ -98,6 +103,15 @@ export default function ClinicClientsScreen() {
 
 const styles = StyleSheet.create({
   lead: { fontSize: 14, lineHeight: 20, color: colors.muted, marginBottom: 12 },
+  notice: {
+    borderRadius: radius.input,
+    padding: 10,
+    marginBottom: 8,
+    backgroundColor: colors.background,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  noticeText: { fontSize: 13, lineHeight: 18, color: colors.text },
   empty: { fontSize: 14, lineHeight: 20, color: colors.muted, marginTop: 8 },
   row: {
     borderWidth: 1,

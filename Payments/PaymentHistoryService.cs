@@ -314,16 +314,18 @@ public sealed class PaymentHistoryService
                     return payments.Where(item => false);
                 }
 
+                // FR-073: a deposit belongs to the clinic recorded on its appointment at booking time. The
+                // dietitian's current clinic is never used (it showed a new clinic a dietitian's earlier
+                // deposits). Unresolved and Independent appointments have no clinic, so no clinic sees their
+                // deposits. Payments.ClinicID still covers clinic-level records such as fees.
                 return payments.Where(item =>
                     (item.ClinicID != null && clinicIds.Contains(item.ClinicID.Value))
                     || (item.Purpose == DomainRules.PaymentPurposes.AppointmentDeposit
                         && item.AppointmentID != null
                         && db.Appointments.Any(appointment =>
                             appointment.AppointmentID == item.AppointmentID
-                            && db.Dietitians.Any(dietitian =>
-                                dietitian.DietitianID == appointment.DietitianID
-                                && dietitian.ClinicID != null
-                                && clinicIds.Contains(dietitian.ClinicID.Value)))));
+                            && appointment.ClinicID != null
+                            && clinicIds.Contains(appointment.ClinicID.Value))));
         }
     }
 

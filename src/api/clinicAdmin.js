@@ -7,6 +7,9 @@ import {
   pickDietitianChange,
   pickDietitianRoster,
   pickManagedClinics,
+  pickAvailabilityChange,
+  pickClinicAppointments,
+  pickClinicAvailability,
 } from '../lib/clinicAdminUi';
 import { describeFailure, networkFailure, request } from './http';
 
@@ -110,4 +113,75 @@ export async function addClinicDietitian(token, clinicId, dietitianId) {
 export async function removeClinicDietitian(token, clinicId, dietitianId) {
   const response = await request(`${dietitiansPath(clinicId)}/${encodeURIComponent(dietitianId)}`, { token, method: 'DELETE', retry: false });
   return change(response, CLINIC_ADMIN_MESSAGES.removeFailed);
+}
+
+// ---- FR-073 Clinic Appointments and Availability ----
+// Controllers/ClinicAppointmentsController.cs (read-only) and Controllers/ClinicAvailabilityController.cs.
+// Never sends an actor or a clinic in the body: the server takes both from the access token and the route.
+
+const AVAILABILITY_FIELDS = ['window', 'dietitianId', 'expected'];
+
+function availabilityFailure(status, body, fallback, extra = {}) {
+  return { ok: false, ...describeFailure(status, body, fallback, AVAILABILITY_FIELDS), ...extra };
+}
+
+/** GET …/appointments?scope=upcoming|past&dietitianId=&cursor=: one page (50) of the clinic's appointments. */
+export async function listClinicAppointments(token, clinicId, { scope = 'upcoming', dietitianId = null, cursor = null } = {}) {
+  // Built by hand: React Native's URLSearchParams does not implement every method.
+  const query = [`scope=${encodeURIComponent(scope)}`];
+  if (dietitianId) query.push(`dietitianId=${encodeURIComponent(dietitianId)}`);
+  if (cursor) query.push(`cursor=${encodeURIComponent(cursor)}`);
+  const response = await request(`${clinicPath(clinicId)}/appointments?${query.join('&')}`, { token });
+  const failed = common(response, CLINIC_ADMIN_MESSAGES.appointmentsFailed);
+  if (failed) return failed;
+  const page = response.status === 200 ? pickClinicAppointments(response.body) : null;
+  return page ? { ok: true, page } : failure(response.status, response.body, CLINIC_ADMIN_MESSAGES.appointmentsFailed);
+}
+
+const availabilityPath = (clinicId) => `${clinicPath(clinicId)}/availability`;
+
+/** GET …/availability: the clinic's current dietitians and their windows that have not ended. */
+export async function listClinicAvailability(token, clinicId) {
+  const response = await request(availabilityPath(clinicId), { token });
+  const failed = common(response, CLINIC_ADMIN_MESSAGES.availabilityFailed);
+  if (failed) return failed;
+  const page = response.status === 200 ? pickClinicAvailability(response.body) : null;
+  return page ? { ok: true, page } : failure(response.status, response.body, CLINIC_ADMIN_MESSAGES.availabilityFailed);
+}
+
+function availabilityResult(response, fallback) {
+  const failed = common(response, fallback);
+  if (failed) return failed;
+  if (response.status === 400) return availabilityFailure(response.status, response.body, fallback, { invalid: true });
+  if (response.status === 409) return availabilityFailure(response.status, response.body, fallback, { conflict: true, kind: 'warning' });
+  const change = response.status === 200 ? pickAvailabilityChange(response.body) : null;
+  return change ? { ok: true, ...change } : availabilityFailure(response.status, response.body, fallback);
+}
+
+/** POST …/availability: { dietitianId, startsAt, endsAt, mode }. Not retried automatically. */
+export async function createClinicAvailability(token, clinicId, payload) {
+  const response = await request(availabilityPath(clinicId), { token, method: 'POST', body: payload, retry: false });
+  return availabilityResult(response, CLINIC_ADMIN_MESSAGES.availabilitySaveFailed);
+}
+
+/** PUT …/availability/{id}: { startsAt, endsAt, mode, expected }. 409 when the window changed meanwhile. */
+export async function updateClinicAvailability(token, clinicId, availabilityId, payload) {
+  const response = await request(`${availabilityPath(clinicId)}/${encodeURIComponent(availabilityId)}`, {
+    token,
+    method: 'PUT',
+    body: payload,
+    retry: false,
+  });
+  return availabilityResult(response, CLINIC_ADMIN_MESSAGES.availabilitySaveFailed);
+}
+
+/** POST …/availability/{id}/remove: { expected }. Soft removal; 409 when blocked or changed meanwhile. */
+export async function removeClinicAvailability(token, clinicId, availabilityId, expected) {
+  const response = await request(`${availabilityPath(clinicId)}/${encodeURIComponent(availabilityId)}/remove`, {
+    token,
+    method: 'POST',
+    body: { expected },
+    retry: false,
+  });
+  return availabilityResult(response, CLINIC_ADMIN_MESSAGES.availabilityRemoveFailed);
 }

@@ -1121,6 +1121,9 @@ public sealed class DepositPaymentServiceTests
         public bool TrustedConfigured { get; set; } = true;
         public Func<DbContext, string?>? Refusal { get; set; }
 
+        /// <summary>FR-073: stands in for a PostgreSQL trigger refusal that carries its own exception.</summary>
+        public Func<DbContext, Exception?>? Failure { get; set; }
+
         public bool IsConfigured => true;
 
         bool ITrustedDatabase.IsConfigured => TrustedConfigured;
@@ -1369,6 +1372,11 @@ public sealed class DepositPaymentServiceTests
             if (eventData.Context is { } context && fx.Refusal?.Invoke(context) is { } message)
             {
                 throw new DbUpdateException(message);
+            }
+
+            if (eventData.Context is { } failing && fx.Failure?.Invoke(failing) is { } failure)
+            {
+                throw failure;
             }
 
             return base.SavingChangesAsync(eventData, result, cancellationToken);

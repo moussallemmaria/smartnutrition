@@ -75,6 +75,12 @@ public static class DeletionSql
         """DELETE FROM public."ClientAssignments" WHERE "UserID" = @userId"""
     ];
 
+    // FR-073 (D12): the professional audit histories keep their actor under ON DELETE RESTRICT and are
+    // never anonymised or deleted. An account recorded as an audit actor (only reachable after an operator
+    // changed a ClinicAdmin, Dietitian or Admin account to User) stops here with blocking_retention_reference,
+    // before Auth or the Users row is touched, instead of failing on the foreign key in Finalize.
+    // These tables exist only after Scripts/ApplyAppointmentClinicOwnership.sql: this API build must not
+    // run against a database without the FR-073 schema (the deployment order requires it already).
     public static IReadOnlyList<string> BlockingReferenceCounts { get; } =
     [
         """SELECT COUNT(*) FROM public."MedicalConditions" WHERE "UserID" = @userId""",
@@ -84,7 +90,9 @@ public static class DeletionSql
         """SELECT COUNT(*) FROM public."Appointments" WHERE "UserID" = @userId""",
         """SELECT COUNT(*) FROM public."ClientAssignments" WHERE "UserID" = @userId""",
         """SELECT COUNT(*) FROM public."Clinics" WHERE "ManagerUserID" = @userId""",
-        """SELECT COUNT(*) FROM public."Dietitians" WHERE "DietitianID" = @userId"""
+        """SELECT COUNT(*) FROM public."Dietitians" WHERE "DietitianID" = @userId""",
+        """SELECT COUNT(*) FROM public."DietitianClinicChanges" WHERE "ChangedByUserID" = @userId""",
+        """SELECT COUNT(*) FROM public."DietitianAvailabilityChanges" WHERE "ActorUserID" = @userId"""
     ];
 
     public const string DeleteUser = """DELETE FROM public."Users" WHERE "UserID" = @userId""";

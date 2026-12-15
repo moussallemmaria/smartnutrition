@@ -93,6 +93,9 @@ public sealed class DietitianAvailabilityService
             return MealPlanResult<DietitianAvailabilitySlotResponse>.Fail(gate.Value);
         }
 
+        // FR-073: one change at a time per dietitian (also against the clinic administrator's flow).
+        await AvailabilityRules.LockDietitianAsync(db, dietitianId, cancellationToken);
+
         var dietitian = await db.Dietitians.AsNoTracking()
             .FirstOrDefaultAsync(item => item.DietitianID == dietitianId, cancellationToken);
         if (dietitian is null)
@@ -140,7 +143,12 @@ public sealed class DietitianAvailabilityService
             Status = OpenStatus(),
         };
         db.DietitianAvailability.Add(row);
-        await db.SaveChangesAsync(cancellationToken);
+        if (!await TrySaveAsync(db, cancellationToken))
+        {
+            return MealPlanResult<DietitianAvailabilitySlotResponse>.Fail(
+                MealPlanOutcome.Conflict,
+                AvailabilityRules.Messages.Overlap);
+        }
 
         var clinic = await LoadClinicAsync(db, dietitianId, cancellationToken);
         var blocking = await AvailabilityEligibility.LoadBlockingIntervalsAsync(
@@ -166,6 +174,10 @@ public sealed class DietitianAvailabilityService
             await scope.CommitAsync(cancellationToken);
             return MealPlanResult<DietitianAvailabilitySlotResponse>.Fail(gate.Value);
         }
+
+        // FR-073: serialise with other changes to this dietitian's windows, then lock the window itself.
+        await AvailabilityRules.LockDietitianAsync(db, dietitianId, cancellationToken);
+        await AvailabilityRules.LockWindowAsync(db, availabilityId, cancellationToken);
 
         var row = await db.DietitianAvailability
             .FirstOrDefaultAsync(
@@ -229,7 +241,12 @@ public sealed class DietitianAvailabilityService
         row.StartsAt = startsAt;
         row.EndsAt = endsAt;
         row.Mode = mode;
-        await db.SaveChangesAsync(cancellationToken);
+        if (!await TrySaveAsync(db, cancellationToken))
+        {
+            return MealPlanResult<DietitianAvailabilitySlotResponse>.Fail(
+                MealPlanOutcome.Conflict,
+                AvailabilityRules.Messages.Overlap);
+        }
 
         var clinic = await LoadClinicAsync(db, dietitianId, cancellationToken);
         var response = MapSlot(row, clinic, blocking);
@@ -252,6 +269,10 @@ public sealed class DietitianAvailabilityService
             await scope.CommitAsync(cancellationToken);
             return MealPlanResult<DietitianAvailabilitySlotResponse>.Fail(gate.Value);
         }
+
+        // FR-073: serialise with other changes to this dietitian's windows, then lock the window itself.
+        await AvailabilityRules.LockDietitianAsync(db, dietitianId, cancellationToken);
+        await AvailabilityRules.LockWindowAsync(db, availabilityId, cancellationToken);
 
         var row = await db.DietitianAvailability
             .FirstOrDefaultAsync(
@@ -293,88 +314,42 @@ public sealed class DietitianAvailabilityService
         return MealPlanResult<DietitianAvailabilitySlotResponse>.Ok(response);
     }
 
+    // FR-073: the rules and messages live in AvailabilityRules, shared with the clinic administrator's flow.
     private static string? ValidateWindow(
         DateTimeOffset startsAt,
         DateTimeOffset endsAt,
         string? mode,
         Dietitian dietitian,
         DateTimeOffset now,
-        bool allowPast)
-    {
-        if (startsAt == default || endsAt == default)
-        {
-            return "Start and end times are required.";
-        }
+        bool allowPast) =>
+        AvailabilityRules.ValidateWindow(startsAt, endsAt, mode, dietitian, now, allowPast);
 
-        if (startsAt >= endsAt)
-        {
-            return "Start time must be before end time.";
-        }
+    private static string? NormalizeMode(string? mode) => AvailabilityRules.NormalizeMode(mode);
 
-        if (!allowPast && startsAt < now)
-        {
-            return "Availability cannot start in the past.";
-        }
-
-        var normalized = NormalizeMode(mode);
-        if (normalized is null)
-        {
-            return "Mode must be Online, InPerson, or Either.";
-        }
-
-        if (string.Equals(normalized, "Online", StringComparison.Ordinal) && !dietitian.OffersOnline)
-        {
-            return "This dietitian profile does not offer online appointments.";
-        }
-
-        if (string.Equals(normalized, "InPerson", StringComparison.Ordinal) && !dietitian.OffersInPerson)
-        {
-            return "This dietitian profile does not offer in-person appointments.";
-        }
-
-        if (string.Equals(normalized, "Either", StringComparison.Ordinal)
-            && !dietitian.OffersOnline
-            && !dietitian.OffersInPerson)
-        {
-            return "This dietitian profile does not offer online or in-person appointments.";
-        }
-
-        return null;
-    }
-
-    private static string? NormalizeMode(string? mode)
-    {
-        if (string.IsNullOrWhiteSpace(mode))
-        {
-            return null;
-        }
-
-        var trimmed = mode.Trim();
-        return DomainRules.AvailabilityModes.All.FirstOrDefault(item =>
-            string.Equals(item, trimmed, StringComparison.OrdinalIgnoreCase));
-    }
-
-    private static async Task<bool> HasOpenOverlapAsync(
+    private static Task<bool> HasOpenOverlapAsync(
         ApplicationDbContext db,
         Guid dietitianId,
         DateTime startsAt,
         DateTime endsAt,
         Guid? excludeId,
-        CancellationToken cancellationToken)
-    {
-        var open = OpenStatus();
-        var query = db.DietitianAvailability.AsNoTracking()
-            .Where(item =>
-                item.DietitianID == dietitianId
-                && item.Status == open
-                && item.StartsAt < endsAt
-                && item.EndsAt > startsAt);
-        if (excludeId is { } id)
-        {
-            query = query.Where(item => item.AvailabilityID != id);
-        }
+        CancellationToken cancellationToken) =>
+        AvailabilityRules.HasOpenOverlapAsync(db, dietitianId, startsAt, endsAt, excludeId, cancellationToken);
 
-        return await query.AnyAsync(cancellationToken);
+    /// <summary>
+    /// Saves; returns false (transaction left uncommitted, so it rolls back) only when the database
+    /// exclusion constraint rejected an overlapping open window that the check above could not see.
+    /// </summary>
+    private static async Task<bool> TrySaveAsync(ApplicationDbContext db, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateException exception) when (AvailabilityRules.IsOpenOverlapViolation(exception))
+        {
+            return false;
+        }
     }
 
     private static async Task<(string? Name, string? Address)> LoadClinicAsync(

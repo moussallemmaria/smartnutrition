@@ -214,3 +214,23 @@ The unconfirmed Auth user and all demo accounts and records were not touched.
 - There is no invitation or consent step for the dietitian; the requirement asks the administrator to add existing accounts, and the server limits this to verified dietitians in no clinic.
 - The pre-existing broad RLS policy `dietitians_manage` (noted under FR-067) is unchanged; the app uses only the server endpoints.
 - Not implemented here: FR-073 (clinic appointments), FR-074 (statistics), FR-075 (clinic fee), FR-077 (clinic seeding).
+
+## FR-073 follow-up (2026-12-15, applied to the isolated project and verified)
+
+Decision 2 is implemented under FR-073, without the backfill proposed above (approved FR-073 rule: no backfill or inference).
+- `Appointments.ClinicID` is recorded by a database trigger at booking. The clinic views (appointments, clients, deposits) use it, so after a removal the original clinic keeps its appointments, marked as a former dietitian.
+- `Dietitians.ClinicID` can now be changed only by the trusted backend for a validated clinic administrator managing the clinics involved. `ClinicDietitianService` declares the caller for the transaction (`ClinicActorSession`).
+- Every add and remove is recorded in the append-only `DietitianClinicChanges`.
+- The removal confirmation now says that appointments booked with the clinic stay with it.
+- The 29 existing appointments stay Unresolved and belong to no clinic.
+
+FR-072 behaviour (eligibility, the blocked-removal rule, messages) is unchanged. See [`clinic-appointments-availability-fr073.md`](clinic-appointments-availability-fr073.md).
+
+**Verified 2026-12-15 (FR-073 checkpoint 3, isolated project only):**
+- The clinic administrator added and removed the synthetic "FR073 Test Dietitian" in the app (iPhone, user-confirmed).
+- The membership history recorded both changes with the clinic administrator as the actor, and the Baseline row was unchanged.
+- The test dietitian's Cancelled appointment stayed with the clinic, marked as a former dietitian, with its deposit still visible to the clinic.
+- The test dietitian now belongs to no clinic.
+- Unlike the FR-072 temporary account, this synthetic account is **kept permanently**, as approved, because the append-only history references it.
+
+FR-072 stays **CV**. The decision 2 limitation above is resolved by FR-073 for appointments booked after the schema was applied. The 29 earlier appointments stay Unresolved.

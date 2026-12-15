@@ -14,11 +14,13 @@ public sealed class DisposableAccount
     public List<HeldRecord> Medical { get; } = [];
     public List<HeldRecord> Billing { get; } = [];
     public List<HeldRecord> ClinicLinks { get; } = [];
+    // FR-073 professional audit rows naming this account as the actor. Always retained, never changed.
+    public List<HeldRecord> ProfessionalAudit { get; } = [];
     public List<string> SharedRows { get; } = ["SubscriptionPlans", "Clinics", "Dietitians", "Foods"];
     public List<string> Operations { get; } = [];
 
     public bool HasBlockingUserReference() =>
-        Medical.Concat(Billing).Concat(ClinicLinks).Any(record => record.UserId == UserId);
+        Medical.Concat(Billing).Concat(ClinicLinks).Concat(ProfessionalAudit).Any(record => record.UserId == UserId);
 }
 
 public sealed class HeldRecord

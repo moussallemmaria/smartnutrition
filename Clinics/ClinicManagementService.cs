@@ -118,8 +118,8 @@ public sealed class ClinicManagementService
     }
 
     /// <summary>
-    /// The clinic's clients: accounts with an appointment, or an active assignment, with one of this clinic's
-    /// dietitians. Names and appointment counts only; no email, profile or health data is returned.
+    /// The clinic's clients: accounts with an appointment recorded for this clinic (FR-073 stored ownership), or
+    /// an active assignment with a dietitian currently in the clinic (a current relationship, flagged separately). Names and appointment counts only; no email, profile or health data is returned.
     /// </summary>
     public async Task<ClinicManagementResult<ClinicClientsResponse>> ListClientsAsync(Guid viewerId, Guid clinicId, CancellationToken cancellationToken)
     {
@@ -146,12 +146,13 @@ public sealed class ClinicManagementService
             .Where(item => item.ClinicID == clinicId)
             .Select(item => item.DietitianID)
             .ToListAsync(cancellationToken);
-        var appointments = dietitianIds.Count == 0
-            ? []
-            : await db.Appointments.AsNoTracking()
-                .Where(item => item.UserID != null && dietitianIds.Contains(item.DietitianID))
-                .Select(item => new { UserID = item.UserID!.Value, item.DietitianID, item.StartsAt, item.Status })
-                .ToListAsync(cancellationToken);
+        // FR-073: appointments by the clinic recorded at booking, never by the dietitian's current clinic.
+        // Unresolved appointments (booked before ownership was recorded) belong to no clinic.
+        var appointments = await db.Appointments.AsNoTracking()
+            .Where(item => item.UserID != null && item.ClinicID == clinicId)
+            .Select(item => new { UserID = item.UserID!.Value, item.DietitianID, item.StartsAt, item.Status })
+            .ToListAsync(cancellationToken);
+        // Current relationships: active assignments with dietitians who are in the clinic now.
         var assignments = dietitianIds.Count == 0
             ? []
             : await db.ClientAssignments.AsNoTracking()
@@ -160,7 +161,7 @@ public sealed class ClinicManagementService
                 .ToListAsync(cancellationToken);
 
         var clientIds = appointments.Select(item => item.UserID).Concat(assignments.Select(item => item.UserID)).Distinct().ToList();
-        var nameIds = clientIds.Concat(dietitianIds).Distinct().ToList();
+        var nameIds = clientIds.Concat(dietitianIds).Concat(appointments.Select(item => item.DietitianID)).Distinct().ToList();
         var names = nameIds.Count == 0
             ? new Dictionary<Guid, string>()
             : await db.Users.AsNoTracking()
@@ -182,6 +183,13 @@ public sealed class ClinicManagementService
                     .Select(name => name!)
                     .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase)
                     .ToList();
+                var assigned = assignments.Where(item => item.UserID == id)
+                    .Select(item => names.GetValueOrDefault(item.DietitianID))
+                    .Where(name => !string.IsNullOrWhiteSpace(name))
+                    .Select(name => name!)
+                    .Distinct()
+                    .OrderBy(name => name, StringComparer.CurrentCultureIgnoreCase)
+                    .ToList();
                 var upcoming = own.Where(item => item.Status == "Booked" && item.StartsAt >= now).ToList();
                 var past = own.Where(item => item.StartsAt < now).ToList();
                 return new ClinicClientSummary
@@ -189,6 +197,8 @@ public sealed class ClinicManagementService
                     ClientId = id,
                     Name = names[id],
                     DietitianNames = dietitians,
+                    AssignedDietitianNames = assigned,
+                    HasCurrentAssignment = assigned.Count > 0,
                     AppointmentCount = own.Count,
                     UpcomingBookedAppointmentCount = upcoming.Count,
                     NextAppointmentAt = upcoming.Count == 0 ? null : upcoming.Min(item => item.StartsAt),
@@ -298,14 +308,13 @@ public sealed class ClinicManagementService
             .Where(item => item.ClinicID == clinicId)
             .Select(item => new { item.DietitianID, item.VerificationStatus })
             .ToListAsync(cancellationToken);
-        var dietitianIds = dietitians.Select(item => item.DietitianID).ToList();
         var now = _clock.GetUtcNow().UtcDateTime;
-        var upcoming = dietitianIds.Count == 0
-            ? 0
-            : await db.Appointments.AsNoTracking()
-                .CountAsync(
-                    item => dietitianIds.Contains(item.DietitianID) && item.Status == "Booked" && item.StartsAt >= now,
-                    cancellationToken);
+        // FR-073: by the clinic recorded on each appointment (also those of former dietitians); Unresolved
+        // appointments belong to no clinic and are not counted.
+        var upcoming = await db.Appointments.AsNoTracking()
+            .CountAsync(
+                item => item.ClinicID == clinicId && item.Status == "Booked" && item.StartsAt >= now,
+                cancellationToken);
 
         return new ClinicOverview
         {

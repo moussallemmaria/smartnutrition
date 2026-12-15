@@ -468,7 +468,10 @@ public sealed class ClinicDietitianTests
         var controller = File.ReadAllText(Path.Combine(root, "Controllers", "ClinicDietitiansController.cs"));
         Assert.Contains("[Authorize]", controller);
         Assert.DoesNotContain("AllowAnonymous", controller);
-        Assert.Empty(Directory.GetFiles(Path.Combine(root, "Migrations"), "*Clinic*"));
+        // FR-072 added no migration; the only clinic migration is FR-073's appointment ownership.
+        Assert.All(
+            Directory.GetFiles(Path.Combine(root, "Migrations"), "*Clinic*"),
+            file => Assert.StartsWith("20261215122420_AddAppointmentClinicOwnership", Path.GetFileName(file), StringComparison.Ordinal));
         // Removal never deletes rows: the service only changes Dietitians.ClinicID.
         var service = File.ReadAllText(Path.Combine(root, "Clinics", "ClinicDietitianService.cs"));
         Assert.DoesNotContain(".Remove(", service);

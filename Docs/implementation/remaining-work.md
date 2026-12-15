@@ -4,6 +4,22 @@ This list is the outstanding integration work. It does not add product features.
 
 > **Update 2026-12-15 (FR/NFR audit).** Requirement status lives in [`fr-status-fr001-fr082.md`](fr-status-fr001-fr082.md) (CV 55 · IT 9 · P 12 · M 6). Parts of the facts below predate FR-068–FR-070 and are stale for the **isolated** project `oyfkgluxjnflnppkijyb`: the `smartnutrition_trusted` login exists there and is used by the payment work, and the FR-068, FR-069 and FR-070 companion scripts are applied there (their migrations are not recorded; the pinned target is unchanged). Nothing here has been re-checked for the shared project, where none of those scripts is applied. Outstanding database work from the audit: apply the payment scripts to the shared project (approval needed), revoke the `authenticated` `TRUNCATE` grant on `Payments`, apply the RLS script, `UserConnection`/`SeedProfileLookups`, the usage-limit SQL (FR-023/FR-024), the swap-quota trigger (FR-016) and the client- and dietitian-name functions (FR-060/FR-061).
 
+> **Update 2026-12-15 (FR-073 verified).** FR-073 is **CV** for the isolated prototype scope. Current totals in [`fr-status-fr001-fr082.md`](fr-status-fr001-fr082.md): CV 58 · IT 9 · P 12 · M 3.
+>
+> `Scripts/ApplyAppointmentClinicOwnership.sql` (stored appointment ownership, membership history, availability audit, stored-ownership RLS policies) is **applied to the isolated project `oyfkgluxjnflnppkijyb` only**. Its EF migration `20261215122420_AddAppointmentClinicOwnership` is not recorded, and the pinned target is unchanged.
+>
+> **Outstanding FR-073 database work:**
+> - Apply the script to the shared project (team approval needed) before this API build runs there. The build needs the schema.
+> - Optionally record the migration where the schema is applied.
+>
+> **Deliberately not outstanding:** the 29 pre-FR-073 isolated appointments stay Unresolved (NULL `ClinicID`), by approved decision. No backfill is planned.
+>
+> **Open verification items, not failures:**
+> - RLS policy byte-identity against the applied text is NOT VERIFIED, because no snapshot was stored.
+> - The platform Admin actor is NOT TESTED until an Admin account exists (FR-077).
+>
+> See [`clinic-appointments-availability-fr073.md`](clinic-appointments-availability-fr073.md).
+
 ## Verified facts
 
 - The web app is ASP.NET Core MVC on .NET 9. EF Core and Npgsql are 9.0.0.

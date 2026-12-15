@@ -280,6 +280,16 @@ namespace SmartNutrition.Migrations
                     b.Property<Guid>("AppointmentID")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ClinicAttribution")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Unresolved");
+
+                    b.Property<Guid?>("ClinicID")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("ConsultationCurrency")
                         .IsRequired()
                         .HasMaxLength(3)
@@ -330,12 +340,19 @@ namespace SmartNutrition.Migrations
 
                     b.HasIndex("RescheduledFromAppointmentID");
 
+                    b.HasIndex("ClinicID", "StartsAt")
+                        .HasFilter("\"ClinicID\" IS NOT NULL");
+
                     b.HasIndex("DietitianID", "StartsAt");
 
                     b.HasIndex("UserID", "StartsAt");
 
                     b.ToTable("Appointments", "public", t =>
                         {
+                            t.HasCheckConstraint("CK_Appointments_ClinicAttribution", "\"ClinicAttribution\" IN ('Booking', 'Independent', 'Unresolved')");
+
+                            t.HasCheckConstraint("CK_Appointments_ClinicAttributionClinic", "(\"ClinicAttribution\" = 'Booking' AND \"ClinicID\" IS NOT NULL) OR (\"ClinicAttribution\" IN ('Independent', 'Unresolved') AND \"ClinicID\" IS NULL)");
+
                             t.HasCheckConstraint("CK_Appointments_CurrencyCode", "\"ConsultationCurrency\" ~ '^[A-Z]{3}$'");
 
                             t.HasCheckConstraint("CK_Appointments_Mode", "\"Mode\" IN ('Online', 'InPerson')");
@@ -826,6 +843,130 @@ namespace SmartNutrition.Migrations
                             t.HasCheckConstraint("CK_DietitianAvailability_Status", "\"Status\" IN ('Open', 'Removed')");
 
                             t.HasCheckConstraint("CK_DietitianAvailability_Time", "\"StartsAt\" < \"EndsAt\"");
+                        });
+                });
+
+            modelBuilder.Entity("SmartNutrition.Data.DietitianAvailabilityChange", b =>
+                {
+                    b.Property<Guid>("ChangeID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("ActorType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid?>("ActorUserID")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AvailabilityID")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ChangedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("clock_timestamp()");
+
+                    b.Property<Guid>("DietitianID")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("NewEndsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("NewMode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime?>("NewStartsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("NewStatus")
+                        .HasMaxLength(25)
+                        .HasColumnType("character varying(25)");
+
+                    b.Property<DateTime?>("PreviousEndsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PreviousMode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime?>("PreviousStartsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PreviousStatus")
+                        .HasMaxLength(25)
+                        .HasColumnType("character varying(25)");
+
+                    b.HasKey("ChangeID");
+
+                    b.HasIndex("ActorUserID");
+
+                    b.HasIndex("AvailabilityID", "ChangedAt");
+
+                    b.HasIndex("DietitianID", "ChangedAt");
+
+                    b.ToTable("DietitianAvailabilityChanges", "public", t =>
+                        {
+                            t.HasCheckConstraint("CK_DietitianAvailabilityChanges_Action", "\"Action\" IN ('Created', 'Edited', 'Removed', 'Deleted')");
+
+                            t.HasCheckConstraint("CK_DietitianAvailabilityChanges_Actor", "(\"ActorType\" IN ('Dietitian', 'ClinicAdmin', 'Admin') AND \"ActorUserID\" IS NOT NULL) OR (\"ActorType\" IN ('Backend', 'Database') AND \"ActorUserID\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_DietitianAvailabilityChanges_ActorType", "\"ActorType\" IN ('Dietitian', 'ClinicAdmin', 'Admin', 'Backend', 'Database')");
+                        });
+                });
+
+            modelBuilder.Entity("SmartNutrition.Data.DietitianClinicChange", b =>
+                {
+                    b.Property<Guid>("ChangeID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTime>("ChangedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("clock_timestamp()");
+
+                    b.Property<Guid?>("ChangedByUserID")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DietitianID")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("NewClinicID")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("PreviousClinicID")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("ChangeID");
+
+                    b.HasIndex("ChangedByUserID");
+
+                    b.HasIndex("NewClinicID");
+
+                    b.HasIndex("PreviousClinicID");
+
+                    b.HasIndex("DietitianID", "ChangedAt");
+
+                    b.ToTable("DietitianClinicChanges", "public", t =>
+                        {
+                            t.HasCheckConstraint("CK_DietitianClinicChanges_Shape", "(\"Source\" = 'ClinicAdmin' AND \"ChangedByUserID\" IS NOT NULL AND \"PreviousClinicID\" IS DISTINCT FROM \"NewClinicID\") OR (\"Source\" = 'Baseline' AND \"ChangedByUserID\" IS NULL AND \"PreviousClinicID\" IS NULL AND \"NewClinicID\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_DietitianClinicChanges_Source", "\"Source\" IN ('ClinicAdmin', 'Baseline')");
                         });
                 });
 
@@ -9417,6 +9558,11 @@ namespace SmartNutrition.Migrations
 
             modelBuilder.Entity("SmartNutrition.Data.Appointment", b =>
                 {
+                    b.HasOne("SmartNutrition.Data.Clinic", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicID")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SmartNutrition.Data.Dietitian", null)
                         .WithMany()
                         .HasForeignKey("DietitianID")
@@ -9528,6 +9674,44 @@ namespace SmartNutrition.Migrations
                         .HasForeignKey("DietitianID")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("SmartNutrition.Data.DietitianAvailabilityChange", b =>
+                {
+                    b.HasOne("SmartNutrition.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("ActorUserID")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SmartNutrition.Data.Dietitian", null)
+                        .WithMany()
+                        .HasForeignKey("DietitianID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SmartNutrition.Data.DietitianClinicChange", b =>
+                {
+                    b.HasOne("SmartNutrition.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("ChangedByUserID")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SmartNutrition.Data.Dietitian", null)
+                        .WithMany()
+                        .HasForeignKey("DietitianID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SmartNutrition.Data.Clinic", null)
+                        .WithMany()
+                        .HasForeignKey("NewClinicID")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SmartNutrition.Data.Clinic", null)
+                        .WithMany()
+                        .HasForeignKey("PreviousClinicID")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("SmartNutrition.Data.DietitianLanguage", b =>
