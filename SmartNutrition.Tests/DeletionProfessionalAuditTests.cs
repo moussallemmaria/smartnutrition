@@ -22,8 +22,8 @@ public sealed class DeletionProfessionalAuditTests
     {
         Assert.Contains(ClinicHistoryCount, DeletionSql.BlockingReferenceCounts);
         Assert.Contains(AvailabilityHistoryCount, DeletionSql.BlockingReferenceCounts);
-        // The existing checks are kept, in their order, ahead of the new ones.
-        Assert.Equal(10, DeletionSql.BlockingReferenceCounts.Count);
+        // The existing checks are kept, in their order, ahead of the three FR-075 actor references.
+        Assert.Equal(13, DeletionSql.BlockingReferenceCounts.Count);
         Assert.Equal("SELECT COUNT(*) FROM public.\"Clinics\" WHERE \"ManagerUserID\" = @userId", DeletionSql.BlockingReferenceCounts[6]);
         Assert.Equal("SELECT COUNT(*) FROM public.\"Dietitians\" WHERE \"DietitianID\" = @userId", DeletionSql.BlockingReferenceCounts[7]);
 

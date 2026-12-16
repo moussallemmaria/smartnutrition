@@ -147,10 +147,18 @@ internal static class BillingModel
             entity.ToTable(table => table.HasCheckConstraint(
                 "CK_Payments_PurposeTarget",
                 """
-                ("Purpose" = 'AppointmentDeposit' AND "AppointmentID" IS NOT NULL AND "SubscriptionID" IS NULL AND "ClinicID" IS NULL)
-                OR ("Purpose" = 'Subscription' AND "SubscriptionID" IS NOT NULL AND "AppointmentID" IS NULL AND "ClinicID" IS NULL)
-                OR ("Purpose" = 'ClinicPlatformFee' AND "ClinicID" IS NOT NULL AND "AppointmentID" IS NULL AND "SubscriptionID" IS NULL)
+                ("Purpose" = 'AppointmentDeposit' AND "AppointmentID" IS NOT NULL AND "SubscriptionID" IS NULL AND "ClinicID" IS NULL AND "ClinicPlatformFeeID" IS NULL)
+                OR ("Purpose" = 'Subscription' AND "SubscriptionID" IS NOT NULL AND "AppointmentID" IS NULL AND "ClinicID" IS NULL AND "ClinicPlatformFeeID" IS NULL)
+                OR ("Purpose" = 'ClinicPlatformFee' AND "ClinicID" IS NOT NULL AND "ClinicPlatformFeeID" IS NOT NULL AND "AppointmentID" IS NULL AND "SubscriptionID" IS NULL)
                 """));
+            // FR-075 (Scripts/ApplyPlatformClinicFees.sql): at most one Pending attempt and one Succeeded
+            // payment per fee.
+            entity.HasIndex(payment => payment.ClinicPlatformFeeID, "UX_Payments_OnePendingFeeAttempt")
+                .IsUnique()
+                .HasFilter("\"Purpose\" = 'ClinicPlatformFee' AND \"Status\" = 'Pending'");
+            entity.HasIndex(payment => payment.ClinicPlatformFeeID, "UX_Payments_OneSucceededFeePayment")
+                .IsUnique()
+                .HasFilter("\"Purpose\" = 'ClinicPlatformFee' AND \"Status\" = 'Succeeded'");
             entity.HasIndex(payment => new { payment.UserID, payment.CreatedAt });
             entity.HasIndex(payment => payment.AppointmentID)
                 .HasDatabaseName("IX_Payments_AppointmentID");
@@ -167,6 +175,10 @@ internal static class BillingModel
             entity.HasOne<Appointment>().WithMany().HasForeignKey(payment => payment.AppointmentID);
             entity.HasOne<Subscription>().WithMany().HasForeignKey(payment => payment.SubscriptionID);
             entity.HasOne<Clinic>().WithMany().HasForeignKey(payment => payment.ClinicID);
+            entity.HasIndex(payment => payment.ClinicPlatformFeeID)
+                .HasDatabaseName("IX_Payments_ClinicPlatformFeeID");
+            entity.HasOne<ClinicPlatformFee>().WithMany().HasForeignKey(payment => payment.ClinicPlatformFeeID)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         // FR-069 (BR-058): accepted provider callbacks, so a replay is ignored. Trusted backend only:
@@ -231,6 +243,56 @@ internal static class BillingModel
             entity.HasIndex(fee => new { fee.ClinicID, fee.PeriodStart }).IsUnique();
             entity.HasOne<Clinic>().WithMany().HasForeignKey(fee => fee.ClinicID);
             entity.HasOne<Payment>().WithMany().HasForeignKey(fee => fee.PaymentID);
+
+            // FR-075 (BR-077 to BR-094). The companion script Scripts/ApplyPlatformClinicFees.sql also adds the
+            // triggers that keep the snapshot immutable and allow Due -> Paid / Waived only (see that script).
+            entity.Property(fee => fee.WaiverReason).HasMaxLength(500);
+            entity.Property(fee => fee.CreatedAt).HasDefaultValueSql("now()");
+            entity.Property(fee => fee.UpdatedAt).HasDefaultValueSql("now()");
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_ClinicPlatformFees_Period",
+                "\"PeriodStart\" = date_trunc('month', \"PeriodStart\")::date AND \"PeriodEnd\" = (date_trunc('month', \"PeriodStart\") + interval '1 month' - interval '1 day')::date"));
+            entity.ToTable(table => table.HasCheckConstraint("CK_ClinicPlatformFees_DueDate", "\"DueDate\" = \"PeriodStart\" + 9"));
+            entity.ToTable(table => table.HasCheckConstraint("CK_ClinicPlatformFees_Currency", "\"Currency\" = 'USD'"));
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_ClinicPlatformFees_StatusShape",
+                """
+                ("Status" = 'Due' AND "PaymentID" IS NULL AND "PaidAt" IS NULL AND "PaidByUserID" IS NULL AND "WaivedAt" IS NULL AND "WaivedByUserID" IS NULL AND "WaiverReason" IS NULL)
+                OR ("Status" = 'Paid' AND "PaymentID" IS NOT NULL AND "PaidAt" IS NOT NULL AND "PaidByUserID" IS NOT NULL AND "WaivedAt" IS NULL AND "WaivedByUserID" IS NULL AND "WaiverReason" IS NULL)
+                OR ("Status" = 'Waived' AND "PaymentID" IS NULL AND "PaidAt" IS NULL AND "PaidByUserID" IS NULL AND "WaivedAt" IS NOT NULL AND "WaivedByUserID" IS NOT NULL AND "WaiverReason" IS NOT NULL AND char_length(btrim("WaiverReason")) BETWEEN 3 AND 500)
+                """));
+            // The pre-FR-075 foreign-key index stays next to the unique one.
+            entity.HasIndex(fee => fee.PaymentID, "IX_ClinicPlatformFees_PaymentID");
+            entity.HasIndex(fee => fee.PaymentID, "UX_ClinicPlatformFees_PaymentID")
+                .IsUnique()
+                .HasFilter("\"PaymentID\" IS NOT NULL");
+            entity.HasIndex(fee => new { fee.PeriodStart, fee.Status }, "IX_ClinicPlatformFees_PeriodStart_Status");
+            entity.HasOne<PlatformFeeSchedule>().WithMany().HasForeignKey(fee => fee.ScheduleID)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(fee => fee.PaidByUserID)
+                .OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<User>().WithMany().HasForeignKey(fee => fee.WaivedByUserID)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // FR-075 append-only price history. Row-level security on with no policies; only the trusted backend
+        // may read or insert (Scripts/ApplyPlatformClinicFees.sql).
+        modelBuilder.Entity<PlatformFeeSchedule>(entity =>
+        {
+            entity.ToTable("PlatformFeeSchedules", "public");
+            entity.HasKey(schedule => schedule.ScheduleID);
+            entity.Property(schedule => schedule.ScheduleID).ValueGeneratedNever();
+            entity.Property(schedule => schedule.Amount).HasPrecision(10, 2);
+            entity.Property(schedule => schedule.Currency).HasMaxLength(3).IsFixedLength().IsRequired();
+            entity.Property(schedule => schedule.CreatedAt).HasDefaultValueSql("now()");
+            entity.ToTable(table => table.HasCheckConstraint("CK_PlatformFeeSchedules_Amount", CheckSql.Positive("Amount")));
+            entity.ToTable(table => table.HasCheckConstraint("CK_PlatformFeeSchedules_Currency", "\"Currency\" = 'USD'"));
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_PlatformFeeSchedules_EffectiveMonth",
+                "\"EffectiveMonth\" = date_trunc('month', \"EffectiveMonth\")::date"));
+            entity.HasIndex(schedule => new { schedule.EffectiveMonth, schedule.CreatedAt });
+            entity.HasOne<User>().WithMany().HasForeignKey(schedule => schedule.CreatedByUserID)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<Notification>(entity =>

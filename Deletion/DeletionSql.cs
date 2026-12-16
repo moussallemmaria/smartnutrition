@@ -92,7 +92,12 @@ public static class DeletionSql
         """SELECT COUNT(*) FROM public."Clinics" WHERE "ManagerUserID" = @userId""",
         """SELECT COUNT(*) FROM public."Dietitians" WHERE "DietitianID" = @userId""",
         """SELECT COUNT(*) FROM public."DietitianClinicChanges" WHERE "ChangedByUserID" = @userId""",
-        """SELECT COUNT(*) FROM public."DietitianAvailabilityChanges" WHERE "ActorUserID" = @userId"""
+        """SELECT COUNT(*) FROM public."DietitianAvailabilityChanges" WHERE "ActorUserID" = @userId""",
+        // FR-075: fee payment and waiver actors and price configurers are kept under ON DELETE RESTRICT, like the
+        // FR-073 audit actors. Needs Scripts/ApplyPlatformClinicFees.sql (required by this API build anyway).
+        """SELECT COUNT(*) FROM public."ClinicPlatformFees" WHERE "PaidByUserID" = @userId""",
+        """SELECT COUNT(*) FROM public."ClinicPlatformFees" WHERE "WaivedByUserID" = @userId""",
+        """SELECT COUNT(*) FROM public."PlatformFeeSchedules" WHERE "CreatedByUserID" = @userId""",
     ];
 
     public const string DeleteUser = """DELETE FROM public."Users" WHERE "UserID" = @userId""";

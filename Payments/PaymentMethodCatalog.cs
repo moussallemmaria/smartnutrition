@@ -68,8 +68,23 @@ public sealed class PaymentMethodPlan
     /// The simulated provider (and its test switches) runs only in Fr060Isolated with every isolated
     /// connection check passing (oyfkgluxjnflnppkijyb only, shared project refused).
     /// </summary>
-    public static void EnsureSimulatorAllowed(IConfiguration configuration, IHostEnvironment environment)
+    public static void EnsureSimulatorAllowed(IConfiguration configuration, IHostEnvironment environment) =>
+        EnsureSimulatorAllowed(configuration, environment, Fr075DisposableTestMode.ReadFlag());
+
+    internal static void EnsureSimulatorAllowed(IConfiguration configuration, IHostEnvironment environment, string? disposableFlag)
     {
+        // FR-075 disposable billing tests (test-only, off by default): the local marked database only.
+        var disposable = Fr075DisposableTestMode.Evaluate(configuration, environment, disposableFlag);
+        if (disposable.Requested)
+        {
+            if (!disposable.Ready)
+            {
+                throw new InvalidOperationException("The simulated payment provider refused FR-075 disposable test mode: " + disposable.FailureReason);
+            }
+
+            return;
+        }
+
         if (!Fr060IsolatedEnvironment.IsActive(environment))
         {
             throw new InvalidOperationException(

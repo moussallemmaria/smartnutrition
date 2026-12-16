@@ -42,25 +42,31 @@ public sealed class DepositPaymentService
     private const string RefundPending = "RefundPending";
     private const string Reversed = "Reversed";
     private const string Deposit = "AppointmentDeposit";
+    private const string FeePurpose = "ClinicPlatformFee";
 
     private readonly IUserDatabase _database;
     private readonly ITrustedDatabase _trusted;
     private readonly PaymentMethodCatalog _catalog;
     private readonly TimeProvider _clock;
     private readonly ILogger<DepositPaymentService> _logger;
+    private readonly SmartNutrition.PlatformFees.ClinicFeePaymentService? _fees;
 
+    /// <param name="fees">FR-075: verified provider callbacks for clinic platform fee payments are passed to it. Without
+    /// it (tests, builds without FR-075) such callbacks are recorded as PaymentNotFound, as before.</param>
     public DepositPaymentService(
         IUserDatabase database,
         ITrustedDatabase trusted,
         PaymentMethodCatalog catalog,
         TimeProvider clock,
-        ILogger<DepositPaymentService>? logger = null)
+        ILogger<DepositPaymentService>? logger = null,
+        SmartNutrition.PlatformFees.ClinicFeePaymentService? fees = null)
     {
         _database = database;
         _trusted = trusted;
         _catalog = catalog;
         _clock = clock;
         _logger = logger ?? NullLogger<DepositPaymentService>.Instance;
+        _fees = fees;
     }
 
     /// <summary>BR-055: only the methods enabled here; empty when online payment is unavailable.</summary>
@@ -372,18 +378,22 @@ public sealed class DepositPaymentService
 
         var hint = read.Hint;
         Guid? paymentId;
+        var isFee = false;
         await using (var scope = await _trusted.BeginAsync(cancellationToken))
         {
             var seen = await scope.Db.PaymentCallbackEvents.AsNoTracking()
                 .AnyAsync(item => item.Provider == provider.Name && item.ProviderEventID == hint.EventId, cancellationToken);
-            paymentId = seen
+            // FR-075: a clinic platform fee payment is handled by ClinicFeePaymentService after the same checks.
+            var match = seen
                 ? null
                 : await scope.Db.Payments.AsNoTracking()
                     .Where(item => item.Provider == provider.Name
                         && item.ProviderReference == hint.ProviderReference
-                        && item.Purpose == Deposit)
-                    .Select(item => (Guid?)item.PaymentID)
+                        && (item.Purpose == Deposit || (_fees != null && item.Purpose == FeePurpose)))
+                    .Select(item => new { item.PaymentID, item.Purpose })
                     .FirstOrDefaultAsync(cancellationToken);
+            paymentId = match?.PaymentID;
+            isFee = match?.Purpose == FeePurpose;
             await scope.CommitAsync(cancellationToken);
             if (seen)
             {
@@ -397,7 +407,9 @@ public sealed class DepositPaymentService
             try
             {
                 var status = await provider.GetStatusAsync(hint.ProviderReference, cancellationToken);
-                var changed = await ApplyAndReverseAsync(id, provider, status, closingReason: null, cancellationToken);
+                var changed = isFee
+                    ? await _fees!.ApplyProviderStatusAsync(id, provider, status, cancellationToken)
+                    : await ApplyAndReverseAsync(id, provider, status, closingReason: null, cancellationToken);
                 outcome = changed
                     ? DepositCallbackOutcome.Applied
                     : string.Equals(status.State.ToString(), hint.ClaimedState, StringComparison.Ordinal)

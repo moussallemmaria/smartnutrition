@@ -40,6 +40,21 @@ public sealed class PaymentHistoryItemResponse
     /// <summary>The provider's reference. Shown only to the payer.</summary>
     public string? Reference { get; set; }
     public PaymentAppointmentSummary? Appointment { get; set; }
+
+    /// <summary>FR-075: the monthly fee a Clinic Platform Fee payment was for.</summary>
+    public PaymentPlatformFeeSummary? PlatformFee { get; set; }
+}
+
+/// <summary>FR-075: the billing period and stored status of the fee a payment was for.</summary>
+public sealed class PaymentPlatformFeeSummary
+{
+    public Guid FeeId { get; set; }
+    public DateOnly PeriodStart { get; set; }
+    public DateOnly PeriodEnd { get; set; }
+    public string PeriodLabel { get; set; } = string.Empty;
+    public DateOnly DueDate { get; set; }
+    public string FeeStatus { get; set; } = string.Empty;
+    public string? ClinicName { get; set; }
 }
 
 public sealed class PaymentAppointmentSummary
@@ -86,6 +101,8 @@ public sealed class PaymentReceiptResponse
     public bool IsTest { get; set; }
     public string? TestNotice { get; set; }
     public PaymentAppointmentSummary? Appointment { get; set; }
+    /// <summary>FR-075: the monthly fee this payment settled.</summary>
+    public PaymentPlatformFeeSummary? PlatformFee { get; set; }
     /// <summary>Consultation price minus this deposit, from the appointment's saved price.</summary>
     public decimal? RemainingAmount { get; set; }
 }

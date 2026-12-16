@@ -82,6 +82,7 @@ namespace SmartNutrition.Data
         public DbSet<PaymentCallbackEvent> PaymentCallbackEvents => Set<PaymentCallbackEvent>();
         public DbSet<PaymentConfirmationEmail> PaymentConfirmationEmails => Set<PaymentConfirmationEmail>();
         public DbSet<ClinicPlatformFee> ClinicPlatformFees => Set<ClinicPlatformFee>();
+        public DbSet<PlatformFeeSchedule> PlatformFeeSchedules => Set<PlatformFeeSchedule>();
         public DbSet<Notification> Notifications => Set<Notification>();
         public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
 

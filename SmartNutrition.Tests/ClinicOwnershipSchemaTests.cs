@@ -36,8 +36,10 @@ public sealed class ClinicOwnershipSchemaTests
         using var context = OfflineContext();
         var migrations = context.Database.GetMigrations().ToList();
 
-        Assert.Equal(MigrationId, migrations[^1]);
-        Assert.Equal("20261214120000_AddPaymentConfirmationEmails", migrations[^2]);
+        // FR-075 added the next migration after this one.
+        Assert.Equal("20261216101325_AddPlatformClinicFees", migrations[^1]);
+        Assert.Equal(MigrationId, migrations[^2]);
+        Assert.Equal("20261214120000_AddPaymentConfirmationEmails", migrations[^3]);
         Assert.Equal("20261114105432_AddMealCatalogSeed", DatabaseMigrationRunner.TargetMigration);
         Assert.False(context.Database.HasPendingModelChanges(), "the model snapshot must match the model");
     }

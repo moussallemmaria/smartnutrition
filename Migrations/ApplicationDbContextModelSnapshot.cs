@@ -488,6 +488,11 @@ namespace SmartNutrition.Migrations
                     b.Property<string>("Address")
                         .HasColumnType("text");
 
+                    b.Property<DateOnly>("BillingStartMonth")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("date")
+                        .HasDefaultValueSql("(date_trunc('month', now() AT TIME ZONE 'Asia/Beirut') + interval '1 month')::date");
+
                     b.Property<string>("ClinicName")
                         .IsRequired()
                         .HasMaxLength(160)
@@ -500,7 +505,10 @@ namespace SmartNutrition.Migrations
 
                     b.HasIndex("ManagerUserID");
 
-                    b.ToTable("Clinics", "public");
+                    b.ToTable("Clinics", "public", t =>
+                        {
+                            t.HasCheckConstraint("CK_Clinics_BillingStartMonth", "\"BillingStartMonth\" = date_trunc('month', \"BillingStartMonth\")::date");
+                        });
                 });
 
             modelBuilder.Entity("SmartNutrition.Data.ClinicPlatformFee", b =>
@@ -515,11 +523,25 @@ namespace SmartNutrition.Migrations
                     b.Property<Guid>("ClinicID")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("now()");
+
                     b.Property<string>("Currency")
                         .IsRequired()
                         .HasMaxLength(3)
                         .HasColumnType("character(3)")
                         .IsFixedLength();
+
+                    b.Property<DateOnly>("DueDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("PaidAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("PaidByUserID")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid?>("PaymentID")
                         .HasColumnType("uuid");
@@ -530,27 +552,65 @@ namespace SmartNutrition.Migrations
                     b.Property<DateOnly>("PeriodStart")
                         .HasColumnType("date");
 
+                    b.Property<Guid>("ScheduleID")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(25)
                         .HasColumnType("character varying(25)");
 
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateTime?>("WaivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("WaivedByUserID")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("WaiverReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.HasKey("FeeID");
 
-                    b.HasIndex("PaymentID");
+                    b.HasIndex("PaidByUserID");
+
+                    b.HasIndex("ScheduleID");
+
+                    b.HasIndex("WaivedByUserID");
 
                     b.HasIndex("ClinicID", "PeriodStart")
                         .IsUnique();
+
+                    b.HasIndex(new[] { "PaymentID" }, "IX_ClinicPlatformFees_PaymentID");
+
+                    b.HasIndex(new[] { "PeriodStart", "Status" }, "IX_ClinicPlatformFees_PeriodStart_Status");
+
+                    b.HasIndex(new[] { "PaymentID" }, "UX_ClinicPlatformFees_PaymentID")
+                        .IsUnique()
+                        .HasFilter("\"PaymentID\" IS NOT NULL");
 
                     b.ToTable("ClinicPlatformFees", "public", t =>
                         {
                             t.HasCheckConstraint("CK_ClinicPlatformFees_Amount", "\"Amount\" > 0");
 
+                            t.HasCheckConstraint("CK_ClinicPlatformFees_Currency", "\"Currency\" = 'USD'");
+
                             t.HasCheckConstraint("CK_ClinicPlatformFees_CurrencyCode", "\"Currency\" ~ '^[A-Z]{3}$'");
 
                             t.HasCheckConstraint("CK_ClinicPlatformFees_Dates", "\"PeriodStart\" <= \"PeriodEnd\"");
 
+                            t.HasCheckConstraint("CK_ClinicPlatformFees_DueDate", "\"DueDate\" = \"PeriodStart\" + 9");
+
+                            t.HasCheckConstraint("CK_ClinicPlatformFees_Period", "\"PeriodStart\" = date_trunc('month', \"PeriodStart\")::date AND \"PeriodEnd\" = (date_trunc('month', \"PeriodStart\") + interval '1 month' - interval '1 day')::date");
+
                             t.HasCheckConstraint("CK_ClinicPlatformFees_Status", "\"Status\" IN ('Due', 'Paid', 'Waived')");
+
+                            t.HasCheckConstraint("CK_ClinicPlatformFees_StatusShape", "(\"Status\" = 'Due' AND \"PaymentID\" IS NULL AND \"PaidAt\" IS NULL AND \"PaidByUserID\" IS NULL AND \"WaivedAt\" IS NULL AND \"WaivedByUserID\" IS NULL AND \"WaiverReason\" IS NULL)\nOR (\"Status\" = 'Paid' AND \"PaymentID\" IS NOT NULL AND \"PaidAt\" IS NOT NULL AND \"PaidByUserID\" IS NOT NULL AND \"WaivedAt\" IS NULL AND \"WaivedByUserID\" IS NULL AND \"WaiverReason\" IS NULL)\nOR (\"Status\" = 'Waived' AND \"PaymentID\" IS NULL AND \"PaidAt\" IS NULL AND \"PaidByUserID\" IS NULL AND \"WaivedAt\" IS NOT NULL AND \"WaivedByUserID\" IS NOT NULL AND \"WaiverReason\" IS NOT NULL AND char_length(btrim(\"WaiverReason\")) BETWEEN 3 AND 500)");
                         });
                 });
 
@@ -807,6 +867,7 @@ namespace SmartNutrition.Migrations
                             t.HasCheckConstraint("CK_Dietitians_Verification", "\"VerificationStatus\" IN ('Pending', 'Verified', 'Rejected')");
                         });
                 });
+
 
             modelBuilder.Entity("SmartNutrition.Data.DietitianAvailability", b =>
                 {
@@ -1844,8 +1905,6 @@ namespace SmartNutrition.Migrations
                     b.HasIndex("DishID");
 
                     b.HasIndex("MealID");
-
-                    b.HasIndex("MealSlotID");
 
                     b.HasIndex("MealSlotID")
                         .IsUnique()
@@ -8449,6 +8508,9 @@ namespace SmartNutrition.Migrations
                     b.Property<Guid?>("ClinicID")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("ClinicPlatformFeeID")
+                        .HasColumnType("uuid");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -8518,11 +8580,10 @@ namespace SmartNutrition.Migrations
 
                     b.HasIndex("ClinicID");
 
-                    b.HasIndex("SubscriptionID");
+                    b.HasIndex("ClinicPlatformFeeID")
+                        .HasDatabaseName("IX_Payments_ClinicPlatformFeeID");
 
-                    b.HasIndex(new[] { "AppointmentID" }, "UX_Payments_OnePendingDepositAttempt")
-                        .IsUnique()
-                        .HasFilter("\"Purpose\" = 'AppointmentDeposit' AND \"Status\" = 'Pending'");
+                    b.HasIndex("SubscriptionID");
 
                     b.HasIndex("Provider", "ProviderReference")
                         .IsUnique()
@@ -8530,6 +8591,18 @@ namespace SmartNutrition.Migrations
                         .HasFilter("\"Provider\" IS NOT NULL AND \"ProviderReference\" IS NOT NULL");
 
                     b.HasIndex("UserID", "CreatedAt");
+
+                    b.HasIndex(new[] { "AppointmentID" }, "UX_Payments_OnePendingDepositAttempt")
+                        .IsUnique()
+                        .HasFilter("\"Purpose\" = 'AppointmentDeposit' AND \"Status\" = 'Pending'");
+
+                    b.HasIndex(new[] { "ClinicPlatformFeeID" }, "UX_Payments_OnePendingFeeAttempt")
+                        .IsUnique()
+                        .HasFilter("\"Purpose\" = 'ClinicPlatformFee' AND \"Status\" = 'Pending'");
+
+                    b.HasIndex(new[] { "ClinicPlatformFeeID" }, "UX_Payments_OneSucceededFeePayment")
+                        .IsUnique()
+                        .HasFilter("\"Purpose\" = 'ClinicPlatformFee' AND \"Status\" = 'Succeeded'");
 
                     b.ToTable("Payments", "public", t =>
                         {
@@ -8541,7 +8614,7 @@ namespace SmartNutrition.Migrations
 
                             t.HasCheckConstraint("CK_Payments_Purpose", "\"Purpose\" IN ('AppointmentDeposit', 'Subscription', 'ClinicPlatformFee')");
 
-                            t.HasCheckConstraint("CK_Payments_PurposeTarget", "(\"Purpose\" = 'AppointmentDeposit' AND \"AppointmentID\" IS NOT NULL AND \"SubscriptionID\" IS NULL AND \"ClinicID\" IS NULL)\r\nOR (\"Purpose\" = 'Subscription' AND \"SubscriptionID\" IS NOT NULL AND \"AppointmentID\" IS NULL AND \"ClinicID\" IS NULL)\r\nOR (\"Purpose\" = 'ClinicPlatformFee' AND \"ClinicID\" IS NOT NULL AND \"AppointmentID\" IS NULL AND \"SubscriptionID\" IS NULL)");
+                            t.HasCheckConstraint("CK_Payments_PurposeTarget", "(\"Purpose\" = 'AppointmentDeposit' AND \"AppointmentID\" IS NOT NULL AND \"SubscriptionID\" IS NULL AND \"ClinicID\" IS NULL AND \"ClinicPlatformFeeID\" IS NULL)\nOR (\"Purpose\" = 'Subscription' AND \"SubscriptionID\" IS NOT NULL AND \"AppointmentID\" IS NULL AND \"ClinicID\" IS NULL AND \"ClinicPlatformFeeID\" IS NULL)\nOR (\"Purpose\" = 'ClinicPlatformFee' AND \"ClinicID\" IS NOT NULL AND \"ClinicPlatformFeeID\" IS NOT NULL AND \"AppointmentID\" IS NULL AND \"SubscriptionID\" IS NULL)");
 
                             t.HasCheckConstraint("CK_Payments_RecordLostAt", "\"RecordLostAt\" IS NULL OR \"Status\" IN ('RefundPending', 'Reversed')");
 
@@ -8956,6 +9029,48 @@ namespace SmartNutrition.Migrations
                     b.ToTable("PlanQuestionnaireAnswers", "public", t =>
                         {
                             t.HasCheckConstraint("CK_PlanQuestionnaireAnswers_Kind", "\"QuestionKind\" IN ('Core', 'Dynamic')");
+                        });
+                });
+
+            modelBuilder.Entity("SmartNutrition.Data.PlatformFeeSchedule", b =>
+                {
+                    b.Property<Guid>("ScheduleID")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("CreatedByUserID")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character(3)")
+                        .IsFixedLength();
+
+                    b.Property<DateOnly>("EffectiveMonth")
+                        .HasColumnType("date");
+
+                    b.HasKey("ScheduleID");
+
+                    b.HasIndex("CreatedByUserID");
+
+                    b.HasIndex("EffectiveMonth", "CreatedAt");
+
+                    b.ToTable("PlatformFeeSchedules", "public", t =>
+                        {
+                            t.HasCheckConstraint("CK_PlatformFeeSchedules_Amount", "\"Amount\" > 0");
+
+                            t.HasCheckConstraint("CK_PlatformFeeSchedules_Currency", "\"Currency\" = 'USD'");
+
+                            t.HasCheckConstraint("CK_PlatformFeeSchedules_EffectiveMonth", "\"EffectiveMonth\" = date_trunc('month', \"EffectiveMonth\")::date");
                         });
                 });
 
@@ -9638,9 +9753,25 @@ namespace SmartNutrition.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("SmartNutrition.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("PaidByUserID")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SmartNutrition.Data.Payment", null)
                         .WithMany()
                         .HasForeignKey("PaymentID")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SmartNutrition.Data.PlatformFeeSchedule", null)
+                        .WithMany()
+                        .HasForeignKey("ScheduleID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SmartNutrition.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("WaivedByUserID")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
@@ -9666,6 +9797,7 @@ namespace SmartNutrition.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
+
 
             modelBuilder.Entity("SmartNutrition.Data.DietitianAvailability", b =>
                 {
@@ -10086,6 +10218,11 @@ namespace SmartNutrition.Migrations
                         .HasForeignKey("ClinicID")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("SmartNutrition.Data.ClinicPlatformFee", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicPlatformFeeID")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SmartNutrition.Data.Subscription", null)
                         .WithMany()
                         .HasForeignKey("SubscriptionID")
@@ -10160,6 +10297,15 @@ namespace SmartNutrition.Migrations
                     b.HasOne("SmartNutrition.Data.PlanQuestionnaire", null)
                         .WithMany()
                         .HasForeignKey("QuestionnaireID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SmartNutrition.Data.PlatformFeeSchedule", b =>
+                {
+                    b.HasOne("SmartNutrition.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserID")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

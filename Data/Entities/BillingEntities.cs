@@ -48,6 +48,10 @@ public class Payment
     public Guid? AppointmentID { get; set; }
     public Guid? SubscriptionID { get; set; }
     public Guid? ClinicID { get; set; }
+
+    /// <summary>FR-075: the fee a ClinicPlatformFee payment pays; null for every other purpose.</summary>
+    public Guid? ClinicPlatformFeeID { get; set; }
+
     public decimal Amount { get; set; }
     public string Currency { get; set; } = string.Empty;
     public string Method { get; set; } = string.Empty;
@@ -123,6 +127,46 @@ public class ClinicPlatformFee
     public string Currency { get; set; } = string.Empty;
     public string Status { get; set; } = "Due";
     public Guid? PaymentID { get; set; }
+
+    // FR-075 (Scripts/ApplyPlatformClinicFees.sql). Amount, Currency, period, DueDate and ScheduleID are a
+    // snapshot of the price in effect when the record was created and never change (BR-087, BR-090).
+
+    /// <summary>The PlatformFeeSchedules row the amount was copied from.</summary>
+    public Guid ScheduleID { get; set; }
+
+    /// <summary>The 10th of the billing month (BR-082). Overdue is derived from it, never stored.</summary>
+    public DateOnly DueDate { get; set; }
+
+    public DateTime CreatedAt { get; set; }
+    public DateTime UpdatedAt { get; set; }
+    public DateTime? PaidAt { get; set; }
+
+    /// <summary>The clinic administrator whose verified payment settled the fee.</summary>
+    public Guid? PaidByUserID { get; set; }
+
+    public DateTime? WaivedAt { get; set; }
+
+    /// <summary>The System Administrator who waived the fee (stored role Admin, checked by the database).</summary>
+    public Guid? WaivedByUserID { get; set; }
+
+    public string? WaiverReason { get; set; }
+}
+
+/// <summary>
+/// FR-075 append-only price history (BR-077, BR-087). The price for a month is the newest row whose
+/// EffectiveMonth is on or before it. Written only by the trusted backend for a System Administrator.
+/// </summary>
+public class PlatformFeeSchedule
+{
+    public Guid ScheduleID { get; set; }
+    public decimal Amount { get; set; }
+    public string Currency { get; set; } = "USD";
+
+    /// <summary>First day of the first billing month this price applies to.</summary>
+    public DateOnly EffectiveMonth { get; set; }
+
+    public Guid CreatedByUserID { get; set; }
+    public DateTime CreatedAt { get; set; }
 }
 
 public class Notification

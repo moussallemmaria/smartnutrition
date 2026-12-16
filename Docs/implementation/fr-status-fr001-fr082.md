@@ -37,15 +37,21 @@
 
 ## Executive summary
 
-### Status totals (82 FRs) — updated 2026-12-16 (FR-074 verified)
+### Status totals (82 FRs) — updated 2026-12-16 (FR-075 closed by owner acceptance)
 
 | Status | Count | FRs |
 |---|---:|---|
-| **CV** | 59 | FR-005, FR-007–FR-009, FR-011, FR-013–FR-020, FR-022, FR-025–FR-051, FR-053, FR-055–FR-057, FR-059, FR-060, FR-063–FR-074 |
+| **CV** | 60 | FR-005, FR-007–FR-009, FR-011, FR-013–FR-020, FR-022, FR-025–FR-051, FR-053, FR-055–FR-057, FR-059, FR-060, FR-063–FR-075 |
 | **IT** | 9 | FR-001, FR-003, FR-012, FR-023, FR-024, FR-058, FR-061, FR-062, FR-082 |
 | **P** | 11 | FR-002, FR-004, FR-006, FR-010, FR-021, FR-052, FR-054, FR-076, FR-078, FR-079, FR-081 |
-| **M** | 3 | FR-075, FR-077, FR-080 |
-| **Total** | **82** | 59 + 9 + 11 + 3 = 82; each FR appears exactly once |
+| **M** | 2 | FR-077, FR-080 |
+| **Total** | **82** | 60 + 9 + 11 + 2 = 82; each FR appears exactly once |
+
+*2026-12-16 (FR-075 closed by owner acceptance):* FR-075 moved **IT → CV** on the project owner's approval. Totals: CV 60 · IT 9 · P 11 · M 2 (previously CV 59 · IT 10 · P 11 · M 2). **Owner-accepted exception (2026-12-16):** The implementation, database protections, backend, frontend, HTTP integration and the disposable iPhone payment lifecycle have been tested. The January 2027 live billing cycle has **not yet occurred and has not been tested against the actual isolated project**. That verification is deferred to January 2027 and is accepted by the project owner as a post-submission task; it is not passed or completed. The procedure is preserved unchanged in [`platform-clinic-fee-fr075.md`](platform-clinic-fee-fr075.md) ("January 2027 verification procedure": first fee generation; 30.00 USD, period 2027-01-01 to 2027-01-31, due 2027-01-10; simulated payment; receipt and payment history; transition and deletion protection on the real fee payment). Separate open issues stay open: payment-history latency (FR-070, NFR-002) and the `TRUNCATE` grants on `Payments` and `Clinics` (deployment blocker).
+
+*2026-12-16 (FR-075 integrated):* FR-075 moved **M → IT**. Implemented and tested end to end up to January 2027: approved rules BR-077–BR-094; schema, transition and deletion protection applied to the isolated project; initial price 30.00 USD from January 2027 (no December fee). Evidence: backend 1,605/1,605, frontend 657/657, API build 0 warnings/0 errors, Android/iOS/Web exports; 38/38 HTTP security checks against the isolated API; data fingerprint unchanged. iPhone checks before January: 21/21 PASS (user-confirmed: Clinic Administrator 7, System Administrator 8, Dietitian 3, Regular User 3). It is not CV because the live January path (first fee, simulated payment, receipt, D1–D6/D12/R5 on a real fee payment) can only run from 2027-01-01. See [`platform-clinic-fee-fr075.md`](platform-clinic-fee-fr075.md).
+
+*2026-12-16 (FR-075 disposable billing test environment):* FR-075 stays **IT**. A real December 2026 fee was exercised end to end on a local, disposable PostgreSQL 17 copy of the isolated schema, not on the isolated project. Evidence: parity gate 1,476 objects with 0 real differences (all 234 functions, 28 triggers, 144 policies); backend services 8/8 through the real trusted and API logins, including the full fee-payment transition, deletion and immutability matrix; HTTP 116/116 through the real API, including the System Administrator routes; iPhone 11/11 (user-confirmed, matched against the request log and database). Backend 1,630/1,630, frontend 657/657. NFR-002 against the isolated project on a stable connection: FR-075 fee endpoints PASS (every call under 2 s, 2 × 30 calls); payment history (FR-070) still exceeds 2 s on 5–12 of 30 calls (separate open issue). The isolated project was unchanged afterwards (price, BillingStartMonth, 0 fees, fingerprints). The test-only guard `Fr075DisposableTestMode` is disabled by default.
 
 *2026-12-16 (FR-074 verified):* FR-074 moved **P → CV** for the approved isolated university-project prototype scope.
 - **Implemented:**
@@ -100,9 +106,9 @@ All other 79 FRs keep their baseline category. The only code changed since the b
 
 **Why this document's earlier totals differed.** Before this audit the table here still showed CV 45 · IT 5 · P 14 · M 18 because the FR-051–FR-066 and FR-076–FR-079 rows had not been updated after the 2026-12-14 audit (for example FR-060, FR-064–FR-066 were listed as Missing though implemented and verified, and FR-058/FR-059/FR-082 as Partial). Those rows are corrected below to the audited categories; they are corrections of this document, not changes to the requirements.
 
-### Complete and verified (59)
+### Complete and verified (60)
 
-FR-005, FR-007, FR-008, FR-009, FR-011, FR-013 (default three / BR-007), FR-014, FR-015, FR-016 (app), FR-017–FR-020, FR-022, FR-025–FR-050, FR-051, FR-053, FR-055, FR-056, FR-057, FR-059, FR-060, FR-063, FR-064, FR-065, FR-066, FR-067, FR-068, FR-069 (simulated prototype scope), FR-070 (isolated prototype scope), FR-071 (isolated prototype scope), FR-072 (isolated prototype scope), FR-073 (isolated prototype scope), FR-074 (isolated prototype scope).
+FR-005, FR-007, FR-008, FR-009, FR-011, FR-013 (default three / BR-007), FR-014, FR-015, FR-016 (app), FR-017–FR-020, FR-022, FR-025–FR-050, FR-051, FR-053, FR-055, FR-056, FR-057, FR-059, FR-060, FR-063, FR-064, FR-065, FR-066, FR-067, FR-068, FR-069 (simulated prototype scope), FR-070 (isolated prototype scope), FR-071 (isolated prototype scope), FR-072 (isolated prototype scope), FR-073 (isolated prototype scope), FR-074 (isolated prototype scope), FR-075 (owner-accepted; January 2027 live billing verification deferred).
 
 ### Implemented but insufficiently tested (9)
 
@@ -112,9 +118,9 @@ FR-001, FR-003, FR-012, FR-023, FR-024, FR-058, FR-061, FR-062, FR-082.
 
 FR-002, FR-004, FR-006, FR-010, FR-021, FR-052, FR-054, FR-076, FR-078, FR-079, FR-081.
 
-### Missing (3)
+### Missing (2)
 
-FR-075, FR-077, FR-080.
+FR-077, FR-080.
 
 ### Earlier status history (dated notes, kept as recorded)
 
@@ -297,7 +303,7 @@ Audited 2026-12-15 (code, tests, documents and recorded manual evidence; see the
 | FR-072 | Dietitian Management Within Clinic | CV | Clinic dietitian roster, add (Verified dietitians in no clinic) and remove after confirmation; only `Dietitians.ClinicID` changes; removal blocked while upcoming Booked/PendingDeposit appointments exist; `api/clinic-admin/clinics/{id}/dietitians` with role and ownership checks (`ClinicDietitianService`); `ClinicDietitianTests` (26), `clinicAdminUi.test.js` (+7); iPhone checks passed 2026-12-15 (user-confirmed), test account removed and baseline restored (database-confirmed) (`dietitian-management-within-clinic-fr072.md`) | Resolved by FR-073 (2026-12-15): appointments booked with the clinic stay with it after removal, marked as a former dietitian; each add and remove is recorded in the membership history |
 | FR-073 | Clinic Appointments and Availability | CV | Stored appointment ownership and attribution, read-only clinic appointments (former dietitians marked), clinic availability management, append-only membership history and availability audit, stored-ownership RLS, reschedule keeps ownership; schema applied to the isolated project; rolled-back database verification 168 / 168; iPhone checks for Clinic Admin, Regular User and Dietitian (user-confirmed); final read-only database verification 2026-12-15; `ClinicAppointmentsTests`, `ClinicAvailabilityTests`, `ClinicOwnershipSchemaTests`, `AppointmentBookingServiceTests.Fr073`/`.ListBatching`/`.RescheduleSlots`, `PaymentHistoryFr073Tests`, `DeletionProfessionalAuditTests`, `clinicAdminUi.test.js` (`clinic-appointments-availability-fr073.md`) | Isolated prototype scope; shared/production not applied, migration not recorded. RLS policy byte-identity **NOT VERIFIED** (no snapshot of the applied text); platform Admin actor **NOT TESTED** (no Admin account). The 29 earlier appointments stay Unresolved (NULL `ClinicID`) by approved decision, with no backfill. In-person address still from the dietitian's current clinic |
 | FR-074 | Clinic Statistics and Financial Information | CV | Read-only statistics and financial information for one managed clinic by period (BR-064–BR-076); `api/clinic-admin/clinics/{id}/statistics`, one ownership-gated query (`ClinicStatisticsService`); `ClinicStatisticsTests` (40), `clinicAdminUi.test.js` (+7); isolated PostgreSQL: endpoint = independent SQL for 11 periods, all 60 timed calls under 2 s; iPhone checks passed 2026-12-16 (user-confirmed); final read-only database verification passed, database unchanged (`clinic-statistics-financial-fr074.md`) | Isolated prototype scope. LBP, unexpected currencies, refunds and other non-Succeeded deposits and platform-fee exclusion NOT VERIFIED on PostgreSQL (USD Succeeded data only; automated tests only). On-screen only (no CSV/PDF). The 29 pre-FR-073 appointments are not in any clinic's statistics |
-| FR-075 | Platform Clinic Fee | M | Entities only | Fee rules (amount undefined in the SRS) |
+| FR-075 | Platform Clinic Fee | CV | Monthly per-clinic fee (BR-077–BR-094): append-only price schedule, snapshot fee per clinic and month due on the 10th, simulated payment, waiver; `api/clinic-admin/clinics/{id}/platform-fees`, `api/admin/platform-fees`; `PlatformClinicFeeTests` (52), `platformFeeUi.test.js` (13); database protection applied to the isolated project; 38/38 HTTP checks; disposable PG17 environment: parity 0 differences, services 8/8, HTTP 116/116, iPhone 11/11 | iPhone pre-January 21/21 PASS. NFR-002 fee endpoints PASS on the isolated project. CV by owner acceptance 2026-12-16; deferred (not yet performed): live January 2027 fee path (`platform-clinic-fee-fr075.md`) |
 | FR-076 | Independent Dietitian Accounts | P | Dietitians work without a clinic (`ClinicID` optional); booking and pricing tests | Self-service onboarding; dietitian accounts are seeded |
 | FR-077 | System Administration | M | `Admin` role value only (FR-070 refuses Admin) | The admin module |
 | FR-078 | Dietitian Verification | P | Only Verified dietitians shown or bookable; dietitians see their status | Administrator review and decision tool; no code writes `VerificationStatus` |
@@ -313,7 +319,7 @@ Not counted in the 82 FR totals. No NFR is CV: none has been measured or tested 
 | ID | Name | Status | Evidence | Remaining / verification gap |
 |---|---|---|---|---|
 | NFR-001 | Mobile Platform Compatibility | IT | Expo SDK 58; iOS and Android configured; Android checks (FR-063, FR-067, FR-068) and iPhone Expo Go checks (FR-047–FR-050, FR-069, FR-070); Android, iOS and Web bundle exports 2026-12-14 | Define supported OS versions; compatibility matrix; development build |
-| NFR-002 | Performance | IT | Caching, indexes, paged payment history (limit 1–50) | No measurement of the response-time target |
+| NFR-002 | Performance | IT | Caching, indexes, paged payment history (limit 1–50) | Measured 2026-12-16 against the isolated project: FR-074 statistics and FR-075 fee endpoints under 2 s on every call; payment history (FR-070) median 1.6–1.9 s with 5–12 of 30 calls over 2 s, so the target is not yet met overall |
 | NFR-003 | AI Processing Feedback | IT | Loading and processing states on AI screens | No test or recorded device check of those states |
 | NFR-004 | Security | P | JWT validation; roles from `Users.Role`; ownership and role checks; clinic administrators now have one scoped function (FR-070 clinic payments) and Admin is refused; payment endpoints rate-limited; callbacks verified; no card or wallet data collected | No admin or clinic-management functions; ordinary-user RLS unverified and not applied to the shared project; the `authenticated` `TRUNCATE` grant on `Payments` is not revoked by any script |
 | NFR-005 | Privacy | P | Owner and role scoping; payment reference hidden from professionals; client email never returned; SMTP values and recipients never logged; test-recipient override | Permanent deletion disabled; RLS unverified |

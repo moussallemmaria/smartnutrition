@@ -4,7 +4,11 @@ using SmartNutrition.Payments;
 namespace SmartNutrition.Professional;
 
 /// <summary>What one sweeper cycle did. Null when that part did not run or failed.</summary>
-public sealed record HoldSweepCycle(int? Released, PaymentBackgroundRun? Payments);
+public sealed record HoldSweepCycle(int? Released, PaymentBackgroundRun? Payments)
+{
+    /// <summary>FR-075: monthly platform fees created in this cycle; null when that step did not run or failed.</summary>
+    public int? FeesCreated { get; init; }
+}
 
 /// <summary>
 /// FR-068 / BR-052. Every minute, cancels every user's expired PendingDeposit hold so the slot is
@@ -26,17 +30,59 @@ public sealed class AppointmentHoldSweeper : BackgroundService
     private readonly TimeProvider _clock;
     private readonly ILogger<AppointmentHoldSweeper> _logger;
     private readonly PaymentBackgroundProcessor? _payments;
+    private readonly SmartNutrition.PlatformFees.PlatformFeeGenerationJob? _fees;
 
     public AppointmentHoldSweeper(
         ITrustedDatabase trusted,
         TimeProvider clock,
         ILogger<AppointmentHoldSweeper> logger,
-        PaymentBackgroundProcessor? payments = null)
+        PaymentBackgroundProcessor? payments = null,
+        SmartNutrition.PlatformFees.PlatformFeeGenerationJob? fees = null)
     {
         _trusted = trusted;
         _clock = clock;
         _logger = logger;
         _payments = payments;
+        _fees = fees;
+    }
+
+    /// <summary>
+    /// One cycle with the FR-075 monthly fee step last. The fee step's failure is logged and never affects the
+    /// sweep or the payment work.
+    /// </summary>
+    public static async Task<HoldSweepCycle> RunCycleAsync(
+        ITrustedDatabase trusted,
+        PaymentBackgroundProcessor? payments,
+        SmartNutrition.PlatformFees.PlatformFeeGenerationJob? fees,
+        TimeProvider clock,
+        ILogger logger,
+        CancellationToken cancellationToken)
+    {
+        var cycle = await RunCycleAsync(trusted, payments, clock, logger, cancellationToken);
+        if (fees is null)
+        {
+            return cycle;
+        }
+
+        try
+        {
+            var created = await fees.RunDueAsync(clock.GetUtcNow(), cancellationToken);
+            if (created > 0)
+            {
+                logger.LogInformation("Created {Count} monthly platform fee record(s).", created);
+            }
+
+            return cycle with { FeesCreated = created };
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            logger.LogWarning(exception, "Monthly platform fee creation failed.");
+            return cycle;
+        }
     }
 
     /// <summary>
@@ -122,7 +168,7 @@ public sealed class AppointmentHoldSweeper : BackgroundService
         {
             try
             {
-                await RunCycleAsync(_trusted, _payments, _clock, _logger, stoppingToken);
+                await RunCycleAsync(_trusted, _payments, _fees, _clock, _logger, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {

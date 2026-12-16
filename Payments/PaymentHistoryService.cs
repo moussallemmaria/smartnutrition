@@ -177,7 +177,7 @@ public sealed class PaymentHistoryService
     {
         DomainRules.PaymentPurposes.AppointmentDeposit => "Appointment deposit (50%)",
         DomainRules.PaymentPurposes.Subscription => "Subscription",
-        DomainRules.PaymentPurposes.ClinicPlatformFee => "Clinic platform fee",
+        DomainRules.PaymentPurposes.ClinicPlatformFee => "Clinic Platform Fee",
         _ => purpose,
     };
 
@@ -203,7 +203,12 @@ public sealed class PaymentHistoryService
 
     internal sealed record Context(
         IReadOnlyDictionary<Guid, Appointment> Appointments,
-        IReadOnlyDictionary<Guid, string> Names);
+        IReadOnlyDictionary<Guid, string> Names)
+    {
+        /// <summary>FR-075: fee records of Clinic Platform Fee payments, by FeeID, with their clinic's name.</summary>
+        public IReadOnlyDictionary<Guid, (ClinicPlatformFee Fee, string? ClinicName)> Fees { get; init; } =
+            new Dictionary<Guid, (ClinicPlatformFee Fee, string? ClinicName)>();
+    }
 
     internal static PaymentReceiptResponse BuildReceipt(Payment payment, bool forPayer, Context context)
     {
@@ -232,7 +237,28 @@ public sealed class PaymentHistoryService
             IsTest = isTest,
             TestNotice = isTest ? TestNotice : null,
             Appointment = appointment,
+            PlatformFee = PlatformFeeOf(payment, context),
             RemainingAmount = remaining,
+        };
+    }
+
+    /// <summary>FR-075: the billing period and stored status of the fee a Clinic Platform Fee payment was for.</summary>
+    private static PaymentPlatformFeeSummary? PlatformFeeOf(Payment payment, Context context)
+    {
+        if (payment.ClinicPlatformFeeID is not { } feeId || !context.Fees.TryGetValue(feeId, out var entry))
+        {
+            return null;
+        }
+
+        return new PaymentPlatformFeeSummary
+        {
+            FeeId = entry.Fee.FeeID,
+            PeriodStart = entry.Fee.PeriodStart,
+            PeriodEnd = entry.Fee.PeriodEnd,
+            PeriodLabel = entry.Fee.PeriodStart.ToString("MMMM yyyy", System.Globalization.CultureInfo.InvariantCulture),
+            DueDate = entry.Fee.DueDate,
+            FeeStatus = entry.Fee.Status,
+            ClinicName = entry.ClinicName,
         };
     }
 
@@ -351,7 +377,19 @@ public sealed class PaymentHistoryService
                 .Where(item => people.Contains(item.UserID))
                 .Select(item => new { item.UserID, item.FullName })
                 .ToDictionaryAsync(item => item.UserID, item => item.FullName, cancellationToken);
-        return new Context(appointments, names);
+        var feeIds = rows.Where(item => item.ClinicPlatformFeeID != null).Select(item => item.ClinicPlatformFeeID!.Value).Distinct().ToList();
+        var fees = feeIds.Count == 0
+            ? new Dictionary<Guid, (ClinicPlatformFee Fee, string? ClinicName)>()
+            : (await db.ClinicPlatformFees.AsNoTracking()
+                    .Where(item => feeIds.Contains(item.FeeID))
+                    .Select(item => new
+                    {
+                        Fee = item,
+                        ClinicName = db.Clinics.Where(clinic => clinic.ClinicID == item.ClinicID).Select(clinic => clinic.ClinicName).FirstOrDefault(),
+                    })
+                    .ToListAsync(cancellationToken))
+                .ToDictionary(item => item.Fee.FeeID, item => (item.Fee, (string?)item.ClinicName));
+        return new Context(appointments, names) { Fees = fees };
     }
 
     private static PaymentHistoryItemResponse Map(Payment payment, Viewer viewer, Context context)
@@ -375,6 +413,7 @@ public sealed class PaymentHistoryService
             ReceiptAvailable = HasReceipt(payment),
             Reference = viewer.IsPayer ? payment.ProviderReference : null,
             Appointment = AppointmentOf(payment, context, includeClient: !viewer.IsPayer),
+            PlatformFee = PlatformFeeOf(payment, context),
         };
     }
 
@@ -402,6 +441,11 @@ public sealed class PaymentHistoryService
 
     private static string Explain(Payment payment, Viewer viewer)
     {
+        if (string.Equals(payment.Purpose, DomainRules.PaymentPurposes.ClinicPlatformFee, StringComparison.Ordinal))
+        {
+            return ExplainPlatformFee(payment);
+        }
+
         var you = viewer.IsPayer;
         return payment.Status switch
         {
@@ -423,4 +467,21 @@ public sealed class PaymentHistoryService
             },
         };
     }
+
+    /// <summary>FR-075 wording: the fee stays due after any payment that did not complete (BR-084, BR-089).</summary>
+    internal static string ExplainPlatformFee(Payment payment) => payment.Status switch
+    {
+        DomainRules.PaymentStatuses.Succeeded => "This clinic platform fee payment is complete. Its confirmation is available below.",
+        DomainRules.PaymentStatuses.Pending => "This payment has not been confirmed yet. Nothing is confirmed until the payment provider's answer is checked. The fee stays due meanwhile.",
+        DomainRules.PaymentStatuses.RefundPending => "This payment could not be used for the fee and is being returned.",
+        DomainRules.PaymentStatuses.Reversed => "This payment could not be used for the fee and was returned.",
+        _ => payment.StatusReason switch
+        {
+            DomainRules.PaymentStatusReasons.Declined => "The payment was declined. The fee is still due and can be paid again.",
+            DomainRules.PaymentStatusReasons.Expired => "The payment window closed before the payment was completed. The fee is still due.",
+            DomainRules.PaymentStatusReasons.Abandoned => "The payment was cancelled. The fee is still due.",
+            DomainRules.PaymentStatusReasons.Superseded => "Another payment method was chosen instead. Nothing was taken by this attempt.",
+            _ => "The payment did not complete. The fee is still due.",
+        },
+    };
 }

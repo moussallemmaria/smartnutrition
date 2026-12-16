@@ -6,6 +6,12 @@ public class Clinic
     public string ClinicName { get; set; } = string.Empty;
     public string? Address { get; set; }
     public Guid ManagerUserID { get; set; }
+
+    /// <summary>
+    /// FR-075 (BR-081): first billed month. Set by the database (go-live month for clinics that existed when
+    /// FR-075 was applied, otherwise the month after creation) and never changed.
+    /// </summary>
+    public DateOnly BillingStartMonth { get; set; }
 }
 
 // DietitianID is the same value as Users.UserID.
@@ -118,3 +124,4 @@ public class DietitianAvailabilityChange
     public string? NewMode { get; set; }
     public string? NewStatus { get; set; }
 }
+

@@ -14,6 +14,12 @@ internal static class ProfessionalModel
             entity.Property(clinic => clinic.ClinicName).HasMaxLength(160).IsRequired();
             entity.HasIndex(clinic => clinic.ManagerUserID);
             entity.HasOne<User>().WithMany().HasForeignKey(clinic => clinic.ManagerUserID);
+            // FR-075: the database sets it (trigger clinics_protect_billing_start); EF never sends it on insert.
+            entity.Property(clinic => clinic.BillingStartMonth)
+                .HasDefaultValueSql("(date_trunc('month', now() AT TIME ZONE 'Asia/Beirut') + interval '1 month')::date");
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_Clinics_BillingStartMonth",
+                "\"BillingStartMonth\" = date_trunc('month', \"BillingStartMonth\")::date"));
         });
 
         modelBuilder.Entity<Dietitian>(entity =>
@@ -137,6 +143,7 @@ internal static class ProfessionalModel
                 .WithMany()
                 .HasForeignKey(appointment => appointment.RescheduledFromAppointmentID);
         });
+
 
         // FR-073: append-only membership history (written by the database trigger only).
         modelBuilder.Entity<DietitianClinicChange>(entity =>

@@ -522,7 +522,10 @@ public sealed class ClinicManagementTests
         // FR-071 added no migration; the only clinic migration is FR-073's appointment ownership.
         Assert.All(
             Directory.GetFiles(Path.Combine(RepoRoot(), "Migrations"), "*Clinic*"),
-            file => Assert.StartsWith("20261215122420_AddAppointmentClinicOwnership", Path.GetFileName(file), StringComparison.Ordinal));
+            file => Assert.True(
+                Path.GetFileName(file).StartsWith("20261215122420_AddAppointmentClinicOwnership", StringComparison.Ordinal)
+                || Path.GetFileName(file).StartsWith("20261216101325_AddPlatformClinicFees", StringComparison.Ordinal),
+                Path.GetFileName(file)));
     }
 
     private static string RepoRoot()

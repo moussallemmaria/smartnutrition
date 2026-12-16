@@ -74,6 +74,10 @@ namespace SmartNutrition
             // Not AuthOnly — restricted smartnutrition_api UserConnection is required.
             Fr060IsolatedEnvironment.EnsureSafe(builder.Configuration, builder.Environment);
 
+            // FR-075 disposable billing tests (test-only, off by default): only with the process flag, in
+            // Development, against the marked local database. Fails closed; see Auth/Fr075DisposableTestMode.cs.
+            Fr075DisposableTestMode.EnsureSafe(builder.Configuration, builder.Environment);
+
             // FR-069: MapStaticAssets serves gzip variants from the build output (obj/.../compressed), which only
             // Development finds automatically. Without this, gzip requests for the simulated checkout's JS and CSS
             // returned empty 200 responses in Fr060Isolated, so the checkout page never left "Loading".
@@ -178,6 +182,12 @@ namespace SmartNutrition
             builder.Services.AddScoped<SmartNutrition.Clinics.ClinicAppointmentService>();
             builder.Services.AddScoped<SmartNutrition.Clinics.ClinicStatisticsService>();
             builder.Services.AddScoped<SmartNutrition.Clinics.ClinicAvailabilityService>();
+            // FR-075: monthly platform fees (owner- or Admin-filtered, trusted login). Fee payments use the FR-069
+            // providers; verified callbacks reach ClinicFeePaymentService through DepositPaymentService.
+            builder.Services.AddScoped<SmartNutrition.PlatformFees.PlatformFeeService>();
+            builder.Services.AddScoped<SmartNutrition.PlatformFees.ClinicFeePaymentService>();
+            // FR-075: monthly fee creation, run by the FR-068 hold sweeper (no timer of its own).
+            builder.Services.AddSingleton<SmartNutrition.PlatformFees.PlatformFeeGenerationJob>();
             // FR-070: confirmation emails. Without PaymentConfirmationEmail:SmtpHost and FromAddress (secrets or
             // environment only) nothing is sent and the worker is not started.
             builder.Services.Configure<SmartNutrition.Payments.PaymentConfirmationEmailOptions>(

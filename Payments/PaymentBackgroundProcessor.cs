@@ -101,6 +101,8 @@ public sealed class PaymentBackgroundProcessor
 
             await using var scope = _scopes.CreateAsyncScope();
             var payments = scope.ServiceProvider.GetRequiredService<DepositPaymentService>();
+            // FR-075: clinic platform fee payments get the same background checks, as separate steps.
+            var fees = scope.ServiceProvider.GetService<SmartNutrition.PlatformFees.ClinicFeePaymentService>();
 
             int? verified = null;
             if (verificationDue)
@@ -108,6 +110,12 @@ public sealed class PaymentBackgroundProcessor
                 _lastVerification = now;
                 verified = await StepAsync(
                     "verification", () => payments.VerifyDueAttemptsAsync(_options.VerificationBatchSize, cancellationToken), cancellationToken);
+                if (fees is not null)
+                {
+                    var feeVerified = await StepAsync(
+                        "fee verification", () => fees.VerifyDueAttemptsAsync(_options.VerificationBatchSize, cancellationToken), cancellationToken);
+                    verified = verified is null && feeVerified is null ? null : (verified ?? 0) + (feeVerified ?? 0);
+                }
             }
 
             int? reversed = null;
@@ -116,6 +124,12 @@ public sealed class PaymentBackgroundProcessor
                 _lastReversal = now;
                 reversed = await StepAsync(
                     "reversal retry", () => payments.RetryReversalsAsync(_options.ReversalBatchSize, cancellationToken), cancellationToken);
+                if (fees is not null)
+                {
+                    var feeReversed = await StepAsync(
+                        "fee reversal retry", () => fees.RetryReversalsAsync(_options.ReversalBatchSize, cancellationToken), cancellationToken);
+                    reversed = reversed is null && feeReversed is null ? null : (reversed ?? 0) + (feeReversed ?? 0);
+                }
             }
 
             return new PaymentBackgroundRun(PaymentBackgroundSkip.None, verificationDue, verified, reversalDue, reversed);
