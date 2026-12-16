@@ -100,7 +100,7 @@ export default function DietitianProfileScreen() {
 
           <Info label="Languages" value={profile.languagesLabel} />
           <Info label="Modes" value={profile.modesLabel} />
-          <Info label="Clinic" value={profile.clinicName} />
+          <Info label="Clinic" value={profile.clinicName || 'Independent dietitian'} />
           <Info label="Clinic address" value={profile.clinicAddress} />
           <Info label="Consultation price" value={profile.priceLabel} />
 

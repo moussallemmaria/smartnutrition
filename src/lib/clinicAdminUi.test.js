@@ -108,7 +108,7 @@ test('FR-071 dashboard sections: built features open, later requirements are lab
     ui.CLINIC_SECTIONS.map((section) => section.key),
     ['information', 'clients', 'payments', 'dietitians', 'appointments', 'statistics', 'fee'],
   );
-  for (const key of ['information', 'clients', 'payments', 'dietitians', 'appointments', 'statistics']) {
+  for (const key of ['information', 'clients', 'payments', 'dietitians', 'appointments', 'statistics', 'fee']) {
     assert.equal(byKey[key].available, true, key);
     assert.ok(byKey[key].route, key);
     assert.equal(ui.plannedLabel(byKey[key]), null);
@@ -119,11 +119,10 @@ test('FR-071 dashboard sections: built features open, later requirements are lab
   assert.equal(byKey.appointments.route, '/clinic/appointments');
   // FR-074 activated the Statistics & finances tile.
   assert.equal(byKey.statistics.route, '/clinic/statistics');
-  for (const [key, fr] of [['fee', 'FR-075']]) {
-    assert.equal(byKey[key].available, false, key);
-    assert.equal(byKey[key].route, undefined, key);
-    assert.equal(ui.plannedLabel(byKey[key]), `Not available yet · planned under ${fr}`);
-  }
+  // FR-075 activated the Platform fee tile; no tile is left as planned.
+  assert.equal(byKey.fee.route, '/clinic/fees');
+  assert.equal(ui.CLINIC_SECTIONS.filter((section) => !section.available).length, 0);
+  assert.equal(ui.plannedLabel({ available: false, fr: 'FR-0XX' }), 'Not available yet · planned under FR-0XX');
 });
 
 test('FR-071 account kind: user first, then dietitian, then clinic administrator', () => {

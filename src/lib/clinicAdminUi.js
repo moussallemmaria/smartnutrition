@@ -51,11 +51,11 @@ const CLINIC_ADMIN_MESSAGES = Object.freeze({
 const CLINIC_SECTIONS = Object.freeze([
   { key: 'information', title: 'Clinic information', fr: 'FR-071', available: true, route: '/clinic/edit', iconName: 'business-outline', tone: 'sage', body: 'View and edit the clinic name and address.' },
   { key: 'clients', title: 'Clients', fr: 'FR-071', available: true, route: '/clinic/clients', iconName: 'people-outline', tone: 'mist', body: 'People with appointments booked with this clinic, or an active assignment with its dietitians.' },
-  { key: 'payments', title: 'Payments', fr: 'FR-070', available: true, route: '/payments', iconName: 'receipt-outline', tone: 'lavender', body: 'Deposit payments and receipts for appointments booked with this clinic.' },
+  { key: 'payments', title: 'Payments', fr: 'FR-070', available: true, route: '/payments', iconName: 'receipt-outline', tone: 'lavender', body: 'Deposit payments and receipts for appointments booked with this clinic, and platform fee payments.' },
   { key: 'dietitians', title: 'Dietitians', fr: 'FR-072', available: true, route: '/clinic/dietitians', iconName: 'medkit-outline', tone: 'sand', body: 'View, add and remove the clinic’s dietitians.' },
   { key: 'appointments', title: 'Appointments & availability', fr: 'FR-073', available: true, route: '/clinic/appointments', iconName: 'calendar-outline', tone: 'white', body: 'View clinic appointments and manage your dietitians’ availability.' },
   { key: 'statistics', title: 'Statistics & finances', fr: 'FR-074', available: true, route: '/clinic/statistics', iconName: 'stats-chart-outline', tone: 'mist', body: 'Appointment statistics and deposit totals for this clinic, by period.' },
-  { key: 'fee', title: 'Platform fee', fr: 'FR-075', available: false, iconName: 'card-outline', tone: 'white', body: 'The clinic’s monthly platform fee.' },
+  { key: 'fee', title: 'Platform fee', fr: 'FR-075', available: true, route: '/clinic/fees', iconName: 'card-outline', tone: 'sand', body: 'The clinic’s monthly platform fee: status, test payment and history.' },
 ]);
 
 function plannedLabel(section) {

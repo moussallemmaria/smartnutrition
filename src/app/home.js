@@ -10,6 +10,10 @@ import { schedulePlanPeriodReminder } from '../lib/planPeriodReminderScheduler';
 import { getNutritionAssessmentReadiness } from '../api/nutritionAssessment';
 import { getSync } from '../api/sync';
 import { ClinicAdminHome } from '../components/ClinicAdminHome';
+import { SystemAdminHome } from '../components/SystemAdminHome';
+import { getPlatformFeeSchedule } from '../api/platformFees';
+import { getDietitianApplicationStatus } from '../api/dietitianApplications';
+import { hasApplicationDraft } from '../lib/dietitianApplicationDraftStore';
 import { ScreenShell } from '../components/ScreenShell';
 import { PillButton, Ring, Tile, TileLabel, TONES } from '../components/modern';
 import { dishPhotoFor, otherMealPhotoFor } from '../components/mealPhotos';
@@ -109,6 +113,20 @@ export default function Home() {
         timer.end({ sync: 'clinic-admin-hub' });
         return;
       }
+      // FR-075: the System Administrator (stored role Admin) gets the platform fee workspace. The server decides the
+      // role; any other account is refused there and keeps the error below.
+      const adminResult = clinicsResult.forbidden ? await getPlatformFeeSchedule(session.accessToken) : { ok: false };
+      if (adminResult.unauthorized) {
+        await clearSession();
+        router.replace('/sign-in?expired=1');
+        return;
+      }
+      if (adminResult.ok) {
+        readyRef.current = true;
+        setState({ status: 'systemAdmin', session });
+        timer.end({ sync: 'system-admin-hub' });
+        return;
+      }
       if (!keepVisible) {
         setState({
           status: 'error',
@@ -124,6 +142,27 @@ export default function Home() {
       }
       timer.end({ sync: 'failed' });
       return;
+    }
+
+    // FR-076: an account with no SmartNutrition profile may be a dietitian applicant (registered for review, or
+    // with professional details saved before e-mail confirmation). Applicants see their application, never the
+    // Regular User onboarding. The server decides; a plain new account continues as before.
+    if (!syncResult.sync?.profile) {
+      const application = await getDietitianApplicationStatus(session.accessToken);
+      if (application.unauthorized) {
+        await clearSession();
+        router.replace('/sign-in?expired=1');
+        return;
+      }
+      if (
+        application.ok
+        && (application.value.accountState === 'Application'
+          || (application.value.accountState === 'None' && (await hasApplicationDraft(session.user?.email))))
+      ) {
+        timer.end({ sync: 'dietitian-applicant' });
+        router.replace('/dietitian-application');
+        return;
+      }
     }
 
     if (!keepVisible) {
@@ -230,6 +269,10 @@ export default function Home() {
     );
   }
 
+  if (state.status === 'systemAdmin') {
+    return <SystemAdminHome session={state.session} />;
+  }
+
   if (state.status === 'clinicAdmin') {
     return <ClinicAdminHome session={state.session} clinics={state.clinics} onRetry={load} />;
   }
@@ -279,6 +322,13 @@ export default function Home() {
             Set, update, or clear the one price users pay for online and in-person consultations.
           </Text>
           <PillButton title="Open Consultation price" onPress={() => router.push('/consultation-price')} />
+        </Tile>
+        <Tile tone="mist" style={styles.card}>
+          <TileLabel tone="mist">Professional profile</TileLabel>
+          <Text style={styles.cardBody}>
+            Independent or clinic member, verification status, specialization, languages and visit modes.
+          </Text>
+          <PillButton title="Open Professional profile" onPress={() => router.push('/dietitian-profile')} />
         </Tile>
         <Tile tone="white" style={styles.card}>
           <TileLabel tone="white">Profile</TileLabel>

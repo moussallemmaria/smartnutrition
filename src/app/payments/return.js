@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { getPendingPaymentReturn } from '../../lib/paymentReturnStore';
 import { paymentReturnRoute } from '../../lib/paymentUi';
+import { feeReturnRoute } from '../../lib/platformFeeUi';
 import { colors } from '../../theme';
 
 /**
@@ -17,10 +18,11 @@ export default function PaymentReturn() {
   useEffect(() => {
     if (handled.current) return;
     handled.current = true;
-    const next = paymentReturnRoute({
-      pending: getPendingPaymentReturn(),
-      canGoBack: router.canGoBack(),
-    });
+    const pending = getPendingPaymentReturn();
+    const canGoBack = router.canGoBack();
+    // FR-075: a fee checkout returns to the clinic's fee screen, which verifies with the backend.
+    const feeRoute = canGoBack ? null : feeReturnRoute(pending);
+    const next = feeRoute ? { action: 'replace', route: feeRoute } : paymentReturnRoute({ pending, canGoBack });
     if (next.action === 'back') router.back();
     else router.replace(next.route);
   }, []);

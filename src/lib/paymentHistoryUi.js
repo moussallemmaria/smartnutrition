@@ -40,6 +40,22 @@ function pickAppointment(raw) {
   };
 }
 
+const FEE_STATUSES = Object.freeze(['Due', 'Paid', 'Waived']);
+
+/** FR-075: the monthly fee a Clinic Platform Fee payment was for. */
+function pickPlatformFee(raw) {
+  if (!raw || typeof raw !== 'object' || !isGuid(raw.feeId)) return null;
+  const periodLabel = text(raw.periodLabel);
+  if (!periodLabel) return null;
+  return {
+    feeId: raw.feeId,
+    periodLabel,
+    dueDate: text(raw.dueDate),
+    feeStatus: FEE_STATUSES.includes(raw.feeStatus) ? raw.feeStatus : null,
+    clinicName: text(raw.clinicName),
+  };
+}
+
 function pickPaymentItem(raw) {
   if (!raw || typeof raw !== 'object' || !isGuid(raw.paymentId)) return null;
   const amount = number(raw.amount);
@@ -63,6 +79,7 @@ function pickPaymentItem(raw) {
     receiptAvailable: raw.receiptAvailable === true && status === 'Succeeded',
     reference: text(raw.reference),
     appointment: pickAppointment(raw.appointment),
+    platformFee: pickPlatformFee(raw.platformFee),
   };
 }
 
@@ -109,6 +126,7 @@ function pickReceipt(raw) {
     isTest: raw.isTest === true,
     testNotice: raw.isTest === true ? text(raw.testNotice) || MESSAGES.testNotice : null,
     appointment: pickAppointment(raw.appointment),
+    platformFee: pickPlatformFee(raw.platformFee),
     remainingAmount: number(raw.remainingAmount),
   };
 }
@@ -132,6 +150,7 @@ function historyRow(item, viewerRole) {
             .filter(Boolean)
             .join(' · ')
         : null,
+      item.platformFee ? `Platform fee for ${item.platformFee.periodLabel}` : null,
       item.isTest ? MESSAGES.testNotice : null,
     ].filter(Boolean),
     receiptAvailable: item.receiptAvailable,
@@ -161,6 +180,8 @@ function detailRows(payment, viewerRole) {
     ['Started', formatWhen(payment.createdAt)],
     ['Confirmed with the provider', formatWhen(payment.verifiedAt)],
     ['Payment reference', professional ? null : payment.reference],
+    ['Billing period', payment.platformFee?.periodLabel],
+    ['Fee status', payment.platformFee?.feeStatus],
     ['Appointment', appointment ? formatWhen(appointment.startsAt) : null],
     ['Type', appointment ? MODE_LABELS[appointment.mode] || appointment.mode : null],
     ['Appointment status', appointment?.status],
@@ -179,6 +200,8 @@ function receiptRows(receipt) {
     ['For', receipt.purposeLabel],
     ['Paid on', formatWhen(receipt.paidAt)],
     ['Payment reference', receipt.reference],
+    ['Clinic', receipt.platformFee?.clinicName],
+    ['Billing period', receipt.platformFee?.periodLabel],
     ['Appointment', appointment ? formatWhen(appointment.startsAt) : null],
     ['Type', appointment ? MODE_LABELS[appointment.mode] || appointment.mode : null],
     ['Dietitian', appointment?.dietitianName],

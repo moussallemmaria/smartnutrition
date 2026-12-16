@@ -715,6 +715,11 @@ export default function Profile() {
             summary="Clients, appointments, availability, and price"
           >
             <TextLinks>
+              <TextLink
+                title="Professional profile"
+                icon="ribbon-outline"
+                onPress={() => router.push('/dietitian-profile')}
+              />
               <TextLink title="My clients" icon="people-outline" onPress={() => router.push('/clients')} />
               <TextLink
                 title="My appointments"

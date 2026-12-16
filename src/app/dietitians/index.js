@@ -227,7 +227,7 @@ export default function DietitiansBrowseScreen() {
                 <Text style={styles.cardTitle}>{item.displayName}</Text>
                 {item.specialization ? <Text style={styles.muted}>{item.specialization}</Text> : null}
                 {item.languagesLabel ? <Text style={styles.meta}>Languages: {item.languagesLabel}</Text> : null}
-                {item.clinicName ? <Text style={styles.meta}>Clinic: {item.clinicName}</Text> : null}
+                <Text style={styles.meta}>{item.affiliationLabel}</Text>
                 {item.modesLabel ? <Text style={styles.meta}>{item.modesLabel}</Text> : null}
                 {item.priceLabel ? <Text style={styles.meta}>Consultation {item.priceLabel}</Text> : null}
                 <Text style={styles.meta}>

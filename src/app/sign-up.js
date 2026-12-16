@@ -204,6 +204,13 @@ export default function SignUp() {
       <AuthErrorMessage {...message} />
 
       <AuthSecondaryAction
+        prompt="Are you a dietitian?"
+        actionLabel="Register as a Dietitian"
+        onPress={() => router.push('/dietitian-application/register')}
+        disabled={submitting || oauthBusy}
+      />
+
+      <AuthSecondaryAction
         prompt={AUTH_COPY.signUp.switchPrompt}
         actionLabel={AUTH_COPY.signUp.switchAction}
         onPress={() => router.replace(AUTH_ROUTES.signIn)}

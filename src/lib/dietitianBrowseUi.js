@@ -59,6 +59,8 @@ function pickDietitianSummary(raw) {
     ...modes,
     clinicId: raw.clinicId ?? raw.ClinicId ?? null,
     clinicName: raw.clinicName ?? raw.ClinicName ?? null,
+    // FR-076: affiliated dietitians keep their clinic name; dietitians without a clinic are "Independent".
+    affiliationLabel: (raw.clinicName ?? raw.ClinicName) ? `Clinic: ${raw.clinicName ?? raw.ClinicName}` : 'Independent',
     clinicAddress: raw.clinicAddress ?? raw.ClinicAddress ?? null,
     hasOpenAvailability: raw.hasOpenAvailability === true || raw.HasOpenAvailability === true,
     nextAvailableAt: raw.nextAvailableAt ?? raw.NextAvailableAt ?? null,
