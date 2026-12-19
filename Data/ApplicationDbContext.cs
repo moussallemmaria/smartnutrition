@@ -72,6 +72,7 @@ namespace SmartNutrition.Data
         public DbSet<ClientAssignment> ClientAssignments => Set<ClientAssignment>();
         public DbSet<Appointment> Appointments => Set<Appointment>();
         public DbSet<DietitianClinicChange> DietitianClinicChanges => Set<DietitianClinicChange>();
+        public DbSet<DietitianApplication> DietitianApplications => Set<DietitianApplication>();
         public DbSet<DietitianAvailabilityChange> DietitianAvailabilityChanges => Set<DietitianAvailabilityChange>();
 
         public DbSet<SubscriptionPlan> SubscriptionPlans => Set<SubscriptionPlan>();

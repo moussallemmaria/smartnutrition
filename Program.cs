@@ -179,6 +179,9 @@ namespace SmartNutrition
             builder.Services.AddScoped<SmartNutrition.Clinics.ClinicManagementService>();
             // FR-072: the clinic's dietitian roster (add and remove; only Dietitians.ClinicID changes).
             builder.Services.AddScoped<SmartNutrition.Clinics.ClinicDietitianService>();
+            // FR-076 Independent Dietitian Accounts: applications, admin review and the dietitian's own profile.
+            builder.Services.AddScoped<SmartNutrition.Professional.DietitianApplicationService>();
+            builder.Services.AddScoped<SmartNutrition.Professional.DietitianProfileService>();
             builder.Services.AddScoped<SmartNutrition.Clinics.ClinicAppointmentService>();
             builder.Services.AddScoped<SmartNutrition.Clinics.ClinicStatisticsService>();
             builder.Services.AddScoped<SmartNutrition.Clinics.ClinicAvailabilityService>();

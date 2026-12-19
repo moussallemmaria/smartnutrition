@@ -98,6 +98,9 @@ public static class DeletionSql
         """SELECT COUNT(*) FROM public."ClinicPlatformFees" WHERE "PaidByUserID" = @userId""",
         """SELECT COUNT(*) FROM public."ClinicPlatformFees" WHERE "WaivedByUserID" = @userId""",
         """SELECT COUNT(*) FROM public."PlatformFeeSchedules" WHERE "CreatedByUserID" = @userId""",
+        // FR-076: the System Administrator who decided a dietitian application is kept (ON DELETE RESTRICT), like the
+        // FR-075 actors. Needs Scripts/ApplyDietitianApplications.sql (required by this API build anyway).
+        """SELECT COUNT(*) FROM public."DietitianApplications" WHERE "ReviewedByUserID" = @userId"""
     ];
 
     public const string DeleteUser = """DELETE FROM public."Users" WHERE "UserID" = @userId""";

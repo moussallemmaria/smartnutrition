@@ -125,3 +125,26 @@ public class DietitianAvailabilityChange
     public string? NewStatus { get; set; }
 }
 
+// FR-076: an application to become an independent dietitian. ApplicantUserID is the applicant's Supabase Auth
+// identity (auth.users.id); the applicant has no Users row until a System Administrator approves the application.
+// Written only by the trusted backend; the database (Scripts/ApplyDietitianApplications.sql) refuses every other
+// writer, keeps the applicant's details immutable and never deletes a row.
+public class DietitianApplication
+{
+    public Guid ApplicationID { get; set; }
+    public Guid ApplicantUserID { get; set; }
+    public string FullName { get; set; } = string.Empty;
+    public string Email { get; set; } = string.Empty;
+    public string Specialization { get; set; } = string.Empty;
+
+    // Languages as one ", "-separated list of validated names (letters, spaces, hyphens and apostrophes only).
+    public string Languages { get; set; } = string.Empty;
+    public bool OffersOnline { get; set; }
+    public bool OffersInPerson { get; set; }
+    public string? ProfessionalDescription { get; set; }
+    public string Status { get; set; } = "Pending";
+    public DateTime SubmittedAt { get; set; }
+    public Guid? ReviewedByUserID { get; set; }
+    public DateTime? ReviewedAt { get; set; }
+    public string? RejectionReason { get; set; }
+}

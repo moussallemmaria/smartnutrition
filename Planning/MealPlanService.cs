@@ -15,6 +15,9 @@ public enum MealPlanOutcome
     NotRegularUser,
     /// <summary>FR-061. Caller authenticated but is not a Dietitian account.</summary>
     NotDietitian,
+
+    /// <summary>FR-076. A Dietitian account whose Dietitians row is not Verified (or missing): provider tools refused.</summary>
+    DietitianNotVerified,
     InvalidRequest,
     Blocked,
     Conflict,

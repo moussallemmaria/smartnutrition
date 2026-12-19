@@ -119,6 +119,9 @@ public sealed class DietitianAvailabilityController : ControllerBase
             MealPlanOutcome.NotDietitian => Problem(
                 statusCode: StatusCodes.Status403Forbidden,
                 title: "Availability management is for dietitian accounts."),
+            MealPlanOutcome.DietitianNotVerified => Problem(
+                statusCode: StatusCodes.Status403Forbidden,
+                title: "Your dietitian account must be verified before you can manage availability."),
             MealPlanOutcome.NotRegularUser => Problem(
                 statusCode: StatusCodes.Status403Forbidden,
                 title: "Availability management is for dietitian accounts."),

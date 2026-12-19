@@ -312,6 +312,155 @@ public sealed class ClinicDietitianTests
         Assert.Null(await world.ClinicOfAsync(world.Fx.DietitianId));
     }
 
+    // ---- BR-105: independent appointments do not block leaving a clinic ---------------------------
+
+    private static async Task AttributeAsync(World world, Guid appointmentId, Guid? clinicId, string attribution)
+    {
+        await using var db = world.Fx.Context();
+        var appointment = await db.Appointments.SingleAsync(item => item.AppointmentID == appointmentId);
+        appointment.ClinicID = clinicId;
+        appointment.ClinicAttribution = attribution;
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task<Guid> AddUpcomingAsync(World world, Guid? clinicId, string attribution, string status = "Booked")
+    {
+        var id = Guid.NewGuid();
+        await using var db = world.Fx.Context();
+        db.Appointments.Add(new Appointment
+        {
+            AppointmentID = id,
+            UserID = world.Fx.UserId,
+            DietitianID = world.Fx.DietitianId,
+            StartsAt = Now.AddDays(10),
+            EndsAt = Now.AddDays(10).AddHours(1),
+            Mode = "Online",
+            Status = status,
+            ConsultationPriceSnapshot = 40m,
+            ConsultationCurrency = "USD",
+            RequiredDepositAmount = 20m,
+            CreatedAt = Created,
+            ClinicID = clinicId,
+            ClinicAttribution = attribution,
+        });
+        await db.SaveChangesAsync();
+        return id;
+    }
+
+    private static async Task<string> SnapshotAsync(World world)
+    {
+        await using var db = world.Fx.Context();
+        var appointments = await db.Appointments.AsNoTracking().OrderBy(item => item.AppointmentID).ToListAsync();
+        var payments = await db.Payments.AsNoTracking().OrderBy(item => item.PaymentID).ToListAsync();
+        return JsonSerializer.Serialize(new { appointments, payments });
+    }
+
+    [Fact]
+    public async Task BR105_an_upcoming_appointment_attributed_to_the_clinic_blocks_removal()
+    {
+        var world = await World.CreateAsync();
+        await AttributeAsync(world, world.Fx.AppointmentId, world.ClinicId, DomainRules.ClinicAttributions.Booking);
+        var before = await SnapshotAsync(world);
+
+        var result = await world.Service().RemoveAsync(world.AdminId, world.ClinicId, world.Fx.DietitianId, CancellationToken.None);
+
+        Assert.Equal(ClinicManagementOutcome.Conflict, result.Outcome);
+        Assert.Equal(ClinicDietitianService.Messages.HasUpcoming(1), result.Message);
+        Assert.Equal(world.ClinicId, await world.ClinicOfAsync(world.Fx.DietitianId));
+        Assert.Equal(before, await SnapshotAsync(world));
+    }
+
+    [Fact]
+    public async Task BR105_independent_upcoming_appointments_do_not_block_removal_and_stay_unchanged()
+    {
+        var world = await World.CreateAsync();
+        await AttributeAsync(world, world.Fx.AppointmentId, null, DomainRules.ClinicAttributions.Independent);
+        var booked = await AddUpcomingAsync(world, null, DomainRules.ClinicAttributions.Independent);
+        var before = await SnapshotAsync(world);
+
+        var result = await world.Service().RemoveAsync(world.AdminId, world.ClinicId, world.Fx.DietitianId, CancellationToken.None);
+
+        Assert.Equal(ClinicManagementOutcome.Ok, result.Outcome);
+        Assert.Null(await world.ClinicOfAsync(world.Fx.DietitianId));
+        // Nothing is cancelled, re-attributed or re-priced: appointments and payments are byte-identical.
+        Assert.Equal(before, await SnapshotAsync(world));
+        await using var db = world.Fx.Context();
+        var row = await db.Appointments.AsNoTracking().SingleAsync(item => item.AppointmentID == booked);
+        Assert.Equal(("Booked", (Guid?)null, "Independent", 40m, 20m, "USD"),
+            (row.Status, row.ClinicID, row.ClinicAttribution, row.ConsultationPriceSnapshot, row.RequiredDepositAmount, row.ConsultationCurrency));
+    }
+
+    [Fact]
+    public async Task BR105_with_both_kinds_only_clinic_appointments_are_counted_and_removal_is_blocked()
+    {
+        var world = await World.CreateAsync();
+        await AttributeAsync(world, world.Fx.AppointmentId, world.ClinicId, DomainRules.ClinicAttributions.Booking);
+        await AddUpcomingAsync(world, null, DomainRules.ClinicAttributions.Independent);
+        await AddUpcomingAsync(world, null, DomainRules.ClinicAttributions.Independent, "PendingDeposit");
+
+        var result = await world.Service().RemoveAsync(world.AdminId, world.ClinicId, world.Fx.DietitianId, CancellationToken.None);
+
+        Assert.Equal(ClinicManagementOutcome.Conflict, result.Outcome);
+        Assert.Equal(ClinicDietitianService.Messages.HasUpcoming(1), result.Message);
+        Assert.Equal(world.ClinicId, await world.ClinicOfAsync(world.Fx.DietitianId));
+    }
+
+    [Fact]
+    public async Task BR105_the_roster_counts_only_appointments_that_block_removal()
+    {
+        var world = await World.CreateAsync();
+        await AttributeAsync(world, world.Fx.AppointmentId, world.ClinicId, DomainRules.ClinicAttributions.Booking);
+        await AddUpcomingAsync(world, null, DomainRules.ClinicAttributions.Independent);
+        await AddUpcomingAsync(world, null, DomainRules.ClinicAttributions.Independent, "PendingDeposit");
+
+        var row = (await world.Service().ListAsync(world.AdminId, world.ClinicId, CancellationToken.None)).Value!
+            .Items.Single(item => item.DietitianId == world.Fx.DietitianId);
+        Assert.Equal(1, row.UpcomingAppointmentCount);
+
+        // With only independent bookings left the roster shows none, so the app offers Remove.
+        await AttributeAsync(world, world.Fx.AppointmentId, null, DomainRules.ClinicAttributions.Independent);
+        row = (await world.Service().ListAsync(world.AdminId, world.ClinicId, CancellationToken.None)).Value!
+            .Items.Single(item => item.DietitianId == world.Fx.DietitianId);
+        Assert.Equal(0, row.UpcomingAppointmentCount);
+    }
+
+    [Theory]
+    [InlineData("Unresolved", false)] // legacy row with no clinic recorded
+    [InlineData("Booking", true)] // recorded against another clinic
+    [InlineData("Independent", true)] // inconsistent row: a clinic is recorded, so it is not exempt
+    public async Task BR105_only_appointments_with_no_clinic_and_Independent_attribution_are_exempt(string attribution, bool recordOtherClinic)
+    {
+        var world = await World.CreateAsync();
+        await AttributeAsync(world, world.Fx.AppointmentId, recordOtherClinic ? world.OtherClinicId : null, attribution);
+
+        var result = await world.Service().RemoveAsync(world.AdminId, world.ClinicId, world.Fx.DietitianId, CancellationToken.None);
+
+        Assert.Equal(ClinicManagementOutcome.Conflict, result.Outcome);
+        Assert.Equal(world.ClinicId, await world.ClinicOfAsync(world.Fx.DietitianId));
+    }
+
+    [Fact]
+    public async Task BR105_adding_and_removing_membership_never_changes_an_existing_independent_appointment()
+    {
+        var world = await World.CreateAsync();
+        var service = world.Service();
+        await AttributeAsync(world, world.Fx.AppointmentId, null, DomainRules.ClinicAttributions.Independent);
+        Assert.Equal(ClinicManagementOutcome.Ok, (await service.RemoveAsync(world.AdminId, world.ClinicId, world.Fx.DietitianId, CancellationToken.None)).Outcome);
+        var booked = await AddUpcomingAsync(world, null, DomainRules.ClinicAttributions.Independent);
+        var before = await SnapshotAsync(world);
+
+        var added = await service.AddAsync(world.AdminId, world.ClinicId, new AddClinicDietitianRequest { DietitianId = world.Fx.DietitianId }, CancellationToken.None);
+        Assert.Equal(ClinicManagementOutcome.Ok, added.Outcome);
+        Assert.Equal(before, await SnapshotAsync(world));
+
+        var removed = await service.RemoveAsync(world.AdminId, world.ClinicId, world.Fx.DietitianId, CancellationToken.None);
+        Assert.Equal(ClinicManagementOutcome.Ok, removed.Outcome);
+        Assert.Null(await world.ClinicOfAsync(world.Fx.DietitianId));
+        Assert.Equal(before, await SnapshotAsync(world));
+        await using var db = world.Fx.Context();
+        Assert.Equal((Guid?)null, (await db.Appointments.AsNoTracking().SingleAsync(item => item.AppointmentID == booked)).ClinicID);
+    }
+
     [Fact]
     public async Task A_removed_dietitian_can_be_added_again()
     {

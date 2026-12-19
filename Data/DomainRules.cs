@@ -191,6 +191,15 @@ internal static class DomainRules
         public static readonly string[] All = ["Pending", "Verified", "Rejected"];
     }
 
+    /// <summary>FR-076: a dietitian application is Pending until a System Administrator approves or rejects it.</summary>
+    public static class DietitianApplicationStatuses
+    {
+        public const string Pending = "Pending";
+        public const string Approved = "Approved";
+        public const string Rejected = "Rejected";
+        public static readonly string[] All = [Pending, Approved, Rejected];
+    }
+
     public static class AvailabilityModes
     {
         public static readonly string[] All = ["Online", "InPerson", "Either"];

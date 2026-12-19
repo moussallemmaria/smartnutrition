@@ -144,6 +144,42 @@ internal static class ProfessionalModel
                 .HasForeignKey(appointment => appointment.RescheduledFromAppointmentID);
         });
 
+        // FR-076: dietitian applications (see Scripts/ApplyDietitianApplications.sql for the triggers and grants).
+        // No foreign key to Users for the applicant: the applicant has no Users row before approval. The database
+        // has FK_DietitianApplications_auth_users (ApplicantUserID -> auth.users), outside EF like FK_Users_auth_users_id.
+        modelBuilder.Entity<DietitianApplication>(entity =>
+        {
+            entity.ToTable("DietitianApplications", "public");
+            entity.HasKey(application => application.ApplicationID);
+            entity.Property(application => application.ApplicationID).ValueGeneratedNever();
+            entity.Property(application => application.FullName).HasMaxLength(120).IsRequired();
+            entity.Property(application => application.Email).HasMaxLength(254).IsRequired();
+            entity.Property(application => application.Specialization).HasMaxLength(120).IsRequired();
+            entity.Property(application => application.Languages).HasMaxLength(300).IsRequired();
+            entity.Property(application => application.ProfessionalDescription).HasMaxLength(1000);
+            entity.Property(application => application.Status).HasMaxLength(20).IsRequired();
+            entity.Property(application => application.RejectionReason).HasMaxLength(500);
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_DietitianApplications_Status",
+                CheckSql.In("Status", DomainRules.DietitianApplicationStatuses.All)));
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_DietitianApplications_Modes",
+                "\"OffersOnline\" OR \"OffersInPerson\""));
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_DietitianApplications_Review",
+                "(\"Status\" = 'Pending' AND \"ReviewedByUserID\" IS NULL AND \"ReviewedAt\" IS NULL AND \"RejectionReason\" IS NULL)"
+                + " OR (\"Status\" = 'Approved' AND \"ReviewedByUserID\" IS NOT NULL AND \"ReviewedAt\" IS NOT NULL AND \"RejectionReason\" IS NULL)"
+                + " OR (\"Status\" = 'Rejected' AND \"ReviewedByUserID\" IS NOT NULL AND \"ReviewedAt\" IS NOT NULL AND \"RejectionReason\" IS NOT NULL)"));
+            entity.HasIndex(application => application.ApplicantUserID, "UX_DietitianApplications_OnePendingPerApplicant")
+                .IsUnique()
+                .HasFilter("\"Status\" = 'Pending'");
+            entity.HasIndex(application => application.ApplicantUserID, "UX_DietitianApplications_OneApprovedPerApplicant")
+                .IsUnique()
+                .HasFilter("\"Status\" = 'Approved'");
+            entity.HasIndex(application => new { application.Status, application.SubmittedAt });
+            entity.HasOne<User>().WithMany().HasForeignKey(application => application.ReviewedByUserID)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
 
         // FR-073: append-only membership history (written by the database trigger only).
         modelBuilder.Entity<DietitianClinicChange>(entity =>

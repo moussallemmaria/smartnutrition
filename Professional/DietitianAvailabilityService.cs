@@ -409,7 +409,10 @@ public sealed class DietitianAvailabilityService
             return MealPlanOutcome.NotDietitian;
         }
 
-        return null;
+        // FR-076 (BR-097): provider tools only for a Verified dietitian; Pending or Rejected stay refused server-side.
+        var verified = await db.Dietitians.AsNoTracking()
+            .AnyAsync(item => item.DietitianID == userId && item.VerificationStatus == "Verified", cancellationToken);
+        return verified ? null : MealPlanOutcome.DietitianNotVerified;
     }
 
     private static string OpenStatus() =>

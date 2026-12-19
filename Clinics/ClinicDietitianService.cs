@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using SmartNutrition.Data;
 using SmartNutrition.Models.Clinics;
@@ -11,7 +12,8 @@ namespace SmartNutrition.Clinics;
 /// <para>
 /// Rules: only an existing, Verified dietitian account that belongs to no clinic can be added (the same accounts
 /// the FR-060 directory lists). A dietitian with upcoming appointments (Booked, or PendingDeposit not yet started)
-/// cannot be removed, because those appointments show the clinic's address and the clinic's payment and client
+/// cannot be removed, except that independent appointments (BR-105: ClinicID NULL and attribution Independent) never
+/// block, because those appointments show the clinic's address and the clinic's payment and client
 /// views follow the roster; the administrator is told how many appointments block the removal. Nothing is
 /// cancelled or reassigned.
 /// </para>
@@ -38,6 +40,14 @@ public sealed class ClinicDietitianService
 
     private const string Verified = "Verified";
     private static readonly string[] UpcomingStatuses = ["Booked", "PendingDeposit"];
+
+    /// <summary>
+    /// BR-105: an independent appointment (ClinicID NULL and attributed Independent at booking) never involves a
+    /// clinic, so it neither blocks leaving one nor counts in the roster's upcoming appointments (which drive the
+    /// app's Remove confirmation). Clinic, Unresolved and other-clinic appointments still count.
+    /// </summary>
+    private static readonly Expression<Func<Appointment, bool>> CountsTowardClinicRemoval =
+        item => !(item.ClinicID == null && item.ClinicAttribution == DomainRules.ClinicAttributions.Independent);
 
     private readonly ITrustedDatabase _trusted;
     private readonly TimeProvider _clock;
@@ -236,6 +246,7 @@ public sealed class ClinicDietitianService
 
         var now = _clock.GetUtcNow().UtcDateTime;
         var upcoming = await db.Appointments.AsNoTracking()
+            .Where(CountsTowardClinicRemoval)
             .CountAsync(
                 item => item.DietitianID == dietitianId && UpcomingStatuses.Contains(item.Status) && item.StartsAt >= now,
                 cancellationToken);
@@ -303,6 +314,7 @@ public sealed class ClinicDietitianService
         var upcoming = ids.Count == 0
             ? new Dictionary<Guid, int>()
             : (await db.Appointments.AsNoTracking()
+                    .Where(CountsTowardClinicRemoval)
                     .Where(item => ids.Contains(item.DietitianID) && UpcomingStatuses.Contains(item.Status) && item.StartsAt >= now)
                     .Select(item => item.DietitianID)
                     .ToListAsync(cancellationToken))

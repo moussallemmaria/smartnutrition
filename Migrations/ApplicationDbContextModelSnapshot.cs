@@ -868,6 +868,85 @@ namespace SmartNutrition.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartNutrition.Data.DietitianApplication", b =>
+                {
+                    b.Property<Guid>("ApplicationID")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ApplicantUserID")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Languages")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<bool>("OffersInPerson")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("OffersOnline")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("ProfessionalDescription")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReviewedByUserID")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Specialization")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("ApplicationID");
+
+                    b.HasIndex("ReviewedByUserID");
+
+                    b.HasIndex("Status", "SubmittedAt");
+
+                    b.HasIndex(new[] { "ApplicantUserID" }, "UX_DietitianApplications_OneApprovedPerApplicant")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 'Approved'");
+
+                    b.HasIndex(new[] { "ApplicantUserID" }, "UX_DietitianApplications_OnePendingPerApplicant")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 'Pending'");
+
+                    b.ToTable("DietitianApplications", "public", t =>
+                        {
+                            t.HasCheckConstraint("CK_DietitianApplications_Modes", "\"OffersOnline\" OR \"OffersInPerson\"");
+
+                            t.HasCheckConstraint("CK_DietitianApplications_Review", "(\"Status\" = 'Pending' AND \"ReviewedByUserID\" IS NULL AND \"ReviewedAt\" IS NULL AND \"RejectionReason\" IS NULL) OR (\"Status\" = 'Approved' AND \"ReviewedByUserID\" IS NOT NULL AND \"ReviewedAt\" IS NOT NULL AND \"RejectionReason\" IS NULL) OR (\"Status\" = 'Rejected' AND \"ReviewedByUserID\" IS NOT NULL AND \"ReviewedAt\" IS NOT NULL AND \"RejectionReason\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_DietitianApplications_Status", "\"Status\" IN ('Pending', 'Approved', 'Rejected')");
+                        });
+                });
 
             modelBuilder.Entity("SmartNutrition.Data.DietitianAvailability", b =>
                 {
@@ -9798,6 +9877,13 @@ namespace SmartNutrition.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("SmartNutrition.Data.DietitianApplication", b =>
+                {
+                    b.HasOne("SmartNutrition.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewedByUserID")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
 
             modelBuilder.Entity("SmartNutrition.Data.DietitianAvailability", b =>
                 {

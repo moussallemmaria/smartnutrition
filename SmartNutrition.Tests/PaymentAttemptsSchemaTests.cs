@@ -45,11 +45,12 @@ public class PaymentAttemptsSchemaTests
             "AddPaymentAttempts must follow AddAppointmentCreatedAt.");
         // Only the FR-069 record-loss migration (option b) follows it.
         Assert.Equal("20261213200000_AddPaymentRecordLost", migrations[migrations.IndexOf(MigrationId) + 1]);
-        // FR-070 confirmation email, FR-073 clinic ownership and FR-075 platform fee migrations follow it.
-        Assert.Equal("20261213200000_AddPaymentRecordLost", migrations[^4]);
-        Assert.Equal("20261214120000_AddPaymentConfirmationEmails", migrations[^3]);
-        Assert.Equal("20261215122420_AddAppointmentClinicOwnership", migrations[^2]);
-        Assert.Equal("20261216101325_AddPlatformClinicFees", migrations[^1]);
+        // Then only the FR-070 confirmation email table and the FR-073 clinic ownership migration.
+        Assert.Equal("20261216180351_AddDietitianApplications", migrations[^1]); // FR-076
+        Assert.Equal("20261213200000_AddPaymentRecordLost", migrations[^5]);
+        Assert.Equal("20261214120000_AddPaymentConfirmationEmails", migrations[^4]);
+        Assert.Equal("20261215122420_AddAppointmentClinicOwnership", migrations[^3]);
+        Assert.Equal("20261216101325_AddPlatformClinicFees", migrations[^2]);
         Assert.Equal("20261114105432_AddMealCatalogSeed", DatabaseMigrationRunner.TargetMigration);
     }
 
