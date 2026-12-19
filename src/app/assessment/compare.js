@@ -229,7 +229,7 @@ export default function ComparisonScreen() {
 
   return (
     <ScreenShell variant="modern"
-      title="Comparison"
+      title="Compare scans"
       subtitle="Compare an earlier completed body assessment with a newer one using saved results."
       onBack={() => router.back()}
     >
@@ -378,7 +378,7 @@ export default function ComparisonScreen() {
       ) : null}
 
       <TextLinks>
-        <TextLink title="Go to AI Assessment" onPress={() => router.push('/assessment')} />
+        <TextLink title="Back to body scan" onPress={() => router.back()} />
       </TextLinks>
     </ScreenShell>
   );

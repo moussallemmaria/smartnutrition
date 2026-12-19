@@ -56,8 +56,30 @@ function resolveProfileSection(sectionParam, { hasExistingProfile = false } = {}
   return Object.prototype.hasOwnProperty.call(PROFILE_SECTIONS, raw) ? raw : null;
 }
 
-function profileSectionHref(section) {
-  return `/profile/edit?section=${encodeURIComponent(section)}`;
+// returnTo (optional) brings the user back to that screen after saving, e.g. 'nutrition-assessment'.
+function profileSectionHref(section, { returnTo } = {}) {
+  const base = `/profile/edit?section=${encodeURIComponent(section)}`;
+  return returnTo ? `${base}&returnTo=${encodeURIComponent(returnTo)}` : base;
 }
 
-module.exports = { PROFILE_SECTIONS, PART_TITLES, resolveProfileSection, profileSectionHref };
+// Which section holds each field the nutrition assessment can report as missing (2026-12-15).
+const MISSING_FIELD_SECTIONS = Object.freeze({
+  dateOfBirth: 'you',
+  gender: 'you',
+  heightCm: 'you',
+  weightKg: 'you',
+  activityLevel: 'activity',
+  goal: 'activity',
+});
+
+// The one section that holds every missing field, or null when they span several sections
+// (or the profile does not exist yet): then the full step-by-step editor is the better fit.
+function sectionForMissingFields(fields) {
+  const sections = new Set(
+    (Array.isArray(fields) ? fields : []).map((item) => MISSING_FIELD_SECTIONS[item?.field] ?? null),
+  );
+  if (sections.size !== 1 || sections.has(null)) return null;
+  return [...sections][0];
+}
+
+module.exports = { PROFILE_SECTIONS, PART_TITLES, resolveProfileSection, profileSectionHref, sectionForMissingFields };

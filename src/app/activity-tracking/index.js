@@ -9,7 +9,6 @@ import { MessageBox } from '../../components/ui';
 import {
   buildSyncPayload,
   canSyncSteps,
-  formatSteps,
   pickSummary,
 } from '../../lib/activityTracking';
 import {
@@ -147,12 +146,8 @@ export default function ActivityTrackingScreen() {
 
       await saveActivityConnection(userId, { connected: false });
       setConnected(false);
+      // Turning phone steps off shows no message either: the row now says "Not connected".
       setLiveReading(null);
-      setNotice({
-        kind: 'info',
-        title: 'Activity tracking disconnected.',
-        detail: 'Existing saved step days remain in progress history. No further phone sync will run.',
-      });
     } finally {
       setBusy(false);
     }
@@ -195,7 +190,7 @@ export default function ActivityTrackingScreen() {
         setNotice(synced);
         return;
       }
-      setNotice({ kind: 'success', title: `Synced ${formatSteps(synced.day.steps)} for ${synced.day.activityDate}.` });
+      // No success message: the new step count shows in the Today card and the chart.
       const remote = await getActivityTrackingSummary(token, { days: 7 });
       if (remote.ok) setSummary(remote.summary);
     } finally {
@@ -328,7 +323,6 @@ export default function ActivityTrackingScreen() {
         <View style={styles.spacer} />
         <View style={styles.linkRow}>
           <LinkPill compact={compact} icon="barbell-outline" title="Workouts" onPress={() => router.push('/workout-tracking')} />
-          <LinkPill compact={compact} icon="stats-chart-outline" title="Progress" onPress={() => router.push('/progress')} />
         </View>
       </View>
     </ScreenShell>

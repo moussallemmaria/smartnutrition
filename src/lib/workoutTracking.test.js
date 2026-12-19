@@ -89,6 +89,9 @@ test('FR-048 screen API profile and progress wiring exist', () => {
   // 2026-12-08: the entry point moved from Profile to the Home side menu.
   const profile = fs.readFileSync(path.join(__dirname, 'homeToday.js'), 'utf8');
   assert.match(profile, /workout-tracking/);
-  const progress = fs.readFileSync(path.join(__dirname, '../app/progress/index.js'), 'utf8');
+  // 2026-12-15: the progress sections and charts moved to their own page (progress/details.js).
+  const progress = ['index.js', 'details.js']
+    .map((file) => fs.readFileSync(path.join(__dirname, '../app/progress', file), 'utf8'))
+    .join('\n');
   assert.match(progress, /workout-tracking/);
 });

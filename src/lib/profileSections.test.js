@@ -26,3 +26,23 @@ test('every step has a short sub-heading for section pages', () => {
   const { PART_TITLES } = require('./profileSections');
   for (const key of ALL_STEPS) assert.ok(PART_TITLES[key], key);
 });
+
+// 2026-12-15: section links can return to the screen that opened them, and missing details
+// open just the section that holds them.
+const { sectionForMissingFields } = require('./profileSections');
+
+test('section links can bring the user back after saving', () => {
+  assert.equal(
+    profileSectionHref('food', { returnTo: 'nutrition-assessment' }),
+    '/profile/edit?section=food&returnTo=nutrition-assessment',
+  );
+});
+
+test('missing details open the one section that holds them', () => {
+  assert.equal(sectionForMissingFields([{ field: 'heightCm' }, { field: 'weightKg' }]), 'you');
+  assert.equal(sectionForMissingFields([{ field: 'goal' }]), 'activity');
+  // Spread over two sections, or no profile yet: the full editor.
+  assert.equal(sectionForMissingFields([{ field: 'heightCm' }, { field: 'goal' }]), null);
+  assert.equal(sectionForMissingFields([{ field: 'profile' }]), null);
+  assert.equal(sectionForMissingFields([]), null);
+});

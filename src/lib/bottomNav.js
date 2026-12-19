@@ -5,7 +5,8 @@ const BOTTOM_NAV_TABS = Object.freeze([
   { key: 'home', label: 'Home', href: '/home', icon: '🏠', iconName: 'home-outline', iconNameActive: 'home', tint: '#FFF4C7' },
   { key: 'nutrition', label: 'Nutrition', href: '/nutrition-assessment', icon: '🥗', iconName: 'nutrition-outline', iconNameActive: 'nutrition', tint: '#E5F3DC' },
   { key: 'assessment', label: 'Body scan', accessibilityLabel: 'AI Assessment', href: '/assessment', icon: '📸', iconName: 'scan-outline', iconNameActive: 'scan', tint: '#EEE7FA' },
-  { key: 'comparison', label: 'Compare', accessibilityLabel: 'Comparison', href: '/comparison', icon: '📊', iconName: 'stats-chart-outline', iconNameActive: 'stats-chart', tint: '#FFECE1' },
+  // 2026-12-15: Compare moved into Progress (Overview / Compare); Dietitians takes its place.
+  { key: 'dietitians', label: 'Dietitians', href: '/dietitians', icon: '🩺', iconName: 'medkit-outline', iconNameActive: 'medkit', tint: '#FFECE1' },
   { key: 'profile', label: 'Profile', href: '/profile', icon: '👤', iconName: 'person-outline', iconNameActive: 'person', tint: '#E3F1FF' },
 ]);
 

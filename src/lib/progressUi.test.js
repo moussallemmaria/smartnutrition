@@ -191,7 +191,10 @@ test('FR-049 tracking maps steps workouts water and window options', () => {
 });
 
 test('FR-049 progress screen wires range chips and tracking sections', () => {
-  const screen = fs.readFileSync(path.join(__dirname, '../app/progress/index.js'), 'utf8');
+  // 2026-12-15: the progress sections and charts moved to their own page (progress/details.js).
+  const screen = ['index.js', 'details.js']
+    .map((file) => fs.readFileSync(path.join(__dirname, '../app/progress', file), 'utf8'))
+    .join('\n');
   assert.match(screen, /PROGRESS_WINDOW_OPTIONS/);
   assert.match(screen, /tracking\.weightHistory|tracking\?\.weightHistory|Weight and body measurements/);
   assert.match(screen, /Body assessment history/);

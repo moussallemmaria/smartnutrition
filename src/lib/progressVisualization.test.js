@@ -168,7 +168,10 @@ test('FR-050 label density scales for 7/30/90-day views without dropping points'
 });
 
 test('FR-050 progress screen wires visualization components without chart native deps', () => {
-  const screen = fs.readFileSync(path.join(__dirname, '../app/progress/index.js'), 'utf8');
+  // 2026-12-15: the progress sections and charts moved to their own page (progress/details.js).
+  const screen = ['index.js', 'details.js']
+    .map((file) => fs.readFileSync(path.join(__dirname, '../app/progress', file), 'utf8'))
+    .join('\n');
   assert.match(screen, /buildProgressVisualizations/);
   assert.match(screen, /WeightTrendChart/);
   assert.match(screen, /AdherenceStackChart/);

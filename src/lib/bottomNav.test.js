@@ -2,10 +2,10 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { BOTTOM_NAV_TABS, activeTabFor } = require('./bottomNav');
 
-test('tabs are Home, Nutrition, Body scan, Compare, Profile in order', () => {
+test('tabs are Home, Nutrition, Body scan, Dietitians, Profile in order', () => {
   assert.deepEqual(
     BOTTOM_NAV_TABS.map((tab) => tab.label),
-    ['Home', 'Nutrition', 'Body scan', 'Compare', 'Profile'],
+    ['Home', 'Nutrition', 'Body scan', 'Dietitians', 'Profile'],
   );
 });
 
@@ -15,7 +15,6 @@ test('every tab has a line icon and a filled active icon; renamed tabs keep thei
     assert.equal(tab.iconNameActive, tab.iconName.replace(/-outline$/, ''), tab.key);
   }
   assert.equal(BOTTOM_NAV_TABS.find((tab) => tab.key === 'assessment').accessibilityLabel, 'AI Assessment');
-  assert.equal(BOTTOM_NAV_TABS.find((tab) => tab.key === 'comparison').accessibilityLabel, 'Comparison');
 });
 
 test('each tab screen activates its own tab', () => {
@@ -26,7 +25,9 @@ test('each tab screen activates its own tab', () => {
 });
 
 test('auth screens and the profile editor hide the bar', () => {
-  for (const path of ['/', '/welcome', '/sign-in', '/sign-up', '/app-introduction', '/profile/edit', '/dietitians', '/dietitians/abc', '/clients', '/clients/abc', '/availability', '/availability/edit', '/unknown', '', null, undefined]) {
+  // 2026-12-15 (Maria): Dietitians is a tab, so its list shows the bar; detail and dietitian tools still hide it.
+  assert.equal(activeTabFor('/dietitians')?.key, 'dietitians');
+  for (const path of ['/', '/welcome', '/sign-in', '/sign-up', '/app-introduction', '/profile/edit', '/dietitians/abc', '/clients', '/clients/abc', '/availability', '/availability/edit', '/unknown', '', null, undefined]) {
     assert.equal(activeTabFor(path), null, String(path));
   }
 });

@@ -573,7 +573,7 @@ const QUICK_ACTIONS = [
   { key: 'food', iconName: 'restaurant-outline', label: 'Log food', href: '/food-photo', tone: 'blush' },
   { key: 'water', iconName: 'water-outline', label: 'Water reminder', href: '/water-reminders', tone: 'mist' },
   { key: 'activity', iconName: 'barbell-outline', label: 'Activity', href: '/activity-tracking', tone: 'sage' },
-  { key: 'weight', iconName: 'scale-outline', label: 'Weight', href: '/progress', tone: 'lavender' },
+  { key: 'progress', iconName: 'stats-chart-outline', label: 'Progress', href: '/progress', tone: 'lavender' },
 ];
 
 // A slim reminder: icon, short text, and a small green button on the right.
