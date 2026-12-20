@@ -12,7 +12,6 @@ import { MessageBox } from '../../components/ui';
 import {
   NUTRITION_ASSESSMENT_STATES,
   buildPlanChecklist,
-  describeMedicalNotice,
   describeOutdatedNotice,
   formatAssessmentWhen,
   formatNumber,
@@ -219,7 +218,8 @@ export default function NutritionAssessmentScreen() {
     errorTitle,
   });
 
-  const medicalNotice = describeMedicalNotice(assessment || readiness);
+  // The dietitian-consultation banner is not shown here (2026-12-18); the plan checklist still
+  // lists the pending dietitian review, and automatic planning stays paused (BR-004).
   const outdatedNotice = describeOutdatedNotice(assessment);
   const planChecklist = readiness && !readiness.missingFields?.length ? buildPlanChecklist(readiness) : null;
   // FR-009: editing from the review returns here after saving.
@@ -251,9 +251,6 @@ export default function NutritionAssessmentScreen() {
       {showingResult ? (
         // Results fit one screen; the longer parts open in a sheet.
         <View style={[styles.page, compact && styles.pageCompact]}>
-          {medicalNotice ? (
-            <MessageBox kind={medicalNotice.kind} title={medicalNotice.title} errors={[medicalNotice.body]} />
-          ) : null}
 
           <View style={[styles.hero, compact && styles.heroCompact]}>
             <View style={styles.ringWrap}>
@@ -355,9 +352,6 @@ export default function NutritionAssessmentScreen() {
       ) : (
         // The other states (loading, missing details, ready, errors) can scroll.
         <ScrollView contentContainerStyle={styles.scrollContent}>
-          {medicalNotice ? (
-            <MessageBox kind={medicalNotice.kind} title={medicalNotice.title} errors={[medicalNotice.body]} />
-          ) : null}
 
           {state === NUTRITION_ASSESSMENT_STATES.LOADING ? (
             <View style={styles.center}>

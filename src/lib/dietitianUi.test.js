@@ -78,3 +78,14 @@ test('query string includes only set filters and price only with a currency', ()
   assert.equal(buildQuery({ specialty: 'Sports & fitness' }), '?specialty=Sports%20%26%20fitness');
   assert.equal(activeFilterCount({ language: 'Arabic', mode: null, availableWithinDays: 7 }), 2);
 });
+
+test('compact labels for the dietitian list', () => {
+  const { initialsOf, shortPrice, nextDay } = require('./dietitianUi');
+  assert.equal(initialsOf({ dietitianId: 'd', name: 'Rana El Khoury' }), 'RK');
+  assert.equal(initialsOf({ dietitianId: 'd', name: null, specialization: 'Sports nutrition' }), 'SD');
+  assert.equal(shortPrice({ consultationPrice: 40, consultationCurrency: 'USD' }), '40 USD');
+  assert.equal(shortPrice({ consultationPrice: null, consultationCurrency: 'USD' }), null);
+  const now = new Date(2026, 11, 20, 9, 0);
+  assert.equal(nextDay({ nextAvailableAt: new Date(2026, 11, 21, 19, 0).toISOString() }, now), 'Tomorrow');
+  assert.equal(nextDay({ nextAvailableAt: null }, now), null);
+});

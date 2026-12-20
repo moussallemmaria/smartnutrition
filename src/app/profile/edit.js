@@ -1,9 +1,11 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { getProfile, getProfileOptions, saveProfile } from '../../api/profile';
-import { ChoiceChips, FieldError, FieldLabel, OptionList, TagInput } from '../../components/form';
+import { Chip, ChoiceChips, FieldError, FieldLabel, OptionList, TagInput } from '../../components/form';
 import { NumericKeyboardAccessory } from '../../components/NumericKeyboardAccessory';
+import { PillButton, TONES } from '../../components/modern';
 import { ScreenShell } from '../../components/ScreenShell';
 import { StepShell } from '../../components/StepShell';
 import { Field, GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
@@ -11,9 +13,10 @@ import { invalidateUserData } from '../../lib/apiCache';
 import { BUDGET_KEYBOARD_ACCESSORY_ID, selectBudgetCurrency } from '../../lib/keyboardUi';
 import { DEFAULT_ROUTE, resolveProfileStep, resolveReturnRoute } from '../../lib/profileReturn';
 import { PART_TITLES, PROFILE_SECTIONS, resolveProfileSection } from '../../lib/profileSections';
+import { addAvoidFood, addOtherNote, otherNotes, removeOtherNote } from '../../lib/profileOther';
 import { emptyForm, formFromProfile, LIMITS, requestFromForm, validateProfile } from '../../profileForm';
 import { clearSession, loadSession } from '../../session';
-import { calmColors as colors, calmRadius as radius } from '../../theme';
+import { calmColors as colors, calmRadius as radius, font, ui } from '../../theme';
 import { calmSheet } from '../../components/calm';
 
 const STEPS = [
@@ -106,6 +109,21 @@ const STEPS = [
     fields: ['medicalConditions'],
   },
 ];
+
+// Icon and soft colour for each part on a one-section edit page (2026-12-18).
+const PART_LOOKS = {
+  you: { icon: 'person-outline', tone: 'sage' },
+  body: { icon: 'body-outline', tone: 'mist' },
+  activity: { icon: 'walk-outline', tone: 'sage' },
+  goal: { icon: 'flag-outline', tone: 'sand' },
+  allergies: { icon: 'alert-circle-outline', tone: 'blush' },
+  diet: { icon: 'leaf-outline', tone: 'sage' },
+  cuisines: { icon: 'restaurant-outline', tone: 'sand' },
+  dislikes: { icon: 'thumbs-down-outline', tone: 'lavender' },
+  planning: { icon: 'calendar-outline', tone: 'mist' },
+  notes: { icon: 'document-text-outline', tone: 'lavender' },
+  health: { icon: 'medkit-outline', tone: 'blush' },
+};
 
 const toChoices = (lookup) => (lookup ?? []).map((item) => ({ value: item.id, label: item.name }));
 const pick = (errors, fields) =>
@@ -275,30 +293,35 @@ export default function EditProfile() {
     const info = PROFILE_SECTIONS[section];
     const sectionSteps = STEPS.filter((item) => info.steps.includes(item.key));
     return (
-      <StepShell
-        step={0}
-        total={1}
-        direction={1}
-        icon={info.icon}
-        tint={sectionSteps[0]?.tint}
+      <ScreenShell
+        variant="modern"
         title={info.title}
-        description={info.description}
-        onClose={close}
-        showProgress={false}
+        subtitle={info.description}
+        onBack={close}
         footer={
-          <>
-            {message ? <View style={styles.message}><MessageBox {...message} /></View> : null}
-            <PrimaryButton title="Save changes" onPress={save} loading={saving} showArrow={false} />
-          </>
+          <View style={styles.sectionFooter}>
+            {message ? <MessageBox {...message} /> : null}
+            <PillButton title="Save changes" onPress={save} loading={saving} disabled={saving} />
+          </View>
         }
       >
-        {sectionSteps.map((item) => (
-          <View key={item.key} style={styles.sectionPart}>
-            {sectionSteps.length > 1 ? <Text style={styles.sectionPartTitle}>{PART_TITLES[item.key] ?? item.title}</Text> : null}
-            {renderStep(item.key)}
-          </View>
-        ))}
-      </StepShell>
+        <View style={styles.sectionCards}>
+          {sectionSteps.map((item) => {
+            const look = PART_LOOKS[item.key] ?? PART_LOOKS.you;
+            return (
+              <View key={item.key} style={styles.sectionCard}>
+                <View style={styles.sectionCardHead}>
+                  <View style={[styles.sectionIcon, { backgroundColor: TONES[look.tone].bg }]}>
+                    <Ionicons name={look.icon} size={16} color={TONES[look.tone].ink} />
+                  </View>
+                  <Text style={styles.sectionCardTitle}>{PART_TITLES[item.key] ?? item.title}</Text>
+                </View>
+                {renderStep(item.key)}
+              </View>
+            );
+          })}
+        </View>
+      </ScreenShell>
     );
   }
 
@@ -428,7 +451,7 @@ export default function EditProfile() {
           <>
             <View style={styles.block}>
               <FieldLabel>Gender</FieldLabel>
-              <ChoiceChips options={options.genders} value={form.gender} onChange={set('gender')} tint={colors.blue} disabled={busy} />
+              <ChoiceChips options={options.genders} value={form.gender} onChange={set('gender')} tint={colors.blue} disabled={busy} soft={Boolean(section)} />
               <FieldError message={fieldErrors.gender} />
             </View>
             <View style={styles.row}>
@@ -494,36 +517,70 @@ export default function EditProfile() {
       case 'allergies':
         return (
           <LookupStep
+            other={{
+              placeholder: 'Another allergy, e.g. kiwi',
+              hint: "Added to the foods you skip, so meals with it are left out of your plan.",
+              onAdd: (text) => {
+                const result = addAvoidFood(form.foodDislikes, text, { maxCount: LIMITS.foodDislikes, maxLength: LIMITS.foodDislike });
+                set('foodDislikes')(result.foods);
+                return result.error;
+              },
+            }}
             choices={toChoices(options.allergens)}
             value={form.allergenIds}
             onChange={set('allergenIds')}
             tint={colors.pink}
             error={fieldErrors.allergenIds}
             disabled={busy}
+            soft={Boolean(section)}
           />
         );
 
       case 'diet':
         return (
           <LookupStep
+            other={{
+              placeholder: 'Another diet, e.g. keto',
+              hint: 'Saved in your plan notes for you and your dietitian.',
+              items: otherNotes(form.planningPreferences, 'diet'),
+              onAdd: (text) => {
+                const result = addOtherNote(form.planningPreferences, 'diet', text, LIMITS.planningPreferences);
+                set('planningPreferences')(result.notes);
+                return result.error;
+              },
+              onRemove: (item) => set('planningPreferences')(removeOtherNote(form.planningPreferences, 'diet', item)),
+            }}
             choices={toChoices(options.dietaryPreferences)}
             value={form.dietaryPreferenceIds}
             onChange={set('dietaryPreferenceIds')}
             tint={colors.green}
             error={fieldErrors.dietaryPreferenceIds}
             disabled={busy}
+            soft={Boolean(section)}
           />
         );
 
       case 'cuisines':
         return (
           <LookupStep
+            other={{
+              placeholder: 'Another cuisine, e.g. Ethiopian',
+              hint: 'Saved in your plan notes for you and your dietitian.',
+              items: otherNotes(form.planningPreferences, 'cuisine'),
+              onAdd: (text) => {
+                const result = addOtherNote(form.planningPreferences, 'cuisine', text, LIMITS.planningPreferences);
+                set('planningPreferences')(result.notes);
+                return result.error;
+              },
+              onRemove: (item) => set('planningPreferences')(removeOtherNote(form.planningPreferences, 'cuisine', item)),
+            }}
             choices={toChoices(options.cuisines)}
             value={form.cuisineIds}
             onChange={set('cuisineIds')}
             tint={colors.yellow}
             error={fieldErrors.cuisineIds}
             disabled={busy}
+            soft={Boolean(section)}
           />
         );
 
@@ -628,19 +685,96 @@ export default function EditProfile() {
   }
 }
 
-function LookupStep({ choices, value, onChange, tint, error, disabled }) {
-  if (choices.length === 0) {
-    return <Text style={styles.empty}>No options are available yet. You can skip this step.</Text>;
-  }
+function LookupStep({ choices, value, onChange, tint, error, disabled, soft = false, other }) {
   return (
     <>
-      <ChoiceChips options={choices} value={value} onChange={onChange} multiple tint={tint} disabled={disabled} />
+      {choices.length === 0 ? (
+        <Text style={styles.empty}>No options are available yet. You can skip this step.</Text>
+      ) : (
+        <ChoiceChips options={choices} value={value} onChange={onChange} multiple tint={tint} disabled={disabled} soft={soft} />
+      )}
+      {other ? <OtherAnswer {...other} soft={soft} disabled={disabled} /> : null}
       <FieldError message={error} />
     </>
   );
 }
 
+// "Other" for answers that are not in the list (2026-12-18): a chip that opens a text box.
+// Where the answer is saved is decided by onAdd (see lib/profileOther.js); hint tells the user.
+function OtherAnswer({ placeholder, hint, items = [], onAdd, onRemove, soft, disabled }) {
+  const [open, setOpen] = useState(items.length > 0);
+  const [text, setText] = useState('');
+  const [error, setError] = useState(null);
+  const add = () => {
+    const problem = onAdd(text);
+    setError(problem);
+    if (!problem) setText('');
+  };
+  return (
+    <View style={styles.other}>
+      <View style={styles.otherChips}>
+        {items.map((item) => (
+          <Chip key={item} label={item} onRemove={onRemove ? () => onRemove(item) : undefined} disabled={disabled} />
+        ))}
+        <Chip label={open ? 'Other' : '+ Other'} selected={open} soft={soft} onPress={() => setOpen((value) => !value)} disabled={disabled} />
+      </View>
+      {open ? (
+        <>
+          <View style={styles.otherRow}>
+            <TextInput
+              value={text}
+              onChangeText={setText}
+              placeholder={placeholder}
+              placeholderTextColor={ui.faint}
+              style={styles.otherInput}
+              editable={!disabled}
+              onSubmitEditing={add}
+              returnKeyType="done"
+              accessibilityLabel={placeholder}
+            />
+            <Pressable
+              accessibilityRole="button"
+              onPress={add}
+              disabled={disabled || !text.trim()}
+              style={({ pressed }) => [styles.otherAdd, (disabled || !text.trim()) && styles.otherAddOff, pressed && { opacity: 0.8 }]}
+            >
+              <Text style={styles.otherAddText}>Add</Text>
+            </Pressable>
+          </View>
+          <Text style={styles.otherHint}>{hint}</Text>
+          {error ? <FieldError message={error} /> : null}
+        </>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = calmSheet({
+  sectionCards: { gap: 12, paddingBottom: 12 },
+  sectionCard: { backgroundColor: ui.card, borderRadius: 20, borderWidth: 1, borderColor: ui.line, padding: 14, gap: 12 },
+  sectionCardHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  sectionIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  sectionCardTitle: { fontFamily: font.semibold, fontSize: 15, color: ui.ink },
+  sectionFooter: { gap: 10 },
+  other: { gap: 8, marginTop: 4 },
+  otherChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  otherRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  otherInput: {
+    flex: 1,
+    minHeight: 44,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: ui.lineStrong,
+    backgroundColor: ui.card,
+    paddingHorizontal: 12,
+    fontFamily: font.regular,
+    fontSize: 14,
+    color: ui.ink,
+  },
+  otherAdd: { minHeight: 44, borderRadius: 999, backgroundColor: ui.ink, paddingHorizontal: 18, alignItems: 'center', justifyContent: 'center' },
+  otherAddOff: { opacity: 0.35 },
+  otherAddText: { fontFamily: font.semibold, fontSize: 14, color: ui.card },
+  otherHint: { fontFamily: font.regular, fontSize: 12, color: ui.muted },
   center: {
     paddingVertical: 80,
     alignItems: 'center',
@@ -648,15 +782,6 @@ const styles = calmSheet({
   row: {
     flexDirection: 'row',
     gap: 10,
-  },
-  sectionPart: {
-    gap: 8,
-    marginBottom: 14,
-  },
-  sectionPartTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.text,
   },
   flex1: {
     flex: 1,
