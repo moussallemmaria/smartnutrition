@@ -202,7 +202,28 @@ function adaptationChip(access) {
   return access.isAdvanced ? 'Premium · advanced personalization' : 'Free · basic personalization';
 }
 
+// "No, change it" on the meal pattern question (2026-12-21): the meals-per-day numbers to
+// offer. The answer itself is only yes/no, so the new number is saved on the profile,
+// which the next plan reads.
+function mealsPerDayChoices(options, current) {
+  const min = Number.isInteger(options?.minMealsPerDay) ? options.minMealsPerDay : 2;
+  const max = Number.isInteger(options?.maxMealsPerDay) ? options.maxMealsPerDay : 6;
+  return Array.from({ length: Math.max(0, max - min + 1) }, (_, index) => {
+    const meals = min + index;
+    return { value: meals, label: `${meals} meals a day`, current: meals === current };
+  });
+}
+
+// Blockers that "Create my plan" can clear by itself: recalculating the nutrition
+// assessment from the current profile (2026-12-21). Others need the user.
+const SELF_FIXABLE_BLOCKERS = new Set(['AssessmentOutdated', 'NoAssessment']);
+function canRefreshAssessment(blockerCodes) {
+  return Array.isArray(blockerCodes) && blockerCodes.length > 0 && blockerCodes.every((code) => SELF_FIXABLE_BLOCKERS.has(code));
+}
+
 module.exports = {
+  canRefreshAssessment,
+  mealsPerDayChoices,
   QUESTION_LOOK,
   questionLook,
   cleanPrompt,

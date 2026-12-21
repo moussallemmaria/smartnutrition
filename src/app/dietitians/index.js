@@ -62,7 +62,6 @@ export default function DietitiansScreen() {
   };
   const toggle = (key, value) => setFilter(key, filters[key] === value ? null : value);
 
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/profile'));
   const result = state.result;
   const choices = result?.filters;
   const dietitians = result?.dietitians ?? [];
@@ -77,7 +76,7 @@ export default function DietitiansScreen() {
   const openSheet = sheet ? lists[sheet] : null;
 
   return (
-    <ScreenShell variant="modern" title="Dietitians" onBack={back}>
+    <ScreenShell variant="modern" title="Dietitians">
       <View style={styles.hero}>
         <Image source={HERO} style={styles.heroImage} resizeMode="cover" accessibilityIgnoresInvertColors />
         <View style={styles.heroLabel}>

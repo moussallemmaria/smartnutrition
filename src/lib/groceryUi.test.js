@@ -145,3 +145,27 @@ test('outdated banner explains what changed', () => {
   );
   assert.equal(describeOutdatedList({ isOutdated: false }), null);
 });
+
+test('aisleFor sorts catalog foods into aisles and defaults to pantry', () => {
+  const { aisleFor } = require('./groceryUi.js');
+  assert.equal(aisleFor('Chicken breast, grilled'), 'protein');
+  assert.equal(aisleFor('Eggs, boiled'), 'protein');
+  assert.equal(aisleFor('Eggplant, roasted'), 'produce');
+  assert.equal(aisleFor('Feta cheese'), 'dairy');
+  assert.equal(aisleFor('Labneh'), 'dairy');
+  assert.equal(aisleFor('Lettuce, mixed greens'), 'produce');
+  assert.equal(aisleFor('Lemon juice'), 'produce');
+  assert.equal(aisleFor('Peanut butter'), 'pantry');
+  assert.equal(aisleFor('Chickpeas, cooked'), 'pantry');
+  assert.equal(aisleFor('Whole wheat pita bread'), 'pantry');
+  assert.equal(aisleFor('Firm tofu'), 'protein');
+  assert.equal(aisleFor(''), 'pantry');
+});
+
+test('groupByAisle keeps aisle order and drops empty aisles', () => {
+  const { groupByAisle } = require('./groceryUi.js');
+  const groups = groupByAisle([{ name: 'Quinoa, cooked' }, { name: 'Spinach' }, { name: 'Salmon, baked' }]);
+  assert.deepEqual(groups.map((g) => g.key), ['produce', 'protein', 'pantry']);
+  assert.equal(groups[0].items[0].name, 'Spinach');
+  assert.deepEqual(groupByAisle(null), []);
+});

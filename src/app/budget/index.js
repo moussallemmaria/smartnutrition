@@ -1,10 +1,13 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Linking, StyleSheet, Text, View } from 'react-native';
 import { getBudgetAccess, recommendBudget } from '../../api/budget';
 import { getProfile } from '../../api/profile';
 import { ScreenShell } from '../../components/ScreenShell';
-import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
+import { BottomSheet, CalmRow, Footnote, PhotoHero, TopTitle, calmPageStyles as page } from '../../components/calmPage';
+import { restaurantDishPhotoFor } from '../../components/mealPhotos';
+import { IconBadge, PillButton, PillToggle, TextLink, TextLinks } from '../../components/modern';
+import { MessageBox } from '../../components/ui';
 import {
   describeBudgetState,
   describeEmpty,
@@ -14,21 +17,24 @@ import {
   formatNutritionLine,
   isArabicText,
   isRecommendBusy,
-  modeButtonLoading,
   nextLoadingModeAfterSettle,
-  premiumAdvancedPrompt,
-  shouldRenderMenuPhoto,
 } from '../../lib/budgetUi';
 import { budgetEditPath } from '../../lib/profileReturn';
 import { startTimer } from '../../lib/perf';
 import { clearSession, loadSession } from '../../session';
-import { calmColors as colors, calmRadius as radius } from '../../theme';
-import { calmSheet } from '../../components/calm';
+import { font, ui } from '../../theme';
+
+const EMPTY_PHOTO = require('../../../assets/images/food/harvest-vegetable-flatlay.jpg');
+// Results shown before "Show all", so the page stays about one screen long.
+const FIRST_ROWS = 3;
 
 export default function BudgetScreen() {
   const [state, setState] = useState({ status: 'loading' });
   const [loadingMode, setLoadingMode] = useState(null);
   const [notice, setNotice] = useState(null);
+  const [mode, setMode] = useState('OneMeal');
+  const [showAll, setShowAll] = useState(false);
+  const [dishSheet, setDishSheet] = useState(null);
   const requestIdRef = useRef(0);
   const hasReadyRef = useRef(false);
 
@@ -108,6 +114,8 @@ export default function BudgetScreen() {
         await expired();
         return;
       }
+      setMode(mode);
+      setShowAll(false);
       setLoadingMode(mode);
       setNotice(null);
       const result = await recommendBudget(session.accessToken, mode);
@@ -148,20 +156,26 @@ export default function BudgetScreen() {
     missingBudget: state.missingBudget,
     result: state.result,
   });
-  const upgradeHint = premiumAdvancedPrompt(state.access);
   const result = state.result;
   const budgetLabel = formatMoney(
     state.profile?.dailyBudget ?? result?.dailyBudget,
     state.profile?.budgetCurrency ?? result?.budgetCurrency,
   );
   const recommendBusy = isRecommendBusy(loadingMode);
+  const ready = state.status === 'ready' && !state.missingBudget;
+  const hasResult = Boolean(state.result);
+
+  // The page opens straight on "One meal" results instead of waiting for a tap.
+  useEffect(() => {
+    if (ready && !hasResult && !recommendBusy && !notice) runMode('OneMeal');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, hasResult]);
 
   if (view === 'loading') {
     return (
-      <ScreenShell variant="modern" title="Budget Optimization" onBack={back}>
-        <View style={styles.center}>
-          <ActivityIndicator color={colors.buttonText} />
-          <Text style={styles.muted}>Loading budget optimization…</Text>
+      <ScreenShell variant="modern" topTitle={<TopTitle>Budget</TopTitle>} onBack={back}>
+        <View style={page.center}>
+          <ActivityIndicator color={ui.ink} />
         </View>
       </ScreenShell>
     );
@@ -169,273 +183,172 @@ export default function BudgetScreen() {
 
   if (view === 'error') {
     return (
-      <ScreenShell variant="modern" title="Budget Optimization" onBack={back}>
+      <ScreenShell variant="modern" topTitle={<TopTitle>Budget</TopTitle>} onBack={back}>
         <MessageBox {...(state.message || { title: 'Something went wrong.' })} />
-        <GhostButton title="Try again" onPress={() => load({ soft: false })} />
-        <GhostButton title="Back to home" onPress={() => router.replace('/home')} />
+        <PillButton title="Try again" onPress={() => load({ soft: false })} />
       </ScreenShell>
     );
   }
 
+  if (view === 'missing-budget') {
+    return (
+      <ScreenShell variant="modern" topTitle={<TopTitle>Budget</TopTitle>} onBack={back}>
+        <PhotoHero source={EMPTY_PHOTO} title="Set a daily food budget" subtitle="We'll find meals that fit it" height={170} />
+        <Text style={[page.muted, styles.centerText]}>
+          Add how much you spend on food a day, and we'll match restaurant dishes to it. Prices are never invented or converted.
+        </Text>
+        <PillButton title="Set my budget" onPress={() => router.push(budgetEditPath())} />
+      </ScreenShell>
+    );
+  }
+
+  const dishes = view === 'dishes' && result ? result.dishes : [];
+  const combos = view === 'combinations' && result ? result.combinations : [];
+  const count = dishes.length || combos.length;
+
   return (
-    <ScreenShell variant="modern" title="Budget Optimization" onBack={back}>
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>
-          {state.access?.isAdvanced
-            ? 'Advanced restaurant budget recommendations'
-            : 'Basic restaurant budget recommendations'}
-        </Text>
-        <Text style={styles.muted}>
-          Match restaurant dishes from imported menus to your nutritional plan and daily food budget. Prices are never
-          invented or converted.
-        </Text>
-        <Text style={styles.budgetLine}>
-          Daily budget: {budgetLabel || 'Not set on your profile'}
-        </Text>
-        {upgradeHint ? (
-          <View style={styles.hintBox}>
-            <Text style={styles.hintTitle}>{upgradeHint.title}</Text>
-            <Text style={styles.hintText}>{upgradeHint.body}</Text>
-          </View>
-        ) : null}
+    <ScreenShell variant="modern" topTitle={<TopTitle>Budget</TopTitle>} onBack={back}>
+      <View style={[page.card, page.cardRow, styles.budgetCard]}>
+        <IconBadge iconName="wallet-outline" tone="white" size={52} />
+        <View style={styles.grow}>
+          <Text style={styles.budgetLabel}>Daily food budget</Text>
+          <Text style={styles.budgetValue}>{budgetLabel || '—'}</Text>
+        </View>
+        <TextLink title="Change" icon={null} onPress={() => router.push(budgetEditPath())} />
       </View>
+
+      <PillToggle
+        options={[
+          { value: 'OneMeal', label: 'One meal' },
+          { value: 'MultipleMeals', label: 'Whole day' },
+        ]}
+        value={mode}
+        onChange={(next) => runMode(next)}
+        disabled={recommendBusy}
+      />
 
       {notice ? <MessageBox {...notice} /> : null}
 
-      {view === 'missing-budget' ? (
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Set your food budget</Text>
-          <Text style={styles.muted}>
-            Budget Optimization uses the daily budget and currency already saved on your profile (step 9 — Meals and
-            budget).
-          </Text>
-          <PrimaryButton
-            title="Edit profile budget"
-            onPress={() => router.push(budgetEditPath())}
-            showArrow={false}
-          />
-        </View>
-      ) : (
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Choose a mode</Text>
-          <View style={[styles.modeBlock, loadingMode === 'OneMeal' && styles.modeSelected]}>
-            <PrimaryButton
-              title="One Meal"
-              onPress={() => runMode('OneMeal')}
-              loading={modeButtonLoading(loadingMode, 'OneMeal')}
-              disabled={recommendBusy && loadingMode !== 'OneMeal'}
-              showArrow={false}
-            />
-            <Text style={styles.muted}>Find one restaurant dish within my daily budget.</Text>
-          </View>
-          <View style={[styles.modeBlock, loadingMode === 'MultipleMeals' && styles.modeSelected]}>
-            <PrimaryButton
-              title="Multiple Meals"
-              onPress={() => runMode('MultipleMeals')}
-              loading={modeButtonLoading(loadingMode, 'MultipleMeals')}
-              disabled={recommendBusy && loadingMode !== 'MultipleMeals'}
-              showArrow={false}
-            />
-            <Text style={styles.muted}>
-              Find a combination of restaurant dishes within my daily budget. The budget is not split automatically.
-            </Text>
-          </View>
-          <GhostButton title="Edit profile budget" onPress={() => router.push(budgetEditPath())} />
-        </View>
-      )}
-
-      {view === 'empty-dishes' || view === 'empty-combinations' ? (
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>No matches</Text>
-          <Text style={styles.muted}>{describeEmpty(result)}</Text>
+      {recommendBusy ? (
+        <View style={styles.busy}>
+          <ActivityIndicator color={ui.ink} />
         </View>
       ) : null}
 
-      {view === 'dishes' && result
-        ? result.dishes.map((dish) => <DishCard key={dish.dishId} dish={dish} />)
-        : null}
+      {!recommendBusy && (view === 'empty-dishes' || view === 'empty-combinations') ? (
+        <View style={page.card}>
+          <Text style={page.cardTitle}>No matches</Text>
+          <Text style={page.muted}>{describeEmpty(result)}</Text>
+        </View>
+      ) : null}
 
-      {view === 'combinations' && result
-        ? result.combinations.map((combo, index) => (
-            <View key={`combo-${index}`} style={styles.card}>
-              <Text style={styles.cardTitle}>Combination {index + 1}</Text>
-              <Text style={styles.budgetLine}>
-                Total {formatMoney(combo.totalPrice, combo.currency)} · Remaining{' '}
-                {formatMoney(combo.remainingBudget, combo.currency)}
-              </Text>
+      {!recommendBusy && dishes.length ? (
+        <>
+          <Text style={page.section}>Best value for one meal</Text>
+          <View style={page.list}>
+            {(showAll ? dishes : dishes.slice(0, FIRST_ROWS)).map((dish) => (
+              <DishRow key={dish.dishId} dish={dish} onPress={() => setDishSheet(dish)} />
+            ))}
+          </View>
+        </>
+      ) : null}
+
+      {!recommendBusy && combos.length ? (
+        <>
+          <Text style={page.section}>Ways to eat out all day</Text>
+          {(showAll ? combos : combos.slice(0, 1)).map((combo, index) => (
+            <View key={`combo-${index}`} style={[page.card, styles.combo]}>
+              <View style={styles.comboHead}>
+                <Text style={page.cardTitle}>Option {index + 1}</Text>
+                <Text style={styles.comboTotal}>
+                  {formatMoney(combo.totalPrice, combo.currency) || '—'}
+                  <Text style={page.muted}>  · {formatMoney(combo.remainingBudget, combo.currency) || '—'} left</Text>
+                </Text>
+              </View>
               {combo.slots.map((slot) => (
-                <View key={`${slot.mealCategory}-${slot.dish.dishId}`} style={styles.slotBlock}>
-                  <Text style={styles.slotLabel}>{formatMealCategory(slot.mealCategory)}</Text>
-                  <DishCard dish={slot.dish} mealCategory={slot.mealCategory} nested />
-                </View>
-              ))}
-              {combo.reasons.map((reason) => (
-                <Text key={reason} style={styles.reason}>
-                  {reason}
-                </Text>
-              ))}
-              {combo.missingDataNotes.map((note) => (
-                <Text key={note} style={styles.missing}>
-                  {note}
-                </Text>
+                <DishRow
+                  key={`${slot.mealCategory}-${slot.dish.dishId}`}
+                  dish={slot.dish}
+                  label={formatMealCategory(slot.mealCategory)}
+                  onPress={() => setDishSheet(slot.dish)}
+                />
               ))}
             </View>
-          ))
-        : null}
+          ))}
+        </>
+      ) : null}
+
+      {!recommendBusy && count > (dishes.length ? FIRST_ROWS : 1) && !showAll ? (
+        <TextLinks>
+          <TextLink title={`Show all ${count}`} onPress={() => setShowAll(true)} />
+        </TextLinks>
+      ) : null}
 
       {result?.notes?.map((note) => (
-        <Text key={note} style={styles.footnote}>
-          {note}
-        </Text>
+        <Footnote key={note}>{note}</Footnote>
       ))}
+      {result ? <Footnote>{result.osmAttribution} · your meal plan is never changed from here</Footnote> : null}
 
-      {result ? (
-        <Text style={styles.footnote}>
-          {result.osmAttribution}. Recommendations never rewrite your meal plan automatically — use the plan screen and
-          existing meal-change rules if you want to swap.
-        </Text>
-      ) : null}
+      <BottomSheet visible={Boolean(dishSheet)} title={dishSheet ? dishPrimaryTitle(dishSheet) : ''} onClose={() => setDishSheet(null)}>
+        {dishSheet ? <DishDetails dish={dishSheet} /> : null}
+      </BottomSheet>
     </ScreenShell>
   );
 }
 
-function DishCard({ dish, mealCategory = null, nested = false }) {
+function DishRow({ dish, label, onPress }) {
   const title = dishPrimaryTitle(dish);
-  const category = formatMealCategory(mealCategory ?? dish.mealCategory);
-  const showPhoto = shouldRenderMenuPhoto(dish);
+  const sub = [label, dish.restaurantName, dish.caloriesRange || (dish.estimatedCalories != null ? `${dish.estimatedCalories} kcal` : null)]
+    .filter(Boolean)
+    .join(' · ');
   return (
-    <View style={[styles.card, nested && styles.nestedCard]}>
-      {showPhoto ? null : null}
-      <Text style={[styles.itemTitle, isArabicText(title) ? styles.rtl : null]}>{title}</Text>
-      <Text style={styles.muted}>{dish.restaurantName}</Text>
-      <Text style={styles.metaLine}>{category}</Text>
-      <Text style={styles.budgetLine}>
-        {formatMoney(dish.price, dish.currency, dish.priceRaw)}
-      </Text>
-      <Text style={styles.muted}>{formatNutritionLine(dish)}</Text>
-      {dish.dietaryType ? <Text style={styles.muted}>Dietary: {dish.dietaryType}</Text> : null}
-      {dish.allergenWarnings.map((warning) => (
-        <Text key={warning} style={styles.missing}>
-          {warning}
-        </Text>
-      ))}
-      {dish.reasons.map((reason) => (
-        <Text key={reason} style={styles.reason}>
-          {reason}
-        </Text>
-      ))}
-      {dish.missingDataNotes.map((note) => (
-        <Text key={note} style={styles.missing}>
-          {note}
-        </Text>
-      ))}
-      {dish.googleMapsUrl ? (
-        <Pressable onPress={() => Linking.openURL(dish.googleMapsUrl)}>
-          <Text style={styles.link}>Open in Google Maps</Text>
-        </Pressable>
-      ) : null}
-    </View>
+    <CalmRow
+      photo={restaurantDishPhotoFor(dish)}
+      iconName="restaurant-outline"
+      tone="sand"
+      title={title}
+      subtitle={sub}
+      right={<Text style={styles.price}>{formatMoney(dish.price, dish.currency, dish.priceRaw) || '—'}</Text>}
+      onPress={onPress}
+    />
   );
 }
 
-const styles = calmSheet({
-  center: {
-    paddingVertical: 80,
-    alignItems: 'center',
-    gap: 12,
-  },
-  card: {
-    backgroundColor: colors.white,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 14,
-    gap: 8,
-  },
-  nestedCard: {
-    backgroundColor: 'rgba(255,255,255,0.7)',
-    padding: 12,
-  },
-  cardTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: colors.text,
-  },
-  itemTitle: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  muted: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.muted,
-  },
-  metaLine: {
-    fontSize: 13,
-    fontWeight: '600',
-    color: colors.text,
-  },
-  budgetLine: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  hintBox: {
-    backgroundColor: colors.lavender,
-    borderRadius: radius.pill,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    gap: 4,
-  },
-  hintTitle: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  hintText: {
-    fontSize: 13,
-    lineHeight: 18,
-    color: colors.muted,
-  },
-  modeBlock: {
-    gap: 6,
-    padding: 4,
-    borderRadius: radius.card,
-  },
-  modeSelected: {
-    backgroundColor: colors.green,
-  },
-  slotBlock: {
-    gap: 6,
-  },
-  slotLabel: {
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  reason: {
-    fontSize: 13,
-    lineHeight: 18,
-    color: colors.text,
-  },
-  missing: {
-    fontSize: 12,
-    lineHeight: 17,
-    color: colors.muted,
-  },
-  footnote: {
-    fontSize: 12,
-    lineHeight: 17,
-    color: colors.muted,
-  },
-  link: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.buttonText,
-  },
-  rtl: {
-    textAlign: 'right',
-    writingDirection: 'rtl',
-  },
+function DishDetails({ dish }) {
+  return (
+    <>
+      <Text style={page.muted}>
+        {[dish.restaurantName, formatMealCategory(dish.mealCategory)].filter(Boolean).join(' · ')}
+      </Text>
+      <Text style={styles.reason}>
+        {[formatMoney(dish.price, dish.currency, dish.priceRaw), formatNutritionLine(dish)].filter(Boolean).join(' · ')}
+      </Text>
+      {dish.dietaryType ? <Text style={page.muted}>Dietary: {dish.dietaryType}</Text> : null}
+      {dish.allergenWarnings.map((warning) => (
+        <Text key={warning} style={styles.warning}>{warning}</Text>
+      ))}
+      {dish.reasons.map((reason) => (
+        <Text key={reason} style={styles.reason}>{reason}</Text>
+      ))}
+      {dish.missingDataNotes.map((note) => (
+        <Footnote key={note}>{note}</Footnote>
+      ))}
+      {dish.googleMapsUrl ? <PillButton title="Open in Google Maps" onPress={() => Linking.openURL(dish.googleMapsUrl)} /> : null}
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  centerText: { textAlign: 'center' },
+  grow: { flex: 1 },
+  budgetCard: { backgroundColor: ui.sand, borderWidth: 0 },
+  budgetLabel: { fontFamily: font.medium, fontSize: 12, color: ui.sandInk },
+  budgetValue: { fontFamily: font.heavy, fontSize: 26, color: ui.ink },
+  busy: { paddingVertical: 30, alignItems: 'center' },
+  combo: { gap: 8 },
+  comboHead: { gap: 2 },
+  comboTotal: { fontFamily: font.bold, fontSize: 15, color: ui.ink },
+  price: { fontFamily: font.bold, fontSize: 14, color: ui.ink },
+  reason: { fontFamily: font.medium, fontSize: 13, lineHeight: 19, color: ui.ink },
+  warning: { fontFamily: font.medium, fontSize: 13, lineHeight: 19, color: ui.blushInk },
 });

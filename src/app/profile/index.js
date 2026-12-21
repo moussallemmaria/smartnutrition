@@ -10,7 +10,9 @@ import { getSync } from '../../api/sync';
 import { premiumExtras } from '../../lib/subscriptionUi';
 import { ChipList, InfoRow, Section } from '../../components/form';
 import { ScreenShell } from '../../components/ScreenShell';
-import { FoldRow, InfoNote, RowGroup, TextLink, TextLinks, Tile, TileLabel } from '../../components/modern';
+import { BottomSheet, CalmRow, PhotoHero, SoftNote, StatGrid, StatTile } from '../../components/calmPage';
+import { InfoNote, TextLink, TextLinks } from '../../components/modern';
+
 import { Field, GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
 import {
   canCancelDeletionRequest,
@@ -36,6 +38,16 @@ import { canUnlinkIdentity, normalizeIdentities } from '../../lib/oauthLinking';
 import { loadSession, saveSession, signOutSession } from '../../session';
 import { calmColors as colors, colors as classicColors, calmRadius as radius } from '../../theme';
 import { calmSheet } from '../../components/calm';
+import { font, ui } from '../../theme';
+
+const BANNER = require('../../../assets/images/food/harvest-vegetable-flatlay.jpg');
+
+// "Maria Moussallem" -> "MM"; one name gives one letter.
+const initialsOfName = (name) => {
+  const parts = String(name ?? '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return '';
+  return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+};
 
 const labelOf = (choices, value) => choices?.find((choice) => choice.value === value)?.label ?? null;
 const namesOf = (lookup, ids) =>
@@ -182,6 +194,8 @@ export default function Profile() {
   const [linkBusy, setLinkBusy] = useState(false);
   const [linkNotice, setLinkNotice] = useState(null);
   const [oauthReadiness, setOauthReadiness] = useState(() => getOAuthReadiness());
+  // Which detail sheet is open: 'food', 'health' or 'account' (2026-12-21 redesign).
+  const [sheet, setSheet] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -543,7 +557,6 @@ export default function Profile() {
   const { profile, options, sync, subscription } = state;
   const extras = premiumExtras(subscription);
   const fullName = displayName(profile.fullName);
-  const initial = fullName?.[0] ?? '🙂';
   const budget =
     profile.dailyBudget != null ? `${Number(profile.dailyBudget).toLocaleString()} ${profile.budgetCurrency}` : null;
   const activityLabel = labelOf(options.activityLevels, profile.activityLevel);
@@ -553,168 +566,130 @@ export default function Profile() {
   const preferences = namesOf(options.dietaryPreferences, profile.dietaryPreferenceIds);
   const cuisines = namesOf(options.cuisines, profile.cuisineIds);
   const dislikes = profile.foodDislikes ?? [];
-  const stats = [
-    { key: 'age', label: 'Age', value: profile.age != null ? String(profile.age) : '—', tone: 'lavender', section: 'you' },
-    { key: 'height', label: 'Height', value: profile.heightCm != null ? `${Number(profile.heightCm)}` : '—', unit: 'cm', tone: 'mist', section: 'you' },
-    { key: 'weight', label: 'Weight', value: profile.weightKg != null ? `${Number(profile.weightKg)}` : '—', unit: 'kg', tone: 'sage', section: 'you' },
-    { key: 'goal', label: 'Goal', value: goalText ? goalText.replace(/ weight$/i, '') : '—', tone: 'blush', small: true, section: 'activity' },
-  ];
+  const body = [
+    profile.age != null ? String(profile.age) : null,
+    profile.heightCm != null ? `${Number(profile.heightCm)} cm` : null,
+    profile.weightKg != null ? `${Number(profile.weightKg)} kg` : null,
+  ].filter(Boolean).join(' · ');
+  const openSection = (section) => {
+    setSheet(null);
+    router.push(profileSectionHref(section));
+  };
 
-  // Compact Profile (2026-12-08): header, four stat tiles, and fold-out rows so the page
-  // fits on about one screen. Feature shortcuts live in the Home side menu.
+  // Profile (2026-12-21): photo banner, four tiles and three rows; details open in sheets
+  // so the page fits one screen.
   return (
     <ScreenShell variant="modern" right={signOutButton}>
-      <View style={styles.hero}>
-        <View style={styles.avatar}>
-          <Text style={styles.avatarText}>{initial}</Text>
-        </View>
-        <View style={styles.heroText}>
-          <Text style={styles.name} accessibilityRole="header" numberOfLines={1}>
-            {fullName}
-          </Text>
-          <Text style={styles.email} numberOfLines={1}>
-            {profile.email}
-          </Text>
-        </View>
+      <PhotoHero source={BANNER} height={110} />
+      <View style={styles.head}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Edit name, birthday and body"
-          onPress={() => router.push(profileSectionHref('you'))}
-          hitSlop={8}
-          style={({ pressed }) => [styles.editButton, pressed && { opacity: 0.8 }]}
+          onPress={() => openSection('you')}
+          style={({ pressed }) => [styles.avatar, pressed && { opacity: 0.85 }]}
         >
-          <Ionicons name="pencil" size={16} color={colors.white} />
+          <Text style={styles.avatarText}>{initialsOfName(fullName) || '🙂'}</Text>
+          <View style={styles.avatarEdit}>
+            <Ionicons name="pencil" size={12} color={ui.card} />
+          </View>
         </Pressable>
+        <Text style={styles.name} accessibilityRole="header" numberOfLines={1}>
+          {fullName}
+        </Text>
+        <Text style={styles.email} numberOfLines={1}>
+          {body || profile.email}
+        </Text>
       </View>
 
-      <View style={styles.statRow}>
-        {stats.map((stat) => (
-          <Tile
-            key={stat.key}
-            tone={stat.tone}
-            style={styles.statTile}
-            onPress={() => router.push(profileSectionHref(stat.section))}
-            accessibilityLabel={`Edit ${stat.label.toLowerCase()}`}
-          >
-            <TileLabel tone={stat.tone}>{stat.label}</TileLabel>
-            <Text style={[styles.statValue, stat.small && styles.statValueSmall]} numberOfLines={1}>
-              {stat.value}
-              {stat.unit && stat.value !== '—' ? <Text style={styles.statUnit}> {stat.unit}</Text> : null}
-            </Text>
-          </Tile>
-        ))}
-      </View>
+      <StatGrid>
+        <StatTile tone="sage" iconName="flag-outline" label="Goal" value={goalText ? goalText.replace(/ weight$/i, '') : null} onPress={() => openSection('activity')} />
+        <StatTile tone="lavender" iconName="walk-outline" label="Activity" value={activityLabel} onPress={() => openSection('activity')} />
+        <StatTile tone="sand" iconName="restaurant-outline" label="Meals a day" value={profile.preferredMealsPerDay ? String(profile.preferredMealsPerDay) : null} onPress={() => openSection('planning')} />
+        <StatTile tone="blush" iconName="wallet-outline" label="Daily budget" value={profile.dailyBudget != null ? Number(profile.dailyBudget).toLocaleString() : null} unit={profile.budgetCurrency} onPress={() => openSection('planning')} />
+      </StatGrid>
 
       {profile.requiresDietitianReview ? (
-        <MessageBox
-          kind="warning"
-          title="A dietitian needs to review your medical conditions before automatic meal plans are created."
-        />
+        <SoftNote iconName="medkit-outline" tone="blush">
+          A dietitian needs to review your medical conditions before new meal plans are made.
+        </SoftNote>
       ) : null}
 
-      <RowGroup label="About you">
-        <FoldRow
-          key="activity"
-          iconName="walk-outline"
+      <View style={styles.rowList}>
+        <CalmRow
+          iconName="nutrition-outline"
           tone="sage"
-          title="Activity and goal"
-          summary={summarizeActivity({ activity: activityLabel, workout: workoutLabel, goal: goalText })}
-        >
-          <InfoRow label="Gender" value={labelOf(options.genders, profile.gender)} />
-          <InfoRow label="Activity level" value={activityLabel} />
-          <InfoRow label="Workout type" value={workoutLabel} />
-          <InfoRow label="Goal" value={goalText} />
-          <TextLinks>
-            <TextLink title="Edit activity and goal" icon="create-outline" onPress={() => router.push(profileSectionHref('activity'))} />
-          </TextLinks>
-        </FoldRow>
-        <FoldRow
-          key="food"
-          iconName="restaurant-outline"
-          tone="blush"
           title="Food preferences"
-          summary={summarizeFood({ allergies, preferences, cuisines, dislikes })}
-        >
-          <ChipList label="Allergies" items={allergies} tint={colors.pink} />
-          <ChipList label="Dietary preferences" items={preferences} tint={colors.green} />
-          <ChipList label="Favourite cuisines" items={cuisines} tint={colors.yellow} />
-          <ChipList label="Foods you dislike" items={dislikes} tint={colors.peach} />
-          <TextLinks>
-            <TextLink title="Edit food preferences" icon="create-outline" onPress={() => router.push(profileSectionHref('food'))} />
-          </TextLinks>
-        </FoldRow>
-        <FoldRow
-          key="planning"
-          iconName="calendar-outline"
-          tone="lavender"
-          title="Planning"
-          summary={summarizePlanning({ mealsPerDay: profile.preferredMealsPerDay, budget, timeZone: profile.timeZone })}
-        >
-          <InfoRow label="Meals per day" value={profile.preferredMealsPerDay ? String(profile.preferredMealsPerDay) : null} />
-          <InfoRow label="Daily budget" value={budget} />
-          <InfoRow label="Time zone" value={profile.timeZone} />
-          {profile.planningPreferences ? <Text style={styles.notes}>{profile.planningPreferences}</Text> : null}
-          <TextLinks>
-            <TextLink title="Edit planning" icon="create-outline" onPress={() => router.push(profileSectionHref('planning'))} />
-          </TextLinks>
-        </FoldRow>
-        <FoldRow
-          key="health"
-          iconName="medkit-outline"
-          tone="mist"
+          subtitle={summarizeFood({ allergies, preferences, cuisines, dislikes })}
+          onPress={() => setSheet('food')}
+        />
+        <CalmRow
+          iconName="heart-outline"
+          tone="blush"
           title="Health"
-          summary={summarizeHealth(profile.medicalConditions)}
-        >
-          {profile.medicalConditions.length === 0 ? (
-            <Text style={styles.muted}>No medical conditions recorded.</Text>
-          ) : (
-            profile.medicalConditions.map((condition) => (
-              <View key={condition.name} style={styles.condition}>
-                <Text style={styles.conditionName}>{condition.name}</Text>
-                <View style={[styles.status, condition.reviewStatus === 'Reviewed' ? styles.statusDone : styles.statusPending]}>
-                  <Text style={styles.statusText}>
-                    {condition.reviewStatus === 'Reviewed' ? 'Reviewed' : 'Awaiting review'}
-                  </Text>
-                </View>
-              </View>
-            ))
-          )}
-          <TextLinks>
-            <TextLink title="Edit health" icon="create-outline" onPress={() => router.push(profileSectionHref('health'))} />
-          </TextLinks>
-        </FoldRow>
-      </RowGroup>
+          subtitle={summarizeHealth(profile.medicalConditions)}
+          onPress={() => setSheet('health')}
+        />
+        <CalmRow
+          iconName="settings-outline"
+          tone="mist"
+          title="Account"
+          subtitle={[subscription ? (subscription.isPremium ? 'Premium' : 'Free plan') : null, summarizeSignIn(identities)].filter(Boolean).join(' · ')}
+          onPress={() => setSheet('account')}
+        />
+      </View>
 
-      <RowGroup label="Account">
+      <BottomSheet visible={sheet === 'food'} title="Food preferences" onClose={() => setSheet(null)}>
+        <ChipList label="Allergies" items={allergies} tint={colors.pink} />
+        <ChipList label="Dietary preferences" items={preferences} tint={colors.green} />
+        <ChipList label="Favourite cuisines" items={cuisines} tint={colors.yellow} />
+        <ChipList label="Foods you dislike" items={dislikes} tint={colors.peach} />
+        <TextLinks>
+          <TextLink title="Edit food preferences" icon="create-outline" onPress={() => openSection('food')} />
+        </TextLinks>
+      </BottomSheet>
+
+      <BottomSheet visible={sheet === 'health'} title="Health" onClose={() => setSheet(null)}>
+        {profile.medicalConditions.length === 0 ? (
+          <Text style={styles.muted}>No medical conditions recorded.</Text>
+        ) : (
+          profile.medicalConditions.map((condition) => (
+            <View key={condition.name} style={styles.condition}>
+              <Text style={styles.conditionName}>{condition.name}</Text>
+              <View style={[styles.status, condition.reviewStatus === 'Reviewed' ? styles.statusDone : styles.statusPending]}>
+                <Text style={styles.statusText}>
+                  {condition.reviewStatus === 'Reviewed' ? 'Reviewed' : 'Awaiting review'}
+                </Text>
+              </View>
+            </View>
+          ))
+        )}
+        <InfoRow label="Gender" value={labelOf(options.genders, profile.gender)} />
+        <InfoRow label="Workout type" value={workoutLabel} />
+        <TextLinks>
+          <TextLink title="Edit health" icon="create-outline" onPress={() => openSection('health')} />
+        </TextLinks>
+      </BottomSheet>
+
+      <BottomSheet visible={sheet === 'account'} title="Account" onClose={() => setSheet(null)}>
+        <InfoRow label="Email" value={profile.email} />
+        <InfoRow label="Time zone" value={profile.timeZone} />
         {subscription ? (
-          <FoldRow
-            key="plan"
-            iconName={subscription.isPremium ? 'star-outline' : 'sparkles-outline'}
-            tone="sand"
-            title={subscription.isPremium ? 'Premium plan' : 'Free plan'}
-            summary={subscription.isPremium ? 'Every Premium feature is on' : 'See what Premium adds'}
-          >
+          <View style={styles.sheetBlock}>
+            <Text style={styles.blockTitle}>{subscription.isPremium ? 'Premium plan' : 'Free plan'}</Text>
             {subscription.isPremium ? (
-              <Text style={styles.muted}>
-                You can change meals on any day of your plan, as often as you like, plus every other Premium feature.
-              </Text>
+              <Text style={styles.muted}>You can change meals on any day of your plan, as often as you like, plus every other Premium feature.</Text>
             ) : (
               <>
-                <Text style={styles.muted}>
-                  Your nutrition assessment and personal meal plan are included, with one free meal change a day.
-                  Premium adds:
-                </Text>
+                <Text style={styles.muted}>Your assessment and meal plan are included, with one free meal change a day. Premium adds:</Text>
                 {extras.map((label) => (
-                  <Text key={label} style={styles.planExtra}>
-                    • {label}
-                  </Text>
+                  <Text key={label} style={styles.planExtra}>• {label}</Text>
                 ))}
-                <Text style={styles.muted}>Premium can't be bought in the app yet.</Text>
               </>
             )}
-          </FoldRow>
+          </View>
         ) : null}
-        <FoldRow key="signin" iconName="lock-closed-outline" tone="lavender" title="Sign-in methods" summary={summarizeSignIn(identities)}>
+        <View style={styles.sheetBlock}>
+          <Text style={styles.blockTitle}>Sign-in methods</Text>
           <InfoNote
             title="Link Google to this account only"
             details={[
@@ -745,7 +720,7 @@ export default function Profile() {
               );
             })
           ) : (
-            <Text style={styles.muted}>Email and password remain available on this account.</Text>
+            <Text style={styles.muted}>Email and password.</Text>
           )}
           {linkNotice ? <MessageBox {...linkNotice} /> : null}
           <AuthOAuthButtons
@@ -756,12 +731,9 @@ export default function Profile() {
             onGooglePress={() => linkProvider('google')}
           />
           <AuthOAuthUnavailableNote readiness={oauthReadiness} mode="link" />
-        </FoldRow>
-        <FoldRow key="sync" iconName="sync-outline" tone="mist" title="Synced data" summary={summarizeTracking(sync.tracking)}>
-          <InfoNote
-            title="Synced with your login"
-            details={['Signing in on another device shows the same account, profile, meal plan, progress, and tracking.']}
-          />
+        </View>
+        <View style={styles.sheetBlock}>
+          <Text style={styles.blockTitle}>Synced with your login</Text>
           <InfoRow
             label="Meal plan"
             value={sync.currentMealPlan ? `${sync.currentMealPlan.startDate} to ${sync.currentMealPlan.endDate}` : null}
@@ -774,8 +746,8 @@ export default function Profile() {
                 : null
             }
           />
-        </FoldRow>
-      </RowGroup>
+        </View>
+      </BottomSheet>
 
       <DeletionAccountSection
         email={profile.email}
@@ -823,6 +795,10 @@ const styles = calmSheet({
     color: colors.muted,
     marginBottom: 6,
   },
+  head: { alignItems: 'center', marginTop: -52, gap: 2 },
+  sheetBlock: { gap: 6, paddingTop: 8, borderTopWidth: 1, borderTopColor: ui.line },
+  blockTitle: { fontFamily: font.bold, fontSize: 15, color: ui.ink },
+  avatarEdit: { position: 'absolute', right: 0, bottom: 0, width: 26, height: 26, borderRadius: 13, backgroundColor: ui.ink, borderWidth: 2, borderColor: ui.page, alignItems: 'center', justifyContent: 'center' },
   hero: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -830,30 +806,33 @@ const styles = calmSheet({
     marginTop: -4,
   },
   avatar: {
-    width: 52,
-    height: 52,
-    borderRadius: radius.tile,
-    backgroundColor: colors.yellow,
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    borderWidth: 4,
+    borderColor: ui.page,
+    backgroundColor: ui.sage,
     alignItems: 'center',
     justifyContent: 'center',
   },
   avatarText: {
-    fontSize: 22,
-    fontWeight: '800',
-    color: colors.text,
+    fontFamily: font.bold,
+    fontSize: 28,
+    color: ui.sageInk,
   },
   heroText: {
     flex: 1,
   },
   name: {
+    fontFamily: font.bold,
     fontSize: 21,
-    fontWeight: '800',
-    color: colors.text,
-    letterSpacing: -0.5,
+    color: ui.ink,
+    marginTop: 4,
   },
   email: {
+    fontFamily: font.regular,
     fontSize: 13,
-    color: colors.muted,
+    color: ui.inkSoft,
     marginTop: 1,
   },
   editButton: {

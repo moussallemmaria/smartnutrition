@@ -1,9 +1,14 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { getFavoriteStatus, toggleFavorite } from '../../api/favorites';
 import { getRecipe } from '../../api/homeCooking';
 import { ScreenShell } from '../../components/ScreenShell';
-import { GhostButton, MessageBox } from '../../components/ui';
+import { BottomSheet, Footnote, PhotoHero, calmPageStyles as page } from '../../components/calmPage';
+import { dishPhotoFor } from '../../components/mealPhotos';
+import { PillButton, PillToggle, TONES, TextLink, TextLinks } from '../../components/modern';
+import { MessageBox } from '../../components/ui';
 import {
   describeRecipeState,
   formatIngredientLine,
@@ -12,13 +17,19 @@ import {
 } from '../../lib/homeCookingUi';
 import { formatNumber } from '../../lib/nutritionAssessmentUi';
 import { clearSession, loadSession } from '../../session';
-import { calmColors as colors, calmRadius as radius } from '../../theme';
-import { calmSheet } from '../../components/calm';
+import { font, ui } from '../../theme';
+
+// Lines shown before "+ N more" opens the full list in a sheet, so the page fits one screen.
+const PREVIEW_LINES = 4;
 
 export default function RecipeScreen() {
   const { mealId, from } = useLocalSearchParams();
   const id = Array.isArray(mealId) ? mealId[0] : mealId;
   const [state, setState] = useState({ status: 'loading' });
+  const [tab, setTab] = useState('ingredients');
+  const [fullList, setFullList] = useState(false);
+  const [favorite, setFavorite] = useState(null); // null = unknown (heart hidden)
+  const [savingFavorite, setSavingFavorite] = useState(false);
 
   const expired = useCallback(async () => {
     await clearSession();
@@ -51,7 +62,10 @@ export default function RecipeScreen() {
         setState({ status: 'error', message: result });
         return;
       }
-      setState({ status: 'ready', recipe: result.recipe });
+      setState({ status: 'ready', recipe: result.recipe, session });
+      getFavoriteStatus(session.accessToken, id).then((status) => {
+        if (status.ok) setFavorite(status.isFavorite);
+      });
     } catch (error) {
       setState({
         status: 'error',
@@ -63,6 +77,18 @@ export default function RecipeScreen() {
   useEffect(() => {
     load();
   }, [load]);
+
+  const onFavorite = async () => {
+    if (state.status !== 'ready' || favorite == null || savingFavorite) return;
+    setSavingFavorite(true);
+    const result = await toggleFavorite(state.session.accessToken, id, favorite);
+    setSavingFavorite(false);
+    if (result.unauthorized) {
+      await expired();
+      return;
+    }
+    if (result.ok) setFavorite(result.isFavorite);
+  };
 
   const back = () => {
     if (router.canGoBack()) {
@@ -81,10 +107,9 @@ export default function RecipeScreen() {
 
   if (view === 'loading') {
     return (
-      <ScreenShell variant="modern" title="Recipe" onBack={back}>
-        <View style={styles.center}>
-          <ActivityIndicator color={colors.buttonText} />
-          <Text style={styles.muted}>Loading recipe…</Text>
+      <ScreenShell variant="modern" onBack={back}>
+        <View style={page.center}>
+          <ActivityIndicator color={ui.ink} />
         </View>
       </ScreenShell>
     );
@@ -92,141 +117,136 @@ export default function RecipeScreen() {
 
   if (view === 'error') {
     return (
-      <ScreenShell variant="modern" title="Recipe" onBack={back}>
+      <ScreenShell variant="modern" onBack={back}>
         <MessageBox {...(state.message || { title: 'Something went wrong.' })} />
-        <GhostButton title="Try again" onPress={() => load({ force: true })} />
-        <GhostButton title="Back to plan" onPress={() => router.replace('/plan')} />
+        <PillButton title="Try again" onPress={() => load({ force: true })} />
       </ScreenShell>
     );
   }
 
   if (view === 'unavailable' || view === 'empty') {
     return (
-      <ScreenShell variant="modern" title="Recipe" onBack={back}>
+      <ScreenShell variant="modern" onBack={back}>
         <MessageBox
           kind="warning"
-          title={
-            state.message?.title
-            || 'A complete home-cooking recipe is not available for this meal. Usable preparation instructions may be missing.'
-          }
+          title={state.message?.title || 'There is no full home recipe for this meal yet.'}
         />
-        <GhostButton title="Back to meal plan" onPress={() => router.replace('/plan')} />
+        <TextLinks>
+          <TextLink title="Back to my plan" onPress={() => router.replace('/plan')} />
+        </TextLinks>
       </ScreenShell>
     );
   }
 
   const recipe = state.recipe;
   const arabicTitle = isArabicText(recipe.title);
+  const minutes = (recipe.preparationTimeMinutes ?? 0) + (recipe.cookingTimeMinutes ?? 0);
+  const meta = [
+    recipe.mealType || null,
+    minutes ? `${minutes} min` : null,
+    recipe.servings === 1 ? '1 serving' : `${recipe.servings} servings`,
+  ].filter(Boolean).join(' · ');
+  const macros = [
+    [formatNumber(recipe.nutrition.calories, 0), 'kcal', 'sand'],
+    [`${formatNumber(recipe.nutrition.proteinG, 0)} g`, 'protein', 'sage'],
+    [`${formatNumber(recipe.nutrition.carbsG, 0)} g`, 'carbs', 'lavender'],
+    [`${formatNumber(recipe.nutrition.fatG, 0)} g`, 'fat', 'blush'],
+  ];
+  const lines = tab === 'ingredients'
+    ? recipe.ingredients.map((item) => ({ key: `${item.foodId}-${item.name}`, text: formatIngredientLine(item) }))
+    : recipe.steps.map((step) => ({ key: String(step.stepNumber), number: step.stepNumber, text: step.instruction }));
+  const more = lines.length - PREVIEW_LINES;
+
+  const Line = ({ line }) => (
+    <View style={styles.line}>
+      {line.number != null ? <Text style={styles.stepNumber}>{line.number}</Text> : <Text style={styles.dot}>•</Text>}
+      <Text style={styles.lineText}>{line.text}</Text>
+    </View>
+  );
 
   return (
-    <ScreenShell variant="modern" title="Cook at Home" onBack={back}>
-      <View style={styles.hero}>
-        <Text style={styles.eyebrow}>{recipe.mealType || 'Home cooking'}</Text>
+    <ScreenShell variant="modern" onBack={back}>
+      <PhotoHero source={dishPhotoFor(recipe.title, recipe.mealType)} height={200}>
+        {favorite != null ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={favorite ? 'Remove from favorites' : 'Add to favorites'}
+            accessibilityState={{ selected: favorite, busy: savingFavorite }}
+            onPress={onFavorite}
+            style={({ pressed }) => [styles.heart, pressed && page.pressed]}
+          >
+            <Ionicons name={favorite ? 'heart' : 'heart-outline'} size={20} color={ui.blushInk} />
+          </Pressable>
+        ) : null}
+      </PhotoHero>
+
+      <View style={styles.titleBlock}>
         <Text style={[styles.title, arabicTitle && styles.rtl]} accessibilityRole="header">
           {recipe.title}
         </Text>
-        {recipe.description ? <Text style={styles.muted}>{recipe.description}</Text> : null}
-        <Text style={styles.meta}>
-          {[recipe.servingSize, recipe.servings === 1 ? '1 serving' : `${recipe.servings} servings`, ...(recipe.cuisines || [])]
-            .filter(Boolean)
-            .join(' · ')}
-        </Text>
-        {recipe.preparationTimeMinutes == null && recipe.cookingTimeMinutes == null ? null : (
-          <Text style={styles.meta}>
-            {[
-              recipe.preparationTimeMinutes != null ? `Prep ${recipe.preparationTimeMinutes} min` : null,
-              recipe.cookingTimeMinutes != null ? `Cook ${recipe.cookingTimeMinutes} min` : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </Text>
-        )}
+        {meta ? <Text style={page.muted}>{meta}</Text> : null}
       </View>
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Nutrition</Text>
-        <Text style={styles.basis}>Values for: {nutritionBasisLabel(recipe.nutritionBasis)}</Text>
-        <Text style={styles.nutrition}>
-          {formatNumber(recipe.nutrition.calories, 0)} kcal · P {formatNumber(recipe.nutrition.proteinG, 1)} g · C{' '}
-          {formatNumber(recipe.nutrition.carbsG, 1)} g · F {formatNumber(recipe.nutrition.fatG, 1)} g
-        </Text>
-        {recipe.nutrition.isEstimate ? (
-          <Text style={styles.footnote}>
-            {recipe.nutritionSourceNote || 'Catalog estimates for one serving. Not laboratory measurements.'}
-          </Text>
-        ) : null}
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Ingredients</Text>
-        {recipe.ingredients.map((item) => (
-          <Text key={`${item.foodId}-${item.name}`} style={styles.listItem}>
-            {formatIngredientLine(item)}
-          </Text>
-        ))}
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Preparation</Text>
-        {recipe.steps.map((step) => (
-          <View key={step.stepNumber} style={styles.stepRow}>
-            <Text style={styles.stepNumber}>{step.stepNumber}</Text>
-            <Text style={[styles.listItem, styles.stepText]}>{step.instruction}</Text>
+      <View style={styles.macros}>
+        {macros.map(([value, label, tone]) => (
+          <View key={label} style={[styles.macro, { backgroundColor: TONES[tone].bg }]}>
+            <Text style={styles.macroValue}>{value}</Text>
+            <Text style={[styles.macroLabel, { color: TONES[tone].ink }]}>{label}</Text>
           </View>
         ))}
       </View>
 
-      <GhostButton title="Back to meal plan" onPress={() => router.replace('/plan')} />
+      <PillToggle
+        options={[
+          { value: 'ingredients', label: 'Ingredients' },
+          { value: 'steps', label: 'Steps' },
+        ]}
+        value={tab}
+        onChange={setTab}
+      />
+
+      <View style={page.card}>
+        {lines.slice(0, PREVIEW_LINES).map((line) => (
+          <Line key={line.key} line={line} />
+        ))}
+        {more > 0 ? (
+          <Pressable accessibilityRole="button" onPress={() => setFullList(true)} style={styles.more}>
+            <Text style={page.link}>+ {more} more →</Text>
+          </Pressable>
+        ) : null}
+      </View>
+
+      {recipe.nutrition.isEstimate ? (
+        <Footnote>
+          {nutritionBasisLabel(recipe.nutritionBasis)} · {recipe.nutritionSourceNote || 'catalog estimates, not lab measurements'}
+        </Footnote>
+      ) : null}
+
+      <BottomSheet
+        visible={fullList}
+        title={tab === 'ingredients' ? 'Ingredients' : 'Steps'}
+        onClose={() => setFullList(false)}
+      >
+        {lines.map((line) => (
+          <Line key={line.key} line={line} />
+        ))}
+      </BottomSheet>
     </ScreenShell>
   );
 }
 
-const styles = calmSheet({
-  center: { alignItems: 'center', gap: 12, paddingVertical: 40 },
-  muted: { color: colors.muted, fontSize: 14, lineHeight: 21 },
-  hero: {
-    backgroundColor: colors.green,
-    borderRadius: radius.card,
-    padding: 18,
-    gap: 8,
-    marginBottom: 14,
-  },
-  eyebrow: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.muted,
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-  },
-  title: { fontSize: 24, fontWeight: '800', color: colors.text, letterSpacing: -0.3 },
-  meta: { color: colors.text, fontSize: 14 },
-  section: {
-    backgroundColor: colors.white,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 16,
-    gap: 8,
-    marginBottom: 12,
-  },
-  sectionTitle: { fontSize: 17, fontWeight: '700', color: colors.text },
-  basis: { fontSize: 13, fontWeight: '600', color: colors.muted },
-  nutrition: { fontSize: 15, fontWeight: '600', color: colors.text },
-  footnote: { fontSize: 12, color: colors.muted, lineHeight: 18 },
-  listItem: { fontSize: 14, color: colors.text, lineHeight: 21 },
-  stepRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
-  stepNumber: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: colors.lavender,
-    textAlign: 'center',
-    overflow: 'hidden',
-    fontSize: 13,
-    fontWeight: '700',
-    color: colors.text,
-    lineHeight: 24,
-  },
-  stepText: { flex: 1 },
+const styles = StyleSheet.create({
+  heart: { position: 'absolute', right: 12, top: 12, width: 40, height: 40, borderRadius: 20, backgroundColor: ui.card, alignItems: 'center', justifyContent: 'center' },
+  titleBlock: { gap: 2 },
+  title: { fontFamily: font.heavy, fontSize: 24, lineHeight: 30, color: ui.ink, letterSpacing: -0.4 },
+  macros: { flexDirection: 'row', gap: 8 },
+  macro: { flex: 1, borderRadius: 16, paddingVertical: 10, alignItems: 'center' },
+  macroValue: { fontFamily: font.bold, fontSize: 15, color: ui.ink },
+  macroLabel: { fontFamily: font.medium, fontSize: 11 },
+  line: { flexDirection: 'row', gap: 10, alignItems: 'flex-start', paddingVertical: 3 },
+  dot: { width: 14, fontFamily: font.bold, fontSize: 14, lineHeight: 21, color: ui.sageInk },
+  stepNumber: { width: 22, height: 22, borderRadius: 11, backgroundColor: ui.lavender, textAlign: 'center', overflow: 'hidden', fontFamily: font.bold, fontSize: 12, lineHeight: 22, color: ui.ink },
+  lineText: { flex: 1, fontFamily: font.regular, fontSize: 14, lineHeight: 21, color: ui.ink },
+  more: { paddingTop: 6 },
   rtl: { writingDirection: 'rtl', textAlign: 'right' },
 });

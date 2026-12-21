@@ -578,7 +578,6 @@ export default function AssessmentScreen() {
     <ScreenShell
       variant="modern"
       title="Body scan"
-      onBack={() => router.back()}
       footer={
         <PillButton
           title={busy && !busyView && !privacyOpen ? 'Scanning…' : scanDone ? 'Run scan again' : 'Run scan'}

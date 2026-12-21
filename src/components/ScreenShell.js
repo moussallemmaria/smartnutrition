@@ -40,7 +40,7 @@ export function ScreenShell({
           >
             <Text style={[styles.iconButtonText, modern && styles.iconButtonTextModern]}>←</Text>
           </Pressable>
-        ) : (
+        ) : modern && topTitle ? null : (
           <View style={styles.iconSpacer} />
         )}
         {modern ? (

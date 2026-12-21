@@ -1,13 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   askAssistant,
   createAssistantConversation,
@@ -16,17 +10,23 @@ import {
   listAssistantConversations,
 } from '../../api/assistant';
 import { ScreenShell } from '../../components/ScreenShell';
-import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
+import { Footnote, SoftNote, TopTitle, calmPageStyles as page } from '../../components/calmPage';
+import { IconBadge, PillButton } from '../../components/modern';
+import { MessageBox } from '../../components/ui';
 import {
   canSend,
   chooseConversationToOpen,
-  describeAccess,
   subscriptionPrompt,
 } from '../../lib/assistantUi';
 import { clearSession, loadSession } from '../../session';
-import { calmColors as colors, calmRadius as radius } from '../../theme';
-import { calmSheet } from '../../components/calm';
-import { showDevTools } from '../../lib/devFlags';
+import { font, ui } from '../../theme';
+
+const SUGGESTIONS = ['A high-protein snack?', 'Am I drinking enough water?', 'Swap for tonight\'s dinner', 'Is my plan balanced?'];
+
+function firstName(session) {
+  const name = String(session?.user?.fullName ?? '').trim().split(/\s+/)[0] ?? '';
+  return name ? name.charAt(0).toUpperCase() + name.slice(1) : '';
+}
 
 export default function AssistantScreen() {
   const [state, setState] = useState({ status: 'loading' });
@@ -117,9 +117,9 @@ export default function AssistantScreen() {
     }, [load]),
   );
 
-  const send = async () => {
+  const send = async (typed) => {
     if (state.status !== 'ready' || busy) return;
-    const text = draft.trim();
+    const text = (typeof typed === 'string' ? typed : draft).trim();
     if (!text) {
       setNotice({ kind: 'warning', title: 'Write a nutrition question first.' });
       return;
@@ -166,9 +166,9 @@ export default function AssistantScreen() {
 
   if (state.status === 'loading') {
     return (
-      <ScreenShell variant="modern" title="AI nutrition assistant" onBack={back}>
-        <View style={styles.center}>
-          <ActivityIndicator color={colors.buttonText} />
+      <ScreenShell variant="modern" topTitle={<TopTitle>Ask SmartNutrition</TopTitle>} onBack={back}>
+        <View style={page.center}>
+          <ActivityIndicator color={ui.ink} />
         </View>
       </ScreenShell>
     );
@@ -176,42 +176,35 @@ export default function AssistantScreen() {
 
   if (state.status === 'error') {
     return (
-      <ScreenShell variant="modern" title="AI nutrition assistant" onBack={back}>
+      <ScreenShell variant="modern" topTitle={<TopTitle>Ask SmartNutrition</TopTitle>} onBack={back}>
         <MessageBox {...state.message} />
-        <GhostButton title="Try again" onPress={load} />
+        <PillButton title="Try again" onPress={load} />
       </ScreenShell>
     );
   }
 
   const prompt = subscriptionPrompt(state.access);
+  const name = firstName(state.session);
+  const allowed = canSend(state.access);
+  const empty = state.messages.length === 0;
 
   // FlatList is the only vertical scroller. ScreenShell ScrollView stays off
   // (disableContentScroll) so VirtualizedList is not nested.
   return (
-    <ScreenShell variant="modern" title="AI nutrition assistant" onBack={back} disableContentScroll>
+    <ScreenShell variant="modern" topTitle={<TopTitle>Ask SmartNutrition</TopTitle>} onBack={back} disableContentScroll>
       <View style={styles.chatRoot}>
-        <Text style={styles.lede}>
-          Ask about nutrition, food, calories, meal planning, recipes, water, and your plan. This is not a
-          general-purpose assistant.
-        </Text>
-        <Text style={styles.access}>{describeAccess(state.access)}</Text>
-        {!state.access.providerConfigured ? (
-          <MessageBox
-            kind="warning"
-            title="Live AI answers aren't available right now."
-            errors={
-              showDevTools()
-                ? ['Developer: configure NutritionAssistant on the server. Scope refusals still work.']
-                : []
-            }
-          />
+        {empty ? (
+          <View style={[page.card, page.cardRow, styles.hello]}>
+            <IconBadge iconName="sparkles-outline" tone="white" size={48} />
+            <View style={styles.grow}>
+              <Text style={page.cardTitle}>{name ? `Hi ${name}` : 'Hi there'}</Text>
+              <Text style={page.muted}>Ask me about meals, swaps, water or your targets.</Text>
+            </View>
+          </View>
         ) : null}
+
         {prompt && state.blocked ? (
-          <MessageBox
-            kind="warning"
-            title={prompt.title}
-            errors={prompt.body ? [prompt.body] : []}
-          />
+          <SoftNote iconName="lock-closed-outline" tone="sand">{prompt.title}</SoftNote>
         ) : null}
         {notice ? (
           <MessageBox
@@ -228,20 +221,46 @@ export default function AssistantScreen() {
           contentContainerStyle={styles.list}
           keyboardShouldPersistTaps="handled"
           ListEmptyComponent={
-            <Text style={styles.empty}>No messages yet. Ask a nutrition question to start.</Text>
+            allowed ? (
+              <View style={styles.suggest}>
+                <Text style={page.section}>Try asking</Text>
+                <View style={styles.suggestions}>
+                  {SUGGESTIONS.map((text) => (
+                    <Pressable
+                      key={text}
+                      accessibilityRole="button"
+                      disabled={busy}
+                      onPress={() => send(text)}
+                      style={({ pressed }) => [styles.suggestion, pressed && page.pressed]}
+                    >
+                      <Text style={styles.suggestionText}>{text}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              </View>
+            ) : null
           }
-          renderItem={({ item }) => (
-            <View
-              style={[
-                styles.bubble,
-                item.sender === 'User' ? styles.userBubble : styles.assistantBubble,
-                item.outcome === 'Refused' && styles.refusedBubble,
-              ]}
-            >
-              <Text style={styles.bubbleLabel}>{item.sender === 'User' ? 'You' : 'Assistant'}</Text>
-              <Text style={styles.bubbleText}>{item.body}</Text>
-            </View>
-          )}
+          renderItem={({ item }) => {
+            const mine = item.sender === 'User';
+            return (
+              <View
+                style={[
+                  styles.bubble,
+                  mine ? styles.userBubble : styles.assistantBubble,
+                  item.outcome === 'Refused' && styles.refusedBubble,
+                ]}
+              >
+                <Text style={[styles.bubbleText, mine && styles.userText]}>{item.body}</Text>
+              </View>
+            );
+          }}
+          ListFooterComponent={
+            busy ? (
+              <View style={[styles.bubble, styles.assistantBubble]}>
+                <ActivityIndicator size="small" color={ui.ink} />
+              </View>
+            ) : null
+          }
         />
 
         <View style={styles.composer}>
@@ -249,69 +268,49 @@ export default function AssistantScreen() {
             style={styles.input}
             value={draft}
             onChangeText={setDraft}
-            placeholder="Ask a nutrition question"
-            placeholderTextColor={colors.muted}
-            editable={!busy && canSend(state.access)}
+            placeholder="Ask about food or your plan"
+            placeholderTextColor={ui.faint}
+            editable={!busy && allowed}
             multiline
             maxLength={2000}
             accessibilityLabel="Nutrition question"
           />
-          <PrimaryButton
-            title={busy ? 'Sending…' : 'Send'}
-            onPress={send}
-            disabled={busy || !canSend(state.access)}
-            showArrow={false}
-          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Send"
+            disabled={busy || !allowed || !draft.trim()}
+            onPress={() => send()}
+            style={({ pressed }) => [styles.send, (busy || !allowed || !draft.trim()) && styles.sendOff, pressed && page.pressed]}
+          >
+            <Ionicons name="arrow-up" size={20} color={ui.card} />
+          </Pressable>
         </View>
+        <Footnote>
+          {state.access.providerConfigured ? 'General guidance, not medical advice' : 'Live answers are off right now · general guidance only'}
+        </Footnote>
       </View>
     </ScreenShell>
   );
 }
 
-const styles = calmSheet({
-  center: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 48 },
-  chatRoot: { flex: 1, gap: 8 },
+const styles = StyleSheet.create({
+  chatRoot: { flex: 1, gap: 10 },
   chatList: { flex: 1 },
-  lede: { color: colors.muted, fontSize: 15, lineHeight: 22, marginBottom: 4 },
-  access: { color: colors.buttonText, fontSize: 14, fontWeight: '600', marginBottom: 4 },
-  list: { gap: 10, paddingVertical: 8, flexGrow: 1 },
-  empty: { color: colors.muted, textAlign: 'center', marginTop: 24 },
-  bubble: {
-    borderRadius: radius.card,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    maxWidth: '92%',
-  },
-  userBubble: {
-    alignSelf: 'flex-end',
-    backgroundColor: colors.green,
-  },
-  assistantBubble: {
-    alignSelf: 'flex-start',
-    backgroundColor: colors.blue,
-  },
-  refusedBubble: {
-    backgroundColor: colors.peach,
-  },
-  bubbleLabel: {
-    fontSize: 11,
-    fontWeight: '700',
-    color: colors.muted,
-    marginBottom: 4,
-    textTransform: 'uppercase',
-  },
-  bubbleText: { color: colors.text, fontSize: 15, lineHeight: 21 },
-  composer: { gap: 10, paddingTop: 8, paddingBottom: 4 },
-  input: {
-    minHeight: 48,
-    maxHeight: 120,
-    borderWidth: 1,
-    borderColor: colors.inputBorder,
-    borderRadius: radius.input,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    fontSize: 16,
-    color: colors.text,
-    backgroundColor: colors.white,
-  },
+  grow: { flex: 1 },
+  hello: { backgroundColor: ui.lavender, borderWidth: 0 },
+  list: { gap: 10, paddingVertical: 4, flexGrow: 1 },
+  suggest: { gap: 10, paddingTop: 6 },
+  suggestions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  suggestion: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, backgroundColor: ui.card, borderWidth: 1, borderColor: ui.line },
+  suggestionText: { fontFamily: font.medium, fontSize: 13, color: ui.ink },
+  bubble: { borderRadius: 18, paddingHorizontal: 14, paddingVertical: 11, maxWidth: '85%' },
+  userBubble: { alignSelf: 'flex-end', backgroundColor: ui.ink, borderBottomRightRadius: 4 },
+  assistantBubble: { alignSelf: 'flex-start', backgroundColor: ui.card, borderWidth: 1, borderColor: ui.line, borderBottomLeftRadius: 4 },
+  refusedBubble: { backgroundColor: ui.blush, borderColor: ui.blush },
+  bubbleText: { fontFamily: font.regular, fontSize: 14, lineHeight: 21, color: ui.ink },
+  userText: { fontFamily: font.medium, color: ui.card },
+  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, backgroundColor: ui.card, borderRadius: 26, borderWidth: 1, borderColor: ui.line, paddingLeft: 18, padding: 6 },
+  input: { flex: 1, minHeight: 40, maxHeight: 110, fontFamily: font.regular, fontSize: 15, color: ui.ink, paddingVertical: 9 },
+  send: { width: 40, height: 40, borderRadius: 20, backgroundColor: ui.ink, alignItems: 'center', justifyContent: 'center' },
+  sendOff: { opacity: 0.35 },
 });
