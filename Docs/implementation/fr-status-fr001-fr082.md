@@ -37,15 +37,226 @@
 
 ## Executive summary
 
-### Status totals (82 FRs) — updated 2026-12-20 (FR-076 verified, IT → CV)
+### Status totals (82 FRs) — updated 2026-12-23 (FR-012 and FR-062 IT → CV)
 
 | Status | Count | FRs |
 |---|---:|---|
-| **CV** | 61 | FR-005, FR-007–FR-009, FR-011, FR-013–FR-020, FR-022, FR-025–FR-051, FR-053, FR-055–FR-057, FR-059, FR-060, FR-063–FR-076 |
-| **IT** | 9 | FR-001, FR-003, FR-012, FR-023, FR-024, FR-058, FR-061, FR-062, FR-082 |
-| **P** | 10 | FR-002, FR-004, FR-006, FR-010, FR-021, FR-052, FR-054, FR-078, FR-079, FR-081 |
-| **M** | 2 | FR-077, FR-080 |
-| **Total** | **82** | 61 + 9 + 10 + 2 = 82; each FR appears exactly once |
+| **CV** | 72 | FR-001, FR-002, FR-004, FR-005, FR-007–FR-009, FR-011, FR-012, FR-013–FR-020, FR-022, FR-025–FR-051, FR-053, FR-055–FR-057, FR-059, FR-060, FR-062–FR-082 |
+| **IT** | 7 | FR-003, FR-010, FR-021, FR-023, FR-024, FR-058, FR-061 |
+| **P** | 3 | FR-006, FR-052, FR-054 |
+| **M** | 0 | — |
+| **Total** | **82** | 72 + 7 + 3 + 0 = 82; each FR appears exactly once |
+
+*2026-12-23 (FR-062 verified, IT → CV):*
+- **FR-062 → CV** (isolated prototype scope). The SRS acceptance criterion is "A dietitian can create, modify, and remove available appointment times".
+  - Owner-confirmed on the phone, repeatedly during earlier feature testing: create, edit and remove availability, with the changes shown correctly.
+  - Automated (re-run 2026-12-23): `DietitianAvailabilityServiceTests` + `AvailabilityEligibilityTests` 24/24 (create, update and remove own slot; other dietitians' slots, unauthenticated and regular users rejected; invalid, past and overlapping ranges rejected; booked appointments block edit and remove); `dietitianAvailabilityUi.test.js` 15/15.
+- **Totals:** CV 72 · IT 7 · P 3 · M 0.
+
+*2026-12-23 (FR-012 verified on the phone, IT → CV):*
+- **FR-012 → CV.** On the phone (isolated project): Breakfast, Lunch, Snack, Dinner and Drink displayed; daily water target, calories and macros displayed.
+  - Changing meals per day from 4 to 5 and back to 4 expired the active plan (profile-change expiry), a replacement plan could be generated, and it used the four-meal setting with Snack.
+  - Automated evidence: `src/lib/dailyScheduleFr012.test.js` (1/1), `MealPlanServiceTests.DailySchedule.cs` (4 cases) and `MealPlanServiceTests.ProfileChangeExpiry.cs` (5 tests); related backend 227/227.
+- **Limitation (optional, not an FR-012 blocker):** expired plans and their days, meals, FoodLogs and WaterLogs are preserved, but there is no Previous Plans screen or API to open one. Only the current plan is served (`GET /api/meal-plans/current`). Progress and weekly reports still count the expired plan's days up to the day it expired.
+- **Totals:** CV 71 · IT 8 · P 3 · M 0.
+
+*2026-12-22 (remaining IT/P pass: FR-021 P → IT; FR-052 / FR-054 stay P):*
+- **FR-052 / FR-054 stay P** (owner decision). The root-layout planning-review lock was added and then **reverted on request**, so the 2026-12-08 product decision is kept: the app opens on Home with the renew-plan reminder, and Plan opens the review. The SRS acceptance criteria (review shown automatically; main app locked) are therefore not implemented. `src/lib/mainAppLock.js` is kept unchanged and unused by the layout.
+- **FR-021 → IT / B.** Swaps now use the same saved budget and real `FoodPrices` ranking as FR-010 (`SuggestReplacements(..., budget)`: soft, after the hard rules, only when every candidate is priced). Blocked on real prices, like FR-010.
+- **FR-012 stays IT.** A new `src/lib/dailyScheduleFr012.test.js` shows every day carries breakfast, lunch, snack, dinner, drink, the water target, calories and macros. Only a phone look at one full day remains.
+  - *Phone check (2026-12-22):* breakfast, lunch, dinner, drink, water, calories and macros shown. No snack, which is **by design** for 3 meals a day (FR-011 meals-per-day; `MealPlanRules.LayoutFor`: Snack slots only at 4–6 meals).
+  - New `MealPlanServiceTests.DailySchedule.cs` (4 cases: default and 3 → no snack; 4 → 1; 6 → 3, each with 3 options). Meal-plan tests 125/125.
+  - **Remaining:** set 4+ meals a day, generate a new plan and confirm the Snack slot shows.
+  - *2026-12-23:* a meals-per-day (or budget / cuisine) profile change now expires the active plan, so a new plan can be generated right away. See [`goal-modification-fr082.md`](goal-modification-fr082.md). No status change.
+- **FR-003, FR-058, FR-061, FR-062 stay IT.** No code gaps found in this pass.
+  - FR-003: a two-device check.
+  - FR-058: provider credit (no AI calls made).
+  - FR-061: dietitian device check plus `ProposedAssignedClientPublicNames.sql` (not applied; needs approval).
+  - FR-062: dietitian device check.
+- **Tests:** backend meal-plan, adaptive and grocery 140/140 (2 new); frontend 838/838 plus the new FR-012 file 1/1; backend build 0 errors, 0 warnings.
+- **Totals:** CV 70 · IT 9 · P 3 · M 0.
+
+*2026-12-22 (FR-010 budget ranking implemented, P → IT / B):*
+- **FR-010 → IT**, blocked on data (**B**: no real `FoodPrices`). The SRS acceptance criterion (a personalized plan consistent with the recorded nutritional requirements and restrictions) was already met and tested. The one unmet system-level input, budget, is now implemented. Home plan generation (first plan, `MealPlanService.GenerateAsync`; and later Home plans, `AdaptiveMealPlanService`) passes the saved FR-002 budget (`UserProfiles.DailyBudget` / `BudgetCurrency`) into ranking. Meal cost is calculated from `MealIngredients` and the latest `FoodPrices` in the budget's currency effective on the plan's start date. Meals over their slot's share of the daily budget rank behind meals within it. This is a soft step after the hard restriction filter. It applies to a slot type only when every eligible meal is fully priced. Missing prices are never treated as zero, and there is no currency conversion.
+- **Automated:** 7 new tests (`MealPlanServiceTests.BudgetRanking.cs`); meal-plan tests 120/120; planning, adaptive, grocery, budget, favorites, assessment, profile and analytics 283/283; frontend 838/838; backend build 0 errors, 0 warnings.
+- **Blocker:** the catalog has no price data. No seed, migration data or import script writes `FoodPrices`; the table was previously found empty on the isolated project (not re-queried; no SQL run). With no prices, ranking is correctly not applied, so budget ranking is unverified with real data. **To close:** real, sourced per-100 g prices (`Source = Recorded`) in the user's budget currency for every catalog food, imported with approval; then one live plan check.
+- **Totals:** CV 70 · IT 8 · P 4 · M 0. See [`meal-plan-fr010.md`](meal-plan-fr010.md).
+- *Real-price check (same day):*
+  - WFP Lebanon food prices (HDX, CC BY-IGO) are genuine but end on 2022-03-15, LBP only, and are raw or dry retail packs; the catalog is mostly cooked forms.
+  - The MoET weekly supermarket PDFs found for 2026 return 404.
+  - **Nothing imported; no SQL.** FR-010 stays **IT / B**.
+  - The adaptive Home path now has its own budget test (138/138 meal-plan, adaptive and grocery).
+
+*2026-12-22 (FR-004 verified, P → CV):*
+- **FR-004 → CV** (isolated prototype scope, approved with the permanent-processing exception). Google-only accounts now re-confirm through the existing Google OAuth PKCE flow; email/password accounts re-enter their password; the server still requires a token issued within 5 minutes.
+- **Automated:** frontend 73/73 (new `deletionReauth.test.js`, 12 tests); backend deletion and auth suites 114/114; `DeletionJwtPipelineTests` 8/8 (3 added); backend build 0 errors.
+- **Live phone (iPhone, isolated project):** email/password request (30-day schedule), usable while pending, pending kept after restart, cancel, cancel kept after restart; Google re-confirmation created the request, cancel succeeded, still signed in and still cancelled after force-close.
+- **Exception:** permanent deletion processing is implemented but has **not** been executed or verified against PostgreSQL, Supabase Storage or Supabase Auth; it stays disabled outside the dedicated deletion lab. No permanent deletion has been performed.
+- **Totals:** CV 70 · IT 7 · P 5 · M 0. See [`deletion-fr004.md`](deletion-fr004.md).
+
+*2026-12-22 (FR-002 verified, P → CV):*
+- **FR-002 → CV** (isolated prototype scope). Approved scope: budget entry, storage, display and editing are FR-002; budget use for restaurant recommendations is FR-028; home-plan budget ranking is FR-010 and not an FR-002 blocker.
+- **Automated:** new `ProfileServiceFr002Tests` (9 tests, 11 cases) and `ProfileApiFr002Tests` (8 tests, 10 cases), 21/21; related backend 172/172; frontend profile tests 27/27; test project build 0 errors, 5 existing warnings. Both new files are untracked.
+- **Live phone (Android, existing Google test account):** setup required on first use; sections shown; weight edit; dislike added; temporary condition shown Awaiting Review with the dietitian warning, cleared on removal; invalid height rejected; outdated assessment and recalculation; three-day plan with three meals a day; Peanuts allergy added and absent from the refreshed plan; session and profile kept after force-close. Observed behaviour for this account; not every field or allergy type was tested individually on the phone.
+- **Earlier gaps resolved for the isolated scope:** `UserConnection` (required by the `Fr060Isolated` startup guard) and `SeedProfileLookups` (migration #8 of the 13 recorded up to the pinned target). Shared/production only.
+- **Limitations kept:** no PostgreSQL row-level-security test; the applicant refusal simulates the trigger; concurrent saves untested; no unit test for the app's `validateProfile`.
+- **Totals:** CV 69 · IT 7 · P 6 · M 0. See [`profile-fr002.md`](profile-fr002.md).
+
+*2026-12-22 (FR-001 verified, IT → CV):*
+- **FR-001 → CV** (isolated prototype scope). Automated: `AuthJourneyFr001Tests` (6), `authSession.test.js` (10) and the existing auth and OAuth suites. Live phone 2026-12-22 (16 checks passed): a new Regular User registered on the sign-up screen (mismatch rejected, confirmation email delivered and confirmed), signed in, own identity on Profile, session restored after force-close, sign-out to Welcome and kept after reopening, the existing university account signed in again with its data, a wrong password rejected, and Google sign-in and sign-out with an existing Google account (new Google registration not tested).
+- **Scope:** administrator accounts are provisioned and do not self-register; dietitian registration evidence stays under FR-076. After sign-out an access token stays technically valid until it expires, while the app clears its session.
+- **Totals:** CV 68 · IT 7 · P 7 · M 0. See [`register-sign-in-fr001.md`](register-sign-in-fr001.md).
+
+*2026-12-22 (FR-082 verified, IT → CV; FR-079 exception resolved):*
+- **FR-082 → CV** (isolated prototype scope). Automated: FR-082 29/29, related 147/147, frontend 838/838, both builds 0 errors. PostgreSQL (isolated project): migration `AddMealPlanExpiry` applied and verified, rollback and concurrency tests passed, disposable data removed. Live phone: goal change, outdated assessment, old plan Active until recalculation, recalculation, expiry with its notice, replacement from the latest assessment, goal history, Premium without the adaptive questionnaire, four goals only, Home and Plan current. Personal meal/water history not visually verifiable (no entries on the tested account); automated tests only. A frontend bug found live (automatic retry of a timed-out plan creation, then an overlap error) was fixed and regression-tested.
+- **FR-079 stays CV**; its owner-accepted exception is resolved: the Premium weekly progress notice was verified live with `fr081.premium@example.test` (arrived; opened the Weekly Nutrition Report).
+- **Totals:** CV 67 · IT 8 · P 7 · M 0. See [`goal-modification-fr082.md`](goal-modification-fr082.md) and [`notifications-fr079.md`](notifications-fr079.md).
+
+*2026-12-22 (FR-082 plan expiry implemented, stays IT):* FR-082 **stays IT**, now pending database verification.
+- **Approved behaviour implemented:** saving a new goal keeps the plan Active; a successful recalculation, when the current goal differs from the goal the plan was built with (from `GoalChanges`; changed-and-changed-back keeps the plan), sets the plan to the new status **`Expired`** (with `ExpiredAt`, `ExpiredOn`, `ExpiredByAssessmentID`) in the assessment transaction. The app shows the expiry message and **Generate new plan** (assessment screen, Home, plan screen).
+- **Rules:** expired plans are read-only and never deleted; the replacement starts today, or tomorrow if meals were logged on the expiry day; it must use the latest assessment; expired days from the expiry day on are not counted as missed; Premium's end-of-period questionnaire never opens for an expired plan.
+- **Migration `20261222131339_AddMealPlanExpiry`:** applied 2026-12-22 to the isolated project through `Scripts/ApplyMealPlanExpiry.sql` (guarded runner, approved hash); schema verified, existing rows and all other schema unchanged.
+- **Tests:** backend FR-082 22/22 (expiry, changed-back goal, weekly report); related classes 190/190; frontend 837/837; both builds 0 errors. Rollback and concurrent exactly-once expiry are **not** proven (in-memory only).
+- **PostgreSQL verified:** rollback and concurrent exactly-once expiry passed on the isolated project (`MealPlanExpiryIsolatedPostgresTests`, two disposable users, data removed).
+- **Open:** live phone check.
+- **Totals unchanged:** CV 66 · IT 9 · P 7 · M 0.
+
+*2026-12-22 (FR-082 tests added, stays IT):* FR-082 **stays IT**.
+- **Already existed:** goal editing on Profile; the `GoalChanges` record; the assessment becoming outdated and plan generation blocked until recalculation; the new assessment and new plan.
+- **Added, tests only (no application code changed):**
+  - 7 backend tests (`MealPlanServiceTests.FR082_*`): the `GoalChanges` record, no row for an unchanged goal, history across changes, unsupported goals refused, user isolation, and the full goal → outdated → recalculate → new plan journey;
+  - 2 frontend tests (`goalModificationUi.test.js`).
+- **Results:** 7/7; related classes 122/122; frontend 81/81; build 0 errors.
+- **Superseded the same day:** the "active plan follows the current period" limitation no longer applies; see the plan-expiry note above.
+- **Not CV yet:** no live phone check of the goal-change journey.
+- **Totals unchanged:** CV 66 · IT 9 · P 7 · M 0. See [`goal-modification-fr082.md`](goal-modification-fr082.md).
+
+*2026-12-22 (FR-081 verified):* FR-081 moved **IT → CV** for the isolated prototype scope.
+- **Live phone checks:** all passed (owner-confirmed, isolated API).
+  - **Free Account A:** the current goal Lose weight since 12 Dec 2026; the earlier goal Maintain until 11 Dec 2026 with its recorded 62.3 kg; the current period correctly without weights.
+  - **Free Account B:** "Since you started" and the empty Earlier-goals state.
+  - **Synthetic Premium account** `fr081.premium@example.test` (real Premium subscription, no override): the Goal tab, an empty progress state, and the existing Overview and Detailed analytics loading without errors.
+  - **On every account:** no invented values.
+- **Acceptance criterion:** the SRS criterion (current and historical progress toward the goal) is met.
+- **No verification exception.** Limitations unchanged: weight-based only, no target weight, the first period has no start date.
+- **Previous totals:** CV 65 · IT 10 · P 7 · M 0. **Now:** CV 66 · IT 9 · P 7 · M 0. See [`goal-progress-fr081.md`](goal-progress-fr081.md).
+
+*2026-12-22 (FR-081 implemented):* FR-081 moved **P → IT**.
+- **Added:** current and historical progress toward the selected goal, for **Free and Premium**.
+  - `ProgressAnalyticsResponse.GoalProgress` has the current goal period and earlier periods from `GoalChanges`, newest first, each with start → latest recorded weight, the change and the interpretation.
+  - The Progress screen has a new **Goal** tab.
+- **No schema change:** no new endpoint, table or migration. Premium Detailed is unchanged.
+- **Tests:** backend 18/18 (`ProgressAnalyticsServiceTests` with 5 new FR-081 tests) and 92/92 in related classes; frontend 47/47; build 0 errors.
+- **Not CV yet:** no live phone check.
+- **Totals:** CV 65 · IT 10 · P 7 · M 0. See [`goal-progress-fr081.md`](goal-progress-fr081.md).
+
+*2026-12-22 (FR-080 closed by owner acceptance):* FR-080 moved **IT → CV** on the project owner's explicit acceptance, for the isolated prototype scope.
+- **Passed live (owner-confirmed, phone, isolated API):**
+  - upload from the library and the camera; the gallery with correct dates, newest first;
+  - full-size view;
+  - comparison: Before on the left, After on the right, the correct gap, a third selection replaces the older choice;
+  - delete with cancel and confirm, and the photo stays gone after reopening;
+  - unsupported-type and over-5-MB files rejected and not saved;
+  - no cross-user visibility;
+  - Dietitian, Clinic Administrator and System Administrator refused.
+- **Acceptance criterion:** the SRS criterion (save, view, compare) is met live.
+- **Owner-accepted exception (2026-12-22):** the body-assessment preservation check is **NOT VERIFIABLE** (not passed, not failed). It was an additional regression check, not an SRS criterion. No existing assessment data was available, and none was manufactured. Automated body-assessment tests are supporting evidence only, not live verification.
+- **Limitations unchanged:** no dietitian view, a 100-photo limit, no per-photo notes, and signed URLs that expire after 15 minutes.
+- **Previous totals:** CV 64 · IT 10 · P 8 · M 0. **Now:** CV 65 · IT 9 · P 8 · M 0. See [`progress-photos-fr080.md`](progress-photos-fr080.md).
+
+*2026-12-22 (FR-080 live checks, stays IT):* FR-080 **stays IT**.
+- **Passed live (owner-confirmed, phone, isolated API):**
+  - library and camera upload; gallery dates and newest-first order;
+  - full-size view;
+  - comparison: Before on the left, After on the right, the correct gap, and a third selection replacing the older choice;
+  - delete with cancel and confirm, and the photo stays gone after reopening;
+  - unsupported-type and over-5-MB files rejected and not saved;
+  - no cross-user visibility;
+  - Dietitian, Clinic Administrator and System Administrator refused.
+- **Acceptance criterion:** the SRS criterion (save, view, compare) is met live.
+- **NOT VERIFIABLE** (not failed, not passed): existing body-assessment photos, retention and history unchanged. The account had no body assessment or assessment photo, and no test data was manufactured. Automated regression coverage only.
+- **For CV:** explicit owner acceptance of this as an exception, or a live check on an account with existing body-assessment data.
+- **Totals unchanged:** CV 64 · IT 10 · P 8 · M 0. See [`progress-photos-fr080.md`](progress-photos-fr080.md).
+
+*2026-12-22 (FR-079 closed by owner acceptance):* FR-079 moved **IT → CV** on the project owner's explicit acceptance, for the isolated prototype scope.
+- **Passed live (owner-confirmed, 2026-12-21 and 2026-12-22):**
+  - all four categories, the defaults, and saving that is kept after reopening and after signing out and in;
+  - Regular User access, while a Dietitian gets no new category settings;
+  - the new-plan notice: one per plan, the tap opens the plan, no duplicate;
+  - the meal reminder at 08:00 and the drink reminder at 10:30, with tap navigation;
+  - water, appointment (a 24-hour reminder was received) and planning-period reminders unaffected.
+- **Owner-accepted exception (2026-12-22):** the Premium weekly progress notice is **NOT VERIFIED by hand** (not failed), because no eligible completed Premium weekly report was available. It is covered by automated tests only, which are not live verification.
+- **Limitations unchanged:** device-local delivery only (no remote push), fixed reminder times per slot type, and progress notices only from completed weekly reports.
+- **Previous totals:** CV 63 · IT 11 · P 8 · M 0. **Now:** CV 64 · IT 10 · P 8 · M 0. See [`notifications-fr079.md`](notifications-fr079.md).
+
+*2026-12-22 (FR-080 implemented):* FR-080 moved **M → IT**.
+- **Added:** Regular Users save, view, compare side by side and delete their own private progress photos, from Progress → Progress photos.
+- **Storage:** the existing `MediaFiles` table with `MediaType = 'ProgressPhoto'`, and the existing private `nutrition-photos` bucket with the user's JWT (Storage RLS). Only short-lived signed URLs are returned.
+- **No schema or storage change:** no table, migration, bucket or policy.
+- **Rules:** existing image rules (JPEG, PNG or WebP, 5 MB, content check); owner from the token; another user's photo answers 404; 100-photo limit.
+- **FR-006/007 unchanged:** body-assessment photos and their retention are untouched.
+- **Tests:** backend `ProgressPhotoServiceTests` 16/16; regression 62/62 and 42/42; frontend 53/53; build 0 errors.
+- **Not CV yet:** no live phone check.
+- **Totals:** CV 63 · IT 11 · P 8 · M 0. See [`progress-photos-fr080.md`](progress-photos-fr080.md).
+
+*2026-12-22 (FR-079 live checks complete except weekly progress):* FR-079 **stays IT**.
+- **Passed live on 2026-12-22 (owner-confirmed):**
+  - a meal reminder received at 08:00 and a drink reminder received at 10:30;
+  - tapping either one opened the expected screen.
+- **Passed live earlier:** every 2026-12-21 check listed below.
+- **Weekly progress notice: NOT VERIFIED, not failed.** No eligible completed Premium weekly report was available, and it was not tested by hand.
+- **Why it stays IT:** closing with this limitation needs the owner's explicit acceptance, as with the FR-075 exception, and none is recorded. See [`notifications-fr079.md`](notifications-fr079.md).
+- **Totals unchanged:** CV 63 · IT 11 · P 8 · M 0.
+
+*2026-12-21 (FR-079 live progress):* FR-079 **stays IT**.
+- **Passed live (owner-confirmed):**
+  - the settings screen with all four categories, the correct defaults, and saving that is kept after reopening the screen and after signing out and in;
+  - Regular User access, while a Dietitian sees only appointment reminders;
+  - the **new plan ready** notice: exactly one after a successful generation, the tap opens the new plan, no duplicate on reopening;
+  - water, appointment (a real 24-hour reminder was received) and planning-period reminders unaffected;
+  - meal and drink syncing started.
+- **Pending for 2026-12-22:** actual meal and drink reminder delivery and tap navigation.
+- **Weekly progress notice:** not yet checked by hand (Premium only; needs a completed weekly report), not failed.
+- **Limitations unchanged:** device-local delivery only, with no remote push. See [`notifications-fr079.md`](notifications-fr079.md).
+
+*2026-12-21 (FR-079 implemented):* FR-079 moved **P → IT**.
+- **Added:** meal reminders, drink reminders, a one-time new-plan notice and a one-time weekly progress-report notice. All are device-local Expo notifications from the current plan, with no push service, schema change or migration.
+- **Preferences:** `api/account/notification-preferences`, using the existing `NotificationPreferences` types Meal, Drink, PlanGenerated and Progress. Regular Users only. Defaults: meal and drink off, notices on.
+- **Notification IDs:** each category has its own identifier prefix, so water (FR-046), plan-period (FR-052) and appointment (FR-066) reminders are untouched.
+- **Tests:** backend 40/40 (new class plus the water and appointment reminder classes); frontend 42/42 plus 194/194 in the other tests that read the edited screens.
+- **Not CV yet:** no live phone check.
+- **Totals:** CV 63 · IT 10 · P 8 · M 1. See [`notifications-fr079.md`](notifications-fr079.md).
+
+*2026-12-21 (FR-078 verified):* FR-078 moved **IT → CV** for the isolated prototype scope.
+- **Live checks:** the owner's phone checks on the isolated API passed: approval, rejection, directory visibility, non-admin refusal and the audit log.
+- **Final read-only database check:**
+  - the verify test account is Verified and the reject test account is Rejected (both Dietitian, Active, `ClinicID` NULL);
+  - there are exactly 2 `dietitian.*` audit entries (log 23 → 25);
+  - the earlier Users, Dietitians and Auth users match their pre-test fingerprints;
+  - the directory filter returns only the 4 Verified dietitians.
+- **Known environment-dependent test failure:** `DietitianDirectoryFr060Tests.Name_function_script…` uses a fixed relative script path from the default build folder. It is not an FR-078 defect.
+- **Totals:** CV 63 · IT 9 · P 9 · M 1. See [`dietitian-verification-fr078.md`](dietitian-verification-fr078.md).
+
+*2026-12-21 (FR-078 implemented):* FR-078 moved **P → IT**.
+- **Added:** a System Administrator dietitian verification screen and API, `api/admin/dietitian-verification`.
+  - It lists dietitians with their stored status, Pending first.
+  - The only transitions are Pending → Verified and Pending → Rejected (BR-117 to BR-119).
+  - The stored Admin role is checked on the server, and decisions take no request body.
+  - Each decision is saved with an audit entry (`dietitian.verify` / `dietitian.reject`) in one trusted transaction.
+- **Unchanged:** the directory and booking still show Verified dietitians only. No database change was made.
+- **Tests:** `AdminDietitianVerificationTests` 16/16, plus FR-076 `DietitianApplicationTests` 65/65 together with it; targeted frontend 38/38.
+- **Not CV yet:** no live check on the isolated API.
+- **Totals:** CV 62 · IT 10 · P 9 · M 1. See [`dietitian-verification-fr078.md`](dietitian-verification-fr078.md).
+
+*2026-12-21 (FR-077 verified):* FR-077 moved **IT → CV** for the isolated prototype scope.
+- **Live checks:** the owner tested on a phone as the System Administrator against the isolated API. Everything passed: admin access and navigation, role restrictions, foods, meals/recipes (BR-115, BR-116), restaurants and dishes, AI settings and the audit log. The suspension controls are hidden, because the gates are off.
+- **Database:** the AI client-write probe passed and rolled back, and all six scripts are applied to the isolated project.
+- **Automated checks after the safety preflight:** 298/298 across 7 named classes, the startup guard 18/18, and `authSignIn` 8/8.
+- **Scope, owner-approved:** reports are the overview statistics; payments are the status counts plus FR-075 fees; notifications are the sent/unsent monitoring, with delivery in FR-079.
+- **Accepted exceptions:** live suspension actions were not tested (gates off; automated and database safeguards only), paging over several pages was not tried (23 entries fit on one page), and there is no user detail screen.
+- **Totals:** CV 62 · IT 9 · P 10 · M 1. See [`system-administration-fr077.md`](system-administration-fr077.md).
+
+*2026-12-21 (FR-077 implemented):* FR-077 moved **M → IT**. All 14 roadmap parts are implemented: Part 10 foods and meals/recipes frontend, Part 12 AI settings (backend, database write protection, frontend), Part 13 read-only audit log (backend and frontend), Part 14 integration review and regression. Evidence: 27 named backend classes 623/623 (the two User-Secrets classes and the Postgres classes excluded), backend build 0 warnings/0 errors, frontend 803/803, Expo web export with all 11 admin route bundles; audit-log SQL translation checked on the Npgsql provider (offline); AI settings write path, RLS protection and TRUNCATE revoke rehearsed on disposable PostgreSQL 17.12. Not CV: no live System Administrator check yet. All six FR-077 database scripts are applied on the isolated project only: 1–3 were found already applied; 4 (catalog retirement), 5 (AI settings write protection) and 6 (PlatformSettings TRUNCATE revoke) were applied on 2026-12-21 with owner approval, in that order, on PostgreSQL 17 with migrations at the pinned `20261114105432_AddMealCatalogSeed`. Each script's built-in verification and a separate read-only verification passed, existing data hashes are unchanged, and no production/shared project was contacted. Suspension gates stay off (owner decision). Scope interpretation for payments, reports, notifications and platform activity owner-approved 2026-12-21. Totals: CV 61 · IT 10 · P 10 · M 1. See [`system-administration-fr077.md`](system-administration-fr077.md).
 
 *2026-12-19 (FR-076):* FR-076 moved **P → IT**. Application flow, System Administrator review, Verified gate, professional profile and directory label implemented; backend 1,689/1,689 and frontend 673/673 pass; the isolated-database script was applied on owner approval; database-login probes 24/24 and HTTP checks 44/44 pass. Not CV until the iPhone scenario passes ([`independent-dietitian-accounts-fr076.md`](independent-dietitian-accounts-fr076.md)). Totals: CV 60 · IT 10 · P 10 · M 2.
 
@@ -112,21 +323,21 @@ All other 79 FRs keep their baseline category. The only code changed since the b
 
 **Why this document's earlier totals differed.** Before this audit the table here still showed CV 45 · IT 5 · P 14 · M 18 because the FR-051–FR-066 and FR-076–FR-079 rows had not been updated after the 2026-12-14 audit (for example FR-060, FR-064–FR-066 were listed as Missing though implemented and verified, and FR-058/FR-059/FR-082 as Partial). Those rows are corrected below to the audited categories; they are corrections of this document, not changes to the requirements.
 
-### Complete and verified (61)
+### Complete and verified (72)
 
-FR-005, FR-007, FR-008, FR-009, FR-011, FR-013 (default three / BR-007), FR-014, FR-015, FR-016 (app), FR-017–FR-020, FR-022, FR-025–FR-050, FR-051, FR-053, FR-055, FR-056, FR-057, FR-059, FR-060, FR-063, FR-064, FR-065, FR-066, FR-067, FR-068, FR-069 (simulated prototype scope), FR-070 (isolated prototype scope), FR-071 (isolated prototype scope), FR-072 (isolated prototype scope), FR-073 (isolated prototype scope), FR-074 (isolated prototype scope), FR-075 (owner-accepted; January 2027 live billing verification deferred), FR-076 (isolated prototype scope).
+FR-001 (isolated prototype scope), FR-002 (isolated prototype scope; home-plan budget ranking excluded by the approved scope decision), FR-004 (isolated prototype scope; permanent processing implemented but disabled and not live-verified, approved exception), FR-005, FR-007, FR-008, FR-009, FR-011, FR-012 (phone-verified 2026-12-23), FR-013 (default three / BR-007), FR-014, FR-015, FR-016 (app), FR-017–FR-020, FR-022, FR-025–FR-050, FR-051, FR-053, FR-055, FR-056, FR-057, FR-059, FR-060, FR-062 (isolated prototype scope; owner phone-verified), FR-063, FR-064, FR-065, FR-066, FR-067, FR-068, FR-069 (simulated prototype scope), FR-070 (isolated prototype scope), FR-071 (isolated prototype scope), FR-072 (isolated prototype scope), FR-073 (isolated prototype scope), FR-074 (isolated prototype scope), FR-075 (owner-accepted; January 2027 live billing verification deferred), FR-076 (isolated prototype scope), FR-077 (isolated prototype scope; owner-accepted verification exceptions), FR-078 (isolated prototype scope), FR-079 (isolated prototype scope; weekly progress notice verified live 2026-12-22, earlier exception resolved), FR-080 (isolated prototype scope; owner-accepted exception: body-assessment preservation check not verifiable), FR-081 (isolated prototype scope), FR-082 (isolated prototype scope).
 
-### Implemented but insufficiently tested (9)
+### Implemented but insufficiently tested (7)
 
-FR-001, FR-003, FR-012, FR-023, FR-024, FR-058, FR-061, FR-062, FR-082.
+FR-003, FR-010 (budget ranking implemented; blocked on real `FoodPrices`), FR-021 (budget-aware swaps implemented; same price blocker), FR-023, FR-024, FR-058, FR-061.
 
-### Partial (10)
+### Partial (3)
 
-FR-002, FR-004, FR-006, FR-010, FR-021, FR-052, FR-054, FR-078, FR-079, FR-081.
+FR-006, FR-052, FR-054.
 
-### Missing (2)
+### Missing (0)
 
-FR-077, FR-080.
+None. FR-080 moved M → IT on 2026-12-22.
 
 ### Earlier status history (dated notes, kept as recorded)
 
@@ -147,8 +358,8 @@ FR-077, FR-080.
 ### Blocked / Pending Approval
 
 - BR-008 custom option counts (undefined).  
-- FR-010 / FR-021 home-plan budget ranking until real `FoodPrices`/rules.  
-- FR-016 durable swap trigger; FR-023/024 UsageLimit SQL on hosts; UserConnection / SeedProfileLookups.  
+- FR-010 home-plan budget ranking: implemented 2026-12-22, unverified with real data until real `FoodPrices` exist. FR-021 budget-aware swaps still blocked on the same data.  
+- FR-016 durable swap trigger; FR-023/024 UsageLimit SQL on hosts; UserConnection / SeedProfileLookups (resolved on the isolated project 2026-12-22; shared/production only).  
 - FR-073 schema (`Scripts/ApplyAppointmentClinicOwnership.sql`) on the shared and production projects (applied to the isolated project only; the FR-073 API build needs it).
 - In-app Premium purchase unspecified.
 
@@ -162,17 +373,17 @@ Ingredient-level Budget Planning (historical old FR-037). **Current FR-037 is Al
 
 See [`fr-verification-fr001-fr040.md`](fr-verification-fr001-fr040.md) for AC text, files, and tests.
 
-### FR-001 — Register & Sign In — **IT**
-`AuthController`, Supabase Auth, sign-in/up UI. *2026-12-10:* automated gaps closed — `AuthJourneyFr001Tests` (6, HTTP + real JwtBearer: register → sign in → own `/api/sync` → sign out → refresh refused → sign in again; per-user isolation; wrong password/duplicate/validation; email confirmation; missing/forged/expired tokens) and `authSession.test.js` (runs real `session.js`: sign-out clears storage before remote revoke, offline sign-out, revoked refresh → sign in, account switch). Remaining: device pass (register, sign out, sign back in). Note: a Supabase access token stays valid until it expires (stateless JWT); sign-out revokes the refresh session and the app deletes the token.
+### FR-001 — Register & Sign In — **CV**
+`AuthController`, Supabase Auth, sign-in/up UI. *2026-12-10:* automated gaps closed — `AuthJourneyFr001Tests` (6, HTTP + real JwtBearer: register → sign in → own `/api/sync` → sign out → refresh refused → sign in again; per-user isolation; wrong password/duplicate/validation; email confirmation; missing/forged/expired tokens) and `authSession.test.js` (runs real `session.js`: sign-out clears storage before remote revoke, offline sign-out, revoked refresh → sign in, account switch). *2026-12-22:* live phone verification passed (16 checks; [`register-sign-in-fr001.md`](register-sign-in-fr001.md)), IT → CV. Google verified with an existing account only; administrators do not self-register. Note: a Supabase access token stays valid until it expires (stateless JWT); sign-out revokes the refresh session and the app deletes the token.
 
-### FR-002 — Profile — **P**
-Profile APIs/UI + plan restriction re-apply. Gap: UserConnection/SeedProfileLookups; weak Profile API integration tests.
+### FR-002 — Profile — **CV**
+Profile APIs/UI + plan restriction re-apply. Gap: UserConnection/SeedProfileLookups; weak Profile API integration tests. *2026-12-22:* P → CV. Setup gaps resolved for the isolated scope; `ProfileServiceFr002Tests` and `ProfileApiFr002Tests` added (21/21); Android phone checks passed ([`profile-fr002.md`](profile-fr002.md)). Home-plan budget ranking belongs to FR-010.
 
 ### FR-003 — Data — **IT**
 `GET /api/sync` + force refresh (`56d591d`). Gap: no automated two-device proof.
 
-### FR-004 — Deletion — **P** *(approved hold)*
-Request/cancel + 30-day wait; permanent processing off by default.
+### FR-004 — Deletion — **CV** *(approved exception: permanent processing)*
+Request/cancel + 30-day wait; permanent processing off by default. *2026-12-22:* P → CV. Google-only re-confirmation added (existing Google OAuth PKCE flow); frontend 73/73, backend 114/114, `DeletionJwtPipelineTests` 8/8; iPhone request, pending, cancel and restart checks passed for email/password and Google accounts. **Exception:** permanent processing is implemented but disabled outside the dedicated deletion lab and has **not** been executed or verified against PostgreSQL, Storage or Auth; no permanent deletion has been performed ([`deletion-fr004.md`](deletion-fr004.md)).
 
 ### FR-005 — Assessment — **CV**
 Calculator + assessment service/controller tests.
@@ -189,14 +400,14 @@ Upload/analyze works; **no** body-composition estimates (`SimulatedBodyAssessmen
 ### FR-009 — Review — **CV**
 Readiness/recalc + dietitian blocker tests.
 
-### FR-010 — Personal Plan — **P** / **B**
-Targets + restrictions in generator; **no** budget/`FoodPrices` ranking.
+### FR-010 — Personal Plan — **IT** / **B**
+Targets and restrictions in the generator (tested). *2026-12-22:* saved FR-002 budget ranks Home options from real `FoodPrices` only (soft, after restrictions; all-or-nothing per slot type; no zero prices, no FX). 7 new tests. Blocked: `FoodPrices` has no real data, so ranking is unverified live. See [`meal-plan-fr010.md`](meal-plan-fr010.md).
 
 ### FR-011 — Plan Period — **CV**
 Periods 3/7/14 + coverage tests.
 
-### FR-012 — Daily Schedule — **IT**
-Slots/drink/water target present. Gap: full-day UI AC tests. Occasions = **FR-044**.
+### FR-012 — Daily Schedule — **CV**
+Slots/drink/water target present; full-day schedule tests added and phone-verified 2026-12-23 (all meal types incl. Snack at 4 meals a day, drink, water target, calories, macros). Occasions = **FR-044**. Limitation: no Previous Plans screen for expired plans (data preserved; optional).
 
 ### FR-013 — Meal Options — **CV** (default three)
 BR-008 custom counts **Blocked**.
@@ -215,8 +426,8 @@ HTTP 402 + UI prompt. No in-app purchase.
 ### FR-018 — Nutrition Assessment Access — **CV**
 ### FR-019 — Basic Meal Plan Access — **CV**
 ### FR-020 — Daily Meal Swap — **CV**
-### FR-021 — Multiple Meal Swaps — **P**
-Multi-swap AC verified; budget filter missing.
+### FR-021 — Multiple Meal Swaps — **IT** / **B**
+Multi-swap AC verified. *2026-12-22:* swaps rank by the saved budget from real `FoodPrices` (same rules as FR-010); tests: generator swap test plus a Premium two-swaps-same-day service test. Unverified with real data: `FoodPrices` is empty.
 ### FR-022 — Multi-Day Plan Editing — **CV**
 ### FR-023 — AI Nutrition Assistant Access — **IT**
 Free 5/month when `UsageLimit` seeded; host NULL-limit risk until SQL applied.
@@ -261,7 +472,7 @@ Pending analysis item edit (name + grams) via `PUT …/items`; nutrition via cat
 ### FR-044 — Water Tracking — **CV**
 Scheduled glasses seeded on plan generate + lazy backfill; `PUT …/days/{dayId}/water/{id}/status` completes/undos with linked `WaterLog`; plan UI Water today. Docs: `water-tracking-fr044.md`. No migration; `TargetMigration` unchanged.
 ### FR-045 — Target — **CV**
-Weight × 35 ml/kg + documented activity extras; persisted on assessment + today/future `PlanDay.WaterTargetMl`; schedule reconcile with FR-044. Docs: `water-target-fr045.md`. No migration; `TargetMigration` unchanged.
+Weight × 35 ml/kg + documented activity extras; persisted on assessment + today/future `PlanDay.WaterTargetMl`; schedule reconcile with FR-044. Docs: `water-target-fr045.md`. No migration; `TargetMigration` unchanged. **2026-12-22 (FR-082):** unchanged for recalculations without a goal change. After a goal change the recalculation expires the active plan instead, so the sync no longer updates that plan (it only touches Active plans).
 ### FR-046 — Reminders — **CV**
 Local water reminders via `expo-notifications`; prefs on `NotificationPreferences` + schedule payload; Profile → Water reminders. Docs: `water-reminders-fr046.md`. No migration; `TargetMigration` unchanged. Device OS banner not covered by unit tests alone.
 ### FR-047 — Activity Tracking — **CV**
@@ -286,9 +497,9 @@ Audited 2026-12-15 (code, tests, documents and recorded manual evidence; see the
 | FR-049 | Progress Tracking | CV | `ProgressAnalyticsServiceTests` (`FR049_…`); iPhone 2026-12-04 (`progress-tracking-fr049.md`) | — |
 | FR-050 | Visualization | CV | `progressVisualization.test.js`; device chart pass 2026-12-10 (`visualization-fr050.md`) | — |
 | FR-051 | Future Planning | CV | `NextPlanHistory` feeds `MealPlanGenerator`; `NextPlanFr051To053Tests` | Water, steps and weight give explanations and suggestions only; no device check recorded |
-| FR-052 | Period Completion | P | Plan-period reminder (`planPeriodReminder.test.js`), Home renew tile, Plan redirects to review | **Intentional deviation (2026-12-08):** the app opens on Home, not on the planning review. Either show the review automatically or amend the SRS; check notification delivery on a device |
+| FR-052 | Period Completion | P | Plan-period reminder (`planPeriodReminder.test.js`), Home renew tile, Plan redirects to review | **2026-12-22:** period completion (`Completed`) is separate from FR-082 early expiry (`Expired`); an expired plan never starts the review. **Intentional deviation (2026-12-08):** the app opens on Home, not on the planning review. Either show the review automatically or amend the SRS; check notification delivery on a device **2026-12-22:** a root-layout lock was added and reverted at the owner's request; the 2026-12-08 decision stands. |
 | FR-053 | Next-Plan | CV | Core and dynamic questions one at a time; `NextPlanFr051To053Tests`, `adaptivePlanUi.test.js` | No device check recorded |
-| FR-054 | Access Rule | P | Server reports `mainAppLocked`; Plan redirects (`mainAppLock.test.js`) | **Intentional deviation:** the main app is not locked; restore the lock or amend the SRS. The "locked" section in `next-plan-cycle-fr051-fr055.md` is stale |
+| FR-054 | Access Rule | P | Server reports `mainAppLocked`; Plan redirects (`mainAppLock.test.js`) | **2026-12-22:** "one plan at a time" still holds, but a plan can now end early as `Expired` (FR-082); expired plans don't block a new plan. **Intentional deviation:** the main app is not locked; restore the lock or amend the SRS. The "locked" section in `next-plan-cycle-fr051-fr055.md` is stale **2026-12-22:** a root-layout lock was added and reverted at the owner's request; the 2026-12-08 decision stands. |
 | FR-055 | Next Plan Generation | CV | `AdaptiveMealPlanServiceTests`, `adaptivePlanUi.test.js` | — |
 | FR-056 | Review/Modifying | CV | Review & modify card (`describeDayModification`); `mealPlanUi.test.js`; actions from FR-014, FR-015, FR-034 | — |
 | FR-057 | Free Day | CV | `PUT …/days/{id}/flexible`; `FreeDayFr057Tests`, `mealPlanUi.test.js` | Drinks on a free day only via food photos. Priority: Should |
@@ -296,7 +507,7 @@ Audited 2026-12-15 (code, tests, documents and recorded manual evidence; see the
 | FR-059 | AI Assistant Scope Restriction | CV | `NutritionAssistantScope`; `NutritionAssistantScopeFr059Tests` | Keyword-based classifier |
 | FR-060 | Dietitian Search and Profiles | CV | Directory and browse filters; `DietitianDirectoryFr060Tests`, `DietitianBrowseServiceTests`, `dietitianUi.test.js`; used in the Android FR-067 check and the FR-069/FR-070 iPhone bookings | Only Verified dietitians listed; name SQL function status per host not recorded |
 | FR-061 | Dietitian Client Management | IT | `DietitianClientManagementServiceTests`, `dietitianClientUi.test.js` (email never returned) | No recorded dietitian-side manual check; apply `ProposedAssignedClientPublicNames.sql`. The FR-070 dietitian phone check covered payments, not client management |
-| FR-062 | Dietitian Availability | IT | `DietitianAvailabilityServiceTests`, `AvailabilityEligibilityTests`, `dietitianAvailabilityUi.test.js` | No recorded dietitian-side device check of create, edit and remove |
+| FR-062 | Dietitian Availability | CV | `DietitianAvailabilityServiceTests`, `AvailabilityEligibilityTests` (24/24), `dietitianAvailabilityUi.test.js` (15/15) | **2026-12-23:** owner-confirmed on the phone: create, edit and remove availability, changes shown correctly. Isolated prototype scope |
 | FR-063 | Appointment Booking | CV | Booking service incl. duplicate-request and concurrency tests; Android 2026-12-13; iPhone bookings during FR-069/FR-070 (`appointment-booking-idempotency-fr063.md`) | When online methods are enabled the deposit is paid through the FR-069 simulated screens; otherwise the labelled isolated test deposit is offered |
 | FR-064 | Appointments | CV | Online and in-person modes; `AppointmentBookingServiceTests` (mode cases), `appointmentBookingUi.test.js`; Android booking check | — |
 | FR-065 | Appointment Cancellation and Rescheduling | CV | `AppointmentBookingServiceTests.Fr065`, rollback-only PostgreSQL checks; manual testing confirmed by the project team (`appointment-cancellation-fr065.md`) | `Refunded` is a record only; that document still has stale "not yet run" lines |
@@ -311,12 +522,12 @@ Audited 2026-12-15 (code, tests, documents and recorded manual evidence; see the
 | FR-074 | Clinic Statistics and Financial Information | CV | Read-only statistics and financial information for one managed clinic by period (BR-064–BR-076); `api/clinic-admin/clinics/{id}/statistics`, one ownership-gated query (`ClinicStatisticsService`); `ClinicStatisticsTests` (40), `clinicAdminUi.test.js` (+7); isolated PostgreSQL: endpoint = independent SQL for 11 periods, all 60 timed calls under 2 s; iPhone checks passed 2026-12-16 (user-confirmed); final read-only database verification passed, database unchanged (`clinic-statistics-financial-fr074.md`) | Isolated prototype scope. LBP, unexpected currencies, refunds and other non-Succeeded deposits and platform-fee exclusion NOT VERIFIED on PostgreSQL (USD Succeeded data only; automated tests only). On-screen only (no CSV/PDF). The 29 pre-FR-073 appointments are not in any clinic's statistics |
 | FR-075 | Platform Clinic Fee | CV | Monthly per-clinic fee (BR-077–BR-094): append-only price schedule, snapshot fee per clinic and month due on the 10th, simulated payment, waiver; `api/clinic-admin/clinics/{id}/platform-fees`, `api/admin/platform-fees`; `PlatformClinicFeeTests` (52), `platformFeeUi.test.js` (13); database protection applied to the isolated project; 38/38 HTTP checks; disposable PG17 environment: parity 0 differences, services 8/8, HTTP 116/116, iPhone 11/11 | iPhone pre-January 21/21 PASS. NFR-002 fee endpoints PASS on the isolated project. CV by owner acceptance 2026-12-16; deferred (not yet performed): live January 2027 fee path (`platform-clinic-fee-fr075.md`) |
 | FR-076 | Independent Dietitian Accounts | CV | Register as a Dietitian (Pending application), System Administrator Approve & Verify / reject with reason, Verified independent account (`ClinicID = NULL`), Verified gate on provider tools, own professional profile, "Independent" directory label; `DietitianApplicationTests`, `DietitianApplicationSchemaTests`, `dietitianApplicationUi.test.js` ([`independent-dietitian-accounts-fr076.md`](independent-dietitian-accounts-fr076.md)) | Schema applied to the isolated project 2026-12-19 (owner-approved hash); backend 1,697/1,697, frontend 680/680, iOS export 2,117 modules, database-login probes 25/25, HTTP 44/44 (before BR-105); BR-105 (independent appointments do not block clinic removal) covered by 8 backend tests and iPhone steps 12–15; iPhone steps 1–15 owner-confirmed 2026-12-19; optional step 16 not performed |
-| FR-077 | System Administration | M | `Admin` role value only (FR-070 refuses Admin) | The admin module |
-| FR-078 | Dietitian Verification | P | Only Verified dietitians shown or bookable; dietitians see their status | Administrator review and decision tool; no code writes `VerificationStatus` |
-| FR-079 | Notifications | P | Local water, planning-period and appointment reminders with preferences (FR-046, FR-052, FR-066) | Meal, drink, new-plan and progress notifications; server-side delivery. FR-070 payment emails are confirmations, not FR-079 notifications |
-| FR-080 | Progress Photos | M | `DomainRules` constant only | Save, view and compare (Priority: Should) |
-| FR-081 | Goal Progress | P | Goal interpretation in Premium Detailed analytics; `ProgressAnalyticsServiceTests` | Free users; history across goal changes |
-| FR-082 | Goal Modification | IT | Profile goal change records `GoalChanges`; assessment outdated, then recalculation and new plan; `NutritionAssessmentServiceTests.Goal_change_marks_assessment_outdated` | Test for the `GoalChanges` record; goal-to-plan journey test; device check |
+| FR-077 | System Administration | CV | System Administrator module: overview, users and suspension (gate off), clinics and managers, dietitian applications, foods, meals/recipes (BR-115, BR-116), restaurants and dishes, AI settings, read-only audit log, platform fees; `api/admin/*` (12 controllers, all `[Authorize]`, stored Admin role checked server-side); 27 named backend classes 623/623, frontend 803/803, web export (`system-administration-fr077.md`) | CV 2026-12-21 (isolated prototype scope). The owner's live System Administrator phone checks passed, and the AI client-write probe passed. All six database scripts are applied to the isolated project only. The suspension gates are off (owner decision). Accepted exceptions: live suspension actions not tested; paging over several pages not tried; no user detail screen. Scope: reports are the overview statistics, payments the status counts plus FR-075 fees, notifications the sent/unsent monitoring (delivery belongs to FR-079) |
+| FR-078 | Dietitian Verification | CV | Only Verified dietitians shown or bookable; dietitians see their status; System Administrator verification screen and `api/admin/dietitian-verification` (Pending → Verified / Rejected, stored Admin role, audited in one trusted transaction, BR-117–BR-119); `AdminDietitianVerificationTests` 16/16, `adminDietitianVerificationUi.test.js` (`dietitian-verification-fr078.md`) | CV 2026-12-21 (isolated prototype scope): owner's phone checks passed; final read-only database check matched (verify test account Verified, reject test account Rejected, 2 audit entries, other accounts unchanged). No rejection reason stored; Verified cannot be revoked; list capped at 500; booking of the newly verified test account not tried (no price) |
+| FR-079 | Notifications | CV | Local water, planning-period and appointment reminders with preferences (FR-046, FR-052, FR-066); FR-079 meal and drink reminders from the current plan, one-time new-plan and weekly progress-report notices, `api/account/notification-preferences` (Meal, Drink, PlanGenerated, Progress); `NotificationCategoryPreferenceServiceTests`, `planNotifications.test.js` (`notifications-fr079.md`) | CV 2026-12-22 (isolated prototype scope): live checks passed (2026-12-21 and 2026-12-22), including settings, defaults, persistence, role access, the new-plan notice, actual meal (08:00) and drink (10:30) reminder delivery and tap navigation, and unaffected water, appointment and plan-period reminders. Premium weekly progress notice verified live 2026-12-22 with `fr081.premium@example.test` (arrived; opened the Weekly Nutrition Report), resolving the earlier owner-accepted exception. Device-local delivery only (no remote push); fixed reminder times per slot type (plans store no meal times); progress notices only from completed weekly reports (Premium). FR-070 payment emails are confirmations, not FR-079 notifications |
+| FR-080 | Progress Photos | CV | `ProgressPhotoService`, `ProgressPhotosController`, `/progress-photos` screen; existing `MediaFiles` (`ProgressPhoto`) and private bucket, signed URLs | CV 2026-12-22 (isolated prototype scope): live checks 1–8 passed (upload, gallery, view, compare, delete, validation, cross-user and role refusal). Owner-accepted exception: existing body-assessment preservation NOT VERIFIABLE (not passed, not failed; no existing assessment data; automated regression tests are supporting evidence only). No dietitian view; 100-photo limit; no per-photo notes (Priority: Should) |
+| FR-081 | Goal Progress | CV | `GoalProgress` on progress analytics for all tiers (current goal period plus earlier periods from `GoalChanges`); Progress → Goal tab; `ProgressAnalyticsServiceTests` (FR-081 tests), `goalProgressUi.test.js` (`goal-progress-fr081.md`) | CV 2026-12-22 (isolated prototype scope): live checks passed on two Free accounts and one Premium account (current goal, earlier goal history, empty states, no invented values, Premium Overview and Detailed unchanged). Limitations: weight-based only (no target weight in the model); the first period has no start date because GoalChanges begin at the first change |
+| FR-082 | Goal Modification | CV | Profile goal change records `GoalChanges`; assessment outdated, then recalculation and new plan; `NutritionAssessmentServiceTests.Goal_change_marks_assessment_outdated` | Automated tests added 2026-12-22. Approved plan expiry added 2026-12-22: recalculation after a goal change sets the active plan to `Expired`, a replacement can be generated at once (`MealPlanServiceTests.PlanExpiry.cs`, `planExpiryUi.test.js`) (`goal-modification-fr082.md`). Migration `AddMealPlanExpiry` applied to the isolated project 2026-12-22 and verified (`Scripts/ApplyMealPlanExpiry.sql`). PostgreSQL rollback and concurrency verified 2026-12-22. CV 2026-12-22 (isolated prototype scope) after live phone verification; a live-found replacement-generation bug (automatic retry after a client timeout) was fixed and regression-tested. Personal meal/water history not visually verifiable on the tested account (automated tests only) |
 
 ## Non-functional requirements (NFR-001 – NFR-012) — audit of 2026-12-15
 
@@ -345,7 +556,7 @@ Not counted in the 82 FR totals. No NFR is CV: none has been measured or tested 
 |---|---|---|
 | PR #2 tip `debcf52` | Open — do not merge blindly | Cherry-pick provider quota message/tests; discard obsolete status numbering |
 | AI / Food Photo provider credits | External | |
-| UserConnection / SeedProfileLookups / RLS | Ops / Pending Approval | |
+| UserConnection / SeedProfileLookups / RLS | Ops / Pending Approval | Resolved on the isolated project (2026-12-22, FR-002); shared/production only |
 | Meal swap durable trigger | Pending Approval | FR-016 |
 | Free AI/Photo UsageLimit SQL | Pending Approval if needed | FR-023/024 |
 | TargetMigration | Locked | `20261114105432_AddMealCatalogSeed` |

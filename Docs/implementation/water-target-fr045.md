@@ -41,6 +41,7 @@ Centralized in `NutritionCalculator.EstimateWaterMl` / `Calculate` → `Nutritio
 
 1. Each successful assessment write stores `NutritionAssessments.WaterTargetMl` (immutable history row).
 2. FR-045 sync (`WaterTargetScheduleSync.ApplyToActiveScheduleAsync`) sets `PlanDays.WaterTargetMl` for **today and future** days on Active plans ending on/after today.
+   - **FR-082 (2026-12-22):** unchanged when there was no goal change. If a goal change is newer than the plan's assessment, the same recalculation first expires that plan (`Expired`), so the sync skips it; the replacement plan gets the new target when it is generated.
 3. **Past** plan days keep their previous snapshot so historical progress denominators stay stable.
 
 ## Recalculation triggers

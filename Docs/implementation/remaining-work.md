@@ -4,6 +4,99 @@ This list is the outstanding integration work. It does not add product features.
 
 > **Update 2026-12-15 (FR/NFR audit).** Requirement status lives in [`fr-status-fr001-fr082.md`](fr-status-fr001-fr082.md) (CV 55 · IT 9 · P 12 · M 6). Parts of the facts below predate FR-068–FR-070 and are stale for the **isolated** project `oyfkgluxjnflnppkijyb`: the `smartnutrition_trusted` login exists there and is used by the payment work, and the FR-068, FR-069 and FR-070 companion scripts are applied there (their migrations are not recorded; the pinned target is unchanged). Nothing here has been re-checked for the shared project, where none of those scripts is applied. Outstanding database work from the audit: apply the payment scripts to the shared project (approval needed), revoke the `authenticated` `TRUNCATE` grant on `Payments`, apply the RLS script, `UserConnection`/`SeedProfileLookups`, the usage-limit SQL (FR-023/FR-024), the swap-quota trigger (FR-016) and the client- and dietitian-name functions (FR-060/FR-061).
 
+> **Update 2026-12-22 (FR-080 implemented, M → IT).**
+> - **Added:** Progress photos (save, view, compare, delete), using the existing `MediaFiles` and the private bucket. No schema or storage change.
+> - **Tests:** targeted tests pass.
+> - **Remaining for CV:** the live phone checks in [`progress-photos-fr080.md`](progress-photos-fr080.md). The API must be restarted on the FR-080 build first.
+> - **Totals:** CV 63 · IT 11 · P 8 · M 0.
+>
+> **Update 2026-12-22 (FR-004 closed, P → CV).**
+> - **FR-004:** CV for the isolated prototype scope. Google-only re-confirmation added; frontend 73/73, backend 114/114, `DeletionJwtPipelineTests` 8/8; iPhone request, cancel and restart checks passed for email/password and Google accounts. See [`deletion-fr004.md`](deletion-fr004.md).
+> - **Remaining limitation:** permanent deletion processing is implemented but has **not** been executed or verified against PostgreSQL, Supabase Storage or Supabase Auth. It stays disabled outside the dedicated deletion lab ([`fr004-isolated-deletion-environment.md`](fr004-isolated-deletion-environment.md), Phase B not created). No permanent deletion has been performed.
+> - **Totals:** CV 70 · IT 7 · P 5 · M 0.
+>
+> **Update 2026-12-22 (FR-002 closed, P → CV).**
+> - **FR-002:** CV for the isolated prototype scope: new service and API tests (21/21), related backend 172/172, frontend 27/27, Android phone checks passed. No FR-002 work remains. Section 4 below ("Authenticated profile slice") is done for the isolated project: `UserConnection` is configured and `SeedProfileLookups` is applied there. See [`profile-fr002.md`](profile-fr002.md).
+> - **Scope:** home-plan budget ranking stays with FR-010.
+> - **Totals:** CV 69 · IT 7 · P 6 · M 0.
+>
+> **Update 2026-12-22 (FR-001 closed, IT → CV).**
+> - **FR-001:** CV for the isolated prototype scope after live phone verification (16 checks) on top of the existing automated suites. No FR-001 work remains. See [`register-sign-in-fr001.md`](register-sign-in-fr001.md).
+> - **Totals:** CV 68 · IT 7 · P 7 · M 0.
+>
+> **Update 2026-12-22 (FR-082 closed, IT → CV; FR-079 exception resolved).**
+> - **FR-082:** CV for the isolated prototype scope. Automated (29/29, related 147/147, frontend 838/838), PostgreSQL-verified (migration, rollback, concurrency) and live-phone-verified. No FR-082 work remains. Personal meal/water history was not visually verifiable on the tested account (automated tests only).
+> - **FR-079:** stays CV; the Premium weekly progress notice was verified live, so its owner-accepted exception no longer applies. No FR-079 work remains.
+> - **Totals:** CV 67 · IT 8 · P 7 · M 0.
+>
+> **Update 2026-12-22 (FR-082 plan expiry implemented, stays IT).** A recalculation after a goal change now expires the active plan (`Expired`), and the app offers a replacement. Migration `AddMealPlanExpiry` is **applied** to the isolated project (`Scripts/ApplyMealPlanExpiry.sql`) and verified. PostgreSQL rollback and concurrency tests passed. Remaining: a live phone check. A goal changed and changed back before recalculation keeps the plan Active. See [`goal-modification-fr082.md`](goal-modification-fr082.md).
+
+> **Update 2026-12-22 (FR-082 tests added, stays IT).**
+> - **Status:** the existing goal modification flow is now covered by automated tests (backend 7/7, related 122/122, frontend 81/81). No application code changed.
+> - **Remaining for CV:** the live phone checks in [`goal-modification-fr082.md`](goal-modification-fr082.md).
+> - **Totals:** CV 66 · IT 9 · P 7 · M 0.
+>
+> **Update 2026-12-22 (FR-081 verified, IT → CV).**
+> - **Live checks:** all FR-081 phone checks passed on two Free accounts and the synthetic Premium account `fr081.premium@example.test` (isolated project, real Premium subscription).
+> - **No exception.**
+> - **Totals:** CV 66 · IT 9 · P 7 · M 0.
+>
+> **Update 2026-12-22 (FR-081 implemented, P → IT).**
+> - **Added:** goal progress (current and earlier goal periods) for Free and Premium, on the Progress → Goal tab. No schema change.
+> - **Tests:** targeted tests pass.
+> - **Remaining for CV:** the live phone checks in [`goal-progress-fr081.md`](goal-progress-fr081.md). The API must be restarted on the FR-081 build first.
+> - **Totals:** CV 65 · IT 10 · P 7 · M 0.
+>
+> **Update 2026-12-22 (FR-080 closed, IT → CV, owner-accepted exception).**
+> - **Status:** FR-080 is CV for the isolated prototype scope, on the owner's explicit acceptance.
+> - **Exception:** the body-assessment preservation check is NOT VERIFIABLE (not passed, not failed), because no existing assessment data was available. Automated tests are supporting evidence only.
+> - **Optional follow-up:** a live check on an account with existing body-assessment data.
+> - **Totals:** CV 65 · IT 9 · P 8 · M 0.
+>
+> **Update 2026-12-22 (FR-080 live checks, stays IT).**
+> - **Passed live:** upload, gallery, view, compare, delete, validation, cross-user and role refusal.
+> - **NOT VERIFIABLE** (not failed): existing body-assessment preservation, because the account had no assessment data. Automated regression coverage only.
+> - **Remaining for CV:** the owner's explicit acceptance of that exception, or a live check on an account with existing body-assessment data.
+> - **Totals:** CV 64 · IT 10 · P 8 · M 0.
+>
+> **Update 2026-12-22 (FR-079 closed, IT → CV, owner-accepted exception).**
+> - **Status:** FR-079 is CV for the isolated prototype scope, on the owner's explicit acceptance.
+> - **Exception:** the Premium weekly progress notice is NOT VERIFIED by hand (not failed), because no eligible weekly report was available. It is covered by automated tests only.
+> - **Optional follow-up:** a manual check, if a Premium completed weekly report becomes available.
+> - **Totals:** CV 64 · IT 10 · P 8 · M 0.
+>
+> **Update 2026-12-22 (FR-079 live checks, stays IT).**
+> - **Passed:** meal (08:00) and drink (10:30) reminders were received and their taps opened the expected screens. All other live checks had already passed.
+> - **Weekly progress notice:** NOT VERIFIED, not failed.
+> - **Remaining for CV:** a manual check of the weekly progress notice, or the owner's explicit acceptance of it as an exception.
+>
+> **Update 2026-12-21 (FR-079 live progress, stays IT).**
+> - **Passed live (owner-confirmed):** settings, defaults, persistence, role access, the new-plan notice (one per plan, tap opens the plan, no duplicate), and the existing water, appointment and planning-period reminders unaffected.
+> - **Remaining for CV:** meal and drink reminder delivery and tap navigation on the phone (2026-12-22). The weekly progress notice is either checked by hand (Premium with a completed week) or accepted by the owner as covered by automated tests.
+>
+> **Update 2026-12-21 (FR-079 implemented, P → IT).** Totals: CV 63 · IT 10 · P 8 · M 1.
+> - **Added:** meal, drink, new-plan and weekly progress notifications, device-local. No database work: the existing `NotificationPreferences` types are used, and no script or migration was added.
+> - **Remaining for CV:** the live phone checks in [`notifications-fr079.md`](notifications-fr079.md), including row-level security on the four new preference types.
+>
+> **Update 2026-12-21 (FR-078 verified, IT → CV).** Totals: CV 63 · IT 9 · P 9 · M 1.
+> - **Live checks:** the owner's phone checks on the isolated API passed.
+> - **Final read-only check:** matched: one test account Verified, one Rejected, 2 audit entries, no other account changed.
+> - **Test records:** the two test accounts stay unless a cleanup is approved.
+> - **Still open:** committing the work (owner approval). Optional: the one-line client message fix for a 404 on the list request ([`dietitian-verification-fr078.md`](dietitian-verification-fr078.md)).
+>
+> **Update 2026-12-21 (FR-078 implemented, P → IT).** Totals: CV 62 · IT 10 · P 9 · M 1.
+> - **Added:** System Administrator dietitian verification (Pending → Verified / Rejected, audited). No database work was needed, and no script or migration.
+> - **Remaining for CV:** a live check on the isolated API with a Pending test dietitian, created with owner approval ([`dietitian-verification-fr078.md`](dietitian-verification-fr078.md)).
+>
+> **Update 2026-12-21 (FR-077 verified, IT → CV).** Totals: CV 62 · IT 9 · P 10 · M 1.
+> - **Live checks:** the owner's phone checks as the System Administrator on the isolated API passed for every admin area. The AI client-write probe passed and rolled back.
+> - **Scope, owner-approved:** reports, payments and notifications are covered by the overview and FR-075. Notification delivery belongs to FR-079.
+> - **Accepted exceptions:** live suspension actions (gates stay off), paging over several pages, and the user detail screen.
+> - **Database:** no FR-077 database work remains on the isolated project; all six scripts are applied. The shared/production project is not applied.
+> - **Still open:** committing the work (owner approval), and a read-only check that the phone test records are left Retired.
+>
+> **Update 2026-12-21 (FR-077 implemented, M → IT).** Totals: CV 61 · IT 10 · P 10 · M 1. Backend 623/623 across 27 named FR-077 classes, frontend 803/803, web export with all admin routes ([`system-administration-fr077.md`](system-administration-fr077.md)). FR-077 database work on the isolated project (read-only check 2026-12-21, corrected): all six scripts are applied: `ApplyAdminAuditLog.sql`, `ApplyUserAccountSuspension.sql` and `ApplyAdminSuspensionSafeguards.sql` were already there; `ApplyCatalogRetirement.sql`, `ApplyAiSettingsWriteProtection.sql` and `ApplyPlatformSettingsTruncateRevoke.sql` were applied on 2026-12-21 with owner approval, in that order. They passed their own and separate read-only verification, existing data was unchanged, and no production/shared project was contacted. Remaining for CV: the live System Administrator phone checks in that document (prepared, not started). Both suspension gates stay off (owner decision).
+>
 > **Update 2026-12-20 (FR-076 verified, IT → CV).** Totals: CV 61 · IT 9 · P 10 · M 2. iPhone steps 1–15 passed (owner-confirmed); optional step 16 not performed. Backend 1,697/1,697, frontend 680/680, iOS export 2,117 modules, database-login probes 25/25, HTTP 44/44 (before BR-105, whose removal behaviour is covered by the backend regression and the iPhone). Nothing remains for FR-076 except committing the work with owner approval. Next: FR-077 (business rules from **BR-106**).
 >
 > **Update 2026-12-19 (FR-076 iPhone progress, BR-105).** iPhone steps 1–10 passed. BR-105 added: independent appointments no longer block a clinic removal (backend 1,697/1,697). Remaining for CV: restart the isolated API, then iPhone steps 11–15. FR-077 business rules start at **BR-106**. Totals unchanged.
@@ -76,7 +169,7 @@ This list is the outstanding integration work. It does not add product features.
 ### 4. Authenticated profile slice (FR-002)
 
 - Code done: `GET /api/profile`, `PUT /api/profile`, `GET /api/profile/options`, and the mobile profile screens. The endpoints answer 503 until task 2 is configured.
-- Remaining: apply the `SeedProfileLookups` migration so the option lists are not empty.
+- Remaining: apply the `SeedProfileLookups` migration so the option lists are not empty. *(2026-12-22: applied on the isolated project; still open for shared/production only.)*
 - Acceptance: the caller can create and read only the profile whose `UserID` equals the validated token `sub`. A missing profile does not reveal whether another user exists. Cross-user access is denied.
 
 ### 5. Privileged writes
