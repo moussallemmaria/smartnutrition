@@ -173,9 +173,32 @@ public sealed class RestaurantCatalogImportService
             .Options;
 
         await using var db = new ApplicationDbContext(options);
+        var counts = await UpsertAsync(db, snapshot, cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+        return new RestaurantCatalogImportResult
+        {
+            Succeeded = true,
+            Message = "Restaurant catalog import completed on the approved development database.",
+            ProjectRef = gate.ProjectRef,
+            RestaurantsUpserted = counts.RestaurantsUpserted,
+            DishesUpserted = counts.DishesUpserted,
+            DishesSkippedLowerQuality = counts.DishesSkippedLowerQuality,
+            DishesSkippedRetiredRestaurant = counts.DishesSkippedRetiredRestaurant,
+        };
+    }
+
+    internal sealed record UpsertCounts(int RestaurantsUpserted, int DishesUpserted, int DishesSkippedLowerQuality, int DishesSkippedRetiredRestaurant);
+
+    /// <summary>Applies a validated snapshot to the tracked context (saved by the caller). Separated for testing.</summary>
+    internal static async Task<UpsertCounts> UpsertAsync(
+        ApplicationDbContext db,
+        RestaurantCatalogSnapshotDocument snapshot,
+        CancellationToken cancellationToken)
+    {
         var restaurantsUpserted = 0;
         var dishesUpserted = 0;
         var skippedLowerQuality = 0;
+        var skippedRetiredRestaurant = 0;
 
         foreach (var incoming in snapshot.Restaurants)
         {
@@ -217,12 +240,22 @@ public sealed class RestaurantCatalogImportService
             }
 
             var restaurantId = existing?.RestaurantID ?? incoming.RestaurantId;
+
+            // FR-077 Part 9D: a retired restaurant gets no new dishes (the database's offer rules never list them).
+            // Its existing dishes are matched and enriched as before; no catalog status is changed by an import.
+            var restaurantRetired = existing is not null && existing.CatalogStatus != DomainRules.CatalogStatuses.Active;
             foreach (var dish in incoming.Dishes)
             {
                 var existingDish = await db.RestaurantDishes.FirstOrDefaultAsync(
                     item => item.DishID == dish.DishId
                         || (item.RestaurantID == restaurantId && item.Name == dish.Name),
                     cancellationToken);
+
+                if (existingDish is null && restaurantRetired)
+                {
+                    skippedRetiredRestaurant++;
+                    continue;
+                }
 
                 if (existingDish is null)
                 {
@@ -287,16 +320,7 @@ public sealed class RestaurantCatalogImportService
             }
         }
 
-        await db.SaveChangesAsync(cancellationToken);
-        return new RestaurantCatalogImportResult
-        {
-            Succeeded = true,
-            Message = "Restaurant catalog import completed on the approved development database.",
-            ProjectRef = gate.ProjectRef,
-            RestaurantsUpserted = restaurantsUpserted,
-            DishesUpserted = dishesUpserted,
-            DishesSkippedLowerQuality = skippedLowerQuality,
-        };
+        return new UpsertCounts(restaurantsUpserted, dishesUpserted, skippedLowerQuality, skippedRetiredRestaurant);
     }
 
     private static string PreferRicher(string? existing, string incoming)

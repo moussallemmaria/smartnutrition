@@ -141,6 +141,10 @@ public sealed class NutritionAssessmentService : INutritionAssessmentService
             assessmentOutdated: latest?.IsOutdated == true,
             requiresDietitianConsultation: context.RequiresDietitianConsultation);
 
+        var expiredPlan = latestEntity is null
+            ? null
+            : await MealPlanExpiry.FindPendingReplacementAsync(db, userId, latestEntity.AssessmentID, cancellationToken);
+
         return NutritionAssessmentResult<NutritionAssessmentReadinessResponse>.Ok(
             new NutritionAssessmentReadinessResponse
             {
@@ -150,7 +154,8 @@ public sealed class NutritionAssessmentService : INutritionAssessmentService
                 RequiresDietitianConsultationBeforeMealPlanning = context.RequiresDietitianConsultation,
                 Disclaimer = EstimateDisclaimer,
                 CanGeneratePlan = blockers.Count == 0,
-                PlanBlockers = blockers
+                PlanBlockers = blockers,
+                ExpiredPlan = expiredPlan
             });
     }
 
@@ -315,6 +320,20 @@ public sealed class NutritionAssessmentService : INutritionAssessmentService
         // reconcile FR-044 scheduled glasses. Past days and completed WaterLogs stay intact.
         // Use the profile timezone (same calendar as meal-plan days), not UTC context.Today.
         var scheduleToday = UserLocalCalendar.Today(_clock.GetUtcNow(), profile.TimeZone);
+
+        // FR-082. If the current goal differs from the goal the active plan was built with (from
+        // GoalChanges after the plan's assessment), its targets no longer match: expire it in this same transaction (never on the goal edit
+        // itself, never when calculation fails above). The water sync below then skips it,
+        // and keeps FR-045 behaviour for plans with no goal change.
+        var expiredPlan = await MealPlanExpiry.ExpireAfterGoalChangeAsync(
+            db,
+            userId,
+            entity.AssessmentID,
+            profile.Goal,
+            scheduleToday,
+            now,
+            cancellationToken);
+
         await WaterTargetScheduleSync.ApplyToActiveScheduleAsync(
             db,
             userId,
@@ -324,7 +343,9 @@ public sealed class NutritionAssessmentService : INutritionAssessmentService
         await db.SaveChangesAsync(cancellationToken);
         await scope.CommitAsync(cancellationToken);
 
-        return NutritionAssessmentResult<NutritionAssessmentResponse>.Ok(MapResponse(entity, context, result));
+        var response = MapResponse(entity, context, result);
+        response.ExpiredPlan = expiredPlan;
+        return NutritionAssessmentResult<NutritionAssessmentResponse>.Ok(response);
     }
 
     private async Task<NutritionAssessmentOutcome?> EnsureUserAsync(

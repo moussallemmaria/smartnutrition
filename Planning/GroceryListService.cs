@@ -160,6 +160,12 @@ public sealed class GroceryListService
             CreatedAt = createdAt
         });
 
+        // FR-077 Part 9D: a retired ingredient food is still listed by name, without a new catalog reference.
+        var lineFoodIds = aggregated.Select(line => line.FoodId).Distinct().ToList();
+        var retiredFoodIds = await db.Foods.AsNoTracking()
+            .Where(food => lineFoodIds.Contains(food.FoodID) && food.CatalogStatus != DomainRules.CatalogStatuses.Active)
+            .Select(food => food.FoodID)
+            .ToHashSetAsync(cancellationToken);
         var itemEntities = new List<GroceryListItem>();
         foreach (var line in aggregated)
         {
@@ -168,7 +174,7 @@ public sealed class GroceryListService
             {
                 ItemID = Guid.NewGuid(),
                 GroceryListID = listId,
-                FoodID = line.FoodId,
+                FoodID = retiredFoodIds.Contains(line.FoodId) ? null : line.FoodId,
                 Name = Truncate(line.Name, 160),
                 QuantityGrams = quantity,
                 // Already bought enough of it; a larger amount needs buying again.

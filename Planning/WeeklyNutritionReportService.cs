@@ -188,6 +188,14 @@ public sealed class WeeklyNutritionReportService
                 && day.PlanDate >= weekStartDate
                 && day.PlanDate <= weekEndDate
                 && !day.IsFlexibleDay
+                // FR-082. An expired plan's days from its expiry day on are not schedule any more,
+                // except an expiry day that already has logged meals (the replacement starts tomorrow).
+                && (plan.Status != "Expired"
+                    || plan.ExpiredOn == null
+                    || day.PlanDate < plan.ExpiredOn
+                    || (day.PlanDate == plan.ExpiredOn
+                        && db.MealSlots.Any(logged => logged.PlanDayID == day.PlanDayID
+                            && (logged.Status == "Completed" || logged.Status == "Skipped"))))
             select new { day.PlanDate, slot.Status }
         ).ToListAsync(cancellationToken))
             .Select(item => (item.PlanDate, item.Status))

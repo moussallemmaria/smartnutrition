@@ -13,6 +13,7 @@ import { useEffect, useRef } from 'react';
 import { AppState, View } from 'react-native';
 import { BottomNav, BottomNavContext } from '../components/BottomNav';
 import { activeTabFor } from '../lib/bottomNav';
+import { SUSPENDED_ROUTE, onAccountSuspended, shouldOpenSuspendedScreen } from '../lib/accountSuspension';
 import { refreshActivityTrackingForSession } from '../lib/activityTrackingBootstrap';
 import {
   cancelAppointmentReminders,
@@ -20,6 +21,8 @@ import {
 } from '../lib/appointmentReminderScheduler';
 import { appointmentRouteFromNotificationResponse } from '../lib/appointmentReminders';
 import { refreshWaterReminderScheduleForSession } from '../lib/waterReminderBootstrap';
+import { cancelPlanNotifications, syncPlanNotificationsForSession } from '../lib/planNotificationScheduler';
+import { routeFromNotificationResponse as planNotificationRoute } from '../lib/planNotifications';
 import { loadSession } from '../session';
 import { colors } from '../theme';
 
@@ -38,6 +41,18 @@ export default function RootLayout() {
   // FR-054 (changed 2026-12-08 at the user's request): an ended planning period no longer
   // redirects the app. Home shows a renew-plan reminder instead; Plan still opens the review.
 
+  // FR-077 Part 6C2A: when the server refuses a request because the account is suspended, open the
+  // suspended-account screen (once). That screen asks the server for the account's own status itself.
+  const pathnameRef = useRef(pathname);
+  pathnameRef.current = pathname;
+  useEffect(
+    () =>
+      onAccountSuspended(() => {
+        if (shouldOpenSuspendedScreen(pathnameRef.current)) router.replace(SUSPENDED_ROUTE);
+      }),
+    [],
+  );
+
   // FR-066: the account whose appointment reminders this device last synced (null = none).
   const reminderUserRef = useRef(undefined);
 
@@ -52,6 +67,7 @@ export default function RootLayout() {
         // Signed out or session ended: appointment reminders must not stay on this device.
         reminderUserRef.current = null;
         await cancelAppointmentReminders().catch(() => 0);
+        await cancelPlanNotifications().catch(() => 0);
         return;
       }
       // Launch is covered by the account effect below; on resume refresh from the server.
@@ -61,6 +77,12 @@ export default function RootLayout() {
       }
       try {
         await refreshWaterReminderScheduleForSession(session);
+      } catch {
+        // Scheduling failures must not block navigation.
+      }
+      try {
+        // FR-079. Meal and drink reminders, and the weekly progress notice.
+        await syncPlanNotificationsForSession(session);
       } catch {
         // Scheduling failures must not block navigation.
       }
@@ -95,6 +117,9 @@ export default function RootLayout() {
       } else {
         await cancelAppointmentReminders().catch(() => 0);
       }
+      // FR-079. The same account change resyncs (or clears) meal and drink reminders.
+      if (session) syncPlanNotificationsForSession(session).catch(() => null);
+      else await cancelPlanNotifications().catch(() => 0);
     })();
     return () => {
       active = false;
@@ -111,7 +136,8 @@ export default function RootLayout() {
     const key = `${lastResponse.notification?.request?.identifier}|${lastResponse.notification?.date}`;
     if (handledResponseRef.current === key) return;
     handledResponseRef.current = key;
-    const route = appointmentRouteFromNotificationResponse(lastResponse);
+    // FR-079: meal, drink and new-plan notices open the plan; progress notices open the weekly report.
+    const route = appointmentRouteFromNotificationResponse(lastResponse) || planNotificationRoute(lastResponse);
     if (route) router.push(route);
   }, [lastResponse, navigatorReady]);
 

@@ -160,8 +160,9 @@ public sealed class BudgetOptimizationService
             .ToDictionaryAsync(item => item.Name, item => item.AllergenID, StringComparer.OrdinalIgnoreCase, cancellationToken);
         var dislikes = await LoadDislikesAsync(db, userId, cancellationToken);
 
-        var dbRestaurants = await db.Restaurants.AsNoTracking().ToListAsync(cancellationToken);
-        var dbDishes = await db.RestaurantDishes.AsNoTracking().ToListAsync(cancellationToken);
+        var dbRestaurants = await CatalogAvailability.ActiveRestaurants(db).ToListAsync(cancellationToken); // FR-077 Part 9D
+        var dbDishes = await CatalogAvailability.OfferableDishes(db).ToListAsync(cancellationToken);
+        var exclusions = await RestaurantCatalogExclusions.LoadAsync(db, cancellationToken); // FR-077 Part 9F
         var dishAllergens = await db.DishAllergens.AsNoTracking().ToListAsync(cancellationToken);
         var allergensByDish = dishAllergens
             .GroupBy(item => item.DishID)
@@ -174,7 +175,8 @@ public sealed class BudgetOptimizationService
             allergensByDish,
             snapshot,
             menuOverlays: null,
-            allergenNameToId);
+            allergenNameToId,
+            exclusions);
 
         var restaurantsById = catalog.Restaurants.ToDictionary(item => item.RestaurantId);
         var allPairs = catalog.Dishes

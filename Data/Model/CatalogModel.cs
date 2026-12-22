@@ -21,6 +21,7 @@ internal static class CatalogModel
             entity.ToTable(table => table.HasCheckConstraint("CK_Foods_Carbs", CheckSql.NullOrNonNegative("CarbsPer100g")));
             entity.ToTable(table => table.HasCheckConstraint("CK_Foods_Fat", CheckSql.NullOrNonNegative("FatPer100g")));
             entity.HasIndex(food => food.Name);
+            MapRetirement(entity, "Foods");
             entity.HasData(MealCatalogSeed.Foods);
         });
 
@@ -72,6 +73,7 @@ internal static class CatalogModel
             entity.ToTable(table => table.HasCheckConstraint("CK_Meals_Carbs", CheckSql.NullOrNonNegative("CarbsG")));
             entity.ToTable(table => table.HasCheckConstraint("CK_Meals_Fat", CheckSql.NullOrNonNegative("FatG")));
             entity.HasIndex(meal => meal.Name);
+            MapRetirement(entity, "Meals");
             entity.HasData(MealCatalogSeed.Meals);
         });
 
@@ -125,6 +127,7 @@ internal static class CatalogModel
             entity.Property(restaurant => restaurant.Name).HasMaxLength(160).IsRequired();
             entity.Property(restaurant => restaurant.ExternalReference).HasMaxLength(160);
             entity.HasIndex(restaurant => restaurant.Name);
+            MapRetirement(entity, "Restaurants");
         });
 
         modelBuilder.Entity<RestaurantDish>(entity =>
@@ -162,6 +165,7 @@ internal static class CatalogModel
                 "CK_RestaurantDishes_CurrencyCode",
                 CheckSql.NullOrCurrencyCode("Currency")));
             entity.HasIndex(dish => dish.RestaurantID);
+            MapRetirement(entity, "RestaurantDishes");
             entity.HasOne<Restaurant>().WithMany().HasForeignKey(dish => dish.RestaurantID);
         });
 
@@ -172,5 +176,24 @@ internal static class CatalogModel
             entity.HasOne<RestaurantDish>().WithMany().HasForeignKey(link => link.DishID);
             entity.HasOne<Allergen>().WithMany().HasForeignKey(link => link.AllergenID);
         });
+    }
+
+    // FR-077 catalog retirement, identical on the four catalog tables. Active carries no retirement time; Retired
+    // always carries one. The database trigger installed by Scripts/ApplyCatalogRetirement.sql sets the time itself.
+    private static void MapRetirement<TEntity>(
+        Microsoft.EntityFrameworkCore.Metadata.Builders.EntityTypeBuilder<TEntity> entity, string table)
+        where TEntity : class, ICatalogRetirable
+    {
+        entity.Property(item => item.CatalogStatus)
+            .HasMaxLength(DomainRules.CatalogStatuses.MaxLength)
+            .IsRequired()
+            .HasDefaultValue(DomainRules.CatalogStatuses.Active);
+        entity.ToTable(t => t.HasCheckConstraint(
+            $"CK_{table}_CatalogStatus",
+            CheckSql.In("CatalogStatus", DomainRules.CatalogStatuses.All)));
+        entity.ToTable(t => t.HasCheckConstraint(
+            $"CK_{table}_Retirement",
+            "(\"CatalogStatus\" = 'Active' AND \"RetiredAt\" IS NULL) OR (\"CatalogStatus\" = 'Retired' AND \"RetiredAt\" IS NOT NULL)"));
+        entity.HasIndex(item => item.CatalogStatus);
     }
 }

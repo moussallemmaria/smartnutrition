@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using SmartNutrition.Admin;
 using SmartNutrition.Assessments;
 using SmartNutrition.Billing;
 using SmartNutrition.Data;
@@ -51,19 +52,26 @@ public sealed class FoodPhotoAnalysisService
     private readonly IFoodPhotoAnalysisProvider _provider;
     private readonly TimeProvider _clock;
     private readonly IPlanAccessLoader _planAccess;
+    private readonly IAiRuntimeSettings? _settings;
+    private Task<AiFeatureRuntime>? _runtime;
+
+    /// <summary>FR-077 Part 10: shown when a System Administrator has turned food photo analysis off.</summary>
+    public const string DisabledMessage = "Food photo analysis is turned off right now. Try again later.";
 
     public FoodPhotoAnalysisService(
         IUserDatabase database,
         IBodyPhotoStorage storage,
         IFoodPhotoAnalysisProvider provider,
         TimeProvider clock,
-        IPlanAccessLoader planAccess)
+        IPlanAccessLoader planAccess,
+        IAiRuntimeSettings? settings = null)
     {
         _database = database;
         _storage = storage;
         _provider = provider;
         _clock = clock;
         _planAccess = planAccess;
+        _settings = settings;
     }
 
     public async Task<FoodPhotoResult<FoodPhotoAccessResponse>> GetAccessAsync(
@@ -178,6 +186,13 @@ public sealed class FoodPhotoAnalysisService
                 invalidReason);
         }
 
+        // FR-077 Part 10: an administrator's switch, model and timeout, read per request. Off: nothing is stored or counted.
+        var runtime = await RuntimeAsync(cancellationToken);
+        if (!runtime.Enabled)
+        {
+            return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(FoodPhotoOutcome.ProviderUnavailable, DisabledMessage);
+        }
+
         await using var scope = await _database.BeginAsync(userId, cancellationToken);
         var gate = await EnsureUserAsync(scope.Db, userId, cancellationToken);
         if (gate is not null)
@@ -209,7 +224,7 @@ public sealed class FoodPhotoAnalysisService
         {
             // Analyze before persisting so failures do not consume allowance or leave rows.
             completion = await _provider.AnalyzeAsync(
-                new FoodPhotoAnalysisProviderRequest(userId, normalizedType, content),
+                new FoodPhotoAnalysisProviderRequest(userId, normalizedType, content, runtime.Model, runtime.TimeoutSeconds),
                 cancellationToken);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -422,6 +437,17 @@ public sealed class FoodPhotoAnalysisService
                     quantityMessage);
             }
 
+            // FR-077 Part 9D: a matched food retired since the analysis is not linked from the new log line (the
+            // database refuses new references to retired foods); the line keeps its description, grams and nutrition,
+            // and the analysis record itself is left unchanged.
+            var matchedFoodIds = analysisItems.Where(item => item.FoodID is not null).Select(item => item.FoodID!.Value).Distinct().ToList();
+            var retiredFoodIds = matchedFoodIds.Count == 0
+                ? []
+                : await scope.Db.Foods.AsNoTracking()
+                    .Where(food => matchedFoodIds.Contains(food.FoodID) && food.CatalogStatus != DomainRules.CatalogStatuses.Active)
+                    .Select(food => food.FoodID)
+                    .ToHashSetAsync(cancellationToken);
+
             var now = _clock.GetUtcNow().UtcDateTime;
             var foodLogId = Guid.NewGuid();
             var logItems = new List<FoodLogItem>(analysisItems.Count);
@@ -446,7 +472,7 @@ public sealed class FoodPhotoAnalysisService
                 {
                     FoodLogItemID = foodLogItemId,
                     FoodLogID = foodLogId,
-                    FoodID = item.FoodID,
+                    FoodID = item.FoodID is { } matched && retiredFoodIds.Contains(matched) ? null : item.FoodID,
                     Description = TruncateRequired(item.Description, 160),
                     QuantityGrams = grams,
                     EstimatedCalories = item.EstimatedCalories,
@@ -689,7 +715,8 @@ public sealed class FoodPhotoAnalysisService
                 item.CarbsG,
                 item.FatG);
 
-            Food? catalogMatch = await scope.Db.Foods.AsNoTracking()
+            // FR-077 Part 9D: new catalog matches name active foods only.
+            Food? catalogMatch = await CatalogAvailability.ActiveFoods(scope.Db)
                 .Where(food => food.Name.ToLower() == newDescription.ToLower())
                 .OrderBy(food => food.Name)
                 .FirstOrDefaultAsync(cancellationToken);
@@ -918,6 +945,10 @@ public sealed class FoodPhotoAnalysisService
         return text.Length <= maxLength ? text : text[..maxLength];
     }
 
+    /// <summary>FR-077 Part 10: the administrator's settings, read once per request (this service is scoped).</summary>
+    private Task<AiFeatureRuntime> RuntimeAsync(CancellationToken cancellationToken) =>
+        _runtime ??= _settings is null ? Task.FromResult(AiFeatureRuntime.Default) : _settings.GetAsync(AiFeatures.FoodPhoto, cancellationToken);
+
     private async Task<FoodPhotoAccessResponse> BuildAccessAsync(
         ApplicationDbContext db,
         Guid userId,
@@ -982,7 +1013,9 @@ public sealed class FoodPhotoAnalysisService
             UsageLimit = feature.UsageLimit,
             UsedCount = used,
             Remaining = remaining,
-            ProviderConfigured = _provider.IsConfigured,
+            // FR-077 Part 10: available only with provider credentials and while an administrator has the feature on
+            // (an unreadable setting counts as off). Nothing else about the settings is exposed.
+            ProviderConfigured = _provider.IsConfigured && (await RuntimeAsync(cancellationToken)).Enabled,
             Message = message
         };
     }

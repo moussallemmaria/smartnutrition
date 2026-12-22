@@ -7,9 +7,9 @@ import { IconBadge, Tile } from './modern';
 import { ScreenShell } from './ScreenShell';
 
 /**
- * FR-075 minimal System Administrator Home (not the full FR-077 administration area). Shown only after the server
- * has accepted the stored Admin role. It offers the platform fee screens, the FR-076 dietitian application review
- * and Profile.
+ * FR-075 System Administrator Home. Shown only after the server has accepted the stored Admin role. It offers the
+ * FR-077 platform overview, user directory and clinics, the platform fee screens, the FR-076 dietitian
+ * application review and Profile.
  */
 export function SystemAdminHome({ session }) {
   const name = session?.user?.fullName || session?.user?.FullName || null;
@@ -24,6 +24,69 @@ export function SystemAdminHome({ session }) {
         <Text style={styles.subtitle}>System administrator workspace.</Text>
       </View>
       <EntryTile
+        iconName="stats-chart-outline"
+        tone="white"
+        title="Platform overview"
+        body="Counts of users, dietitians, clinics, appointments, payments, fees and notifications."
+        onPress={() => router.push('/admin/overview')}
+      />
+      <EntryTile
+        iconName="people-outline"
+        tone="sage"
+        title="Users"
+        body="Search every account and filter by role or account status."
+        onPress={() => router.push('/admin/users')}
+      />
+      <EntryTile
+        iconName="business-outline"
+        tone="white"
+        title="Clinics"
+        body="Every platform clinic and its manager. Create a clinic."
+        onPress={() => router.push('/admin/clinics')}
+      />
+      <EntryTile
+        iconName="restaurant-outline"
+        tone="sage"
+        title="Restaurants"
+        body="Search the restaurant catalog, add or edit restaurants, and retire or reactivate them."
+        onPress={() => router.push('/admin/restaurants')}
+      />
+      <EntryTile
+        iconName="fast-food-outline"
+        tone="white"
+        title="Dishes"
+        body="Search restaurant dishes, add or edit their nutrition, price and allergens, and retire or reactivate them."
+        onPress={() => router.push('/admin/dishes')}
+      />
+      <EntryTile
+        iconName="nutrition-outline"
+        tone="sage"
+        title="Foods"
+        body="Add, edit, retire or reactivate foods, their nutrition per 100 g and their allergens."
+        onPress={() => router.push('/admin/foods')}
+      />
+      <EntryTile
+        iconName="book-outline"
+        tone="white"
+        title="Meals and recipes"
+        body="Add, edit, retire or reactivate meals and recipes, with their ingredients, dietary preferences and cuisines."
+        onPress={() => router.push('/admin/meals')}
+      />
+      <EntryTile
+        iconName="sparkles-outline"
+        tone="sand"
+        title="AI settings"
+        body="Turn the AI Assistant and Food Photo Analysis on or off and choose their model and timeout."
+        onPress={() => router.push('/admin/ai-settings')}
+      />
+      <EntryTile
+        iconName="document-text-outline"
+        tone="white"
+        title="Audit log"
+        body="See every administrative change: who made it, when, and what it affected. Read-only."
+        onPress={() => router.push('/admin/audit-log')}
+      />
+      <EntryTile
         iconName="card-outline"
         tone="sand"
         title="Platform fees"
@@ -36,6 +99,13 @@ export function SystemAdminHome({ session }) {
         title="Dietitian applications"
         body="Review people who registered as dietitians: Approve & Verify, or reject with a reason."
         onPress={() => router.push('/admin/dietitian-applications')}
+      />
+      <EntryTile
+        iconName="shield-checkmark-outline"
+        tone="white"
+        title="Dietitian verification"
+        body="Review dietitian accounts and verify or reject Pending ones. Only Verified dietitians can be booked."
+        onPress={() => router.push('/admin/dietitian-verification')}
       />
       <EntryTile
         iconName="person-outline"

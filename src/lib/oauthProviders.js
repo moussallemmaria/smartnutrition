@@ -208,6 +208,7 @@ function buildAuthorizeUrl({
   redirectUri,
   codeChallenge,
   state,
+  prompt = null,
 }) {
   const base = trimUrl(projectUrl);
   if (!base) return null;
@@ -223,6 +224,9 @@ function buildAuthorizeUrl({
   url.searchParams.set('code_challenge', codeChallenge);
   url.searchParams.set('code_challenge_method', 'S256');
   url.searchParams.set('state', state);
+  // FR-004 re-authentication only: Supabase forwards this to Google so the
+  // account chooser is shown instead of a silent return.
+  if (prompt === 'select_account') url.searchParams.set('prompt', prompt);
   return url.toString();
 }
 

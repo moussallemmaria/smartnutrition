@@ -8,7 +8,7 @@ using Xunit;
 namespace SmartNutrition.Tests;
 
 // FR-031 Favorite Meals. Synthetic in-memory fixtures only; never touches shared Supabase.
-public class FavoriteMealServiceTests
+public partial class FavoriteMealServiceTests
 {
     private static readonly DateTimeOffset Now = DateTimeOffset.Parse("2026-11-21T12:00:00Z");
 

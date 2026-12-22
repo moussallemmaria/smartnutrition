@@ -20,6 +20,9 @@ public sealed class FoodPhotoAnalysisOptions
     public string? ApiKey { get; set; }
     public string? Model { get; set; }
     public int TimeoutSeconds { get; set; } = 60;
+
+    /// <summary>FR-077 Part 10: further models an administrator may choose (besides <see cref="Model"/>).</summary>
+    public List<string> AllowedModels { get; set; } = [];
 }
 
 public sealed class OpenAiCompatibleFoodPhotoAnalysisProvider : IFoodPhotoAnalysisProvider
@@ -83,7 +86,7 @@ public sealed class OpenAiCompatibleFoodPhotoAnalysisProvider : IFoodPhotoAnalys
 
         var payload = new ChatCompletionRequest
         {
-            Model = _model,
+            Model = request.Model ?? _model, // FR-077 Part 10: the administrator's model, per request
             Temperature = 0.2,
             ResponseFormat = new ResponseFormatDto { Type = "json_object" },
             Messages =
@@ -128,9 +131,10 @@ public sealed class OpenAiCompatibleFoodPhotoAnalysisProvider : IFoodPhotoAnalys
         };
 
         using var http = _httpClientFactory.CreateClient(nameof(OpenAiCompatibleFoodPhotoAnalysisProvider));
-        if (_timeoutSeconds > 0)
+        var timeoutSeconds = request.TimeoutSeconds ?? _timeoutSeconds;
+        if (timeoutSeconds > 0)
         {
-            http.Timeout = TimeSpan.FromSeconds(_timeoutSeconds);
+            http.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
         }
 
         using var httpRequest = new HttpRequestMessage(HttpMethod.Post, _endpoint);

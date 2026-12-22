@@ -93,8 +93,9 @@ public sealed class RestaurantRecommendationService
         var dislikes = await LoadDislikesAsync(db, userId, cancellationToken);
         var dietPreferences = await LoadDietPreferencesAsync(db, userId, cancellationToken);
 
-        var dbRestaurants = await db.Restaurants.AsNoTracking().ToListAsync(cancellationToken);
-        var dbDishes = await db.RestaurantDishes.AsNoTracking().ToListAsync(cancellationToken);
+        var dbRestaurants = await CatalogAvailability.ActiveRestaurants(db).ToListAsync(cancellationToken); // FR-077 Part 9D
+        var dbDishes = await CatalogAvailability.OfferableDishes(db).ToListAsync(cancellationToken);
+        var exclusions = await RestaurantCatalogExclusions.LoadAsync(db, cancellationToken); // FR-077 Part 9F
         var dishAllergens = await db.DishAllergens.AsNoTracking().ToListAsync(cancellationToken);
         var allergensByDish = dishAllergens
             .GroupBy(item => item.DishID)
@@ -107,7 +108,8 @@ public sealed class RestaurantRecommendationService
             allergensByDish,
             snapshot,
             menuOverlays: null,
-            allergenNameToId);
+            allergenNameToId,
+            exclusions);
         var restaurants = catalog.Restaurants.ToList();
         if (locationQuery is not null)
         {
@@ -531,8 +533,9 @@ public sealed class RestaurantRecommendationService
         var dailyBudget = profile?.DailyBudget;
         var budgetCurrency = string.IsNullOrWhiteSpace(profile?.BudgetCurrency) ? null : profile!.BudgetCurrency!.Trim();
 
-        var dbRestaurants = await db.Restaurants.AsNoTracking().ToListAsync(cancellationToken);
-        var dbDishes = await db.RestaurantDishes.AsNoTracking().ToListAsync(cancellationToken);
+        var dbRestaurants = await CatalogAvailability.ActiveRestaurants(db).ToListAsync(cancellationToken); // FR-077 Part 9D
+        var dbDishes = await CatalogAvailability.OfferableDishes(db).ToListAsync(cancellationToken);
+        var exclusions = await RestaurantCatalogExclusions.LoadAsync(db, cancellationToken); // FR-077 Part 9F
         var allergensByDish = (await db.DishAllergens.AsNoTracking().ToListAsync(cancellationToken))
             .GroupBy(item => item.DishID)
             .ToDictionary(group => group.Key, group => group.Select(item => item.AllergenID).ToHashSet());
@@ -543,7 +546,8 @@ public sealed class RestaurantRecommendationService
             allergensByDish,
             snapshot,
             menuOverlays: null,
-            allergenNameToId);
+            allergenNameToId,
+            exclusions);
         await scope.CommitAsync(cancellationToken);
 
         var restaurantById = catalog.Restaurants.ToDictionary(item => item.RestaurantId);

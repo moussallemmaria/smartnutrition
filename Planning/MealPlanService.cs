@@ -142,16 +142,32 @@ public sealed class MealPlanService
             return MealPlanResult<MealPlanResponse>.Blocked(gate.PlanBlockers);
         }
 
-        var start = Today(profile.TimeZone);
+        // FR-082. Never build from outdated targets: the gate's assessment must still be the
+        // latest one inside this transaction (readiness was read in its own session).
+        var latestAssessmentId = await db.NutritionAssessments.AsNoTracking()
+            .Where(item => item.UserID == userId)
+            .OrderByDescending(item => item.AssessedAt)
+            .Select(item => (Guid?)item.AssessmentID)
+            .FirstOrDefaultAsync(cancellationToken);
+        if (latestAssessmentId != assessment.AssessmentId)
+        {
+            return MealPlanResult<MealPlanResponse>.Fail(
+                MealPlanOutcome.Conflict,
+                "Your nutrition assessment changed. Review your latest targets, then generate your plan.");
+        }
+
+        var today = Today(profile.TimeZone);
+        var start = await ReplacementStartAsync(db, userId, today, cancellationToken);
         var end = start.AddDays(days - 1);
 
-        // One plan at a time. The next plan follows period completion (FR-052 to FR-054).
+        // One plan at a time. An Expired plan (FR-082) no longer counts. The next plan follows period completion (FR-052 to FR-054).
         // A plan with no days (a broken or hand-made row) is not a usable plan; GetCurrentAsync
         // ignores it too, so it must not block creating a real one.
         var overlapping = await db.MealPlans.AsNoTracking()
             .AnyAsync(
                 plan => plan.UserID == userId
                     && plan.Status != "Completed"
+                    && plan.Status != DomainRules.PlanStatuses.Expired
                     && plan.StartDate <= end
                     && plan.EndDate >= start
                     && db.PlanDays.Any(day => day.PlanID == plan.PlanID),
@@ -172,8 +188,17 @@ public sealed class MealPlanService
             profile.PreferredMealsPerDay,
             cancellationToken);
 
-        var catalog = await LoadCatalogAsync(db, cancellationToken);
-        var generation = MealPlanGenerator.Generate(plannerProfile, catalog, start, days, userId.GetHashCode());
+        var catalog = await LoadOfferableCatalogAsync(db, cancellationToken);
+        // FR-010. The saved FR-002 budget ranks Home options, from real FoodPrices only.
+        var budget = await LoadBudgetRankingAsync(db, profile, catalog, start, cancellationToken);
+        var generation = MealPlanGenerator.Generate(
+            plannerProfile,
+            catalog,
+            start,
+            days,
+            userId.GetHashCode(),
+            adaptation: null,
+            budget: budget);
         if (!generation.Succeeded)
         {
             return MealPlanResult<MealPlanResponse>.NoSuitableMeals(generation.UnfilledSlotTypes);
@@ -239,6 +264,27 @@ public sealed class MealPlanService
         return MealPlanResult<MealPlanResponse>.Ok(response);
     }
 
+    // FR-082. A replacement starts today unless meals were already logged today on a plan that
+    // expired today; then it starts tomorrow, so the recorded day keeps a single plan.
+    internal static async Task<DateOnly> ReplacementStartAsync(
+        ApplicationDbContext db,
+        Guid userId,
+        DateOnly today,
+        CancellationToken cancellationToken)
+    {
+        var loggedToday = await (
+            from plan in db.MealPlans.AsNoTracking()
+            join day in db.PlanDays.AsNoTracking() on plan.PlanID equals day.PlanID
+            join slot in db.MealSlots.AsNoTracking() on day.PlanDayID equals slot.PlanDayID
+            where plan.UserID == userId
+                && plan.Status == DomainRules.PlanStatuses.Expired
+                && plan.ExpiredOn == today
+                && day.PlanDate == today
+                && (slot.Status == "Completed" || slot.Status == "Skipped")
+            select slot.SlotID).AnyAsync(cancellationToken);
+        return loggedToday ? today.AddDays(1) : today;
+    }
+
     public async Task<MealPlanResult<MealPlanResponse>> GetCurrentAsync(Guid userId, CancellationToken cancellationToken)
     {
         await using var scope = await _database.BeginAsync(userId, cancellationToken);
@@ -264,6 +310,19 @@ public sealed class MealPlanService
                 // A plan with no days cannot be shown; treat it as no plan (same rule as GenerateAsync).
                 && db.PlanDays.Any(day => day.PlanID == item.PlanID))
             .OrderByDescending(item => item.StartDate)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        // FR-082. A replacement that starts tomorrow (meals were logged on the expiry day) is
+        // still the user's plan today, so Home and the plan screen don't offer a second one.
+        plan ??= await db.MealPlans
+            .Where(item => item.UserID == userId
+                && item.Status == "Active"
+                && item.StartDate == today.AddDays(1)
+                && db.PlanDays.Any(day => day.PlanID == item.PlanID)
+                && db.MealPlans.Any(old => old.UserID == userId
+                    && old.Status == "Expired"
+                    && old.ExpiredOn == today
+                    && old.ExpiredByAssessmentID == item.AssessmentID))
             .FirstOrDefaultAsync(cancellationToken);
         if (plan is null)
         {
@@ -363,6 +422,12 @@ public sealed class MealPlanService
             return MealPlanResult<WaterIntakeStatusResponse>.Fail(
                 MealPlanOutcome.NotFound,
                 "That water intake was not found in your plan.");
+        }
+
+        if (owned.Plan.Status == DomainRules.PlanStatuses.Expired)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<WaterIntakeStatusResponse>.Fail(MealPlanOutcome.Conflict, ExpiredPlanReadOnlyMessage);
         }
 
         var intake = owned.Intake;
@@ -575,7 +640,7 @@ public sealed class MealPlanService
 
         var meal = await db.Meals.AsNoTracking()
             .Where(item => item.MealID == mealId)
-            .Select(item => new { item.Calories, item.ProteinG, item.CarbsG, item.FatG })
+            .Select(item => new { item.Calories, item.ProteinG, item.CarbsG, item.FatG, item.CatalogStatus })
             .SingleOrDefaultAsync(cancellationToken);
         if (meal is null)
         {
@@ -583,6 +648,32 @@ public sealed class MealPlanService
             return MealPlanResult<SelectMealResponse>.Fail(
                 MealPlanOutcome.InvalidRequest,
                 "Choose one of the suggested options for this meal.");
+        }
+
+        // FR-077 Part 9D: an option whose meal was retired, or one of whose ingredient foods was retired, since it was
+        // suggested can't be newly chosen (the database refuses it too). Re-confirming the meal already selected stays
+        // possible, so selections made before the retirement are kept.
+        if (slot!.SelectedMealID != mealId)
+        {
+            if (meal.CatalogStatus != DomainRules.CatalogStatuses.Active)
+            {
+                await scope.CommitAsync(cancellationToken);
+                return MealPlanResult<SelectMealResponse>.Fail(
+                    MealPlanOutcome.Conflict,
+                    "This meal is no longer offered. Choose another option or get new options.");
+            }
+
+            var hasRetiredIngredient = await db.MealIngredients.AsNoTracking()
+                .Where(item => item.MealID == mealId)
+                .Join(db.Foods.AsNoTracking(), item => item.FoodID, food => food.FoodID, (item, food) => food.CatalogStatus)
+                .AnyAsync(status => status != DomainRules.CatalogStatuses.Active, cancellationToken);
+            if (hasRetiredIngredient)
+            {
+                await scope.CommitAsync(cancellationToken);
+                return MealPlanResult<SelectMealResponse>.Fail(
+                    MealPlanOutcome.Conflict,
+                    "This meal contains an ingredient that is no longer offered. Choose another option or get new options.");
+            }
         }
 
         // Catalog macros are for one serving; ingredient grams define that serving.
@@ -1094,13 +1185,16 @@ public sealed class MealPlanService
             where other.PlanDayID == slot.PlanDayID
             select option.MealID).ToListAsync(cancellationToken);
 
-        var catalog = await LoadCatalogAsync(db, cancellationToken);
+        var catalog = await LoadOfferableCatalogAsync(db, cancellationToken);
+        // FR-021: the same saved FR-002 budget and real FoodPrices as new plans (none = unchanged).
+        var budget = profile is null ? null : await LoadBudgetRankingAsync(db, profile, catalog, planDate, cancellationToken);
         var replacements = MealPlanGenerator.SuggestReplacements(
             plannerProfile,
             catalog,
             slot.SlotType,
             exclude: sameDayMeals.ToHashSet(),
-            seed: HashCode.Combine(userId, slotId, status.SwapsToday));
+            seed: HashCode.Combine(userId, slotId, status.SwapsToday),
+            budget: budget);
         if (replacements.Count == 0)
         {
             await scope.CommitAsync(cancellationToken);
@@ -1190,9 +1284,13 @@ public sealed class MealPlanService
             assessment.WaterTargetMl,
             profile?.PreferredMealsPerDay,
             cancellationToken);
-        var catalog = await LoadCatalogAsync(db, cancellationToken);
+        // FR-077 Part 9D: options are rewritten here (kept ones are re-inserted), so only offerable meals are kept or
+        // added; a meal the user already selected is checked against the full catalog and stays selected.
+        var catalog = await LoadOfferableCatalogAsync(db, cancellationToken);
         var mealsById = catalog.ToDictionary(meal => meal.MealId);
+        var everyMeal = (await LoadCatalogAsync(db, cancellationToken)).ToDictionary(meal => meal.MealId);
         bool Allowed(Guid mealId) => mealsById.TryGetValue(mealId, out var meal) && MealPlanGenerator.IsAllowed(meal, plannerProfile);
+        bool SelectionAllowed(Guid mealId) => everyMeal.TryGetValue(mealId, out var meal) && MealPlanGenerator.IsAllowed(meal, plannerProfile);
 
         var days = await db.PlanDays.AsNoTracking()
             .Where(day => day.PlanID == plan.PlanID && day.PlanDate >= today)
@@ -1217,7 +1315,7 @@ public sealed class MealPlanService
         {
             var current = optionsBySlot[slot.SlotID].OrderBy(option => option.OptionRank).ToList();
             var keep = current.Where(option => Allowed(option.MealID)).ToList();
-            if (slot.SelectedMealID is Guid selected && !Allowed(selected))
+            if (slot.SelectedMealID is Guid selected && !SelectionAllowed(selected))
             {
                 slot.SelectedMealID = null;
                 slot.Status = "Planned";
@@ -1473,8 +1571,16 @@ public sealed class MealPlanService
         _ => "meal"
     };
 
-    private static string? NotFoundMessage(MealPlanOutcome outcome) =>
-        outcome == MealPlanOutcome.NotFound ? "That meal was not found in your plan." : null;
+    // FR-082. An expired plan is history: it can be read, never changed.
+    internal const string ExpiredPlanReadOnlyMessage =
+        "This meal plan has expired because your nutritional targets changed. Its history can't be changed.";
+
+    private static string? NotFoundMessage(MealPlanOutcome outcome) => outcome switch
+    {
+        MealPlanOutcome.NotFound => "That meal was not found in your plan.",
+        MealPlanOutcome.Conflict => ExpiredPlanReadOnlyMessage,
+        _ => null
+    };
 
     // Ownership: the slot's plan must belong to the caller (plus row-level security).
     private static async Task<(MealPlanOutcome? Access, MealSlot? Slot, MealPlan? Plan)> FindOwnedSlotAsync(
@@ -1495,8 +1601,14 @@ public sealed class MealPlanService
             join plan in db.MealPlans on day.PlanID equals plan.PlanID
             where item.SlotID == slotId && plan.UserID == userId
             select new { Slot = item, Plan = plan }).SingleOrDefaultAsync(cancellationToken);
-        return match is null
-            ? (MealPlanOutcome.NotFound, null, null)
+        if (match is null)
+        {
+            return (MealPlanOutcome.NotFound, null, null);
+        }
+
+        // FR-082. Expired plans are read-only (offline sync replays are refused the same way).
+        return match.Plan.Status == DomainRules.PlanStatuses.Expired
+            ? (MealPlanOutcome.Conflict, null, null)
             : (null, match.Slot, match.Plan);
     }
 
@@ -1668,11 +1780,92 @@ public sealed class MealPlanService
             catalogFoodNames);
     }
 
-    public static async Task<IReadOnlyList<PlannerMeal>> LoadCatalogAsync(
+    /// <summary>
+    /// Every meal, retired ones included: for looking up meals that plans already reference and for checks on them.
+    /// New suggestions use <see cref="LoadOfferableCatalogAsync"/>.
+    /// </summary>
+    /// <summary>
+    /// FR-010. Budget ranking input from the user's saved FR-002 budget (UserProfiles.DailyBudget and
+    /// BudgetCurrency; no second budget source). A meal's cost is the sum over its ingredients of
+    /// QuantityGrams / 100 x PricePer100g, using for each food its latest FoodPrices row in the budget's
+    /// currency that is effective on <paramref name="onDate"/>. No currency conversion. A meal with any
+    /// unpriced ingredient, or with no ingredients, is left out: its cost is unknown, never zero.
+    /// Null when no budget is saved.
+    /// </summary>
+    internal static async Task<BudgetRanking?> LoadBudgetRankingAsync(
         ApplicationDbContext db,
+        UserProfile profile,
+        IReadOnlyList<PlannerMeal> catalog,
+        DateOnly onDate,
         CancellationToken cancellationToken)
     {
-        var meals = await db.Meals.AsNoTracking().ToListAsync(cancellationToken);
+        if (profile.DailyBudget is not > 0 || string.IsNullOrWhiteSpace(profile.BudgetCurrency))
+        {
+            return null;
+        }
+
+        var currency = profile.BudgetCurrency.Trim().ToUpperInvariant();
+        var mealIds = catalog.Select(meal => meal.MealId).ToList();
+        var ingredients = await db.MealIngredients.AsNoTracking()
+            .Where(item => mealIds.Contains(item.MealID))
+            .Select(item => new { item.MealID, item.FoodID, item.QuantityGrams })
+            .ToListAsync(cancellationToken);
+        var foodIds = ingredients.Select(item => item.FoodID).Distinct().ToList();
+        var priceRows = foodIds.Count == 0
+            ? []
+            : await db.FoodPrices.AsNoTracking()
+                .Where(price => foodIds.Contains(price.FoodID) && price.Currency == currency && price.EffectiveOn <= onDate)
+                .Select(price => new { price.FoodID, price.PricePer100g, price.EffectiveOn })
+                .ToListAsync(cancellationToken);
+        var prices = priceRows
+            .GroupBy(price => price.FoodID)
+            .ToDictionary(group => group.Key, group => group.OrderByDescending(price => price.EffectiveOn).First().PricePer100g);
+
+        var costs = new Dictionary<Guid, decimal>();
+        foreach (var meal in ingredients.GroupBy(item => item.MealID))
+        {
+            decimal cost = 0m;
+            var complete = true;
+            foreach (var item in meal)
+            {
+                if (!prices.TryGetValue(item.FoodID, out var per100g))
+                {
+                    complete = false;
+                    break;
+                }
+
+                cost += item.QuantityGrams / 100m * per100g;
+            }
+
+            if (complete)
+            {
+                costs[meal.Key] = Math.Round(cost, 2);
+            }
+        }
+
+        return new BudgetRanking(profile.DailyBudget.Value, costs);
+    }
+
+    public static Task<IReadOnlyList<PlannerMeal>> LoadCatalogAsync(
+        ApplicationDbContext db,
+        CancellationToken cancellationToken) =>
+        LoadCatalogAsync(db, db.Meals.AsNoTracking(), cancellationToken);
+
+    /// <summary>
+    /// FR-077 Part 9D: meals that may be suggested as new options (plan generation, swaps, adaptive plans and
+    /// replacements): active meals without retired ingredients (<see cref="CatalogAvailability.OfferableMeals"/>).
+    /// </summary>
+    public static Task<IReadOnlyList<PlannerMeal>> LoadOfferableCatalogAsync(
+        ApplicationDbContext db,
+        CancellationToken cancellationToken) =>
+        LoadCatalogAsync(db, CatalogAvailability.OfferableMeals(db), cancellationToken);
+
+    private static async Task<IReadOnlyList<PlannerMeal>> LoadCatalogAsync(
+        ApplicationDbContext db,
+        IQueryable<Meal> source,
+        CancellationToken cancellationToken)
+    {
+        var meals = await source.ToListAsync(cancellationToken);
         var ingredients = await (
             from ingredient in db.MealIngredients.AsNoTracking()
             join food in db.Foods.AsNoTracking() on ingredient.FoodID equals food.FoodID

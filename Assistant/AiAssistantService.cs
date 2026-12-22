@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using SmartNutrition.Admin;
 using SmartNutrition.Billing;
 using SmartNutrition.Data;
 using SmartNutrition.Models.Assistant;
@@ -42,17 +43,24 @@ public sealed class AiAssistantService
     private readonly INutritionAssistantProvider _provider;
     private readonly TimeProvider _clock;
     private readonly IPlanAccessLoader _planAccess;
+    private readonly IAiRuntimeSettings? _settings;
+    private Task<AiFeatureRuntime>? _runtime;
+
+    /// <summary>FR-077 Part 10: shown when a System Administrator has turned the assistant off.</summary>
+    public const string DisabledMessage = "The AI nutrition assistant is turned off right now. Try again later.";
 
     public AiAssistantService(
         IUserDatabase database,
         INutritionAssistantProvider provider,
         TimeProvider clock,
-        IPlanAccessLoader planAccess)
+        IPlanAccessLoader planAccess,
+        IAiRuntimeSettings? settings = null)
     {
         _database = database;
         _provider = provider;
         _clock = clock;
         _planAccess = planAccess;
+        _settings = settings;
     }
 
     public async Task<AssistantResult<AssistantAccessResponse>> GetAccessAsync(
@@ -252,6 +260,13 @@ public sealed class AiAssistantService
                 $"Keep your question under {MaxMessageLength} characters.");
         }
 
+        // FR-077 Part 10: an administrator's switch, model and timeout, read per request. Off: nothing is stored or counted.
+        var runtime = await RuntimeAsync(cancellationToken);
+        if (!runtime.Enabled)
+        {
+            return AssistantResult<AssistantAskResponse>.Fail(AssistantOutcome.ProviderUnavailable, DisabledMessage);
+        }
+
         await using var scope = await _database.BeginAsync(userId, cancellationToken);
         var gate = await EnsureUserAsync(scope.Db, userId, cancellationToken);
         if (gate is not null)
@@ -341,7 +356,8 @@ public sealed class AiAssistantService
                         conversation.ConversationID,
                         text,
                         history,
-                        await LoadUserContextAsync(scope.Db, userId, cancellationToken)),
+                        await LoadUserContextAsync(scope.Db, userId, cancellationToken),
+                        runtime.Model is null && runtime.TimeoutSeconds is null ? null : new NutritionAssistantRuntime(runtime.Model, runtime.TimeoutSeconds)),
                     cancellationToken);
                 assistantBody = completion.Body.Trim();
                 if (assistantBody.Length == 0)
@@ -429,6 +445,10 @@ public sealed class AiAssistantService
         });
     }
 
+    /// <summary>FR-077 Part 10: the administrator's settings, read once per request (this service is scoped).</summary>
+    private Task<AiFeatureRuntime> RuntimeAsync(CancellationToken cancellationToken) =>
+        _runtime ??= _settings is null ? Task.FromResult(AiFeatureRuntime.Default) : _settings.GetAsync(AiFeatures.Assistant, cancellationToken);
+
     private async Task<AssistantAccessResponse> BuildAccessAsync(
         ApplicationDbContext db,
         Guid userId,
@@ -491,7 +511,9 @@ public sealed class AiAssistantService
             UsageLimit = feature.UsageLimit,
             UsedCount = used,
             Remaining = remaining,
-            ProviderConfigured = _provider.IsConfigured,
+            // FR-077 Part 10: available only with provider credentials and while an administrator has the feature on
+            // (an unreadable setting counts as off). Nothing else about the settings is exposed.
+            ProviderConfigured = _provider.IsConfigured && (await RuntimeAsync(cancellationToken)).Enabled,
             Message = message
         };
     }

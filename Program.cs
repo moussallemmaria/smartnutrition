@@ -142,13 +142,18 @@ namespace SmartNutrition
             }
 
             builder.Services.AddScoped<DeletionService>();
-            builder.Services.AddSingleton<IBodyAssessmentAiProvider, SimulatedBodyAssessmentAiProvider>();
+            // FR-006: real vision provider only when BodyAssessmentAnalysis:Enabled; otherwise simulated.
+            builder.Services.Configure<BodyAssessmentAnalysisOptions>(
+                builder.Configuration.GetSection(BodyAssessmentAnalysisOptions.SectionName));
+            builder.Services.AddHttpClient(nameof(OpenAiCompatibleBodyAssessmentAiProvider));
+            builder.Services.AddSingleton<IBodyAssessmentAiProvider>(CreateBodyAssessmentAiProvider);
             builder.Services.AddSingleton<IBodyPhotoStorage>(CreateBodyPhotoStorage);
             builder.Services.AddScoped<BodyAssessmentService>();
             builder.Services.AddSingleton<NutritionCalculator>();
             builder.Services.AddScoped<INutritionAssessmentService, NutritionAssessmentService>();
             builder.Services.AddScoped<WaterReminderService>();
             builder.Services.AddScoped<AppointmentReminderService>();
+            builder.Services.AddScoped<NotificationCategoryPreferenceService>(); // FR-079 meal, drink, new-plan and progress notifications
             builder.Services.AddScoped<SmartNutrition.Tracking.ActivityTrackingService>();
             builder.Services.AddScoped<SmartNutrition.Tracking.WorkoutTrackingService>();
             builder.Services.AddScoped<MealPlanService>();
@@ -188,6 +193,21 @@ namespace SmartNutrition
             // FR-075: monthly platform fees (owner- or Admin-filtered, trusted login). Fee payments use the FR-069
             // providers; verified callbacks reach ClinicFeePaymentService through DepositPaymentService.
             builder.Services.AddScoped<SmartNutrition.PlatformFees.PlatformFeeService>();
+            builder.Services.AddScoped<SmartNutrition.Admin.AdminAuditService>(); // FR-077 (BR-114)
+            builder.Services.AddScoped<SmartNutrition.Admin.AdminAuditLogQueryService>(); // FR-077 Part 13 read-only audit log
+            builder.Services.AddScoped<SmartNutrition.Admin.AdminOverviewService>(); // FR-077 overview
+            builder.Services.AddScoped<SmartNutrition.Admin.AdminUserDirectoryService>(); // FR-077 user directory
+            builder.Services.AddScoped<SmartNutrition.Admin.AdminClinicDirectoryService>(); // FR-077 clinic directory
+            builder.Services.AddScoped<SmartNutrition.Admin.AdminClinicCreationService>(); // FR-077 clinic creation
+            builder.Services.AddScoped<SmartNutrition.Admin.AdminClinicManagerAssignmentService>(); // FR-077 clinic manager assignment
+            builder.Services.AddScoped<SmartNutrition.Admin.AdminDietitianVerificationService>(); // FR-078 dietitian verification
+            builder.Services.AddScoped<SmartNutrition.Admin.AdminFoodCatalogService>(); // FR-077 food catalog administration
+            builder.Services.AddScoped<SmartNutrition.Admin.AdminMealCatalogService>(); // FR-077 meal and recipe catalog administration
+            builder.Services.AddScoped<SmartNutrition.Admin.AdminRestaurantCatalogService>(); // FR-077 restaurant administration
+            builder.Services.AddScoped<SmartNutrition.Admin.AdminDishCatalogService>(); // FR-077 restaurant dish administration
+            // FR-077 Part 6B: suspend/reactivate. Served only after Part 6C enforces suspension everywhere (404 until then).
+            builder.Services.AddScoped<SmartNutrition.Admin.AdminAccountSuspensionService>();
+            builder.Services.AddSingleton(new SmartNutrition.Admin.AdminAccountSuspensionGate(Enabled: false));
             builder.Services.AddScoped<SmartNutrition.PlatformFees.ClinicFeePaymentService>();
             // FR-075: monthly fee creation, run by the FR-068 hold sweeper (no timer of its own).
             builder.Services.AddSingleton<SmartNutrition.PlatformFees.PlatformFeeGenerationJob>();
@@ -251,13 +271,18 @@ namespace SmartNutrition
             builder.Services.AddHttpClient(nameof(OpenAiCompatibleFoodPhotoAnalysisProvider));
             builder.Services.AddSingleton<INutritionAssistantProvider>(CreateNutritionAssistantProvider);
             builder.Services.AddSingleton<IFoodPhotoAnalysisProvider>(CreateFoodPhotoAnalysisProvider);
+            builder.Services.AddSingleton<SmartNutrition.Admin.AiModelCatalog>(); // FR-077 Part 10 AI settings
+            builder.Services.AddScoped<SmartNutrition.Admin.IAiRuntimeSettings, SmartNutrition.Admin.AiRuntimeSettings>();
+            builder.Services.AddScoped<SmartNutrition.Admin.AdminAiSettingsService>();
             builder.Services.AddScoped<AiAssistantService>();
             builder.Services.AddScoped<FoodPhotoAnalysisService>();
+            builder.Services.AddScoped<SmartNutrition.Progress.ProgressPhotoService>(); // FR-080 progress photos
 
             // JWT settings come from the host environment or user secrets.
             // HomeController stays public because no fallback authorization policy is set.
             builder.AddSupabaseJwtAuthentication();
             builder.Services.AddApplicationRoleAuthorization();
+            builder.Services.AddSuspendedAccountEnforcement(); // FR-077 Part 6C1
 
             // Sign-up and sign-in call Supabase Auth with the publishable key only.
             builder.AddSupabaseAuthClient();
@@ -265,7 +290,8 @@ namespace SmartNutrition
             SmartNutrition.Payments.PaymentRateLimits.AddPaymentRateLimits(builder.Services);
 
             // Add services to the container.
-            builder.Services.AddControllersWithViews();
+            // FR-077 Part 9D: a retirement-trigger refusal answers 409, not 500 (nothing is saved).
+            builder.Services.AddControllersWithViews(options => options.Filters.Add<SmartNutrition.Controllers.CatalogRetirementRefusalFilter>());
 
             // The Expo web app runs on port 8081 and calls this API in the browser.
             // OAuthLab / Fr060Isolated are local isolated envs (User Secrets are not loaded).
@@ -312,6 +338,12 @@ namespace SmartNutrition
             // After authentication so per-user limits (FR-069) see the validated user; before authorization
             // so the existing per-IP auth limit still applies to every auth request as before.
             app.UseRateLimiter();
+            // FR-077 Part 6C1: protected requests of a suspended account are refused (403), with the status read from
+            // the database on every request; failures answer 503. OAuthLab AuthOnly has no database by design.
+            if (!(OAuthLabEnvironment.IsActive(app.Environment) && OAuthLabEnvironment.IsAuthOnly(app.Configuration)))
+            {
+                app.UseSuspendedAccountEnforcement();
+            }
             app.UseAuthorization();
 
             app.MapStaticAssets();
@@ -365,8 +397,7 @@ namespace SmartNutrition
             // Prefer FoodPhotoAnalysis:*; fall back to the same OpenAI-compatible credentials as FR-023.
             var endpoint = FirstNonEmpty(food.Endpoint, assistant.Endpoint);
             var apiKey = FirstNonEmpty(food.ApiKey, assistant.ApiKey);
-            var model = FirstNonEmpty(food.Model, assistant.Model) ?? "gpt-4o-mini";
-            var timeout = food.TimeoutSeconds > 0 ? food.TimeoutSeconds : (assistant.TimeoutSeconds > 0 ? assistant.TimeoutSeconds : 60);
+            var (model, timeout) = SmartNutrition.Admin.AiModelCatalog.FoodPhotoDefaults(food, assistant);
 
             if (string.IsNullOrWhiteSpace(endpoint) || string.IsNullOrWhiteSpace(apiKey))
             {
@@ -380,6 +411,37 @@ namespace SmartNutrition
                 model,
                 timeout,
                 services.GetRequiredService<ILogger<OpenAiCompatibleFoodPhotoAnalysisProvider>>());
+        }
+
+        // FR-006. Simulated unless explicitly enabled. Credentials: BodyAssessmentAnalysis:* first,
+        // then the existing FoodPhotoAnalysis:* / NutritionAssistant:* vision settings.
+        internal static IBodyAssessmentAiProvider CreateBodyAssessmentAiProvider(IServiceProvider services)
+        {
+            var body = services.GetRequiredService<Microsoft.Extensions.Options.IOptions<BodyAssessmentAnalysisOptions>>().Value;
+            if (!body.Enabled)
+            {
+                return new SimulatedBodyAssessmentAiProvider();
+            }
+
+            var food = services.GetRequiredService<Microsoft.Extensions.Options.IOptions<FoodPhotoAnalysisOptions>>().Value;
+            var assistant = services.GetRequiredService<Microsoft.Extensions.Options.IOptions<NutritionAssistantOptions>>().Value;
+            var endpoint = FirstNonEmpty(body.Endpoint, food.Endpoint, assistant.Endpoint);
+            var apiKey = FirstNonEmpty(body.ApiKey, food.ApiKey, assistant.ApiKey);
+            var (defaultModel, defaultTimeout) = SmartNutrition.Admin.AiModelCatalog.FoodPhotoDefaults(food, assistant);
+            var logger = services.GetRequiredService<ILogger<OpenAiCompatibleBodyAssessmentAiProvider>>();
+            if (string.IsNullOrWhiteSpace(endpoint) || string.IsNullOrWhiteSpace(apiKey))
+            {
+                logger.LogWarning("BodyAssessmentAnalysis is enabled but no vision endpoint/API key is configured; using the simulated provider.");
+                return new SimulatedBodyAssessmentAiProvider();
+            }
+
+            return new OpenAiCompatibleBodyAssessmentAiProvider(
+                services.GetRequiredService<System.Net.Http.IHttpClientFactory>(),
+                endpoint,
+                apiKey,
+                FirstNonEmpty(body.Model, defaultModel)!,
+                body.TimeoutSeconds > 0 ? body.TimeoutSeconds : Math.Max(defaultTimeout, 60),
+                logger);
         }
 
         private static string? FirstNonEmpty(params string?[] values) =>

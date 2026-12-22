@@ -96,7 +96,8 @@ internal static class DomainRules
 
     public static class PlanStatuses
     {
-        public static readonly string[] All = ["Draft", "Active", "Completed"];
+        public const string Expired = "Expired"; // FR-082 early expiry, not period completion
+        public static readonly string[] All = ["Draft", "Active", "Completed", Expired];
     }
 
     public static class AdaptationLevels
@@ -189,6 +190,52 @@ internal static class DomainRules
     public static class VerificationStatuses
     {
         public static readonly string[] All = ["Pending", "Verified", "Rejected"];
+    }
+
+    /// <summary>
+    /// FR-077 (BR-114): the kinds of resource an administrative audit entry can describe, and the limits the
+    /// database enforces on each entry (Scripts/ApplyAdminAuditLog.sql keeps the same values).
+    /// </summary>
+    /// <summary>FR-077: the stored account status on Users (Scripts/ApplyUserAccountSuspension.sql keeps the same values).</summary>
+    public static class AccountStatuses
+    {
+        public const string Active = "Active";
+        public const string Suspended = "Suspended";
+        public const int MaxLength = 20;
+
+        public static readonly string[] All = [Active, Suspended];
+    }
+
+    // FR-077 catalog retirement. Retired records are kept; they are never offered in new recommendations.
+    public static class CatalogStatuses
+    {
+        public const string Active = "Active";
+        public const string Retired = "Retired";
+        public const int MaxLength = 20;
+
+        public static readonly string[] All = [Active, Retired];
+    }
+
+    public static class AdminAudit
+    {
+        public const string User = "User";
+        public const string Clinic = "Clinic";
+        public const string Food = "Food";
+        public const string Meal = "Meal";
+        public const string Restaurant = "Restaurant";
+        public const string RestaurantDish = "RestaurantDish";
+        public const string PlatformSetting = "PlatformSetting";
+        public static readonly string[] ResourceTypes = [User, Clinic, Food, Meal, Restaurant, RestaurantDish, PlatformSetting];
+
+        /// <summary>Lower-case dotted action names such as <c>user.suspend</c> or <c>catalog.food.retire</c>.</summary>
+        public const string ActionPattern = "^[a-z]+(\\.[a-z_]+){1,3}$";
+        public const int MaxActionLength = 80;
+        public const int MaxResourceIdLength = 100;
+        public const int MaxValuesBytes = 16384;
+
+        /// <summary>Keys (any depth, case-insensitive) that are never accepted in before/after values.</summary>
+        public const string SensitiveKeyPattern =
+            "(password|passwd|secret|token|api[_-]?key|credential|authorization|service[_-]?role|private[_-]?key|connection[_-]?string)";
     }
 
     /// <summary>FR-076: a dietitian application is Pending until a System Administrator approves or rejects it.</summary>

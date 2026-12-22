@@ -178,6 +178,7 @@ public class Fr075DisposableTestModeTests
             ["Authentication:SupabaseJwt:Signing:JwksUri"] = Jwks,
             ["ConnectionStrings:DefaultConnection"] = IsolatedOwner,
             ["ConnectionStrings:UserConnection"] = IsolatedUser,
+            ["ConnectionStrings:TrustedConnection"] = IsolatedUser.Replace("smartnutrition_api.", "smartnutrition_trusted.", StringComparison.Ordinal),
         });
 
         Assert.True(Fr060IsolatedEnvironment.Evaluate(Configuration(isolated), Host("Fr060Isolated")).Ready);

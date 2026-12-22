@@ -8,7 +8,7 @@ using Xunit;
 
 namespace SmartNutrition.Tests;
 
-public class FoodPhotoAnalysisServiceTests
+public partial class FoodPhotoAnalysisServiceTests
 {
     private static readonly DateTimeOffset ClockNow = new(2026, 11, 15, 12, 0, 0, TimeSpan.Zero);
 

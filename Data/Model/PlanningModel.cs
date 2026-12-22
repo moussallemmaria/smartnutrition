@@ -30,6 +30,14 @@ internal static class PlanningModel
             entity.HasIndex(plan => new { plan.UserID, plan.StartDate });
             entity.HasOne<User>().WithMany().HasForeignKey(plan => plan.UserID);
             entity.HasOne<NutritionAssessment>().WithMany().HasForeignKey(plan => plan.AssessmentID);
+            // FR-082. Expiry metadata: ExpiredAt and ExpiredOn are present exactly when Status is Expired.
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_MealPlans_Expiry",
+                "(\"Status\" = 'Expired') = (\"ExpiredAt\" IS NOT NULL AND \"ExpiredOn\" IS NOT NULL)"));
+            entity.HasOne<NutritionAssessment>()
+                .WithMany()
+                .HasForeignKey(plan => plan.ExpiredByAssessmentID)
+                .OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<PlanDay>(entity =>

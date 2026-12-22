@@ -13,6 +13,11 @@
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File .\Scripts\start-smartnutrition-dev.ps1 -LanIp 192.168.10.45 -SkipExpo
+
+.EXAMPLE
+  powershell -ExecutionPolicy Bypass -File .\Scripts\start-smartnutrition-dev.ps1 -AspNetEnvironment Fr060Isolated -IsolatedVerification
+  FR-077 live verification: refuses unless the environment is Fr060Isolated, and never writes .env; the existing .env
+  must already name this run's phone API URL and the isolated Supabase project, or nothing starts.
 #>
 [CmdletBinding()]
 param(
@@ -22,6 +27,8 @@ param(
   [switch]$SkipExpo,
   [switch]$SkipApiStart,
   [switch]$SkipProxyStart,
+  # FR-077 live verification: require Fr060Isolated and leave .env untouched (verified instead of written).
+  [switch]$IsolatedVerification,
   [int]$ApiPort = 5227,
   [int]$ProxyPort = 5228
 )
@@ -189,6 +196,10 @@ if ([string]::IsNullOrWhiteSpace($AspNetEnvironment)) {
   $AspNetEnvironment = 'Development'
 }
 Write-Step "ASP.NET environment: $AspNetEnvironment"
+if ($IsolatedVerification -and $AspNetEnvironment -ne 'Fr060Isolated') {
+  Write-Host "-IsolatedVerification requires -AspNetEnvironment Fr060Isolated (got '$AspNetEnvironment'); nothing started." -ForegroundColor Red
+  exit 1
+}
 if ($AspNetEnvironment -eq 'Fr060Isolated' -and -not $hasFr060Isolated) {
   Write-Host "appsettings.Fr060Isolated.json is missing; cannot start Fr060Isolated." -ForegroundColor Red
   exit 1
@@ -276,7 +287,32 @@ $envLines = @(
 if ($supabaseUrl) { $envLines += "EXPO_PUBLIC_SUPABASE_URL=$supabaseUrl" }
 if ($supabaseIssuer) { $envLines += "EXPO_PUBLIC_SUPABASE_AUTH_ISSUER=$supabaseIssuer" }
 $envLines += ''
-Set-Content -Path $envPath -Value ($envLines -join "`n") -Encoding UTF8
+if ($IsolatedVerification) {
+  # .env is never written in this mode: it must already match this run, or nothing starts.
+  $existingApiUrl = Read-EnvKey $existingEnv 'EXPO_PUBLIC_API_URL'
+  $existingSupabaseUrl = Read-EnvKey $existingEnv 'EXPO_PUBLIC_SUPABASE_URL'
+  $existingIssuer = Read-EnvKey $existingEnv 'EXPO_PUBLIC_SUPABASE_AUTH_ISSUER'
+  $envProblems = @()
+  if ($existingApiUrl -ne $ApiUrlForPhone) {
+    $envProblems += "EXPO_PUBLIC_API_URL is '$existingApiUrl', expected '$ApiUrlForPhone' (pass -LanIp, or update .env yourself)"
+  }
+  if ((Project-RefFromUrl $existingSupabaseUrl) -ne $isolatedRef) {
+    $envProblems += "EXPO_PUBLIC_SUPABASE_URL does not target $isolatedRef"
+  }
+  if ($existingIssuer -ne "https://$isolatedRef.supabase.co/auth/v1") {
+    $envProblems += "EXPO_PUBLIC_SUPABASE_AUTH_ISSUER is not https://$isolatedRef.supabase.co/auth/v1"
+  }
+  if ($envProblems.Count -gt 0) {
+    Write-Host ".env does not match this isolated verification run; it was not changed and nothing started:" -ForegroundColor Red
+    $envProblems | ForEach-Object { Write-Host "  - $_" -ForegroundColor Red }
+    exit 1
+  }
+  $supabaseUrl = $existingSupabaseUrl
+  $supabaseIssuer = $existingIssuer
+  Write-Host ".env left unchanged (verified: phone API URL and isolated Supabase project)." -ForegroundColor Green
+} else {
+  Set-Content -Path $envPath -Value ($envLines -join "`n") -Encoding UTF8
+}
 $env:EXPO_PUBLIC_API_ENV = 'development'
 $env:EXPO_PUBLIC_API_URL = $ApiUrlForPhone
 if ($supabaseUrl) { $env:EXPO_PUBLIC_SUPABASE_URL = $supabaseUrl }

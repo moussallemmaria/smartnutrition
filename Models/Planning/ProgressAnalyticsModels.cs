@@ -29,6 +29,34 @@ public sealed class ProgressAnalyticsResponse
     public ProgressDetailedAnalytics? Detailed { get; init; }
     public required IReadOnlyList<string> Notes { get; init; }
     public string? UpgradePrompt { get; init; }
+    /// <summary>FR-081. Current and historical progress toward the selected goal (all entitled tiers, Free included).</summary>
+    public ProgressGoalProgress? GoalProgress { get; init; }
+}
+
+/// <summary>FR-081. The current goal period plus earlier goal periods from GoalChanges, newest first.</summary>
+public sealed class ProgressGoalProgress
+{
+    public required ProgressGoalPeriod Current { get; init; }
+    public required IReadOnlyList<ProgressGoalPeriod> History { get; init; }
+}
+
+/// <summary>
+/// FR-081. One period during which a goal was selected. Weights are recorded progress weights only: start is the last
+/// weight on or before the period began (else the first inside it), latest is the last weight inside it.
+/// </summary>
+public sealed class ProgressGoalPeriod
+{
+    public string? Goal { get; init; }
+    public string? GoalLabel { get; init; }
+    public DateOnly? StartedOn { get; init; }
+    public DateOnly? EndedOn { get; init; }
+    public required bool IsCurrent { get; init; }
+    public decimal? StartWeightKg { get; init; }
+    public decimal? LatestWeightKg { get; init; }
+    public decimal? WeightChangeKg { get; init; }
+    public required int WeightRecordCount { get; init; }
+    public string? Interpretation { get; init; }
+    public required bool HasEnoughData { get; init; }
 }
 
 /// <summary>FR-049 aggregated recorded progress. Missing categories stay empty — never fabricated.</summary>

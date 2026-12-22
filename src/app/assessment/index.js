@@ -5,6 +5,7 @@ import { Image, Platform, Pressable, StyleSheet, Text, View } from 'react-native
 import {
   analyzeBodyAssessment,
   createBodyAssessment,
+  getBodyAssessmentProvider,
   getLatestBodyAssessment,
   removeBodyPhoto,
   retryBodyPhotoCleanup,
@@ -25,9 +26,17 @@ import {
   shouldPromptPhotoRetention,
 } from '../../lib/bodyPhotoRetentionUi';
 import {
+  CONSENT_VERSION,
+  analyzeButtonTitle,
+  consentCopy,
+  describeAnalysis,
+  normalizeProvider,
+} from '../../lib/bodyAssessmentAiUi';
+import {
   mimeFromName,
   normalizeNativePickMime,
 } from '../../lib/nativePickMime';
+import { afterRemovalFailure, needsRefresh } from '../../lib/bodyPhotoRemoval';
 import { clearSession, loadSession } from '../../session';
 import { calmColors as colors, calmRadius as radius } from '../../theme';
 import { calmSheet } from '../../components/calm';
@@ -195,6 +204,55 @@ async function pickSampleImage() {
   return pickNativeImage();
 }
 
+// FR-006. Informed consent before photos go to an external AI provider. Declining sends nothing.
+function AiConsentPanel({ provider, busy, onAgree, onDecline }) {
+  const copy = consentCopy(provider.displayName, provider.country);
+  return (
+    <View style={styles.retentionPanel} accessibilityRole="alert">
+      <Text style={styles.retentionTitle}>{copy.title}</Text>
+      {copy.points.map((point) => (
+        <Text key={point} style={styles.retentionBody}>
+          • {point}
+        </Text>
+      ))}
+      <PrimaryButton title={copy.agree} onPress={onAgree} loading={busy} disabled={busy} showArrow={false} />
+      <GhostButton title={copy.decline} onPress={onDecline} disabled={busy} />
+    </View>
+  );
+}
+
+function AnalysisResult({ view }) {
+  if (!view) return null;
+  const estimate = view.estimate;
+  return (
+    <View style={styles.result}>
+      <Text style={styles.resultLabel}>{view.heading}</Text>
+      {estimate ? (
+        <>
+          <Text style={styles.resultBody}>
+            Estimated body fat: {estimate.bodyFat ?? 'not estimated from these photos'}
+          </Text>
+          <Text style={styles.resultBody}>Confidence: {estimate.confidence}</Text>
+          {estimate.notes ? <Text style={styles.resultBody}>Body composition: {estimate.notes}</Text> : null}
+          {estimate.characteristics.length > 0 ? (
+            <Text style={styles.resultBody}>Visible characteristics: {estimate.characteristics.join('; ')}</Text>
+          ) : null}
+          {estimate.unusableViews.length > 0 ? (
+            <Text style={styles.resultBody}>Not assessed: {estimate.unusableViews.join('; ')}</Text>
+          ) : null}
+          {estimate.limitations.map((item) => (
+            <Text key={item} style={styles.resultBody}>
+              • {item}
+            </Text>
+          ))}
+        </>
+      ) : (
+        <Text style={styles.resultBody}>{view.summary}</Text>
+      )}
+    </View>
+  );
+}
+
 export default function AssessmentScreen() {
   const [assessment, setAssessment] = useState(null);
   const [notice, setNotice] = useState(null);
@@ -202,6 +260,9 @@ export default function AssessmentScreen() {
   const [busyView, setBusyView] = useState(null);
   const [analysis, setAnalysis] = useState(null);
   const [confirmDeletePhotos, setConfirmDeletePhotos] = useState(false);
+  // FR-006: real AI (external, consent per analysis) or the simulated fallback.
+  const [provider, setProvider] = useState(() => normalizeProvider(null));
+  const [consentOpen, setConsentOpen] = useState(false);
   // Bumped around photo mutations so a focus refresh started while the iOS
   // image picker was open cannot overwrite the post-upload preview state.
   const assessmentEpochRef = useRef(0);
@@ -234,7 +295,11 @@ export default function AssessmentScreen() {
       await signOut();
       return null;
     }
-    const latest = await getLatestBodyAssessment(session.accessToken);
+    const [latest, mode] = await Promise.all([
+      getLatestBodyAssessment(session.accessToken),
+      getBodyAssessmentProvider(session.accessToken),
+    ]);
+    if (mode.ok) setProvider(normalizeProvider(mode.provider));
     if (latest.unauthorized) {
       await signOut();
       return null;
@@ -392,15 +457,42 @@ export default function AssessmentScreen() {
 
       assessmentEpochRef.current = bumpAssessmentEpoch(assessmentEpochRef.current);
       const removed = await removeBodyPhoto(session.accessToken, id, view);
-      setBusy(false);
-      setBusyView(null);
       if (removed.unauthorized) {
+        setBusy(false);
+        setBusyView(null);
         await signOut();
         return;
       }
       if (!removed.ok) {
-        setAssessment(previous);
+        // The removal may have happened even though its reply failed. Reload (read only, never
+        // repeating the removal) and report what the server actually holds.
+        const latest = await getLatestBodyAssessment(session.accessToken);
+        setBusy(false);
+        setBusyView(null);
+        if (latest.unauthorized) {
+          await signOut();
+          return;
+        }
+        const check = afterRemovalFailure(view, id, latest);
+        if (check.kind === 'already-removed') {
+          setAssessment(latest.assessment);
+          setNotice(check.notice);
+          return;
+        }
+        setAssessment(check.kind === 'still-present' ? latest.assessment : previous);
         setNotice(removed);
+        return;
+      }
+      setBusy(false);
+      setBusyView(null);
+
+      if (needsRefresh(removed)) {
+        // Removed and cleaned up, but the server could not read the assessment back.
+        await refresh();
+        setNotice({
+          kind: 'success',
+          title: `${view} photo removed completely from your assessment and private Storage.`,
+        });
         return;
       }
 
@@ -417,7 +509,7 @@ export default function AssessmentScreen() {
         title: `${view} photo removed completely from your assessment and private Storage.`,
       });
     },
-    [applyPhotoState, assessment, ensureAssessment, signOut],
+    [applyPhotoState, assessment, ensureAssessment, refresh, signOut],
   );
 
   const onRetryCleanup = useCallback(
@@ -455,6 +547,15 @@ export default function AssessmentScreen() {
         return;
       }
 
+      if (needsRefresh(retried)) {
+        await refresh();
+        setNotice({
+          kind: 'success',
+          title: 'Pending Storage cleanup finished.',
+        });
+        return;
+      }
+
       applyPhotoState(current, retried.photo);
       if (retried.pendingCleanup || retried.complete === false) {
         setNotice({
@@ -468,10 +569,19 @@ export default function AssessmentScreen() {
         title: 'Pending Storage cleanup finished.',
       });
     },
-    [applyPhotoState, assessment, ensureAssessment, signOut],
+    [applyPhotoState, assessment, ensureAssessment, refresh, signOut],
   );
 
-  const onAnalyze = useCallback(async () => {
+  // FR-006. With an external AI provider, the first tap only opens the consent step; photos are
+  // sent only from the consent step's agree button (consent = true for that one request).
+  const onAnalyze = useCallback(async (consent = false) => {
+    if (busy) return;
+    if (provider.external && consent !== true) {
+      setNotice(null);
+      setConsentOpen(true);
+      return;
+    }
+    setConsentOpen(false);
     setNotice(null);
     setBusy(true);
     setBusyView(null);
@@ -486,10 +596,20 @@ export default function AssessmentScreen() {
       setBusy(false);
       return;
     }
-    const result = await analyzeBodyAssessment(session.accessToken, current.bodyAssessmentId);
+    const result = await analyzeBodyAssessment(session.accessToken, current.bodyAssessmentId, {
+      externalAiConsent: consent === true,
+      // The version of the consent wording the user just agreed to (the panel shows consentCopy).
+      consentVersion: consent === true ? CONSENT_VERSION : null,
+    });
     setBusy(false);
     if (result.unauthorized) {
       await signOut();
+      return;
+    }
+    if (result.consentRequired) {
+      // The server uses a real provider: ask before anything is sent.
+      setProvider((prev) => (prev.external ? prev : normalizeProvider(null)));
+      setConsentOpen(true);
       return;
     }
     if (!result.ok) {
@@ -508,7 +628,7 @@ export default function AssessmentScreen() {
       photoRetentionChoice: false,
       photoRetentionDecidedAt: null,
     }));
-  }, [ensureAssessment, signOut]);
+  }, [busy, ensureAssessment, provider.external, signOut]);
 
   const onRetentionChoice = useCallback(
     async (retainPhotos) => {
@@ -571,16 +691,30 @@ export default function AssessmentScreen() {
   return (
     <ScreenShell variant="modern"
       title="AI Assessment"
-      subtitle="Add front, side and back photos for a simulated demo."
+      subtitle={
+        provider.external
+          ? 'Add front, side and back photos for an AI estimate.'
+          : 'Add front, side and back photos for a simulated demo.'
+      }
       onBack={() => router.back()}
     >
-      <InfoNote
-        title="Simulated demo, not a real body analysis"
-        details={[
-          'Results are simulated demonstrations only. Photos are not medically or nutritionally analyzed. Personalized nutrition guidance should come from your profile and questionnaires.',
-          'Photos up to 5 MB · JPEG, PNG or WebP.',
-        ]}
-      />
+      {provider.external ? (
+        <InfoNote
+          title="AI estimate, not a medical measurement"
+          details={[
+            'An external AI service estimates body composition and visible characteristics from your photos, only after you agree each time. Estimates can be inaccurate and are not a diagnosis or a clinical or laboratory measurement.',
+            'For best results: good light, plain background, fitted clothing, whole body in frame. Photos up to 5 MB · JPEG, PNG or WebP.',
+          ]}
+        />
+      ) : (
+        <InfoNote
+          title="Simulated demo, not a real body analysis"
+          details={[
+            'Results are simulated demonstrations only. Photos are not medically or nutritionally analyzed. Personalized nutrition guidance should come from your profile and questionnaires.',
+            'Photos up to 5 MB · JPEG, PNG or WebP.',
+          ]}
+        />
+      )}
 
       {/* FR-008: comparing two scans moved here from the Compare tab (2026-12-15). */}
       <TextLinks>
@@ -691,21 +825,16 @@ export default function AssessmentScreen() {
       </View>
 
       <PrimaryButton
-        title={busy ? 'Working…' : 'Run simulated demonstration'}
-        onPress={onAnalyze}
+        title={analyzeButtonTitle(provider, busy)}
+        onPress={() => onAnalyze(false)}
         loading={busy}
-        disabled={busy || uploaded.size === 0}
+        disabled={busy || consentOpen || uploaded.size === 0}
         showArrow={false}
       />
 
-      {analysis ? (
-        <View style={styles.result}>
-          <Text style={styles.resultLabel}>
-            {analysis.isSimulated ? 'Simulated demonstration result' : 'Assessment result'}
-          </Text>
-          <Text style={styles.resultBody}>{analysis.estimateSummary}</Text>
-        </View>
-      ) : null}
+      {consentOpen ? <AiConsentPanel provider={provider} busy={busy} onAgree={() => onAnalyze(true)} onDecline={() => setConsentOpen(false)} /> : null}
+
+      {analysis ? <AnalysisResult view={describeAnalysis(analysis)} /> : null}
 
       {retentionCopy ? (
         <MessageBox

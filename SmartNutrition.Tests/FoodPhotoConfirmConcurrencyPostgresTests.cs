@@ -230,6 +230,10 @@ public class FoodPhotoConfirmConcurrencyPostgresTests
                 return false;
             }
 
+            // Central guard: User Secrets often hold the shared/production project. That target fails the test with a
+            // clear error here, before any SQL runs or any Auth account is created (it is never skipped silently).
+            TestDatabaseTargetGuard.Validate(cs, "User Secrets ConnectionStrings:DefaultConnection");
+
             var builder = new NpgsqlConnectionStringBuilder(cs)
             {
                 Timeout = 30,
@@ -237,8 +241,7 @@ public class FoodPhotoConfirmConcurrencyPostgresTests
                 MaxPoolSize = 8,
                 KeepAlive = 30
             };
-            if (!string.Equals(builder.Username, "postgres.punnhqbwgvprdjrvtwpf", StringComparison.Ordinal)
-                && !string.Equals(builder.Username?.Split('.')[0], "postgres", StringComparison.OrdinalIgnoreCase))
+            if (!string.Equals(builder.Username?.Split('.')[0], "postgres", StringComparison.OrdinalIgnoreCase))
             {
                 skipReason = "Unexpected database username for FR-041 concurrency probe.";
                 return false;
@@ -254,6 +257,10 @@ public class FoodPhotoConfirmConcurrencyPostgresTests
 
             connectionString = builder.ConnectionString;
             return true;
+        }
+        catch (UnsafeTestDatabaseTargetException)
+        {
+            throw;
         }
         catch (Exception exception)
         {

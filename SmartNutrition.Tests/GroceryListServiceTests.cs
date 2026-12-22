@@ -8,7 +8,7 @@ using Xunit;
 namespace SmartNutrition.Tests;
 
 // FR-026 / FR-033 grocery lists from confirmed meal selections.
-public class GroceryListServiceTests
+public partial class GroceryListServiceTests
 {
     private static readonly DateTimeOffset Now = DateTimeOffset.Parse("2026-11-15T10:00:00Z");
     private static readonly DateOnly BeirutToday = new(2026, 11, 15);

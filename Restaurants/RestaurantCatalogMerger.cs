@@ -5,6 +5,9 @@ namespace SmartNutrition.Restaurants;
 /// <summary>
 /// Merges database catalog rows with OSM/file snapshots and Travel Eat menu overlays.
 /// Database rows win on identity conflicts. Null/empty overlay fields never wipe richer data.
+/// FR-077 Part 9F: <paramref name="exclusions"/> (retired database records) are never offered, whichever source also
+/// lists them. A database dish is identified by its id or its restaurant and exact (trimmed) name, as the catalog
+/// import matches it, so a snapshot or overlay copy of a database dish is not added again.
 /// </summary>
 public static class RestaurantCatalogMerger
 {
@@ -14,8 +17,10 @@ public static class RestaurantCatalogMerger
         IReadOnlyDictionary<Guid, HashSet<Guid>> allergensByDish,
         RestaurantCatalogSnapshotDocument? snapshot,
         IReadOnlyList<RestaurantMenuOverlayDocument>? menuOverlays = null,
-        IReadOnlyDictionary<string, Guid>? allergenNameToId = null)
+        IReadOnlyDictionary<string, Guid>? allergenNameToId = null,
+        RestaurantCatalogExclusions? exclusions = null)
     {
+        exclusions ??= RestaurantCatalogExclusions.None;
         var restaurants = new Dictionary<Guid, RestaurantCatalogEntry>();
         var byExternal = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
         var byName = new Dictionary<string, Guid>(StringComparer.OrdinalIgnoreCase);
@@ -51,6 +56,12 @@ public static class RestaurantCatalogMerger
 
             foreach (var restaurant in snapshot.Restaurants)
             {
+                // A retired database restaurant stays retired even when the file snapshot still lists it.
+                if (exclusions.ExcludesRestaurant(restaurant.RestaurantId, restaurant.ExternalReference))
+                {
+                    continue;
+                }
+
                 if (!string.IsNullOrWhiteSpace(restaurant.ExternalReference)
                     && byExternal.TryGetValue(restaurant.ExternalReference.Trim(), out var existingId))
                 {
@@ -109,6 +120,28 @@ public static class RestaurantCatalogMerger
         }
 
         var dishKeys = dishes.Select(item => item.DishId).ToHashSet();
+        var databaseDishNames = dishes
+            .Where(item => !string.IsNullOrWhiteSpace(item.Name))
+            .Select(item => DishNameKey(item.RestaurantId, item.Name))
+            .ToHashSet(StringComparer.Ordinal);
+        bool TryAddDish(RestaurantCatalogDishDocument dish, Guid restaurantId)
+        {
+            if (dishKeys.Contains(dish.DishId) || exclusions.ExcludesDish(dish.DishId, restaurantId, dish.Name))
+            {
+                return false;
+            }
+
+            // The same dish already in the database catalog (by restaurant and name): the database row wins. Two
+            // same-named dishes within one file or overlay stay as they were (they keep distinct ids).
+            if (!string.IsNullOrWhiteSpace(dish.Name) && databaseDishNames.Contains(DishNameKey(restaurantId, dish.Name)))
+            {
+                return false;
+            }
+
+            dishKeys.Add(dish.DishId);
+            return true;
+        }
+
         if (snapshot is not null)
         {
             foreach (var restaurant in snapshot.Restaurants)
@@ -122,13 +155,10 @@ public static class RestaurantCatalogMerger
 
                 foreach (var dish in restaurant.Dishes)
                 {
-                    if (dishKeys.Contains(dish.DishId))
+                    if (TryAddDish(dish, restaurantId))
                     {
-                        continue;
+                        dishes.Add(ToDishEntry(dish, restaurantId, snapshot.Provider, allergenNameToId));
                     }
-
-                    dishes.Add(ToDishEntry(dish, restaurantId, snapshot.Provider, allergenNameToId));
-                    dishKeys.Add(dish.DishId);
                 }
             }
         }
@@ -137,6 +167,14 @@ public static class RestaurantCatalogMerger
         {
             providerNotes.AddRange(overlay.Notes.Where(note => !string.IsNullOrWhiteSpace(note)));
             providerNotes.AddRange(overlay.ReviewFlags.Where(note => !string.IsNullOrWhiteSpace(note)));
+
+            // An overlay matched to a retired database restaurant is not linked to anything (and not named in notes).
+            if ((overlay.MatchedRestaurantId is Guid matchedId && exclusions.RestaurantIds.Contains(matchedId))
+                || (!string.IsNullOrWhiteSpace(overlay.MatchedExternalReference)
+                    && exclusions.ExternalReferences.Contains(overlay.MatchedExternalReference.Trim())))
+            {
+                continue;
+            }
 
             Guid? restaurantId = overlay.MatchedRestaurantId;
             if (restaurantId is null
@@ -172,13 +210,10 @@ public static class RestaurantCatalogMerger
 
             foreach (var dish in overlay.Dishes)
             {
-                if (dishKeys.Contains(dish.DishId))
+                if (TryAddDish(dish, restaurantId.Value))
                 {
-                    continue;
+                    dishes.Add(ToDishEntry(dish, restaurantId.Value, overlay.Provider, allergenNameToId));
                 }
-
-                dishes.Add(ToDishEntry(dish, restaurantId.Value, overlay.Provider, allergenNameToId));
-                dishKeys.Add(dish.DishId);
             }
         }
 
@@ -203,6 +238,9 @@ public static class RestaurantCatalogMerger
             ProviderNotes = providerNotes.Distinct(StringComparer.OrdinalIgnoreCase).ToList(),
         };
     }
+
+    /// <summary>One dish per restaurant and exact name (trimmed, case-sensitive), as the catalog import matches it.</summary>
+    public static string DishNameKey(Guid restaurantId, string name) => $"{restaurantId:N}|{name.Trim()}";
 
     private static RestaurantCatalogDishEntry ToDishEntry(
         RestaurantCatalogDishDocument dish,

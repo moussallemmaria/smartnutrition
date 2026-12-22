@@ -110,6 +110,19 @@ function pickNextStep({ hasProfile, readiness, hasPlan = false }) {
     };
   }
 
+  // FR-082. The previous plan expired because the targets changed: say so, then offer the replacement.
+  if (readiness.canGeneratePlan && !hasPlan && readiness.expiredPlan) {
+    return {
+      key: 'planExpired',
+      icon: '📅',
+      tint: 'lavender',
+      title: 'Your previous meal plan has expired',
+      body: readiness.expiredPlan.message,
+      actionLabel: 'Generate new plan',
+      href: '/plan',
+    };
+  }
+
   // With a plan in place, Home shows today's meals instead of a next step.
   if (readiness.canGeneratePlan && !hasPlan) {
     return {

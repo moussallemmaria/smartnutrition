@@ -64,6 +64,8 @@ function describeMedicalNotice(assessmentOrReadiness) {
   };
 }
 
+const { pickExpiredPlan } = require('./planExpiryUi');
+
 function pickAssessmentFields(raw) {
   if (!raw) return null;
   return {
@@ -92,6 +94,8 @@ function pickAssessmentFields(raw) {
     foodDislikes: raw.foodDislikes ?? raw.FoodDislikes ?? [],
     isOutdated: raw.isOutdated ?? raw.IsOutdated ?? false,
     changes: (raw.changes ?? raw.Changes ?? []).map(pickChange),
+    // FR-082. Present only on the recalculation that expired a plan.
+    expiredPlan: pickExpiredPlan(raw),
   };
 }
 
@@ -182,6 +186,8 @@ function pickReadiness(raw) {
     disclaimer: raw.disclaimer ?? raw.Disclaimer ?? '',
     canGeneratePlan: raw.canGeneratePlan ?? raw.CanGeneratePlan ?? false,
     planBlockers: (raw.planBlockers ?? raw.PlanBlockers ?? []).map(pickBlocker),
+    // FR-082. An expired plan with no replacement yet.
+    expiredPlan: pickExpiredPlan(raw),
   };
 }
 

@@ -10,7 +10,7 @@ using Xunit;
 namespace SmartNutrition.Tests;
 
 // FR-027 restaurant recommendations from catalog dishes + caller profile.
-public class RestaurantRecommendationServiceTests
+public partial class RestaurantRecommendationServiceTests
 {
     private static readonly DateTimeOffset Now = DateTimeOffset.Parse("2026-11-18T10:00:00Z");
     private static readonly DateOnly BeirutToday = new(2026, 11, 18);

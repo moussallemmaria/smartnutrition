@@ -40,7 +40,7 @@ public sealed class NpgsqlTrustedDatabase : ITrustedDatabase, IAsyncDisposable
 
         var builder = new NpgsqlConnectionStringBuilder(connectionString);
         EnsureTrustedLogin(builder.Username);
-        _dataSource = NpgsqlDataSource.Create(builder);
+        _dataSource = NpgsqlDataSourceGuard.Create(builder);
     }
 
     public bool IsConfigured => _dataSource is not null;

@@ -97,7 +97,7 @@ public sealed class NpgsqlUserDatabase : IUserDatabase, IAsyncDisposable
 
         var builder = new NpgsqlConnectionStringBuilder(connectionString);
         EnsureRestrictedLogin(builder.Username);
-        _dataSource = NpgsqlDataSource.Create(builder);
+        _dataSource = NpgsqlDataSourceGuard.Create(builder);
     }
 
     public bool IsConfigured => _dataSource is not null;

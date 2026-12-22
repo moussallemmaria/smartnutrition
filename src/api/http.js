@@ -4,15 +4,16 @@ import {
   isAuthenticationFailureStatus,
   isConnectionFailureResult,
 } from '../lib/apiConfig';
+import { reportIfAccountSuspended } from '../lib/accountSuspension';
 
 // Mobile LAN + Supabase pooler can need more than a few seconds on cold start.
 // Sign-in still fails fast enough; Home sync previously timed out at 12s × 2.
 const REQUEST_TIMEOUT_MS = 25000;
 const RETRY_DELAY_MS = 400;
 
-async function requestOnce(path, { method = 'GET', body, token } = {}) {
+async function requestOnce(path, { method = 'GET', body, token, timeoutMs = REQUEST_TIMEOUT_MS } = {}) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   const headers = { Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -79,9 +80,16 @@ export async function request(path, options = {}) {
 
   const first = await requestOnce(path, options);
   // FR-069: payment actions pass retry: false so a failure is shown and only the user retries.
-  if (options.retry === false || !shouldRetry(first)) return first;
+  if (options.retry === false || !shouldRetry(first)) return reported(path, first);
   await new Promise((resolve) => setTimeout(resolve, RETRY_DELAY_MS));
-  return requestOnce(path, options);
+  return reported(path, await requestOnce(path, options));
+}
+
+// FR-077 Part 6C2A: a 403 with code account_suspended also tells the app to open the suspended-account screen.
+// The caller still receives the same result, so every screen's own error handling is unchanged.
+function reported(path, result) {
+  reportIfAccountSuspended(path, result);
+  return result;
 }
 
 // Splits an RFC 7807 problem response into per-field messages and general messages.

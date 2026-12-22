@@ -39,13 +39,16 @@ public class PaymentRecordLossTests
         using var context = OfflineContext();
         var migrations = context.Database.GetMigrations().ToList();
 
-        // FR-069's last migration; only the FR-070 confirmation email table and then FR-073 follow it.
-        Assert.Equal("20261216180351_AddDietitianApplications", migrations[^1]); // FR-076
-        Assert.Equal(MigrationId, migrations[^5]);
-        Assert.Equal("20261213180000_AddPaymentAttempts", migrations[^6]);
-        Assert.Equal("20261214120000_AddPaymentConfirmationEmails", migrations[^4]);
-        Assert.Equal("20261215122420_AddAppointmentClinicOwnership", migrations[^3]);
-        Assert.Equal("20261216101325_AddPlatformClinicFees", migrations[^2]);
+        // FR-069's last migration; FR-070, FR-073, FR-075, FR-076 and FR-077 (two) follow it.
+        Assert.Equal("20261220204530_AddCatalogRetirement", migrations[^1]); // FR-077 Part 9A
+        Assert.Equal("20261220160348_AddUserAccountSuspension", migrations[^2]); // FR-077 Part 5
+        Assert.Equal("20261220144501_AddAdminAuditLog", migrations[^3]); // FR-077
+        Assert.Equal("20261216180351_AddDietitianApplications", migrations[^4]); // FR-076
+        Assert.Equal(MigrationId, migrations[^8]);
+        Assert.Equal("20261213180000_AddPaymentAttempts", migrations[^9]);
+        Assert.Equal("20261214120000_AddPaymentConfirmationEmails", migrations[^7]);
+        Assert.Equal("20261215122420_AddAppointmentClinicOwnership", migrations[^6]);
+        Assert.Equal("20261216101325_AddPlatformClinicFees", migrations[^5]);
         Assert.Equal("20261114105432_AddMealCatalogSeed", DatabaseMigrationRunner.TargetMigration);
     }
 
@@ -342,6 +345,8 @@ public class PaymentRecordLossTests
                 "Host=db.oyfkgluxjnflnppkijyb.supabase.co;Username=postgres.oyfkgluxjnflnppkijyb;Password=x;Database=postgres;SSL Mode=Require",
             ["ConnectionStrings:UserConnection"] =
                 "Host=aws-0-example.pooler.supabase.com;Username=smartnutrition_api.oyfkgluxjnflnppkijyb;Password=x;Database=postgres;SSL Mode=Require",
+            ["ConnectionStrings:TrustedConnection"] =
+                "Host=aws-0-example.pooler.supabase.com;Username=smartnutrition_trusted.oyfkgluxjnflnppkijyb;Password=x;Database=postgres;SSL Mode=Require",
         }).Build(),
         new IsolatedHost());
 

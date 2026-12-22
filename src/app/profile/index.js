@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { signIn } from '../../api/auth';
+import { revokeSession, signIn } from '../../api/auth';
 import { cancelDeletion, requestDeletion } from '../../api/deletion';
 import { listManagedClinics } from '../../api/clinicAdmin';
 import { listDietitianClients } from '../../api/dietitianClients';
@@ -33,7 +33,13 @@ import {
 import { profileSectionHref } from '../../lib/profileSections';
 import { fetchAuthIdentities, unlinkAuthIdentity } from '../../api/auth';
 import { AuthOAuthButtons, AuthOAuthUnavailableNote } from '../../components/AuthOAuthButtons';
-import { getOAuthReadiness, refreshOAuthReadiness, runOAuthProvider } from '../../lib/oauthClient';
+import {
+  getOAuthReadiness,
+  refreshOAuthReadiness,
+  runOAuthProvider,
+  runOAuthReauthentication,
+} from '../../lib/oauthClient';
+import { confirmAndRequestDeletion, deletionConfirmationMethod, sessionUserId } from '../../lib/deletionReauth';
 import { canUnlinkIdentity, normalizeIdentities } from '../../lib/oauthLinking';
 import { loadSession, saveSession, signOutSession } from '../../session';
 import { calmColors as colors, colors as classicColors, calmRadius as radius } from '../../theme';
@@ -44,12 +50,13 @@ const namesOf = (lookup, ids) =>
   (lookup ?? []).filter((item) => ids.includes(item.id)).map((item) => item.name);
 
 // FR-004. Sits apart at the very bottom of Profile. The confirmation dialog
-// re-checks the password (the server requires a recent sign-in) and creates the
-// deletion request; the server then permanently removes the Supabase login and
+// re-checks the password, or for a Google-only account runs Google sign-in again
+// (the server requires a recent sign-in either way), and creates the deletion request; the server then permanently removes the Supabase login and
 // associated data after the 30-day waiting period.
 function DeletionAccountSection({
   email,
   deletionRequest,
+  confirmMethod = 'password',
   confirmingDeletion,
   deletionPassword,
   setDeletionPassword,
@@ -106,6 +113,7 @@ function DeletionAccountSection({
       <DeleteAccountDialog
         visible={confirmingDeletion && !pending}
         email={email}
+        confirmMethod={confirmMethod}
         password={deletionPassword}
         setPassword={setDeletionPassword}
         deleting={deleting}
@@ -117,7 +125,19 @@ function DeletionAccountSection({
   );
 }
 
-function DeleteAccountDialog({ visible, email, password, setPassword, deleting, notice, onCancel, onConfirm }) {
+function DeleteAccountDialog({
+  visible,
+  email,
+  confirmMethod = 'password',
+  password,
+  setPassword,
+  deleting,
+  notice,
+  onCancel,
+  onConfirm,
+}) {
+  const google = confirmMethod === 'google';
+  const blocked = deleting || (!google && !password);
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={deleting ? undefined : onCancel}>
       <View style={styles.dialogBackdrop}>
@@ -136,31 +156,41 @@ function DeleteAccountDialog({ visible, email, password, setPassword, deleting, 
             Deletion is scheduled 30 days after you confirm. Until then your account stays active and you can
             cancel the request from your profile.
           </Text>
-          <Field
-            label="Password"
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry
-            autoComplete="current-password"
-            hint="Checked with your login to confirm it's you. It is not stored."
-          />
+          {google ? (
+            <Text style={styles.dialogText}>
+              You sign in with Google, so you'll confirm it's you with Google. Choose the same Google account
+              you use for SmartNutrition. Your Google password is never entered in or seen by SmartNutrition.
+              If you cancel, no deletion request is made.
+            </Text>
+          ) : (
+            <Field
+              label="Password"
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry
+              autoComplete="current-password"
+              hint="Checked with your login to confirm it's you. It is not stored."
+            />
+          )}
           {notice ? <MessageBox {...notice} /> : null}
           <View style={styles.dialogActions}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Delete my account"
+              accessibilityLabel={google ? 'Confirm with Google and delete my account' : 'Delete my account'}
               onPress={() => onConfirm(email)}
-              disabled={!password || deleting}
+              disabled={blocked}
               style={({ pressed }) => [
                 styles.confirmDelete,
-                (!password || deleting) && styles.confirmDeleteDisabled,
+                blocked && styles.confirmDeleteDisabled,
                 pressed && { opacity: 0.85 },
               ]}
             >
               {deleting ? (
                 <ActivityIndicator color={colors.white} />
               ) : (
-                <Text style={styles.confirmDeleteText}>Delete my account</Text>
+                <Text style={styles.confirmDeleteText}>
+                  {google ? 'Confirm with Google and delete' : 'Delete my account'}
+                </Text>
               )}
             </Pressable>
             <GhostButton title="Keep my account" onPress={onCancel} disabled={deleting} />
@@ -177,6 +207,8 @@ export default function Profile() {
   const [deletionPassword, setDeletionPassword] = useState('');
   const [confirmingDeletion, setConfirmingDeletion] = useState(false);
   const [deletionNotice, setDeletionNotice] = useState(null);
+  // Blocks a second confirmation while one is still running (double tap).
+  const deletionInFlight = useRef(false);
   const focusedRef = useRef(false);
   const appStateRef = useRef(AppState.currentState);
 
@@ -393,30 +425,44 @@ export default function Profile() {
   }, []);
 
   const submitDeletion = useCallback(async (email) => {
+    if (deletionInFlight.current) return;
     const session = await loadSession();
     if (!session) {
       await signOut(true);
       return;
     }
 
+    deletionInFlight.current = true;
     setDeleting(true);
     setDeletionNotice(null);
-    // Backend requires a recent sign-in (iat) before creating a deletion request.
-    const signedIn = await signIn({ email, password: deletionPassword });
-    if (!signedIn.ok || !signedIn.session) {
+    let outcome;
+    try {
+      // Backend requires a recent sign-in (iat) before creating a deletion request.
+      outcome = await confirmAndRequestDeletion({
+        method: deletionConfirmationMethod(identities),
+        email,
+        password: deletionPassword,
+        expectedUserId: sessionUserId(session),
+        deps: {
+          signIn,
+          reauthenticateWithGoogle: ({ expectedUserId }) =>
+            runOAuthReauthentication({ provider: 'google', expectedUserId }),
+          revokeSession,
+          saveSession,
+          requestDeletion,
+        },
+      });
+    } finally {
+      deletionInFlight.current = false;
       setDeleting(false);
-      setDeletionNotice(
-        signedIn.ok
-          ? { kind: 'warning', title: 'Sign in again to confirm account deletion.' }
-          : signedIn,
-      );
+    }
+
+    if (!outcome.result) {
+      setDeletionNotice(outcome.notice);
       return;
     }
 
-    await saveSession(signedIn.session);
-    const result = await requestDeletion(signedIn.session.accessToken);
-    setDeleting(false);
-
+    const result = outcome.result;
     if (result.unauthorized) {
       await signOut(true);
       return;
@@ -434,7 +480,7 @@ export default function Profile() {
         'Deletion request received. Your account stays active, and you can cancel until processing starts. Nothing has been permanently deleted.',
     });
     await load();
-  }, [applyDeletionRequest, deletionPassword, load, signOut]);
+  }, [applyDeletionRequest, deletionPassword, identities, load, signOut]);
 
   const cancelDeletionRequest = useCallback(async () => {
     const session = await loadSession();
@@ -518,6 +564,7 @@ export default function Profile() {
   );
 
   const deletionProps = {
+    confirmMethod: deletionConfirmationMethod(identities),
     confirmingDeletion,
     deletionPassword,
     setDeletionPassword,
@@ -939,6 +986,11 @@ export default function Profile() {
               title="Appointment reminders"
               icon="notifications-outline"
               onPress={() => router.push('/appointment-reminders')}
+            />
+            <TextLink
+              title="Meal & plan notifications"
+              icon="alarm-outline"
+              onPress={() => router.push('/notification-settings')}
             />
           </TextLinks>
         </FoldRow>

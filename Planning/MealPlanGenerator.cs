@@ -76,6 +76,15 @@ public sealed record AdaptationHints(
     IReadOnlySet<Guid>? DesiredMealIds = null,
     bool EmphasizeProtein = false);
 
+/// <summary>
+/// FR-010. The user's saved FR-002 daily budget and the real cost of each meal in the budget's currency.
+/// <paramref name="MealCosts"/> holds only meals whose every ingredient has a real FoodPrices row in that
+/// currency; a meal missing from it has an unknown cost, never a cost of zero. Soft ranking only: it never
+/// bypasses <see cref="MealPlanGenerator.IsAllowed"/>, and it is applied to a slot type only when every
+/// eligible meal for it is priced, so unknown costs are never ranked as cheap.
+/// </summary>
+public sealed record BudgetRanking(decimal DailyBudget, IReadOnlyDictionary<Guid, decimal> MealCosts);
+
 public sealed record GeneratedSlot(string SlotType, decimal TargetCalories, IReadOnlyList<Guid> OptionMealIds);
 
 public sealed record GeneratedDay(DateOnly Date, int WaterTargetMl, IReadOnlyList<GeneratedSlot> Slots);
@@ -89,12 +98,19 @@ public sealed class MealPlanGeneration
     }
 
     public bool Succeeded => Days is not null;
+
+    // FR-010. Slot types whose options were ranked by the saved budget (empty when no budget was given
+    // or the prices were incomplete for every slot type).
+    public IReadOnlyList<string> BudgetAppliedSlotTypes { get; private init; } = [];
     public IReadOnlyList<GeneratedDay>? Days { get; }
 
     /// <summary>Slot types with no meal that satisfies every restriction.</summary>
     public IReadOnlyList<string> UnfilledSlotTypes { get; }
 
     public static MealPlanGeneration Ok(IReadOnlyList<GeneratedDay> days) => new(days, []);
+
+    public static MealPlanGeneration Ok(IReadOnlyList<GeneratedDay> days, IReadOnlyList<string> budgetAppliedSlotTypes) =>
+        new(days, []) { BudgetAppliedSlotTypes = budgetAppliedSlotTypes };
     public static MealPlanGeneration Fail(IReadOnlyList<string> unfilled) => new(null, unfilled);
 }
 
@@ -129,6 +145,9 @@ public static class MealPlanGenerator
     private const decimal DesiredBonus = 0.35m;
     private const decimal ProteinEmphasis = 1.5m;
     private const decimal JitterWeight = 0.05m;
+    // FR-010. A meal costing more than its slot's share of the daily budget ranks behind meals within it
+    // (fixed step plus up to the same again in proportion to the overspend). Within budget: no change.
+    private const decimal OverBudgetPenalty = 0.5m;
 
     public static MealPlanGeneration Generate(
         PlannerProfile profile,
@@ -136,7 +155,8 @@ public static class MealPlanGenerator
         DateOnly startDate,
         int days,
         int seed,
-        AdaptationHints? adaptation = null)
+        AdaptationHints? adaptation = null,
+        BudgetRanking? budget = null)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(days, 1);
 
@@ -152,6 +172,8 @@ public static class MealPlanGenerator
         {
             return MealPlanGeneration.Fail(unfilled);
         }
+
+        var budgetSlotTypes = BudgetSlotTypes(budget, allowed, layout);
 
         // history[dayIndex] = meals offered that day, by slot type.
         var history = new List<Dictionary<string, HashSet<Guid>>>();
@@ -185,6 +207,9 @@ public static class MealPlanGenerator
                             timesOffered,
                             seed,
                             adaptation)
+                            + (budgetSlotTypes.Contains(slotType)
+                                ? BudgetPenalty(budget!.MealCosts[meal.MealId], budget.DailyBudget * share)
+                                : 0m)
                     })
                     // A second snack slot prefers meals not already offered today.
                     .OrderBy(item => item.UsedToday)
@@ -213,7 +238,42 @@ public static class MealPlanGenerator
             result.Add(new GeneratedDay(startDate.AddDays(dayIndex), profile.WaterTargetMl, slots));
         }
 
-        return MealPlanGeneration.Ok(result);
+        return MealPlanGeneration.Ok(result, [.. budgetSlotTypes.Order(StringComparer.Ordinal)]);
+    }
+
+    // FR-010. Budget ranking applies to a slot type only with a positive budget, a positive share of it,
+    // and a real cost for every eligible meal of that type.
+    private static HashSet<string> BudgetSlotTypes(
+        BudgetRanking? budget,
+        IReadOnlyList<PlannerMeal> allowed,
+        IReadOnlyList<(string SlotType, decimal Share)> layout)
+    {
+        var types = new HashSet<string>(StringComparer.Ordinal);
+        if (budget is null || budget.DailyBudget <= 0)
+        {
+            return types;
+        }
+
+        foreach (var (slotType, share) in layout)
+        {
+            if (share > 0
+                && allowed.Where(meal => meal.MealType == slotType).All(meal => budget.MealCosts.ContainsKey(meal.MealId)))
+            {
+                types.Add(slotType);
+            }
+        }
+
+        return types;
+    }
+
+    internal static decimal BudgetPenalty(decimal mealCost, decimal slotBudget)
+    {
+        if (slotBudget <= 0 || mealCost <= slotBudget)
+        {
+            return 0m;
+        }
+
+        return OverBudgetPenalty + OverBudgetPenalty * Math.Min(1m, (mealCost - slotBudget) / slotBudget);
     }
 
     /// <summary>
@@ -221,13 +281,17 @@ public static class MealPlanGenerator
     /// leaving out the meals in <paramref name="exclude"/> (the meal's current options
     /// and the rest of that day's suggestions). Fewer than three when the catalog
     /// has fewer suitable meals; empty when none fit.
+    /// FR-021: with a saved budget, candidates above the slot's share rank behind those within it,
+    /// exactly as in a new plan (soft, after the hard rules), and only when every candidate has a
+    /// real cost; otherwise ranking is unchanged.
     /// </summary>
     public static IReadOnlyList<Guid> SuggestReplacements(
         PlannerProfile profile,
         IReadOnlyList<PlannerMeal> catalog,
         string slotType,
         IReadOnlySet<Guid> exclude,
-        int seed)
+        int seed,
+        BudgetRanking? budget = null)
     {
         var layout = MealPlanRules.LayoutFor(profile.MealsPerDay);
         var share = layout.Where(slot => slot.SlotType == slotType).Select(slot => slot.Share).DefaultIfEmpty(0.25m).First();
@@ -241,12 +305,20 @@ public static class MealPlanGenerator
         var noHistory = new List<Dictionary<string, HashSet<Guid>>>();
         var noRepeats = new Dictionary<Guid, int>();
 
-        return catalog
+        var candidates = catalog
             .Where(meal => meal.MealType == slotType && !exclude.Contains(meal.MealId) && IsAllowed(meal, profile))
+            .ToList();
+        var applyBudget = budget is { DailyBudget: > 0m }
+            && share > 0m
+            && candidates.Count > 0
+            && candidates.All(meal => budget.MealCosts.ContainsKey(meal.MealId));
+
+        return candidates
             .Select(meal => new
             {
                 meal.MealId,
                 Score = Score(meal, slotType, target, proteinTarget, profile, noHistory, 0, noRepeats, seed)
+                    + (applyBudget ? BudgetPenalty(budget!.MealCosts[meal.MealId], budget.DailyBudget * share) : 0m)
             })
             .OrderBy(item => item.Score)
             .ThenBy(item => item.MealId)

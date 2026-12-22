@@ -83,6 +83,10 @@ public sealed class FavoriteMealController : ControllerBase
             MealPlanOutcome.InvalidRequest => Problem(
                 statusCode: StatusCodes.Status400BadRequest,
                 title: result.Message ?? "The request is not valid."),
+            // FR-077 Part 9D: a retired meal can't become a new favorite.
+            MealPlanOutcome.Conflict => Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                title: result.Message ?? "This meal is no longer offered."),
             _ => Problem(
                 statusCode: StatusCodes.Status400BadRequest,
                 title: result.Message ?? "The request is not valid.")

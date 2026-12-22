@@ -21,11 +21,14 @@ public sealed class PaymentConfirmationEmailSchemaTests
         using var context = OfflineContext();
         var migrations = context.Database.GetMigrations().ToList();
 
-        Assert.Equal("20261216180351_AddDietitianApplications", migrations[^1]); // FR-076
-        Assert.Equal("20261216101325_AddPlatformClinicFees", migrations[^2]);
-        Assert.Equal("20261215122420_AddAppointmentClinicOwnership", migrations[^3]);
-        Assert.Equal(MigrationId, migrations[^4]);
-        Assert.Equal("20261213200000_AddPaymentRecordLost", migrations[^5]);
+        Assert.Equal("20261220204530_AddCatalogRetirement", migrations[^1]); // FR-077 Part 9A
+        Assert.Equal("20261220160348_AddUserAccountSuspension", migrations[^2]); // FR-077 Part 5
+        Assert.Equal("20261220144501_AddAdminAuditLog", migrations[^3]); // FR-077
+        Assert.Equal("20261216180351_AddDietitianApplications", migrations[^4]); // FR-076
+        Assert.Equal("20261216101325_AddPlatformClinicFees", migrations[^5]);
+        Assert.Equal("20261215122420_AddAppointmentClinicOwnership", migrations[^6]);
+        Assert.Equal(MigrationId, migrations[^7]);
+        Assert.Equal("20261213200000_AddPaymentRecordLost", migrations[^8]);
         Assert.Equal("20261114105432_AddMealCatalogSeed", DatabaseMigrationRunner.TargetMigration);
     }
 

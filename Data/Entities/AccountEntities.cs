@@ -103,6 +103,22 @@ public class PlatformSetting
     public DateTime UpdatedAt { get; set; }
 }
 
+// FR-077 (BR-114): permanent audit trail of System Administrator changes. Written only by the trusted backend for a
+// declared actor whose stored role is Admin; the database (Scripts/ApplyAdminAuditLog.sql) sets OccurredAt, refuses
+// every UPDATE, DELETE and TRUNCATE, and refuses before/after values that carry credential-like keys.
+// BeforeValues and AfterValues hold small JSON objects of the changed, non-sensitive fields only.
+public class AdminAuditEntry
+{
+    public Guid AuditEntryID { get; set; }
+    public Guid ActorUserID { get; set; }
+    public string Action { get; set; } = string.Empty;
+    public string ResourceType { get; set; } = string.Empty;
+    public string? ResourceID { get; set; }
+    public string? BeforeValues { get; set; }
+    public string? AfterValues { get; set; }
+    public DateTime OccurredAt { get; set; }
+}
+
 // FR-004. A request waits 30 days while the account stays usable. Permanent
 // deletion runs only when Deletion:PermanentProcessingEnabled is true.
 // UserID becomes null when the user row is removed, so the audit row can remain.

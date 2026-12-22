@@ -23,6 +23,7 @@ namespace SmartNutrition.Data
         public DbSet<GoalChange> GoalChanges => Set<GoalChange>();
         public DbSet<AccountDeletionRequest> AccountDeletionRequests => Set<AccountDeletionRequest>();
         public DbSet<PlatformSetting> PlatformSettings => Set<PlatformSetting>();
+        public DbSet<AdminAuditEntry> AdminAuditLog => Set<AdminAuditEntry>();
 
         public DbSet<Food> Foods => Set<Food>();
         public DbSet<FoodPrice> FoodPrices => Set<FoodPrice>();

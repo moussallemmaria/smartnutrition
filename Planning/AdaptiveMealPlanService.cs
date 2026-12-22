@@ -351,6 +351,7 @@ public sealed class AdaptiveMealPlanService
             .AnyAsync(
                 plan => plan.UserID == userId
                     && plan.Status != "Completed"
+                    && plan.Status != DomainRules.PlanStatuses.Expired
                     && plan.PlanID != previous.PlanID
                     && plan.StartDate <= end
                     && plan.EndDate >= today,
@@ -382,7 +383,7 @@ public sealed class AdaptiveMealPlanService
             cancellationToken);
 
         var adaptationAccess = await LoadAdaptationAccessAsync(scope.Db, userId, today, cancellationToken);
-        var catalog = await MealPlanService.LoadCatalogAsync(scope.Db, cancellationToken);
+        var catalog = await MealPlanService.LoadOfferableCatalogAsync(scope.Db, cancellationToken);
         var hints = await BuildAdaptationHintsAsync(
             scope.Db,
             userId,
@@ -392,13 +393,16 @@ public sealed class AdaptiveMealPlanService
             catalog,
             profile.WeightKg,
             cancellationToken);
+        // FR-010. Later Home plans rank by the same saved budget and real prices as the first plan.
+        var budget = await MealPlanService.LoadBudgetRankingAsync(scope.Db, profile, catalog, today, cancellationToken);
         var generation = MealPlanGenerator.Generate(
             plannerProfile,
             catalog,
             today,
             days.Value,
             HashCode.Combine(userId, previous.PlanID, questionnaire.QuestionnaireID),
-            hints);
+            hints,
+            budget);
         if (!generation.Succeeded)
         {
             await scope.CommitAsync(cancellationToken);
@@ -666,7 +670,7 @@ public sealed class AdaptiveMealPlanService
                     previous,
                     access.AdaptationLevel,
                     answers,
-                    await MealPlanService.LoadCatalogAsync(db, cancellationToken),
+                    await MealPlanService.LoadOfferableCatalogAsync(db, cancellationToken),
                     profileWeight,
                     cancellationToken)).Reasons;
             }

@@ -1391,6 +1391,8 @@ public sealed class DepositPaymentServiceTests
             "Host=db.oyfkgluxjnflnppkijyb.supabase.co;Username=postgres.oyfkgluxjnflnppkijyb;Password=x;Database=postgres;SSL Mode=Require",
         ["ConnectionStrings:UserConnection"] =
             "Host=aws-0-example.pooler.supabase.com;Username=smartnutrition_api.oyfkgluxjnflnppkijyb;Password=x;Database=postgres;SSL Mode=Require",
+        ["ConnectionStrings:TrustedConnection"] =
+            "Host=aws-0-example.pooler.supabase.com;Username=smartnutrition_trusted.oyfkgluxjnflnppkijyb;Password=x;Database=postgres;SSL Mode=Require",
     };
 
     private static IConfiguration Configuration(Dictionary<string, string?> values) =>

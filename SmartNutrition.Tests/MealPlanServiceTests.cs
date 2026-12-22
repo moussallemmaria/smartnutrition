@@ -16,7 +16,7 @@ namespace SmartNutrition.Tests;
 
 // FR-010 to FR-014 service behavior against an in-memory database seeded with the
 // real starter catalog. Row-level security is not exercised here.
-public class MealPlanServiceTests
+public partial class MealPlanServiceTests
 {
     // 22:30 UTC is already the next day in Beirut (UTC+2), so the plan must start on the 15th.
     private static readonly DateTimeOffset ClockNow = DateTimeOffset.Parse("2026-11-14T22:30:00Z");

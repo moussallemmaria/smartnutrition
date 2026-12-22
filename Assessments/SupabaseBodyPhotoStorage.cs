@@ -140,6 +140,58 @@ public sealed class SupabaseBodyPhotoStorage : IBodyPhotoStorage
         }
     }
 
+    // FR-006. Authenticated download of the caller's own object; the path must sit under userId/.
+    public async Task<BodyPhotoDownloadResult> DownloadAsync(
+        Guid userId,
+        string accessToken,
+        string storagePath,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(accessToken))
+        {
+            return new BodyPhotoDownloadResult(BodyPhotoStorageStatus.Rejected, FailureCode: "missing_access_token");
+        }
+
+        string path;
+        try
+        {
+            path = MediaPathGuard.RequireOwnedPath(userId, storagePath);
+        }
+        catch (Exception)
+        {
+            return new BodyPhotoDownloadResult(BodyPhotoStorageStatus.Rejected, FailureCode: "invalid_storage_path");
+        }
+
+        var url = new Uri(
+            _projectUrl,
+            $"storage/v1/object/authenticated/{MediaPathGuard.BucketName}/{path}");
+
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.TryAddWithoutValidation("Authorization", "Bearer " + accessToken);
+            using var client = new HttpClient(_handler, disposeHandler: false);
+            using var response = await client.SendAsync(request, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+            {
+                return new BodyPhotoDownloadResult(BodyPhotoStorageStatus.Unavailable, FailureCode: "storage_download_failed");
+            }
+
+            var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
+            return bytes.Length is > 0 and <= BodyPhotoValidation.MaxBytes
+                ? new BodyPhotoDownloadResult(BodyPhotoStorageStatus.Success, Content: bytes)
+                : new BodyPhotoDownloadResult(BodyPhotoStorageStatus.Rejected, FailureCode: "invalid_object_size");
+        }
+        catch (HttpRequestException)
+        {
+            return new BodyPhotoDownloadResult(BodyPhotoStorageStatus.Unavailable, FailureCode: "storage_download_failed");
+        }
+        catch (TaskCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return new BodyPhotoDownloadResult(BodyPhotoStorageStatus.Unavailable, FailureCode: "storage_download_failed");
+        }
+    }
+
     public async Task<BodyPhotoSignedUrlResult> CreateSignedUrlAsync(
         Guid userId,
         string accessToken,

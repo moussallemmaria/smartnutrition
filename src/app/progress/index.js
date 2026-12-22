@@ -11,6 +11,8 @@ import { chartBars, heroLine, summaryTiles } from '../../lib/progressPageUi';
 import { PROGRESS_WINDOW_OPTIONS, describeProgressState, normalizeWindowDays } from '../../lib/progressUi';
 import { buildProgressVisualizations } from '../../lib/progressVisualization';
 import { startTimer } from '../../lib/perf';
+import { PROGRESS_PHOTOS_ROUTE } from '../../lib/progressPhotosUi';
+import { goalTitle, periodRange, weightLine } from '../../lib/goalProgressUi';
 import { weekComparison } from '../../lib/weekCompareUi';
 import { clearSession, loadSession } from '../../session';
 import { font, ui } from '../../theme';
@@ -31,6 +33,7 @@ const RANGE_OPTIONS = PROGRESS_WINDOW_OPTIONS.map((option) => ({ value: String(o
 const VIEW_OPTIONS = [
   { value: 'overview', label: 'Overview' },
   { value: 'compare', label: 'Compare' },
+  { value: 'goal', label: 'Goal' }, // FR-081
 ];
 const COMPARE_RANGES = [
   { value: '7', label: '7 days' },
@@ -185,6 +188,18 @@ export default function ProgressAnalyticsScreen() {
           <Image source={HERO_PHOTO} style={[styles.heroPhoto, compact && styles.heroPhotoCompact]} accessibilityIgnoresInvertColors />
         </View>
 
+        {/* FR-080: private progress photos (save, view, compare, delete). */}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Progress photos"
+          onPress={() => router.push(PROGRESS_PHOTOS_ROUTE)}
+          style={({ pressed }) => [styles.photosLink, pressed && { opacity: 0.8 }]}
+        >
+          <Ionicons name="images-outline" size={16} color={ui.ink} />
+          <Text style={styles.photosLinkText}>Progress photos</Text>
+          <Ionicons name="chevron-forward" size={16} color={ui.muted} />
+        </Pressable>
+
         <PillToggle options={VIEW_OPTIONS} value={panel} onChange={setPanel} green />
 
         {panel === 'overview' ? (
@@ -256,6 +271,36 @@ export default function ProgressAnalyticsScreen() {
               )}
             </View>
           </>
+        ) : panel === 'goal' ? (
+          // FR-081: progress toward the current goal, then earlier goals (from goal changes), newest first.
+          <ScrollView style={styles.compareList} contentContainerStyle={styles.compareListContent} showsVerticalScrollIndicator={false}>
+            {analytics.goalProgress ? (
+              <>
+                <View style={styles.card}>
+                  <Text style={styles.compareTitle}>Current goal · {periodRange(analytics.goalProgress.current)}</Text>
+                  <Text style={styles.goalTitle}>{goalTitle(analytics.goalProgress.current)}</Text>
+                  <Text style={styles.goalWeight}>{weightLine(analytics.goalProgress.current)}</Text>
+                  {analytics.goalProgress.current.interpretation ? (
+                    <Text style={styles.muted}>{analytics.goalProgress.current.interpretation}</Text>
+                  ) : null}
+                </View>
+                <Text style={styles.compareTitle}>Earlier goals</Text>
+                {analytics.goalProgress.history.length ? (
+                  analytics.goalProgress.history.map((period, index) => (
+                    <View key={`${period.goal}-${period.endedOn}-${index}`} style={styles.card}>
+                      <Text style={styles.muted}>{periodRange(period)}</Text>
+                      <Text style={styles.goalHistoryTitle}>{goalTitle(period)}</Text>
+                      <Text style={styles.goalWeight}>{weightLine(period)}</Text>
+                    </View>
+                  ))
+                ) : (
+                  <Text style={styles.muted}>No earlier goals. Goals you change on your profile appear here.</Text>
+                )}
+              </>
+            ) : (
+              <Text style={[styles.muted, styles.centerText]}>Goal progress is not available yet.</Text>
+            )}
+          </ScrollView>
         ) : (
           <>
             <View style={styles.compareHead}>
@@ -293,6 +338,11 @@ export default function ProgressAnalyticsScreen() {
 
 const styles = StyleSheet.create({
   center: { paddingVertical: 80, alignItems: 'center', gap: 12 },
+  goalTitle: { fontFamily: font.bold, fontSize: 20, color: ui.ink },
+  goalHistoryTitle: { fontFamily: font.semibold, fontSize: 15, color: ui.ink },
+  goalWeight: { fontFamily: font.medium, fontSize: 14, color: ui.inkSoft },
+  photosLink: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: ui.card, borderRadius: 18, borderWidth: 1, borderColor: ui.line, paddingVertical: 10, paddingHorizontal: 14 },
+  photosLinkText: { flex: 1, fontFamily: font.medium, fontSize: 13, color: ui.ink },
   centerText: { textAlign: 'center' },
   compareHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   compareTitle: { flex: 1, fontFamily: font.medium, fontSize: 12, color: ui.inkSoft },

@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+using SmartNutrition.Billing;
 using SmartNutrition.Data;
+using SmartNutrition.Planning;
 using SmartNutrition.Models.Profile;
 
 namespace SmartNutrition.Profiles;
@@ -179,6 +181,14 @@ public sealed class ProfileService
         }
 
         var profile = await db.UserProfiles.SingleOrDefaultAsync(item => item.UserID == userId, cancellationToken);
+        // Plan-shaping values before this save (FR-011 meals per day, FR-002 budget, cuisines).
+        var planInputsBefore = profile is null
+            ? null
+            : MealPlanExpiry.PlanInputs(
+                profile.PreferredMealsPerDay,
+                profile.DailyBudget,
+                profile.BudgetCurrency,
+                await db.UserCuisines.AsNoTracking().Where(link => link.UserID == userId).Select(link => link.CuisineID).ToListAsync(cancellationToken));
         if (profile is null)
         {
             profile = new UserProfile { UserID = userId };
@@ -265,6 +275,26 @@ public sealed class ProfileService
             }));
 
         await db.SaveChangesAsync(cancellationToken);
+
+        // The active plan can't follow a new meals-per-day, budget or cuisine choice in place, so it
+        // expires (FR-082 history rules) in this same transaction and the user generates a new one.
+        // Allergies, preferences and dislikes are already applied in place (FR-037 / FR-038), and
+        // goal-driven target changes expire on recalculation (FR-082); neither is handled here.
+        var planInputsAfter = MealPlanExpiry.PlanInputs(
+            profile.PreferredMealsPerDay,
+            profile.DailyBudget,
+            profile.BudgetCurrency,
+            request.CuisineIds ?? []);
+        if (planInputsBefore is not null && planInputsBefore != planInputsAfter)
+        {
+            await MealPlanExpiry.ExpireAfterProfileChangeAsync(
+                db,
+                userId,
+                UserLocalCalendar.Today(_clock.GetUtcNow(), profile.TimeZone),
+                now,
+                cancellationToken);
+        }
+
         var response = await BuildResponseAsync(db, user, profile, cancellationToken);
         await scope.CommitAsync(cancellationToken);
         return ProfileResult<ProfileResponse>.Success(response);

@@ -20,6 +20,7 @@ import {
 } from '../../lib/nutritionAssessmentUi';
 import { checklistProgress, firstSentence, profileChips } from '../../lib/nutritionPageUi';
 import { PROFILE_SECTIONS, profileSectionHref, sectionForMissingFields } from '../../lib/profileSections';
+import { syncPlanNotificationsForSession } from '../../lib/planNotificationScheduler';
 import { clearSession, loadSession } from '../../session';
 import { font, ui } from '../../theme';
 
@@ -114,6 +115,8 @@ export default function NutritionAssessmentScreen() {
   const [loading, setLoading] = useState(true);
   const [calculating, setCalculating] = useState(false);
   const [recalculating, setRecalculating] = useState(false);
+  // FR-082. Set only by a successful recalculation that expired the previous plan.
+  const [expiredPlan, setExpiredPlan] = useState(null);
   const [readiness, setReadiness] = useState(null);
   const [assessment, setAssessment] = useState(null);
   const [errorTitle, setErrorTitle] = useState(null);
@@ -155,6 +158,7 @@ export default function NutritionAssessmentScreen() {
 
   const runCalculation = async ({ isRecalculation }) => {
     setErrorTitle(null);
+    setExpiredPlan(null);
     if (isRecalculation) setRecalculating(true);
     else setCalculating(true);
 
@@ -196,6 +200,11 @@ export default function NutritionAssessmentScreen() {
     }
 
     setAssessment(result.assessment);
+    setExpiredPlan(result.expiredPlan ?? null);
+    if (result.expiredPlan) {
+      // The old plan's meal and drink reminders stop; the new plan's arrive after it is generated.
+      syncPlanNotificationsForSession(session).catch(() => {});
+    }
     setReadiness((current) =>
       current
         ? {
@@ -221,6 +230,7 @@ export default function NutritionAssessmentScreen() {
 
   const medicalNotice = describeMedicalNotice(assessment || readiness);
   const outdatedNotice = describeOutdatedNotice(assessment);
+  const expiredNotice = expiredPlan || readiness?.expiredPlan || null;
   const planChecklist = readiness && !readiness.missingFields?.length ? buildPlanChecklist(readiness) : null;
   // FR-009: editing from the review returns here after saving.
   const editProfile = () => setSheet('edit');
@@ -284,6 +294,17 @@ export default function NutritionAssessmentScreen() {
               ) : null}
             </View>
           </View>
+
+          {expiredNotice ? (
+            <View style={styles.outdated} accessibilityRole="alert">
+              <Ionicons name="calendar-outline" size={18} color={TONES.sand.ink} />
+              <View style={styles.rowText}>
+                <Text style={styles.rowTitle}>Your previous meal plan has expired</Text>
+                <Text style={styles.tiny}>{expiredNotice.message}</Text>
+                <PillButton title="Generate new plan" onPress={() => router.push('/plan')} />
+              </View>
+            </View>
+          ) : null}
 
           {outdatedNotice ? (
             <Pressable accessibilityRole="button" onPress={() => setSheet('plan')} style={styles.outdated}>
