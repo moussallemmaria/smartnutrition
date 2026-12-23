@@ -15,7 +15,9 @@ export function ScreenShell({
   right,
   footer,
   disableContentScroll = false,
-  variant = 'classic',
+  // 2026-12-23: every signed-in page uses the calm look (Maria: "over all the application").
+  // 'classic' (pastel backdrop + brand) is kept only for a page that asks for it.
+  variant = 'modern',
   // Modern only: a short title shown in the top bar, between back and the right button.
   topTitle,
   children,
