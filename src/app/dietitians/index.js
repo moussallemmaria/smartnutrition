@@ -132,10 +132,9 @@ export default function DietitiansBrowseScreen() {
 
   const selectedText = useMemo(() => selectionLabel(selected), [selected]);
   const textCount = TEXT_FILTERS.filter(({ key }) => String(filters[key] || '').trim()).length;
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/profile'));
 
   return (
-    <ScreenShell variant="modern" title="Dietitians" onBack={back}>
+    <ScreenShell variant="modern" title="Dietitians">
       <View style={styles.hero}>
         <Image source={HERO} style={styles.heroImage} resizeMode="cover" accessibilityIgnoresInvertColors />
         <View style={styles.heroLabel}>

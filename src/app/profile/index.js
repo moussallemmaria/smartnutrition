@@ -915,7 +915,7 @@ export default function Profile() {
           iconName="medkit-outline"
           tone="lavender"
           title="Dietitians and appointments"
-          subtitle="Appointments, payments, clients and reminders"
+          subtitle="Find a dietitian, appointments, payments and reminders"
           onPress={() => setSheet('care')}
         />
         <CalmRow
@@ -1351,8 +1351,6 @@ const CARE_LINKS = [
   { title: 'Find a dietitian', hint: 'Browse', iconName: 'search-outline', tone: 'sage', go: () => router.push('/dietitians') },
   { title: 'My appointments', hint: 'Visits', iconName: 'calendar-outline', tone: 'lavender', go: () => router.push('/appointments') },
   { title: 'Payments', hint: 'Receipts', iconName: 'receipt-outline', tone: 'sand', go: () => router.push('/payments') },
-  { title: 'My clients', hint: 'For dietitians', iconName: 'people-outline', tone: 'blush', go: () => router.push('/clients') },
-  { title: 'My availability', hint: 'For dietitians', iconName: 'time-outline', tone: 'mist', go: () => router.push('/availability') },
   { title: 'Appointment reminders', hint: 'Notifications', iconName: 'notifications-outline', tone: 'sage', go: () => router.push('/appointment-reminders') },
   { title: 'Meal & plan notifications', hint: 'Notifications', iconName: 'alarm-outline', tone: 'sand', go: () => router.push('/notification-settings') },
 ];
