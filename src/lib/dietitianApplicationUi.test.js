@@ -182,7 +182,8 @@ test('screens: register, status, admin review and professional profile are wired
   const home = read('app/home.js');
   assert.match(home, /getDietitianApplicationStatus/);
   assert.match(home, /router\.replace\('\/dietitian-application'\)/);
-  assert.match(home, /\/dietitian-profile/);
+  // 2026-12-23: the dietitian Home (with its My profile shortcut) moved to components/DietitianHome.js.
+  assert.match(read('components/DietitianHome.js'), /\/dietitian-profile/);
   assert.match(read('app/profile/index.js'), /\/dietitian-profile/);
 });
 

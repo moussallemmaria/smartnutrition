@@ -121,7 +121,7 @@ export default function MyAppointmentsScreen() {
     <ScreenShell
       variant="modern"
       topTitle={<TopTitle>My appointments</TopTitle>}
-      onBack={back}
+      onBack={isDietitian ? undefined : back}
       right={
         <Pressable
           accessibilityRole="button"

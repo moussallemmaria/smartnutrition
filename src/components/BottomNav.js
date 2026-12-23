@@ -1,11 +1,18 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, usePathname } from 'expo-router';
-import { createContext, useContext } from 'react';
+import { createContext, useContext, useSyncExternalStore } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { calmColors as colors, calmRadius as radius, ui } from '../theme';
 import { calmSheet } from './calm';
-import { ASSISTANT_SHORTCUT, activeTabFor, BOTTOM_NAV_TABS, showAssistantShortcut } from '../lib/bottomNav';
+import {
+  ASSISTANT_SHORTCUT,
+  activeTabFor,
+  getAccountKind,
+  navTabsFor,
+  showAssistantShortcut,
+  subscribeAccountKind,
+} from '../lib/bottomNav';
 
 // Lets ScreenShell skip its own bottom safe-area padding while the bar handles it.
 export const BottomNavContext = createContext(false);
@@ -14,7 +21,9 @@ export const useBottomNavVisible = () => useContext(BottomNavContext);
 export function BottomNav() {
   const pathname = usePathname();
   const insets = useSafeAreaInsets();
-  const active = activeTabFor(pathname);
+  // Regular User or dietitian tabs; re-renders when Home finds out which account this is.
+  const kind = useSyncExternalStore(subscribeAccountKind, getAccountKind, getAccountKind);
+  const active = activeTabFor(pathname, kind);
   if (!active) return null;
 
   return (
@@ -22,7 +31,7 @@ export function BottomNav() {
       accessibilityRole="tablist"
       style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 8) }]}
     >
-      {showAssistantShortcut(pathname) ? (
+      {showAssistantShortcut(pathname, kind) ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={ASSISTANT_SHORTCUT.accessibilityLabel}
@@ -34,7 +43,7 @@ export function BottomNav() {
         </Pressable>
       ) : null}
       <View style={styles.inner}>
-        {BOTTOM_NAV_TABS.map((tab) => {
+        {navTabsFor(kind).map((tab) => {
           const selected = tab.key === active.key;
           return (
             <Pressable

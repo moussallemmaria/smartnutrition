@@ -9,7 +9,9 @@ import {
   updateDietitianAvailability,
 } from '../../api/dietitianAvailability';
 import { ScreenShell } from '../../components/ScreenShell';
-import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
+import { SoftNote, TopTitle } from '../../components/calmPage';
+import { dietitianStyles as ds } from '../../components/dietitianCalm';
+import { PillButton, PillToggle, TONES } from '../../components/modern';
 import {
   availabilityModes,
   buildAvailabilityPayload,
@@ -28,8 +30,13 @@ import {
   withTime,
 } from '../../lib/dietitianAvailabilityUi';
 import { clearSession, loadSession } from '../../session';
-import { colors, radius } from '../../theme';
+import { font, ui } from '../../theme';
 
+// Short labels so the three choices fit one toggle row.
+const MODE_SHORT = { Online: 'Online', InPerson: 'In person', Either: 'Both' };
+
+// FR-062. Add or edit one open window. Calm layout 2026-12-23: two cards (starts, ends),
+// a summary line, the visit type toggle and the save button at the bottom.
 export default function DietitianAvailabilityEditScreen() {
   const params = useLocalSearchParams();
   const availabilityId = useMemo(() => {
@@ -129,7 +136,6 @@ export default function DietitianAvailabilityEditScreen() {
     setFieldErrors(errors);
     setMessage(null);
     if (Object.keys(errors).length > 0) return;
-
     setSubmitting(true);
     try {
       const payload = buildAvailabilityPayload({ start, end, mode });
@@ -159,7 +165,8 @@ export default function DietitianAvailabilityEditScreen() {
   const today = startOfLocalDay(new Date());
   const startDay = partsToDate(start) ? startOfLocalDay(partsToDate(start)) : today;
 
-  const field = (which, pickerMode, icon, label, value) => {
+  const field = (which, pickerMode, icon, value) => {
+    const wide = pickerMode === 'date';
     const open = picker?.which === which && picker?.mode === pickerMode;
     return (
       <Pressable
@@ -167,14 +174,10 @@ export default function DietitianAvailabilityEditScreen() {
         accessibilityLabel={`${which === 'start' ? 'Start' : 'End'} ${pickerMode}: ${value}. Tap to change.`}
         onPress={() => setPicker(open && Platform.OS === 'ios' ? null : { which, mode: pickerMode })}
         disabled={submitting}
-        style={[styles.field, open ? styles.fieldOpen : null]}
+        style={({ pressed }) => [styles.field, wide && styles.fieldWide, open && styles.fieldOpen, pressed && ds.pressed]}
       >
-        <Ionicons name={icon} size={18} color={colors.focus} />
-        <View style={{ flex: 1 }}>
-          <Text style={styles.fieldLabel}>{label}</Text>
-          <Text style={styles.fieldValue}>{value}</Text>
-        </View>
-        <Ionicons name="chevron-down" size={16} color={colors.muted} />
+        <Ionicons name={icon} size={16} color={TONES.sage.ink} />
+        <Text style={styles.fieldValue} numberOfLines={1}>{value}</Text>
       </Pressable>
     );
   };
@@ -198,189 +201,98 @@ export default function DietitianAvailabilityEditScreen() {
     return (
       <View style={styles.inlinePicker}>
         {element}
-        <GhostButton title="Done" onPress={() => setPicker(null)} />
+        <Pressable accessibilityRole="button" onPress={() => setPicker(null)} style={ds.link}>
+          <Text style={ds.linkText}>Done</Text>
+        </Pressable>
       </View>
     );
   };
 
-  const section = (which, title) => {
+  const section = (which, title, iconName) => {
     const parts = which === 'start' ? start : end;
     const error = which === 'start' ? fieldErrors.startsAt : fieldErrors.endsAt;
     return (
-      <View style={[styles.card, error ? styles.cardError : null]}>
-        <Text style={styles.cardTitle}>{title}</Text>
+      <View style={[styles.card, error && styles.cardError]}>
+        <View style={styles.cardHead}>
+          <Ionicons name={iconName} size={16} color={ui.inkSoft} />
+          <Text style={styles.cardTitle}>{title}</Text>
+        </View>
         <View style={styles.fieldRow}>
-          {field(which, 'date', 'calendar-outline', 'Date', formatDateLabel(parts))}
-          {field(which, 'time', 'time-outline', 'Time', formatTimeLabel(parts))}
+          {field(which, 'date', 'calendar-outline', formatDateLabel(parts))}
+          {field(which, 'time', 'time-outline', formatTimeLabel(parts))}
         </View>
         {pickerFor(which)}
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {error ? <Text style={ds.error}>{error}</Text> : null}
       </View>
     );
   };
 
   return (
-    <ScreenShell title={isEdit ? 'Edit availability' : 'Add availability'} onBack={back}>
-      <Text style={styles.lead}>
-        Choose when you are free. Open windows appear on your public dietitian profile for Regular
-        Users.
-      </Text>
-
-      {message ? <MessageBox kind={message.kind} title={message.title} /> : null}
-
-      {loading ? <Text style={styles.muted}>Loading…</Text> : null}
-
-      {!loading ? (
-        <View style={styles.form}>
-          {section('start', 'Starts')}
-          {section('end', 'Ends')}
-
-          {summary ? (
-            <Text style={styles.summary}>
-              {formatTimeLabel(start)} – {formatTimeLabel(end)} · {summary}
-            </Text>
-          ) : null}
-          <Text style={styles.muted}>
-            Times use this phone's time zone{timeZone ? ` (${timeZone})` : ''}.
-          </Text>
-
-          <Text style={styles.label}>Appointment type</Text>
-          <View style={styles.modes}>
-            {availabilityModes().map((option) => {
-              const selected = mode === option.value;
-              return (
-                <Pressable
-                  key={option.value}
-                  accessibilityRole="button"
-                  onPress={() => setMode(option.value)}
-                  style={[styles.modeChip, selected ? styles.modeChipSelected : null]}
-                >
-                  <Text style={[styles.modeText, selected ? styles.modeTextSelected : null]}>
-                    {option.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          {fieldErrors.mode ? <Text style={styles.error}>{fieldErrors.mode}</Text> : null}
-
-          <PrimaryButton
+    <ScreenShell
+      variant="modern"
+      topTitle={<TopTitle>{isEdit ? 'Edit availability' : 'Add availability'}</TopTitle>}
+      onBack={back}
+      footer={
+        !loading ? (
+          <PillButton
             title={submitting ? 'Saving…' : isEdit ? 'Save changes' : 'Create availability'}
             onPress={submit}
-            showArrow={false}
             disabled={submitting || loading}
           />
-        </View>
+        ) : null
+      }
+    >
+      {message ? (
+        <SoftNote iconName="alert-circle-outline" tone={message.kind === 'error' ? 'blush' : 'sand'}>
+          {message.title}
+        </SoftNote>
+      ) : null}
+      {loading ? <Text style={ds.muted}>Loading…</Text> : null}
+
+      {!loading ? (
+        <>
+          {section('start', 'Starts', 'play-circle-outline')}
+          {section('end', 'Ends', 'stop-circle-outline')}
+
+          {summary ? (
+            <View style={styles.summary}>
+              <Ionicons name="hourglass-outline" size={16} color={TONES.lavender.ink} />
+              <Text style={styles.summaryText}>
+                {formatTimeLabel(start)} – {formatTimeLabel(end)} · {summary}
+              </Text>
+            </View>
+          ) : null}
+
+          <Text style={ds.section}>Visit type</Text>
+          <PillToggle
+            options={availabilityModes().map((option) => ({ value: option.value, label: MODE_SHORT[option.value] || option.label }))}
+            value={mode}
+            onChange={setMode}
+            green
+          />
+          {fieldErrors.mode ? <Text style={ds.error}>{fieldErrors.mode}</Text> : null}
+
+          <Text style={[ds.tiny, styles.centerText]}>
+            Times use this phone's time zone{timeZone ? ` (${timeZone})` : ''}. Open times appear on your public profile.
+          </Text>
+        </>
       ) : null}
     </ScreenShell>
   );
 }
 
 const styles = StyleSheet.create({
-  lead: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.muted,
-    marginBottom: 12,
-  },
-  muted: {
-    fontSize: 14,
-    color: colors.muted,
-    marginTop: 12,
-  },
-  form: {
-    gap: 8,
-    marginTop: 8,
-  },
-  label: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.text,
-    marginTop: 8,
-  },
-  card: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.white,
-    borderRadius: radius.card,
-    padding: 14,
-    gap: 10,
-  },
-  cardError: {
-    borderColor: colors.danger,
-  },
-  cardTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  fieldRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  field: {
-    flexGrow: 1,
-    flexBasis: 140,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.card,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    backgroundColor: colors.background,
-  },
-  fieldOpen: {
-    borderColor: colors.focus,
-  },
-  fieldLabel: {
-    fontSize: 12,
-    color: colors.muted,
-  },
-  fieldValue: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: colors.text,
-  },
-  inlinePicker: {
-    alignItems: 'stretch',
-    gap: 8,
-  },
-  summary: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.text,
-    marginTop: 4,
-  },
-  error: {
-    fontSize: 13,
-    lineHeight: 18,
-    color: colors.danger,
-  },
-  modes: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  modeChip: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.card,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    backgroundColor: colors.white,
-  },
-  modeChipSelected: {
-    borderColor: colors.focus,
-    backgroundColor: colors.green,
-  },
-  modeText: {
-    fontSize: 14,
-    color: colors.text,
-  },
-  modeTextSelected: {
-    fontWeight: '600',
-  },
+  card: { backgroundColor: ui.card, borderRadius: 20, borderWidth: 1, borderColor: ui.line, padding: 14, gap: 10 },
+  cardError: { borderColor: '#E3A5A5' },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  cardTitle: { fontFamily: font.semibold, fontSize: 14, color: ui.ink },
+  fieldRow: { flexDirection: 'row', gap: 10 },
+  field: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: ui.sage, borderRadius: 999, paddingVertical: 11, paddingHorizontal: 14 },
+  fieldWide: { flex: 1.55 },
+  fieldOpen: { borderWidth: 1, borderColor: TONES.sage.ink },
+  fieldValue: { flex: 1, fontFamily: font.semibold, fontSize: 13, color: ui.ink },
+  inlinePicker: { gap: 4 },
+  summary: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: ui.lavender, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 14 },
+  summaryText: { flex: 1, fontFamily: font.medium, fontSize: 13, color: ui.ink },
+  centerText: { textAlign: 'center' },
 });

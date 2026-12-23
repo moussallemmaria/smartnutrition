@@ -1,9 +1,12 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { getConsultationPrice, saveConsultationPrice } from '../../api/consultationPrice';
 import { ScreenShell } from '../../components/ScreenShell';
-import { Field, GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
+import { BottomSheet, SoftNote, TopTitle } from '../../components/calmPage';
+import { dietitianStyles as ds } from '../../components/dietitianCalm';
+import { FoldRow, PillButton, PillToggle, TONES } from '../../components/modern';
 import {
   CONSULTATION_CURRENCIES,
   PRICING_NOTES,
@@ -15,10 +18,11 @@ import {
   validatePriceForm,
 } from '../../lib/consultationPriceUi';
 import { clearSession, loadSession } from '../../session';
-import { colors, radius } from '../../theme';
+import { font, ui } from '../../theme';
 
 // FR-067 Dietitian Pricing. The signed-in dietitian sets, updates or clears one consultation
 // price (online and in-person, BR-018) in USD or LBP. The server enforces every rule again.
+// Calm layout 2026-12-23: the current price as the hero card, then the amount, then the button.
 export default function ConsultationPriceScreen() {
   const [token, setToken] = useState(null);
   const [pricing, setPricing] = useState(null);
@@ -68,7 +72,8 @@ export default function ConsultationPriceScreen() {
     load();
   }, [load]);
 
-  const send = async (payload, successTitle) => {
+  // No success pop-up: the hero card shows the new price once it is saved.
+  const send = async (payload) => {
     if (!token || busy) return;
     setBusy(true);
     setMessage(null);
@@ -85,7 +90,6 @@ export default function ConsultationPriceScreen() {
       }
       setFieldErrors({});
       applyPricing(result.pricing);
-      setMessage({ kind: 'success', title: successTitle });
     } finally {
       setBusy(false);
       setConfirmClear(false);
@@ -99,10 +103,10 @@ export default function ConsultationPriceScreen() {
       setMessage(null);
       return;
     }
-    send(buildPricePayload({ text, currency }), pricing?.hasPrice ? 'Price updated.' : 'Price saved.');
+    send(buildPricePayload({ text, currency }));
   };
 
-  const clear = () => send(buildClearPayload(), 'Price cleared. New bookings are paused until you set a price.');
+  const clear = () => send(buildClearPayload());
 
   const pickCurrency = (code) => {
     setCurrency(code);
@@ -115,189 +119,118 @@ export default function ConsultationPriceScreen() {
   const rule = CONSULTATION_CURRENCIES.find((item) => item.code === currency);
 
   return (
-    <ScreenShell title="Consultation price" onBack={back}>
-      <Text style={styles.lead}>
-        Set the price users pay for a consultation with you. It is shown on your public profile and
-        used for new bookings.
-      </Text>
-
-      {message ? <MessageBox kind={message.kind} title={message.title} /> : null}
-      {view === 'loading' ? <Text style={styles.muted}>Loading…</Text> : null}
-      {view === 'error' ? <PrimaryButton title="Retry" onPress={load} showArrow={false} /> : null}
+    <ScreenShell
+      variant="modern"
+      topTitle={<TopTitle>Consultation price</TopTitle>}
+      onBack={back}
+      footer={
+        view === 'ready' ? (
+          <PillButton title={busy ? 'Saving…' : pricing?.hasPrice ? 'Update price' : 'Save price'} onPress={save} disabled={busy} />
+        ) : null
+      }
+    >
+      {message ? (
+        <SoftNote iconName="alert-circle-outline" tone={view === 'blocked' ? 'sand' : 'blush'}>{message.title}</SoftNote>
+      ) : null}
+      {view === 'loading' ? <Text style={ds.muted}>Loading…</Text> : null}
+      {view === 'error' ? <PillButton title="Try again" onPress={load} /> : null}
 
       {view === 'ready' ? (
-        <View style={styles.form}>
-          {status ? (
-            <View style={styles.card}>
-              <Text style={styles.cardTitle}>Current price</Text>
-              <Text style={styles.current}>
-                {pricing.hasPrice ? `${pricing.priceLabel} · deposit ${pricing.depositLabel}` : 'Not set'}
-              </Text>
-              <Text style={styles.muted}>{status.title}</Text>
-            </View>
-          ) : null}
-
-          <Text style={styles.label}>Currency</Text>
-          <View style={styles.chips}>
-            {CONSULTATION_CURRENCIES.map((option) => {
-              const selected = currency === option.code;
-              return (
-                <Pressable
-                  key={option.code}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  onPress={() => pickCurrency(option.code)}
-                  disabled={busy}
-                  style={[styles.chip, selected ? styles.chipSelected : null]}
-                >
-                  <Text style={[styles.chipText, selected ? styles.chipTextSelected : null]}>{option.label}</Text>
-                </Pressable>
-              );
-            })}
-          </View>
-          {fieldErrors.consultationCurrency ? (
-            <Text style={styles.error}>{fieldErrors.consultationCurrency}</Text>
-          ) : null}
-
-          <Field
-            label={`Price (${currency})`}
-            value={text}
-            onChangeText={(value) => {
-              setText(value);
-              if (fieldErrors.consultationPrice) setFieldErrors({});
-            }}
-            keyboardType={rule?.decimals ? 'decimal-pad' : 'number-pad'}
-            placeholder={currency === 'LBP' ? 'e.g. 1500000' : 'e.g. 50 or 49.99'}
-            error={fieldErrors.consultationPrice}
-            hint={
-              currency === 'LBP'
-                ? 'Whole numbers only, up to 100,000,000 LBP.'
-                : 'Up to 2 decimal places, up to 1,000 USD.'
-            }
-            editable={!busy}
-          />
-
-          <Text style={styles.summary}>{preview ? preview.line : 'Deposit: enter a valid price to see the 50% deposit.'}</Text>
-
-          <View style={styles.notes}>
-            {PRICING_NOTES.map((note) => (
-              <Text key={note} style={styles.note}>
-                • {note}
-              </Text>
-            ))}
+        <>
+          <View style={styles.hero}>
+            <View style={styles.heroShape} />
+            <Text style={styles.kicker}>Current price</Text>
+            <Text style={styles.heroPrice} numberOfLines={1} adjustsFontSizeToFit>
+              {pricing.hasPrice ? pricing.priceLabel : 'Not set'}
+            </Text>
+            {pricing.hasPrice ? <Text style={styles.heroMeta}>Deposit {pricing.depositLabel} · online and in person</Text> : null}
+            {status ? <Text style={styles.heroNote}>{status.title}</Text> : null}
           </View>
 
-          <PrimaryButton
-            title={busy ? 'Saving…' : pricing?.hasPrice ? 'Update price' : 'Save price'}
-            onPress={save}
-            showArrow={false}
+          <Text style={ds.section}>New price</Text>
+          <PillToggle
+            options={CONSULTATION_CURRENCIES.map((option) => ({ value: option.code, label: option.code }))}
+            value={currency}
+            onChange={pickCurrency}
             disabled={busy}
+            green
           />
+          {fieldErrors.consultationCurrency ? <Text style={ds.error}>{fieldErrors.consultationCurrency}</Text> : null}
 
-          {pricing?.hasPrice && !confirmClear ? (
-            <GhostButton title="Clear price" onPress={() => setConfirmClear(true)} disabled={busy} />
+          <View style={[styles.input, fieldErrors.consultationPrice && styles.inputError]}>
+            <Text style={styles.currency}>{currency}</Text>
+            <TextInput
+              accessibilityLabel={`Price (${currency})`}
+              value={text}
+              onChangeText={(value) => {
+                setText(value);
+                if (fieldErrors.consultationPrice) setFieldErrors({});
+              }}
+              keyboardType={rule?.decimals ? 'decimal-pad' : 'number-pad'}
+              placeholder={currency === 'LBP' ? '1500000' : '50'}
+              placeholderTextColor={ui.muted}
+              editable={!busy}
+              style={styles.inputText}
+            />
+          </View>
+          {fieldErrors.consultationPrice ? (
+            <Text style={ds.error}>{fieldErrors.consultationPrice}</Text>
+          ) : (
+            <Text style={ds.tiny}>
+              {currency === 'LBP' ? 'Whole numbers only, up to 100,000,000 LBP.' : 'Up to 2 decimal places, up to 1,000 USD.'}
+            </Text>
+          )}
+
+          <View style={styles.deposit}>
+            <Ionicons name="wallet-outline" size={16} color={TONES.sand.ink} />
+            <Text style={styles.depositText}>{preview ? preview.line : 'Enter a valid price to see the 50% deposit.'}</Text>
+          </View>
+
+          <FoldRow iconName="information-circle-outline" tone="mist" title="How pricing works" summary="Deposit, changes and clearing">
+            {PRICING_NOTES.map((note) => (
+              <Text key={note} style={ds.muted}>• {note}</Text>
+            ))}
+          </FoldRow>
+
+          {pricing?.hasPrice ? (
+            <TextLinkButton title="Clear price" onPress={() => setConfirmClear(true)} disabled={busy} />
           ) : null}
-          {pricing?.hasPrice && confirmClear ? (
-            <View style={[styles.card, styles.cardWarning]}>
-              <Text style={styles.cardTitle}>Clear your consultation price?</Text>
-              <Text style={styles.muted}>
-                Users will not be able to book new appointments with you until you set a price again.
-                Existing appointments keep their price and deposit.
-              </Text>
-              <PrimaryButton title={busy ? 'Clearing…' : 'Yes, clear price'} onPress={clear} showArrow={false} disabled={busy} />
-              <GhostButton title="Keep price" onPress={() => setConfirmClear(false)} disabled={busy} />
-            </View>
-          ) : null}
-        </View>
+        </>
       ) : null}
+
+      <BottomSheet visible={confirmClear} title="Clear your consultation price?" onClose={busy ? undefined : () => setConfirmClear(false)}>
+        <Text style={ds.muted}>
+          Users will not be able to book new appointments with you until you set a price again. Existing appointments keep
+          their price and deposit.
+        </Text>
+        <PillButton title={busy ? 'Clearing…' : 'Yes, clear price'} onPress={clear} disabled={busy} />
+        <Pressable accessibilityRole="button" onPress={() => setConfirmClear(false)} disabled={busy} style={ds.link}>
+          <Text style={ds.linkText}>Keep price</Text>
+        </Pressable>
+      </BottomSheet>
     </ScreenShell>
   );
 }
 
+function TextLinkButton({ title, onPress, disabled }) {
+  return (
+    <Pressable accessibilityRole="button" onPress={onPress} disabled={disabled} style={ds.link}>
+      <Text style={ds.dangerText}>{title}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  lead: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.muted,
-    marginBottom: 12,
-  },
-  muted: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.muted,
-  },
-  form: {
-    gap: 8,
-    marginTop: 8,
-  },
-  label: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.text,
-    marginTop: 8,
-  },
-  card: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.white,
-    borderRadius: radius.card,
-    padding: 14,
-    gap: 8,
-  },
-  cardWarning: {
-    borderColor: colors.danger,
-  },
-  cardTitle: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  current: {
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  chip: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.card,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    backgroundColor: colors.white,
-  },
-  chipSelected: {
-    borderColor: colors.focus,
-    backgroundColor: colors.green,
-  },
-  chipText: {
-    fontSize: 14,
-    color: colors.text,
-  },
-  chipTextSelected: {
-    fontWeight: '600',
-  },
-  summary: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: colors.text,
-  },
-  notes: {
-    gap: 4,
-    marginVertical: 4,
-  },
-  note: {
-    fontSize: 13,
-    lineHeight: 19,
-    color: colors.muted,
-  },
-  error: {
-    fontSize: 13,
-    lineHeight: 18,
-    color: colors.danger,
-  },
+  hero: { backgroundColor: ui.lavender, borderRadius: 26, paddingVertical: 18, paddingHorizontal: 20, overflow: 'hidden', gap: 2 },
+  heroShape: { position: 'absolute', right: -60, top: -40, width: 220, height: 240, borderRadius: 120, backgroundColor: 'rgba(255,255,255,0.45)' },
+  kicker: { fontFamily: font.medium, fontSize: 13, color: ui.inkSoft },
+  heroPrice: { fontFamily: font.bold, fontSize: 34, color: ui.ink, letterSpacing: -0.8 },
+  heroMeta: { fontFamily: font.regular, fontSize: 13, color: ui.inkSoft },
+  heroNote: { fontFamily: font.regular, fontSize: 12, color: ui.muted, marginTop: 6 },
+  input: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: ui.card, borderRadius: 18, borderWidth: 1, borderColor: ui.line, paddingHorizontal: 16 },
+  inputError: { borderColor: '#E3A5A5' },
+  currency: { fontFamily: font.semibold, fontSize: 14, color: ui.muted },
+  inputText: { flex: 1, paddingVertical: 14, fontFamily: font.bold, fontSize: 20, color: ui.ink },
+  deposit: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: ui.sand, borderRadius: 16, paddingVertical: 10, paddingHorizontal: 14 },
+  depositText: { flex: 1, fontFamily: font.medium, fontSize: 13, color: ui.ink },
 });

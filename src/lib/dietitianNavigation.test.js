@@ -13,10 +13,14 @@ test('dietitian login stays on Home hub instead of forced /clients redirect', ()
   assert.match(signIn, /AUTH_ROUTES\.home|\/home/);
   assert.match(home, /listDietitianClients/);
   assert.match(home, /status: 'dietitian'/);
-  assert.match(home, /Open My clients/);
-  assert.match(home, /Open My appointments/);
-  assert.match(home, /Open My availability/);
-  assert.match(home, /Open Profile/);
+  // 2026-12-23: the dietitian Home moved to components/DietitianHome.js, and My clients,
+  // My appointments, My availability and Profile became dietitian bottom-bar tabs (lib/bottomNav.js).
+  assert.match(home, /return <DietitianHome /);
+  const { DIETITIAN_NAV_TABS } = require('./bottomNav');
+  const hrefs = DIETITIAN_NAV_TABS.map((tab) => tab.href);
+  for (const href of ['/clients', '/appointments', '/availability', '/profile']) {
+    assert.ok(hrefs.includes(href), href);
+  }
   assert.equal(/router\.replace\(\s*['"]\/clients['"]\s*\)/.test(home), false);
 });
 

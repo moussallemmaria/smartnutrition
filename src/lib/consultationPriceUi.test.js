@@ -169,12 +169,14 @@ test('navigation: dietitian Home and dietitian Profile only, not the regular-use
   const home = read('src/app/home.js');
   const profile = read('src/app/profile/index.js');
   const menu = read('src/lib/homeToday.js');
-  assert.match(home, /router\.push\('\/consultation-price'\)/);
+  // 2026-12-23: the dietitian Home moved to components/DietitianHome.js; Home hands dietitians to it.
+  const dietitianHome = read('src/components/DietitianHome.js');
+  assert.match(home, /return <DietitianHome /);
+  assert.match(dietitianHome, /href: '\/consultation-price'/);
+  assert.match(dietitianHome, /router\.push\(action\.href\)/);
   assert.match(profile, /title="Consultation price"[\s\S]*?router\.push\('\/consultation-price'\)/);
   assert.doesNotMatch(menu, /consultation-price/);
   // Both links sit inside the dietitian-only parts of the screens.
-  const dietitianHome = home.slice(home.indexOf('Dietitian workspace'), home.indexOf('Open Profile'));
-  assert.match(dietitianHome, /\/consultation-price/);
   const workspace = profile.slice(profile.indexOf('title="Dietitian tools"'), profile.indexOf('title="Appointment reminders"'));
   assert.match(workspace, /\/consultation-price/);
 });

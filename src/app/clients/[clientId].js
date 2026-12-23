@@ -1,21 +1,35 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { endClientAssignment, getDietitianClient } from '../../api/dietitianClients';
 import { ScreenShell } from '../../components/ScreenShell';
-import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
+import { BottomSheet, FilterChips, SoftNote, Tag, TopTitle } from '../../components/calmPage';
+import { Avatar, DateSquare, Group, Row, dietitianStyles as ds, readable, timeRange } from '../../components/dietitianCalm';
+import { PillButton, TONES } from '../../components/modern';
 import { describeClientDetailState, sectionEmptyLabel } from '../../lib/dietitianClientUi';
 import { clearSession, loadSession } from '../../session';
-import { colors, radius } from '../../theme';
+import { font, ui } from '../../theme';
 
 const TABS = [
-  { key: 'overview', label: 'Overview' },
-  { key: 'nutrition', label: 'Nutrition' },
-  { key: 'plans', label: 'Plans' },
-  { key: 'appointments', label: 'Appointments' },
-  { key: 'progress', label: 'Progress' },
+  { value: 'overview', label: 'Overview' },
+  { value: 'nutrition', label: 'Nutrition' },
+  { value: 'plans', label: 'Plans' },
+  { value: 'appointments', label: 'Appointments' },
+  { value: 'progress', label: 'Progress' },
 ];
 
+const STATUS_TONE = { Booked: 'sage', PendingDeposit: 'sand', Completed: 'mist', Cancelled: 'blush', Active: 'sage' };
+
+function sinceLabel(value) {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return null;
+  return `Client since ${date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}`;
+}
+
+const listOr = (values) => (values?.length ? values.join(', ') : '—');
+
+// FR-061. One assigned client: overview, nutrition, plans, appointments and progress.
+// Calm layout 2026-12-23: client card, three tiles, chips for the sections, ending in a bottom sheet.
 export default function DietitianClientDetailScreen() {
   const { clientId } = useLocalSearchParams();
   const id = Array.isArray(clientId) ? clientId[0] : clientId;
@@ -113,330 +127,185 @@ export default function DietitianClientDetailScreen() {
   const overview = detail?.overview;
 
   return (
-    <ScreenShell title={overview?.displayName || 'Client'} onBack={back}>
+    <ScreenShell variant="modern" topTitle={<TopTitle>Client</TopTitle>} onBack={back}>
       {view.kind === 'loading' ? (
-        <ActivityIndicator color={colors.focus} style={{ marginTop: 24 }} />
+        <View style={ds.center}>
+          <ActivityIndicator color={ui.ink} />
+        </View>
       ) : null}
 
       {view.kind === 'forbidden' || view.kind === 'notFound' || view.kind === 'error' ? (
-        <View style={styles.block}>
-          <MessageBox
-            kind={view.kind === 'error' ? 'error' : 'warning'}
-            title={view.title}
-          />
+        <View style={ds.empty}>
+          <Text style={ds.emptyTitle}>{view.title}</Text>
           {view.kind === 'error' ? (
-            <PrimaryButton title="Retry" onPress={() => load({ force: true })} showArrow={false} />
+            <PillButton title="Try again" onPress={() => load({ force: true })} />
           ) : (
-            <PrimaryButton title="Back to clients" onPress={() => router.replace('/clients')} showArrow={false} />
+            <PillButton title="Back to clients" onPress={() => router.replace('/clients')} />
           )}
         </View>
       ) : null}
 
       {view.kind === 'ready' && detail ? (
-        <View style={styles.stack}>
-          {notice ? <MessageBox kind={notice.kind} title={notice.title} /> : null}
-          <View style={styles.tabs}>
-            {TABS.map((item) => (
-              <Pressable
-                key={item.key}
-                accessibilityRole="button"
-                accessibilityState={{ selected: tab === item.key }}
-                onPress={() => setTab(item.key)}
-                style={[styles.tab, tab === item.key && styles.tabActive]}
-              >
-                <Text style={[styles.tabText, tab === item.key && styles.tabTextActive]}>{item.label}</Text>
-              </Pressable>
-            ))}
+        <>
+          {notice ? <SoftNote iconName="alert-circle-outline" tone="blush">{notice.title}</SoftNote> : null}
+
+          <View style={styles.header}>
+            <Avatar name={overview.displayName} size={56} />
+            <View style={styles.grow}>
+              <Text style={styles.name} numberOfLines={1}>{overview.displayName}</Text>
+              <Text style={ds.tiny} numberOfLines={1}>{sinceLabel(overview.assignedAt) || overview.assignmentStatus}</Text>
+              <View style={styles.tags}>
+                {overview.goal ? <Tag label={readable(overview.goal)} tone="sage" /> : null}
+                {overview.activityLevel ? <Tag label={readable(overview.activityLevel)} tone="mist" /> : null}
+              </View>
+            </View>
           </View>
+
+          <View style={styles.tiles}>
+            <MiniTile tone="blush" label="Weight" value={overview.weightKg} unit="kg" />
+            <MiniTile tone="mist" label="Height" value={overview.heightCm} unit="cm" />
+            <MiniTile tone="sand" label="Meals / day" value={overview.preferredMealsPerDay} />
+          </View>
+
+          <FilterChips options={TABS} value={tab} onChange={setTab} />
 
           {tab === 'overview' ? (
-            <OverviewSection
-              overview={overview}
-              onEndPress={() => setConfirmEnd(true)}
-              ending={ending}
-            />
+            <>
+              <Group>
+                <Row iconName="person-outline" tone="lavender" title="Gender" subtitle={readable(overview.gender) || '—'} />
+                <Row iconName="alert-circle-outline" tone="blush" title="Allergies" subtitle={listOr(overview.allergies)} />
+                <Row iconName="leaf-outline" tone="sage" title="Diet" subtitle={listOr(overview.dietaryPreferences)} />
+                <Row iconName="restaurant-outline" tone="sand" title="Cuisines" subtitle={listOr(overview.cuisines)} />
+              </Group>
+              <Pressable accessibilityRole="button" onPress={() => setConfirmEnd(true)} disabled={ending} style={ds.link}>
+                <Text style={ds.dangerText}>{ending ? 'Ending…' : 'End assignment'}</Text>
+              </Pressable>
+            </>
           ) : null}
-          {tab === 'nutrition' ? <NutritionSection assessments={detail.assessments} overview={overview} /> : null}
-          {tab === 'plans' ? <PlansSection plans={detail.plans} /> : null}
-          {tab === 'appointments' ? <AppointmentsSection appointments={detail.appointments} /> : null}
-          {tab === 'progress' ? <ProgressSection progress={detail.progress} /> : null}
-        </View>
+
+          {tab === 'nutrition' ? (
+            detail.assessments.length === 0 ? (
+              <Empty text={sectionEmptyLabel('assessments')} />
+            ) : (
+              <Group>
+                {detail.assessments.map((item) => (
+                  <Row
+                    key={item.assessmentId}
+                    left={<DateSquare value={item.assessedAt} tone="sage" />}
+                    title={item.calorieTarget != null ? `${Number(item.calorieTarget).toLocaleString('en-US')} kcal` : '—'}
+                    subtitle={[
+                      `P ${item.proteinTargetG ?? '—'} · C ${item.carbTargetG ?? '—'} · F ${item.fatTargetG ?? '—'} g`,
+                      item.waterTargetMl != null ? `Water ${item.waterTargetMl} ml` : null,
+                      readable(item.nutritionalDirection),
+                    ].filter(Boolean).join(' · ')}
+                  />
+                ))}
+              </Group>
+            )
+          ) : null}
+
+          {tab === 'plans' ? (
+            detail.plans.length === 0 ? (
+              <Empty text={sectionEmptyLabel('plans')} />
+            ) : (
+              <Group>
+                {detail.plans.map((item) => (
+                  <Row
+                    key={item.planId}
+                    iconName="calendar-outline"
+                    tone="lavender"
+                    title={`${item.startDateLabel || '—'} → ${item.endDateLabel || '—'}`}
+                    subtitle={readable(item.adaptationLevel) ? `Adaptation: ${readable(item.adaptationLevel)}` : null}
+                    right={<Tag label={readable(item.status)} tone={item.status === 'Active' ? 'sage' : 'mist'} />}
+                  />
+                ))}
+              </Group>
+            )
+          ) : null}
+
+          {tab === 'appointments' ? (
+            detail.appointments.length === 0 ? (
+              <Empty text={sectionEmptyLabel('appointments')} />
+            ) : (
+              <Group>
+                {detail.appointments.map((item) => (
+                  <Row
+                    key={item.appointmentId}
+                    onPress={() => router.push(`/appointments/${item.appointmentId}`)}
+                    left={<DateSquare value={item.startsAt} tone={STATUS_TONE[item.status] || 'lavender'} />}
+                    title={timeRange(item.startsAt, item.endsAt)}
+                    subtitle={item.mode === 'InPerson' ? 'In person' : readable(item.mode)}
+                    right={<Tag label={readable(item.status)} tone={STATUS_TONE[item.status] || 'mist'} />}
+                  />
+                ))}
+              </Group>
+            )
+          ) : null}
+
+          {tab === 'progress' ? (
+            detail.progress.length === 0 ? (
+              <Empty text={sectionEmptyLabel('progress')} />
+            ) : (
+              <Group>
+                {detail.progress.map((item) => (
+                  <Row
+                    key={item.progressId}
+                    left={<DateSquare value={item.recordedOn} tone="blush" />}
+                    title={item.weightKg != null ? `${item.weightKg} kg` : '—'}
+                    subtitle={item.notes}
+                  />
+                ))}
+              </Group>
+            )
+          ) : null}
+        </>
       ) : null}
 
-      <Modal visible={confirmEnd} transparent animationType="fade" onRequestClose={ending ? undefined : () => setConfirmEnd(false)}>
-        <View style={styles.dialogBackdrop}>
-          <View style={styles.dialog}>
-            <Text style={styles.dialogTitle}>End this assignment?</Text>
-            <Text style={styles.dialogText}>
-              {overview?.displayName || 'This client'} will leave your Active client list. Plans,
-              appointments, assessments, and progress stay on their account. You can re-assign later
-              after Booked or Completed care exists.
-            </Text>
-            <PrimaryButton
-              title={ending ? 'Ending…' : 'End assignment'}
-              onPress={onEndAssignment}
-              showArrow={false}
-              disabled={ending}
-            />
-            <GhostButton title="Keep assignment" onPress={() => setConfirmEnd(false)} disabled={ending} />
-          </View>
-        </View>
-      </Modal>
+      <BottomSheet visible={confirmEnd} title="End this assignment?" onClose={ending ? undefined : () => setConfirmEnd(false)}>
+        <Text style={ds.muted}>
+          {overview?.displayName || 'This client'} will leave your Active client list. Plans, appointments, assessments, and
+          progress stay on their account. You can re-assign later after Booked or Completed care exists.
+        </Text>
+        <PillButton title={ending ? 'Ending…' : 'End assignment'} onPress={onEndAssignment} disabled={ending} />
+        <Pressable accessibilityRole="button" onPress={() => setConfirmEnd(false)} disabled={ending} style={ds.link}>
+          <Text style={ds.linkText}>Keep assignment</Text>
+        </Pressable>
+      </BottomSheet>
     </ScreenShell>
   );
 }
 
-function OverviewSection({ overview, onEndPress, ending }) {
+function MiniTile({ tone, label, value, unit }) {
+  const colors = TONES[tone] ?? TONES.sage;
+  const has = value != null && value !== '';
   return (
-    <View style={styles.section}>
-      <Text style={styles.sectionTitle}>Client overview</Text>
-      <Info label="Name" value={overview.displayName} />
-      <Info label="Assignment" value={overview.assignmentStatus} />
-      <Info label="Assigned" value={overview.assignedAtLabel} />
-      <Info label="Goal" value={overview.goal} />
-      <Info label="Activity" value={overview.activityLevel} />
-      <Info label="Gender" value={overview.gender} />
-      <Info
-        label="Height"
-        value={overview.heightCm != null ? `${overview.heightCm} cm` : null}
-      />
-      <Info
-        label="Weight"
-        value={overview.weightKg != null ? `${overview.weightKg} kg` : null}
-      />
-      <Info
-        label="Meals / day"
-        value={overview.preferredMealsPerDay != null ? String(overview.preferredMealsPerDay) : null}
-      />
-      <ChipBlock label="Allergies" values={overview.allergies} empty="No allergies recorded." />
-      <ChipBlock
-        label="Dietary preferences"
-        values={overview.dietaryPreferences}
-        empty="No dietary preferences recorded."
-      />
-      <ChipBlock label="Cuisines" values={overview.cuisines} empty="No cuisine preferences recorded." />
-      <View style={{ marginTop: 16, gap: 8 }}>
-        <GhostButton title={ending ? 'Ending…' : 'End assignment'} onPress={onEndPress} disabled={ending} />
-      </View>
+    <View style={[styles.tile, { backgroundColor: colors.bg }]}>
+      <Text style={[styles.tileLabel, { color: colors.ink }]} numberOfLines={1}>{label}</Text>
+      <Text style={styles.tileValue} numberOfLines={1}>
+        {has ? value : '—'}
+        {has && unit ? <Text style={styles.tileUnit}> {unit}</Text> : null}
+      </Text>
     </View>
   );
 }
 
-function NutritionSection({ assessments, overview }) {
+function Empty({ text }) {
   return (
-    <View style={styles.section}>
-      <Text style={styles.sectionTitle}>Nutrition information</Text>
-      <ChipBlock label="Allergies" values={overview.allergies} empty="No allergies recorded." />
-      <ChipBlock
-        label="Dietary preferences"
-        values={overview.dietaryPreferences}
-        empty="No dietary preferences recorded."
-      />
-      {assessments.length === 0 ? (
-        <Text style={styles.emptyLine}>{sectionEmptyLabel('assessments')}</Text>
-      ) : (
-        assessments.map((item) => (
-          <View key={item.assessmentId} style={styles.card}>
-            <Text style={styles.cardTitle}>{item.assessedAtLabel || 'Assessment'}</Text>
-            {item.nutritionalDirection ? (
-              <Text style={styles.meta}>Direction: {item.nutritionalDirection}</Text>
-            ) : null}
-            <Text style={styles.meta}>Calories: {item.calorieTarget}</Text>
-            <Text style={styles.meta}>
-              P {item.proteinTargetG} · C {item.carbTargetG} · F {item.fatTargetG}
-            </Text>
-            <Text style={styles.meta}>Water: {item.waterTargetMl} ml</Text>
-          </View>
-        ))
-      )}
-    </View>
-  );
-}
-
-function PlansSection({ plans }) {
-  return (
-    <View style={styles.section}>
-      <Text style={styles.sectionTitle}>Plans</Text>
-      {plans.length === 0 ? (
-        <Text style={styles.emptyLine}>{sectionEmptyLabel('plans')}</Text>
-      ) : (
-        plans.map((item) => (
-          <View key={item.planId} style={styles.card}>
-            <Text style={styles.cardTitle}>{item.status}</Text>
-            <Text style={styles.meta}>
-              {item.startDateLabel} → {item.endDateLabel}
-            </Text>
-            {item.adaptationLevel ? <Text style={styles.meta}>Adaptation: {item.adaptationLevel}</Text> : null}
-          </View>
-        ))
-      )}
-    </View>
-  );
-}
-
-function AppointmentsSection({ appointments }) {
-  return (
-    <View style={styles.section}>
-      <Text style={styles.sectionTitle}>Appointments</Text>
-      {appointments.length === 0 ? (
-        <Text style={styles.emptyLine}>{sectionEmptyLabel('appointments')}</Text>
-      ) : (
-        appointments.map((item) => (
-          <View key={item.appointmentId} style={styles.card}>
-            <Text style={styles.cardTitle}>{item.status}</Text>
-            <Text style={styles.meta}>{item.startsAtLabel}</Text>
-            <Text style={styles.meta}>Mode: {item.mode}</Text>
-          </View>
-        ))
-      )}
-    </View>
-  );
-}
-
-function ProgressSection({ progress }) {
-  return (
-    <View style={styles.section}>
-      <Text style={styles.sectionTitle}>Progress</Text>
-      {progress.length === 0 ? (
-        <Text style={styles.emptyLine}>{sectionEmptyLabel('progress')}</Text>
-      ) : (
-        progress.map((item) => (
-          <View key={item.progressId} style={styles.card}>
-            <Text style={styles.cardTitle}>{item.recordedOnLabel || 'Record'}</Text>
-            {item.weightKg != null ? <Text style={styles.meta}>Weight: {item.weightKg} kg</Text> : null}
-            {item.notes ? <Text style={styles.meta}>{item.notes}</Text> : null}
-          </View>
-        ))
-      )}
-    </View>
-  );
-}
-
-function Info({ label, value }) {
-  if (value == null || value === '') return null;
-  return (
-    <View style={styles.infoRow}>
-      <Text style={styles.infoLabel}>{label}</Text>
-      <Text style={styles.infoValue}>{value}</Text>
-    </View>
-  );
-}
-
-function ChipBlock({ label, values, empty }) {
-  return (
-    <View style={{ gap: 6, marginTop: 8 }}>
-      <Text style={styles.infoLabel}>{label}</Text>
-      {values?.length ? (
-        <Text style={styles.infoValue}>{values.join(', ')}</Text>
-      ) : (
-        <Text style={styles.muted}>{empty}</Text>
-      )}
+    <View style={ds.empty}>
+      <Text style={[ds.muted, styles.centerText]}>{text}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  block: {
-    gap: 12,
-    marginTop: 12,
-  },
-  stack: {
-    gap: 14,
-  },
-  tabs: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  tab: {
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: radius.card,
-    backgroundColor: colors.white,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  tabActive: {
-    backgroundColor: colors.green,
-    borderColor: colors.green,
-  },
-  tabText: {
-    fontSize: 13,
-    color: colors.muted,
-    fontWeight: '500',
-  },
-  tabTextActive: {
-    color: colors.text,
-  },
-  section: {
-    gap: 8,
-  },
-  sectionTitle: {
-    fontSize: 17,
-    fontWeight: '600',
-    color: colors.text,
-    marginBottom: 4,
-  },
-  infoRow: {
-    gap: 2,
-    marginBottom: 6,
-  },
-  infoLabel: {
-    fontSize: 12,
-    color: colors.muted,
-  },
-  infoValue: {
-    fontSize: 15,
-    color: colors.text,
-  },
-  muted: {
-    fontSize: 13,
-    color: colors.muted,
-  },
-  emptyLine: {
-    marginTop: 8,
-    fontSize: 14,
-    color: colors.muted,
-    lineHeight: 20,
-  },
-  card: {
-    backgroundColor: colors.white,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 12,
-    gap: 4,
-    marginTop: 6,
-  },
-  cardTitle: {
-    fontSize: 15,
-    fontWeight: '600',
-    color: colors.text,
-  },
-  meta: {
-    fontSize: 13,
-    color: colors.muted,
-  },
-  dialogBackdrop: {
-    flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.35)',
-    justifyContent: 'center',
-    padding: 24,
-  },
-  dialog: {
-    backgroundColor: colors.white,
-    borderRadius: radius.card,
-    padding: 20,
-    gap: 12,
-  },
-  dialogTitle: {
-    fontSize: 18,
-    fontWeight: '600',
-    color: colors.text,
-  },
-  dialogText: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.muted,
-  },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  grow: { flex: 1, gap: 2 },
+  name: { fontFamily: font.bold, fontSize: 22, color: ui.ink, letterSpacing: -0.4 },
+  tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 4 },
+  centerText: { textAlign: 'center' },
+  tiles: { flexDirection: 'row', gap: 8 },
+  tile: { flex: 1, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 12, gap: 2 },
+  tileLabel: { fontFamily: font.medium, fontSize: 12 },
+  tileValue: { fontFamily: font.bold, fontSize: 20, color: ui.ink },
+  tileUnit: { fontFamily: font.regular, fontSize: 12, color: ui.muted },
 });
