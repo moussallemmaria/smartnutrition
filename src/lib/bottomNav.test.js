@@ -25,7 +25,9 @@ test('each tab screen activates its own tab', () => {
 });
 
 test('auth screens and the profile editor hide the bar', () => {
-  for (const path of ['/', '/welcome', '/sign-in', '/sign-up', '/app-introduction', '/profile/edit', '/unknown', '', null, undefined]) {
+  // 2026-12-15 (Maria): Dietitians is a tab, so its list shows the bar; detail and dietitian tools still hide it.
+  assert.equal(activeTabFor('/dietitians')?.key, 'dietitians');
+  for (const path of ['/', '/welcome', '/sign-in', '/sign-up', '/app-introduction', '/profile/edit', '/dietitians/abc', '/clients', '/clients/abc', '/availability', '/availability/edit', '/unknown', '', null, undefined]) {
     assert.equal(activeTabFor(path), null, String(path));
   }
 });

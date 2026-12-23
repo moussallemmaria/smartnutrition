@@ -85,6 +85,59 @@ public sealed class BodyAssessmentAnalyzeResponse
     public required string EstimateSummary { get; init; }
     public required bool IsSimulated { get; init; }
     public required IReadOnlyList<string> UploadedViews { get; init; }
+
+    // FR-006. Present only for a real vision-provider result; null for the simulated fallback.
+    public BodyAssessmentEstimateDto? Estimate { get; init; }
+}
+
+// FR-006. Body of POST /{id}/analyze. Consent must be true, and ConsentVersion the server's current version,
+// before photos go to an external AI provider.
+public sealed class BodyAssessmentAnalyzeRequest
+{
+    public bool ExternalAiConsent { get; init; }
+    public string? ConsentVersion { get; init; }
+}
+
+public sealed class BodyAssessmentProviderResponse
+{
+    public required string Mode { get; init; }
+    public required bool ExternalAiConsentRequired { get; init; }
+    public string? ProviderDisplayName { get; init; }
+    public string? ProviderCountry { get; init; }
+
+    // The consent wording version the server accepts (null for the simulated fallback).
+    public string? ConsentVersion { get; init; }
+}
+
+public sealed class BodyAssessmentEstimateDto
+{
+    public double? BodyFatPercentLow { get; init; }
+    public double? BodyFatPercentHigh { get; init; }
+    public string? BodyCompositionNotes { get; init; }
+    public required IReadOnlyList<string> VisibleCharacteristics { get; init; }
+    public required string Confidence { get; init; }
+    public required IReadOnlyList<string> Limitations { get; init; }
+    public required IReadOnlyList<BodyAssessmentViewQualityDto> ImageQuality { get; init; }
+
+    public static BodyAssessmentEstimateDto From(SmartNutrition.Assessments.BodyAssessmentEstimate estimate) => new()
+    {
+        BodyFatPercentLow = estimate.BodyFatPercentLow,
+        BodyFatPercentHigh = estimate.BodyFatPercentHigh,
+        BodyCompositionNotes = estimate.BodyCompositionNotes,
+        VisibleCharacteristics = estimate.VisibleCharacteristics,
+        Confidence = estimate.Confidence,
+        Limitations = estimate.Limitations,
+        ImageQuality = estimate.ImageQuality
+            .Select(item => new BodyAssessmentViewQualityDto { View = item.View, Usable = item.Usable, Issue = item.Issue })
+            .ToList()
+    };
+}
+
+public sealed class BodyAssessmentViewQualityDto
+{
+    public required string View { get; init; }
+    public required bool Usable { get; init; }
+    public string? Issue { get; init; }
 }
 
 public sealed class BodyAssessmentPhotoResponse
@@ -101,4 +154,9 @@ public sealed class BodyAssessmentPhotoResponse
     public string? CleanupStatus { get; init; }
     public string? CleanupFailureCode { get; init; }
     public required IReadOnlyList<BodyAssessmentPendingCleanup> PendingCleanups { get; init; }
+
+    // True when the change itself succeeded (the photo row is removed and Storage cleanup completed) but the
+    // follow-up read of the assessment failed. UploadedViews, Photos and PendingCleanups are then empty
+    // placeholders, not the real state: the app must reload the assessment instead of applying them.
+    public bool RefreshNeeded { get; init; }
 }

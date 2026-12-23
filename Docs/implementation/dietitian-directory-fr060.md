@@ -24,10 +24,12 @@ A `SECURITY DEFINER` SQL function with a fixed `search_path` returns `DietitianI
 
 ## API
 
+Mounted under `/api/account/dietitian-directory` so it coexists with the browse/booking API at `/api/account/dietitians`.
+
 | Method | Path | Purpose |
 |---|---|---|
-| GET | `/api/account/dietitians` | Search. Query: `specialty` (contains), `language`, `mode` (`Online`/`InPerson`), `clinicId`, `availableWithinDays` (1–60), `maxPrice` + `currency` (same currency only; never converted) |
-| GET | `/api/account/dietitians/{id}` | Profile with open times in the next 14 days (max 20); 404 for unverified or unknown |
+| GET | `/api/account/dietitian-directory` | Search. Query: `specialty` (contains), `language`, `mode` (`Online`/`InPerson`), `clinicId`, `availableWithinDays` (1–60), `maxPrice` + `currency` (same currency only; never converted) |
+| GET | `/api/account/dietitian-directory/{id}` | Profile with open times in the next 14 days (max 20); 404 for unverified or unknown |
 
 Results are ordered by soonest open time, then name. The response includes the filter choices that exist among verified dietitians, so the app never offers an empty filter. Regular users only (403 otherwise).
 

@@ -9,6 +9,9 @@ public sealed class MissingProfileField
 
 public sealed class NutritionAssessmentResponse
 {
+    /// <summary>FR-082. Set only on the recalculation response that expired a plan.</summary>
+    public ExpiredMealPlanNotice? ExpiredPlan { get; set; }
+
     public required Guid AssessmentId { get; init; }
     public required DateTime AssessedAt { get; init; }
     public required decimal EstimatedBmi { get; init; }
@@ -91,4 +94,18 @@ public sealed class NutritionAssessmentReadinessResponse
     /// </summary>
     public bool CanGeneratePlan { get; init; }
     public IReadOnlyList<PlanGenerationBlocker> PlanBlockers { get; init; } = Array.Empty<PlanGenerationBlocker>();
+
+    /// <summary>FR-082. Set while a plan expired by the latest assessment has no replacement yet.</summary>
+    public ExpiredMealPlanNotice? ExpiredPlan { get; init; }
+}
+
+/// <summary>FR-082. A meal plan that ended early because a recalculation after a goal change saved new targets.</summary>
+public sealed class ExpiredMealPlanNotice
+{
+    public required Guid PlanId { get; init; }
+    public required DateOnly StartDate { get; init; }
+    public required DateOnly EndDate { get; init; }
+    public required DateOnly ExpiredOn { get; init; }
+    public required string Reason { get; init; }
+    public required string Message { get; init; }
 }

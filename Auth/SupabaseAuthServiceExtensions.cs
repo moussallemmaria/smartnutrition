@@ -16,9 +16,13 @@ public static class SupabaseAuthServiceExtensions
             builder.Services.AddSingleton(settings);
         }
 
+        builder.Services.AddSingleton<SupabaseProviderStatusCache>();
+
+        // Shared Supabase can cold-start near 15s; keep headroom so sign-in does not
+        // surface a false "could not reach Supabase Auth" when Auth is only slow.
         builder.Services.AddHttpClient<ISupabaseAuthService, SupabaseAuthService>(client =>
         {
-            client.Timeout = TimeSpan.FromSeconds(15);
+            client.Timeout = TimeSpan.FromSeconds(30);
         });
 
         // Supabase also rate-limits by IP, but it sees this server's address for every user.

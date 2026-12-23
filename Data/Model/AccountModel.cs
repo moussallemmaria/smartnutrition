@@ -21,6 +21,23 @@ internal static class AccountModel
             entity.ToTable(table => table.HasCheckConstraint(
                 "CK_Users_Role",
                 CheckSql.In("Role", DomainRules.Roles.All)));
+
+            // FR-077 account suspension. Suspended always carries its time and administrator; Active carries neither.
+            entity.Property(user => user.AccountStatus)
+                .HasMaxLength(DomainRules.AccountStatuses.MaxLength)
+                .IsRequired()
+                .HasDefaultValue(DomainRules.AccountStatuses.Active);
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_Users_AccountStatus",
+                CheckSql.In("AccountStatus", DomainRules.AccountStatuses.All)));
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_Users_Suspension",
+                "(\"AccountStatus\" = 'Active' AND \"SuspendedAt\" IS NULL AND \"SuspendedByUserID\" IS NULL) OR "
+                + "(\"AccountStatus\" = 'Suspended' AND \"SuspendedAt\" IS NOT NULL AND \"SuspendedByUserID\" IS NOT NULL)"));
+            entity.HasIndex(user => user.AccountStatus);
+            entity.HasOne<User>().WithMany().HasForeignKey(user => user.SuspendedByUserID)
+                .OnDelete(DeleteBehavior.Restrict)
+                .HasConstraintName("FK_Users_Users_SuspendedByUserID");
         });
 
         modelBuilder.Entity<UserProfile>(entity =>
@@ -174,6 +191,39 @@ internal static class AccountModel
             entity.Property(setting => setting.SettingKey).HasMaxLength(80);
             entity.Property(setting => setting.SettingValue).IsRequired();
             entity.Property(setting => setting.UpdatedAt).IsRequired();
+        });
+
+        // FR-077 (BR-114): permanent admin audit log. Triggers, grants and the sensitive-key check live in
+        // Scripts/ApplyAdminAuditLog.sql; this mapping matches that table exactly.
+        modelBuilder.Entity<AdminAuditEntry>(entity =>
+        {
+            entity.ToTable("AdminAuditLog", "public");
+            entity.HasKey(entry => entry.AuditEntryID);
+            entity.Property(entry => entry.AuditEntryID).ValueGeneratedNever();
+            entity.Property(entry => entry.Action).HasMaxLength(DomainRules.AdminAudit.MaxActionLength).IsRequired();
+            entity.Property(entry => entry.ResourceType).HasMaxLength(40).IsRequired();
+            entity.Property(entry => entry.ResourceID).HasMaxLength(DomainRules.AdminAudit.MaxResourceIdLength);
+            entity.Property(entry => entry.BeforeValues).HasColumnType("jsonb");
+            entity.Property(entry => entry.AfterValues).HasColumnType("jsonb");
+            entity.Property(entry => entry.OccurredAt).IsRequired();
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_AdminAuditLog_Action",
+                $"\"Action\" ~ '{DomainRules.AdminAudit.ActionPattern}'"));
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_AdminAuditLog_ResourceType",
+                CheckSql.In("ResourceType", DomainRules.AdminAudit.ResourceTypes)));
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_AdminAuditLog_Values",
+                "(\"BeforeValues\" IS NOT NULL OR \"AfterValues\" IS NOT NULL)"
+                + " AND (\"BeforeValues\" IS NULL OR (jsonb_typeof(\"BeforeValues\") = 'object'"
+                + $" AND octet_length(\"BeforeValues\"::text) <= {DomainRules.AdminAudit.MaxValuesBytes}))"
+                + " AND (\"AfterValues\" IS NULL OR (jsonb_typeof(\"AfterValues\") = 'object'"
+                + $" AND octet_length(\"AfterValues\"::text) <= {DomainRules.AdminAudit.MaxValuesBytes}))"));
+            entity.HasIndex(entry => entry.OccurredAt);
+            entity.HasIndex(entry => new { entry.ActorUserID, entry.OccurredAt });
+            entity.HasIndex(entry => new { entry.ResourceType, entry.ResourceID, entry.OccurredAt });
+            entity.HasOne<User>().WithMany().HasForeignKey(entry => entry.ActorUserID)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         modelBuilder.Entity<AccountDeletionRequest>(entity =>

@@ -8,7 +8,7 @@ Grocery lists for the authenticated user's **current Active meal plan**, built o
 |---|---|
 | FR-026 | Free → basic grocery list; Premium → smart/optimized grocery list from the selected meal plan and applicable ingredients/quantities |
 | FR-033 | Consolidated ingredients and quantities for the selected home-cooking plan |
-| BR-024 Free/Premium access | List type follows active subscription; expired/cancelled → Free Basic |
+| BR-030 Free/Premium access | List type follows active subscription; expired/cancelled → Free Basic |
 
 No invented ingredient quantities, recipes, or food prices. When ingredient rows are missing for a selected meal, the response notes that transparently. When `FoodPrices` rows are missing, Optimized lists still generate without inventing a budget total.
 

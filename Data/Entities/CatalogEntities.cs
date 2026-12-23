@@ -1,6 +1,6 @@
 namespace SmartNutrition.Data;
 
-public class Food
+public class Food : ICatalogRetirable
 {
     public Guid FoodID { get; set; }
     public string Name { get; set; } = string.Empty;
@@ -8,6 +8,11 @@ public class Food
     public decimal? ProteinPer100g { get; set; }
     public decimal? CarbsPer100g { get; set; }
     public decimal? FatPer100g { get; set; }
+
+    // FR-077 catalog retirement (Scripts/ApplyCatalogRetirement.sql). A retired record stays in the database and keeps
+    // every historical reference; only the trusted backend acting for a System Admin changes these two values.
+    public string CatalogStatus { get; set; } = DomainRules.CatalogStatuses.Active;
+    public DateTime? RetiredAt { get; set; }
 }
 
 // Price for a home-cooking budget estimate. No market feed is attached.
@@ -28,7 +33,7 @@ public class FoodAllergen
 }
 
 // A meal with instructions is a home-cooking recipe.
-public class Meal
+public class Meal : ICatalogRetirable
 {
     public Guid MealID { get; set; }
     public string Name { get; set; } = string.Empty;
@@ -39,6 +44,11 @@ public class Meal
     public decimal? FatG { get; set; }
     public string? ServingSize { get; set; }
     public string? Instructions { get; set; }
+
+    // FR-077 catalog retirement (Scripts/ApplyCatalogRetirement.sql). A retired record stays in the database and keeps
+    // every historical reference; only the trusted backend acting for a System Admin changes these two values.
+    public string CatalogStatus { get; set; } = DomainRules.CatalogStatuses.Active;
+    public DateTime? RetiredAt { get; set; }
 }
 
 // FR-010 / BR-003. A meal listed here is suitable for that dietary preference.
@@ -70,15 +80,20 @@ public class UserFavoriteMeal
     public DateTime SavedAt { get; set; }
 }
 
-public class Restaurant
+public class Restaurant : ICatalogRetirable
 {
     public Guid RestaurantID { get; set; }
     public string Name { get; set; } = string.Empty;
     public string? Location { get; set; }
     public string? ExternalReference { get; set; }
+
+    // FR-077 catalog retirement (Scripts/ApplyCatalogRetirement.sql). A retired record stays in the database and keeps
+    // every historical reference; only the trusted backend acting for a System Admin changes these two values.
+    public string CatalogStatus { get; set; } = DomainRules.CatalogStatuses.Active;
+    public DateTime? RetiredAt { get; set; }
 }
 
-public class RestaurantDish
+public class RestaurantDish : ICatalogRetirable
 {
     public Guid DishID { get; set; }
     public Guid RestaurantID { get; set; }
@@ -94,10 +109,22 @@ public class RestaurantDish
     // Present only together with Price. No currency is assumed.
     public string? Currency { get; set; }
     public DateTime LastUpdatedAt { get; set; }
+
+    // FR-077 catalog retirement (Scripts/ApplyCatalogRetirement.sql). A retired record stays in the database and keeps
+    // every historical reference; only the trusted backend acting for a System Admin changes these two values.
+    public string CatalogStatus { get; set; } = DomainRules.CatalogStatuses.Active;
+    public DateTime? RetiredAt { get; set; }
 }
 
 public class DishAllergen
 {
     public Guid DishID { get; set; }
     public Guid AllergenID { get; set; }
+}
+
+// FR-077. Foods, meals (recipes), restaurants and restaurant dishes share one retirement mechanism.
+public interface ICatalogRetirable
+{
+    string CatalogStatus { get; set; }
+    DateTime? RetiredAt { get; set; }
 }

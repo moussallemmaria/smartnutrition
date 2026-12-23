@@ -24,7 +24,7 @@ public sealed class FavoriteMealItemResponse
     public string? ServingSize { get; init; }
     public required IReadOnlyList<string> Cuisines { get; init; }
     public required DateTime SavedAt { get; init; }
-    /// <summary>False when the catalog meal was removed after being favorited.</summary>
+    /// <summary>False when the catalog meal was removed or retired (FR-077) after being favorited.</summary>
     public required bool IsAvailable { get; init; }
 }
 

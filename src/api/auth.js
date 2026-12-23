@@ -1,9 +1,24 @@
+import Constants from 'expo-constants';
+import { describeAuthHttpFailure, expectedSupabaseProjectUrl } from '../lib/authFailure';
 import { describeFailure, networkFailure, request } from './http';
 
 // Matches Controllers/AuthController.cs and Models/Auth/AuthDtos.cs.
 // Tokens returned by the API are never logged. The caller stores the session in secure storage.
 
 const FIELDS = ['fullName', 'email', 'password', 'confirmPassword'];
+
+// The Supabase project this build targets. Sent with password sign-in / sign-up so an API
+// started for a different project refuses (409) instead of answering "invalid password".
+const SUPABASE_PROJECT_URL = expectedSupabaseProjectUrl({
+  EXPO_PUBLIC_SUPABASE_URL: process.env.EXPO_PUBLIC_SUPABASE_URL,
+  EXPO_PUBLIC_SUPABASE_AUTH_ISSUER: process.env.EXPO_PUBLIC_SUPABASE_AUTH_ISSUER,
+  supabaseUrl: Constants.expoConfig?.extra?.supabaseUrl,
+  supabaseAuthIssuer: Constants.expoConfig?.extra?.supabaseAuthIssuer,
+});
+
+function withProject(body) {
+  return SUPABASE_PROJECT_URL ? { ...body, supabaseProjectUrl: SUPABASE_PROJECT_URL } : body;
+}
 
 export function toSession(body) {
   const accessToken = body?.accessToken ?? body?.AccessToken;
@@ -33,7 +48,7 @@ export function toSession(body) {
 export async function signUp({ fullName, email, password, confirmPassword }) {
   const { status, body, networkError } = await request('/api/auth/signup', {
     method: 'POST',
-    body: { fullName, email, password, confirmPassword },
+    body: withProject({ fullName, email, password, confirmPassword }),
   });
 
   if (networkError) return networkFailure(networkError);
@@ -47,16 +62,22 @@ export async function signUp({ fullName, email, password, confirmPassword }) {
     };
   }
 
-  return { ok: false, ...describeFailure(status, body, 'Sign up could not be completed.', FIELDS) };
+  const failure = describeFailure(status, body, 'Sign up could not be completed.', FIELDS);
+  // Field validation (400) keeps its field messages; other refusals get an accurate title.
+  if (status === 400 && Object.keys(failure.fieldErrors).length > 0) return { ok: false, ...failure };
+  const described = describeAuthHttpFailure(status, body, { operation: 'sign-up' });
+  return { ok: false, ...failure, title: described.title, kind: described.kind, reason: described.reason };
 }
 
 export async function signIn({ email, password }) {
   const { status, body, networkError } = await request('/api/auth/signin', {
     method: 'POST',
-    body: { email, password },
+    body: withProject({ email, password }),
   });
 
-  if (networkError) return networkFailure(networkError);
+  if (networkError) {
+    return { ...networkFailure(networkError), status: 0 };
+  }
 
   if (status === 200) {
     const session = toSession(body);
@@ -67,12 +88,23 @@ export async function signIn({ email, password }) {
       title: 'Sign in returned no session token. Reload the app and try again.',
       fieldErrors: {},
       errors: [],
+      failureKind: 'http',
+      status,
     };
   }
 
+  // "Invalid email or password" only for status === 401 (credentials refused). Email
+  // confirmation, disabled accounts, project mismatch (409) and server/config problems (5xx)
+  // each get their own message: see src/lib/authFailure.js.
+  const described = describeAuthHttpFailure(status, body, { operation: 'sign-in' });
+  const failure = describeFailure(status, body, described.title, FIELDS);
   return {
     ok: false,
-    ...describeFailure(status, body, `Sign in could not be completed (HTTP ${status}).`, FIELDS),
+    status,
+    ...failure,
+    title: described.title,
+    kind: described.kind,
+    reason: described.reason,
   };
 }
 

@@ -9,7 +9,11 @@ public sealed record NutritionAssistantRequest(
     Guid ConversationId,
     string UserMessage,
     IReadOnlyList<NutritionAssistantHistoryItem> History,
-    NutritionAssistantUserContext? UserContext = null);
+    NutritionAssistantUserContext? UserContext = null,
+    NutritionAssistantRuntime? Runtime = null);
+
+/// <summary>FR-077 Part 10: the administrator's model and timeout for this request; null members use configuration.</summary>
+public sealed record NutritionAssistantRuntime(string? Model, int? TimeoutSeconds);
 
 /// <summary>
 /// FR-037 / FR-038 / FR-039. Recorded restrictions the answer must respect. Medical

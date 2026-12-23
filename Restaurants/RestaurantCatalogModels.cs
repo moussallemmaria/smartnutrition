@@ -161,5 +161,8 @@ public sealed class RestaurantCatalogImportResult
     public int RestaurantsUpserted { get; init; }
     public int DishesUpserted { get; init; }
     public int DishesSkippedLowerQuality { get; init; }
+
+    /// <summary>FR-077 Part 9D: new dishes not added because their restaurant is retired.</summary>
+    public int DishesSkippedRetiredRestaurant { get; init; }
     public IReadOnlyList<string> Errors { get; init; } = [];
 }

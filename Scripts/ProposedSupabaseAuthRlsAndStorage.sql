@@ -1,13 +1,16 @@
 -- Proposed Supabase security script for SmartNutrition.
 -- This file has NOT been applied and has NOT been executed on PostgreSQL.
--- Apply it only after all seven EF Core migrations are already recorded:
+-- Apply it only after EF Core migrations through the pinned target are recorded:
 --   20261016120848_CreateUsersTable
 --   20261016123442_AddSmartNutritionSchema
 --   20261016132306_AddQuotaTimezoneAndPaymentGuards
 --   20261016145619_AddConfirmedRequirementGaps
 --   20261016151152_AddCurrencyAndTrackingGuards
 --   20261016152351_AddConsultationCurrencyCodes
---   20261016153651_AddSrsStorageGaps.
+--   20261016153651_AddSrsStorageGaps
+--   … through DatabaseMigrationRunner.TargetMigration
+--   20261114105432_AddMealCatalogSeed
+--   (creates MealCuisines and MealDietaryPreferences; required before this script).
 --
 -- Prerequisites that this file does not create:
 --   auth.users, auth.uid(), the anon role, and the authenticated role.
@@ -481,6 +484,9 @@ ALTER TABLE public."Foods" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public."FoodAllergens" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public."Meals" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public."MealIngredients" ENABLE ROW LEVEL SECURITY;
+-- FR-010 meal-catalog link tables (created by 20261114105432_AddMealCatalogSeed).
+ALTER TABLE public."MealCuisines" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public."MealDietaryPreferences" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public."UserFavoriteMeals" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public."Restaurants" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public."RestaurantDishes" ENABLE ROW LEVEL SECURITY;
@@ -1209,6 +1215,23 @@ CREATE POLICY meal_ingredients_admin ON public."MealIngredients"
     FOR ALL TO authenticated
     USING (public.is_admin()) WITH CHECK (public.is_admin());
 
+-- Public meal-catalog links: authenticated read, admin-only write (same as Meals).
+DROP POLICY IF EXISTS meal_cuisines_read ON public."MealCuisines";
+CREATE POLICY meal_cuisines_read ON public."MealCuisines"
+    FOR SELECT TO authenticated USING (true);
+DROP POLICY IF EXISTS meal_cuisines_admin ON public."MealCuisines";
+CREATE POLICY meal_cuisines_admin ON public."MealCuisines"
+    FOR ALL TO authenticated
+    USING (public.is_admin()) WITH CHECK (public.is_admin());
+
+DROP POLICY IF EXISTS meal_dietary_preferences_read ON public."MealDietaryPreferences";
+CREATE POLICY meal_dietary_preferences_read ON public."MealDietaryPreferences"
+    FOR SELECT TO authenticated USING (true);
+DROP POLICY IF EXISTS meal_dietary_preferences_admin ON public."MealDietaryPreferences";
+CREATE POLICY meal_dietary_preferences_admin ON public."MealDietaryPreferences"
+    FOR ALL TO authenticated
+    USING (public.is_admin()) WITH CHECK (public.is_admin());
+
 DROP POLICY IF EXISTS restaurants_read ON public."Restaurants";
 CREATE POLICY restaurants_read ON public."Restaurants"
     FOR SELECT TO authenticated USING (true);
@@ -1280,6 +1303,9 @@ CREATE POLICY dietitians_read ON public."Dietitians"
     FOR SELECT TO authenticated USING (true);
 -- Profile edits stay on this policy. VerificationStatus changes are rejected
 -- for every JWT by dietitians_protect_verification, including clinic managers.
+-- FR-073: Scripts/ApplyAppointmentClinicOwnership.sql adds dietitians_protect_clinic, which rejects a
+-- ClinicID change from every JWT on this policy too; only the trusted backend acting for an authorised
+-- clinic administrator may change it, and each change is recorded in DietitianClinicChanges.
 DROP POLICY IF EXISTS dietitians_manage ON public."Dietitians";
 CREATE POLICY dietitians_manage ON public."Dietitians"
     FOR ALL TO authenticated
@@ -1322,8 +1348,9 @@ CREATE POLICY availability_manage ON public."DietitianAvailability"
     USING ("DietitianID" = auth.uid() OR public.is_admin())
     WITH CHECK ("DietitianID" = auth.uid() OR public.is_admin());
 
--- FR-074: a clinic administrator manages availability for dietitians in that
--- clinic. FR-063 still lets each dietitian manage their own rows. Appointment
+-- FR-073: a clinic administrator manages availability for dietitians in that
+-- clinic. (The API does this through the trusted backend; Scripts/ApplyAppointmentClinicOwnership.sql
+-- adds the open-window exclusion constraint and the DietitianAvailabilityChanges audit trigger.) FR-063 still lets each dietitian manage their own rows. Appointment
 -- rows stay readable by the clinic manager and are not writable here; the
 -- appointment trigger only allows the client, the dietitian, or the trusted
 -- login to change status.
@@ -1351,6 +1378,10 @@ CREATE POLICY availability_clinic_manage ON public."DietitianAvailability"
         )
     );
 
+-- FR-073: Scripts/ApplyAppointmentClinicOwnership.sql replaces this policy so a clinic manager reads
+-- only appointments whose stored "ClinicID" is their clinic (recorded at booking; never through the
+-- dietitian's current clinic). Apply it after this script and after Scripts/ApplyAppointmentHoldTimestamp.sql.
+-- This copy is kept as the pre-FR-073 base so it still works on a database without that column.
 DROP POLICY IF EXISTS appointments_read ON public."Appointments";
 CREATE POLICY appointments_read ON public."Appointments"
     FOR SELECT TO authenticated
@@ -1397,6 +1428,9 @@ CREATE POLICY appointments_update ON public."Appointments"
         OR "DietitianID" = auth.uid()
     );
 
+-- FR-073: Scripts/ApplyAppointmentClinicOwnership.sql replaces this policy with the same branches plus
+-- appointment deposits whose appointment's stored "ClinicID" is the manager's clinic. Payments."ClinicID"
+-- stays for clinic-level records. This copy is the pre-FR-073 base.
 DROP POLICY IF EXISTS payments_access ON public."Payments";
 CREATE POLICY payments_access ON public."Payments"
     FOR SELECT TO authenticated
@@ -1494,6 +1528,9 @@ CREATE POLICY nutrition_photos_delete ON storage.objects
 -- The new visit stays PendingDeposit until its own deposit is confirmed.
 -- ---------------------------------------------------------------------------
 
+-- Prefer JWT GUC settings over auth.uid() so smartnutrition_trusted does not
+-- need USAGE on schema auth. TrustedConnection never sets request.jwt.*; a
+-- signed-in JWT always has a non-empty sub claim and fails this check.
 CREATE OR REPLACE FUNCTION public.is_trusted_backend()
 RETURNS boolean
 LANGUAGE sql
@@ -1501,7 +1538,11 @@ STABLE
 SET search_path = pg_catalog, public, pg_temp
 AS $$
     SELECT session_user = 'smartnutrition_trusted'
-       AND auth.uid() IS NULL;
+       AND NULLIF(current_setting('request.jwt.claim.sub', true), '') IS NULL
+       AND COALESCE(
+             NULLIF(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub',
+             ''
+           ) = '';
 $$;
 
 REVOKE ALL ON FUNCTION public.is_trusted_backend() FROM PUBLIC, anon, authenticated;
@@ -1588,6 +1629,11 @@ CREATE TRIGGER dietitians_protect_verification
 -- success only when ProviderReference matches the existing settled row.
 -- To refund, set the appointment to Cancelled before setting the payment to
 -- Refunded. A Booked appointment cannot keep a refunded deposit.
+--
+-- FR-069: Scripts/ApplyPaymentAttempts.sql adds payment-attempt columns, the RefundPending and Reversed
+-- statuses and the PaymentCallbackEvents table, and replaces this function with these same rules plus
+-- the payment-attempt rules. Apply it after this script and after Scripts/ApplyAppointmentHoldTimestamp.sql.
+-- This copy is kept as the pre-FR-069 base so it still works on a database without those columns.
 CREATE OR REPLACE FUNCTION public.protect_payment_write()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -1670,6 +1716,9 @@ CREATE TRIGGER payments_protect_write
     FOR EACH ROW
     EXECUTE FUNCTION public.protect_payment_write();
 
+-- FR-068: Scripts/ApplyAppointmentHoldTimestamp.sql adds Appointments."CreatedAt" and replaces this
+-- function with these same rules plus the 30-minute deposit-hold rules. Apply it after this script.
+-- This copy is kept as the pre-FR-068 base so it still works on a database without that column.
 CREATE OR REPLACE FUNCTION public.protect_appointment_status()
 RETURNS trigger
 LANGUAGE plpgsql

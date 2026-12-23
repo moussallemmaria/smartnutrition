@@ -156,6 +156,14 @@ public sealed class ProgressAnalyticsService
                 && day.PlanDate >= windowStart
                 && day.PlanDate <= windowEnd
                 && day.PlanDate <= today
+                // FR-082. An expired plan's days from its expiry day on are not schedule any more,
+                // except an expiry day that already has logged meals (the replacement starts tomorrow).
+                && (plan.Status != "Expired"
+                    || plan.ExpiredOn == null
+                    || day.PlanDate < plan.ExpiredOn
+                    || (day.PlanDate == plan.ExpiredOn
+                        && db.MealSlots.Any(logged => logged.PlanDayID == day.PlanDayID
+                            && (logged.Status == "Completed" || logged.Status == "Skipped"))))
             select new { day.PlanDayID, day.PlanDate, day.WaterTargetMl, day.IsFlexibleDay }
         ).ToListAsync(cancellationToken);
 
@@ -202,6 +210,12 @@ public sealed class ProgressAnalyticsService
                 .GroupBy(item => item.BodyAssessmentID)
                 .Select(group => new { Id = group.Key, Count = group.Count() })
                 .ToDictionaryAsync(item => item.Id, item => item.Count, cancellationToken);
+
+        // FR-081: the user's own goal changes (user-scoped database and an explicit owner filter).
+        var goalChanges = await db.GoalChanges.AsNoTracking()
+            .Where(item => item.UserID == userId)
+            .OrderBy(item => item.ChangedAt)
+            .ToListAsync(cancellationToken);
 
         var foodLogCountAll = await db.FoodLogs.CountAsync(item => item.UserID == userId, cancellationToken);
         var waterLogCountAll = await db.WaterLogs.CountAsync(item => item.UserID == userId, cancellationToken);
@@ -331,6 +345,7 @@ public sealed class ProgressAnalyticsService
             UpgradePrompt = isDetailed
                 ? null
                 : "Upgrade to Premium for detailed goal-progress interpretation across recorded weight history.",
+            GoalProgress = BuildGoalProgress(goal, goalChanges, progressRecords, zone),
         });
     }
 
@@ -620,6 +635,81 @@ public sealed class ProgressAnalyticsService
             MealAdherenceByDay = tracking.MealAdherenceByDay,
             GoalProgress = goalInsight,
             Notes = detailedNotes,
+        };
+    }
+
+    public const int MaxGoalHistoryPeriods = 20;
+
+    /// <summary>
+    /// FR-081. Splits recorded progress weights into goal periods using GoalChanges (local calendar dates). A record on
+    /// the day of a change belongs to the new goal. Nothing is estimated: periods without two weights say so.
+    /// </summary>
+    internal static ProgressGoalProgress BuildGoalProgress(
+        string? currentGoal,
+        IReadOnlyList<GoalChange> goalChanges,
+        IReadOnlyList<ProgressRecord> progressRecords,
+        TimeZoneInfo zone)
+    {
+        var weights = progressRecords
+            .Where(item => item.WeightKg is not null)
+            .OrderBy(item => item.RecordedOn)
+            .ToList();
+        var changes = goalChanges.OrderBy(item => item.ChangedAt).ToList();
+        var bounds = changes
+            .Select(item => DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(
+                DateTime.SpecifyKind(item.ChangedAt, DateTimeKind.Utc), zone)))
+            .ToList();
+
+        var periods = new List<ProgressGoalPeriod>();
+        for (var index = 0; index <= changes.Count; index++)
+        {
+            var isCurrent = index == changes.Count;
+            var goal = isCurrent ? currentGoal : (index == 0 ? changes[0].PreviousGoal : changes[index - 1].NewGoal);
+            DateOnly? start = index == 0 ? null : bounds[index - 1];
+            DateOnly? endExclusive = isCurrent ? null : bounds[index];
+            if (!isCurrent && start is not null && endExclusive is not null && endExclusive <= start)
+            {
+                continue; // Two changes on the same local day: the earlier one held no day of its own.
+            }
+
+            periods.Add(BuildPeriod(goal, start, endExclusive, isCurrent, weights));
+        }
+
+        var current = periods[^1];
+        var history = periods.Take(periods.Count - 1).Reverse().Take(MaxGoalHistoryPeriods).ToList();
+        return new ProgressGoalProgress { Current = current, History = history };
+    }
+
+    private static ProgressGoalPeriod BuildPeriod(
+        string? goal,
+        DateOnly? start,
+        DateOnly? endExclusive,
+        bool isCurrent,
+        IReadOnlyList<ProgressRecord> weights)
+    {
+        var inside = weights
+            .Where(item => (start is null || item.RecordedOn >= start) && (endExclusive is null || item.RecordedOn < endExclusive))
+            .ToList();
+        var before = start is null ? null : weights.LastOrDefault(item => item.RecordedOn < start);
+        var startRecord = before ?? inside.FirstOrDefault();
+        var latestRecord = inside.LastOrDefault();
+        decimal? change = startRecord is not null && latestRecord is not null && startRecord.ProgressID != latestRecord.ProgressID
+            ? decimal.Round(latestRecord.WeightKg!.Value - startRecord.WeightKg!.Value, 2, MidpointRounding.AwayFromZero)
+            : null;
+        var insight = BuildGoalInsight(goal, change);
+        return new ProgressGoalPeriod
+        {
+            Goal = goal,
+            GoalLabel = GoalLabel(goal),
+            StartedOn = start,
+            EndedOn = endExclusive?.AddDays(-1),
+            IsCurrent = isCurrent,
+            StartWeightKg = startRecord?.WeightKg,
+            LatestWeightKg = latestRecord?.WeightKg,
+            WeightChangeKg = change,
+            WeightRecordCount = inside.Count,
+            Interpretation = insight.Interpretation,
+            HasEnoughData = insight.HasEnoughData,
         };
     }
 

@@ -11,7 +11,9 @@ public sealed record FoodPhotoDetectedItem(
 public sealed record FoodPhotoAnalysisProviderRequest(
     Guid UserId,
     string ContentType,
-    ReadOnlyMemory<byte> ImageBytes);
+    ReadOnlyMemory<byte> ImageBytes,
+    string? Model = null,
+    int? TimeoutSeconds = null);
 
 public sealed record FoodPhotoAnalysisProviderResult(
     IReadOnlyList<FoodPhotoDetectedItem> Items,

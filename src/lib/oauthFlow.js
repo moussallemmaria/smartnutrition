@@ -25,6 +25,7 @@ async function beginOAuthRequest({
   expectedUserId = null,
   env = {},
   serverReadiness = null,
+  prompt = null,
 }) {
   const readiness = describeProviderReadiness(env, serverReadiness);
   if (provider !== 'google') {
@@ -74,6 +75,7 @@ async function beginOAuthRequest({
     redirectUri,
     codeChallenge: pkce.challenge,
     state,
+    prompt,
   });
 
   if (!authorizeUrl) {

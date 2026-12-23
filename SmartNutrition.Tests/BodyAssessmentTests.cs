@@ -338,6 +338,158 @@ public class BodyAssessmentTests
     }
 
     [Fact]
+    public async Task Removal_whose_follow_up_read_fails_still_reports_success_and_asks_for_refresh()
+    {
+        var db = await FakeUserDatabase.CreateWithUserAsync();
+        var storage = new RecordingStorage();
+        var logger = new ListLogger();
+        var service = CreateService(db, storage, logger);
+        var uploaded = await service.UploadPhotoAsync(
+            db.UserId, "token", db.AssessmentId, "Front", "image/jpeg", "a.jpg", Jpeg, CancellationToken.None);
+        var path = uploaded.Value!.StoragePath;
+
+        // Removal: 1 = remove row and queue cleanup, 2 = mark cleanup completed, 3 = read the assessment back.
+        db.BeginCalls = 0;
+        db.FailBeginAtCall = 3;
+        var removed = await service.RemovePhotoAsync(db.UserId, "token", db.AssessmentId, "Front", CancellationToken.None);
+
+        Assert.Equal(BodyAssessmentOutcome.Success, removed.Outcome);
+        Assert.True(removed.Value!.RefreshNeeded);
+        Assert.False(removed.Value.StorageCleanupPending);
+        Assert.Equal(BodyPhotoCleanupStatuses.Completed, removed.Value.CleanupStatus);
+        Assert.Empty(removed.Value.UploadedViews);
+
+        // The real state: row gone, Storage object deleted once, cleanup completed.
+        db.FailBeginAtCall = null;
+        Assert.Empty(await db.ListMediaAsync());
+        Assert.Equal([path], storage.Deleted);
+        Assert.Equal(BodyPhotoCleanupStatuses.Completed, Assert.Single(await db.ListCleanupsAsync()).Status);
+        Assert.Contains(logger.Messages, m => m.Contains("follow-up read failed; returning success with refresh needed", StringComparison.Ordinal));
+        Assert.All(logger.Messages, m => Assert.DoesNotContain(db.UserId.ToString(), m, StringComparison.OrdinalIgnoreCase));
+
+        // A repeat (what the old client retry did) changes nothing and reports NotFound.
+        var repeated = await service.RemovePhotoAsync(db.UserId, "token", db.AssessmentId, "Front", CancellationToken.None);
+        Assert.Equal(BodyAssessmentOutcome.NotFound, repeated.Outcome);
+        Assert.Single(storage.Deleted);
+        Assert.Single(await db.ListCleanupsAsync());
+
+        // The controller answers 200 with the refresh flag, not 503.
+        var controllerDb = await FakeUserDatabase.CreateWithUserAsync();
+        var controllerService = CreateService(controllerDb, new RecordingStorage());
+        await controllerService.UploadPhotoAsync(
+            controllerDb.UserId, "token", controllerDb.AssessmentId, "Side", "image/png", "b.png", Png, CancellationToken.None);
+        controllerDb.BeginCalls = 0;
+        controllerDb.FailBeginAtCall = 3;
+        var controller = CreateController(controllerService, controllerDb.UserId);
+        var ok = Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(await controller.RemovePhoto(controllerDb.AssessmentId, "Side", CancellationToken.None));
+        Assert.True(Assert.IsType<SmartNutrition.Models.Account.BodyAssessmentPhotoResponse>(ok.Value).RefreshNeeded);
+    }
+
+    [Fact]
+    public async Task Removal_failures_before_the_change_is_saved_still_fail()
+    {
+        var db = await FakeUserDatabase.CreateWithUserAsync();
+        var storage = new RecordingStorage();
+        var service = CreateService(db, storage);
+        await service.UploadPhotoAsync(
+            db.UserId, "token", db.AssessmentId, "Front", "image/jpeg", "a.jpg", Jpeg, CancellationToken.None);
+
+        // The first scope cannot open: nothing is removed and the error is reported as before.
+        db.BeginCalls = 0;
+        db.FailBeginAtCall = 1;
+        await Assert.ThrowsAsync<UserDatabaseUnavailableException>(() =>
+            service.RemovePhotoAsync(db.UserId, "token", db.AssessmentId, "Front", CancellationToken.None));
+
+        db.FailBeginAtCall = null;
+        Assert.Single(await db.ListMediaAsync());
+        Assert.Empty(storage.Deleted);
+        Assert.Empty(await db.ListCleanupsAsync());
+
+        // A normal removal still returns the real state without the refresh flag.
+        var removed = await service.RemovePhotoAsync(db.UserId, "token", db.AssessmentId, "Front", CancellationToken.None);
+        Assert.Equal(BodyAssessmentOutcome.Success, removed.Outcome);
+        Assert.False(removed.Value!.RefreshNeeded);
+    }
+
+    [Fact]
+    public async Task Completed_cleanup_log_has_no_user_id_or_storage_path()
+    {
+        var db = await FakeUserDatabase.CreateWithUserAsync();
+        var logger = new ListLogger();
+        var service = CreateService(db, new RecordingStorage(), logger);
+        var uploaded = await service.UploadPhotoAsync(
+            db.UserId, "token", db.AssessmentId, "Front", "image/jpeg", "a.jpg", Jpeg, CancellationToken.None);
+        var path = uploaded.Value!.StoragePath;
+
+        var removed = await service.RemovePhotoAsync(db.UserId, "token", db.AssessmentId, "Front", CancellationToken.None);
+        Assert.Equal(BodyAssessmentOutcome.Success, removed.Outcome);
+
+        var completed = Assert.Single(logger.Messages, m => m.Contains("storage cleanup completed", StringComparison.Ordinal));
+        Assert.Contains($"AssessmentId={db.AssessmentId}", completed, StringComparison.Ordinal);
+        Assert.Contains($"CleanupId={removed.Value!.CleanupId}", completed, StringComparison.Ordinal);
+        Assert.Contains("AttemptCount=1", completed, StringComparison.Ordinal);
+        Assert.DoesNotContain(db.UserId.ToString(), completed, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain(path, completed, StringComparison.Ordinal);
+        Assert.DoesNotContain("StoragePath=", completed, StringComparison.Ordinal);
+        Assert.DoesNotContain("UserId=", completed, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Cleanup_warnings_log_no_user_id_or_full_storage_path()
+    {
+        // Orphan cleanup after a DB failure (no cleanup row).
+        var orphanDb = await FakeUserDatabase.CreateWithUserAsync();
+        var orphanLogger = new ListLogger();
+        var orphanService = CreateService(orphanDb, new RecordingStorage { FailNextDelete = true }, orphanLogger);
+        orphanDb.ThrowOnSave = true;
+        Assert.Equal(
+            BodyAssessmentOutcome.DatabaseFailed,
+            (await orphanService.UploadPhotoAsync(
+                orphanDb.UserId, "token", orphanDb.AssessmentId, "Front", "image/jpeg", "a.jpg", Jpeg, CancellationToken.None)).Outcome);
+        var orphan = Assert.Single(orphanLogger.Messages, m => m.Contains("Orphan cleanup failed", StringComparison.Ordinal));
+        Assert.Contains($"AssessmentId={orphanDb.AssessmentId}", orphan, StringComparison.Ordinal);
+        Assert.Matches(@"ObjectName=front-[0-9a-f]{32}\.jpg", orphan);
+        AssertNoUserPath(orphanLogger.Messages, orphanDb.UserId);
+
+        // Replacement whose old object cannot be deleted (queued cleanup), then a remove that stays pending.
+        var db = await FakeUserDatabase.CreateWithUserAsync();
+        var storage = new RecordingStorage();
+        var logger = new ListLogger();
+        var service = CreateService(db, storage, logger);
+        Assert.Equal(
+            BodyAssessmentOutcome.Success,
+            (await service.UploadPhotoAsync(
+                db.UserId, "token", db.AssessmentId, "Side", "image/png", "a.png", Png, CancellationToken.None)).Outcome);
+        storage.FailNextDelete = true;
+        Assert.Equal(
+            BodyAssessmentOutcome.StorageCleanupPending,
+            (await service.UploadPhotoAsync(
+                db.UserId, "token", db.AssessmentId, "Side", "image/png", "b.png", Png, CancellationToken.None)).Outcome);
+        storage.FailNextDelete = true;
+        Assert.Equal(
+            BodyAssessmentOutcome.StorageCleanupPending,
+            (await service.RemovePhotoAsync(db.UserId, "token", db.AssessmentId, "Side", CancellationToken.None)).Outcome);
+
+        var cleanupIds = (await db.ListCleanupsAsync()).Select(c => c.CleanupID.ToString()).ToList();
+        Assert.Contains(logger.Messages, m => m.Contains("cleanup pending after successful replacement", StringComparison.Ordinal)
+            && cleanupIds.Any(id => m.Contains($"CleanupId={id}", StringComparison.Ordinal)));
+        Assert.Contains(logger.Messages, m => m.Contains("storage cleanup still pending", StringComparison.Ordinal)
+            && m.Contains($"AssessmentId={db.AssessmentId}", StringComparison.Ordinal));
+        AssertNoUserPath(logger.Messages, db.UserId);
+
+        static void AssertNoUserPath(IEnumerable<string> messages, Guid userId)
+        {
+            foreach (var message in messages)
+            {
+                Assert.DoesNotContain(userId.ToString(), message, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain(userId.ToString("N"), message, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain("StoragePath=", message, StringComparison.Ordinal);
+                Assert.DoesNotContain("UserId=", message, StringComparison.Ordinal);
+            }
+        }
+    }
+
+    [Fact]
     public async Task Analyze_requires_uploaded_views_and_returns_simulated_summary()
     {
         var db = await FakeUserDatabase.CreateWithUserAsync();
@@ -612,6 +764,20 @@ public class BodyAssessmentTests
         Assert.NotNull(result.ExpiresAt);
     }
 
+    private static SmartNutrition.Controllers.BodyAssessmentController CreateController(BodyAssessmentService service, Guid userId)
+    {
+        var identity = new System.Security.Claims.ClaimsIdentity(
+            [new System.Security.Claims.Claim("sub", userId.ToString("D"))],
+            SmartNutrition.Auth.SupabaseAccessTokenValidator.AuthenticationType);
+        var context = new Microsoft.AspNetCore.Http.DefaultHttpContext { User = new System.Security.Claims.ClaimsPrincipal(identity) };
+        context.Request.Headers.Authorization = "Bearer token";
+        return new SmartNutrition.Controllers.BodyAssessmentController(
+            service, NullLogger<SmartNutrition.Controllers.BodyAssessmentController>.Instance)
+        {
+            ControllerContext = new Microsoft.AspNetCore.Mvc.ControllerContext { HttpContext = context }
+        };
+    }
+
     private static BodyAssessmentService CreateService(
         FakeUserDatabase database,
         RecordingStorage storage,
@@ -659,8 +825,21 @@ public class BodyAssessmentTests
             return database;
         }
 
+        // Counts BeginAsync calls; when FailBeginAtCall is set, that call (1-based, counted from the last
+        // reset of BeginCalls) throws as the real database does when it cannot be reached.
+        public int BeginCalls { get; set; }
+        public int? FailBeginAtCall { get; set; }
+
         public Task<UserDatabaseScope> BeginAsync(Guid userId, CancellationToken cancellationToken)
         {
+            BeginCalls += 1;
+            if (FailBeginAtCall == BeginCalls)
+            {
+                throw new UserDatabaseUnavailableException(
+                    "Test database unavailable.",
+                    new TimeoutException("Timeout during reading attempt"));
+            }
+
             var db = CreateContext();
             return Task.FromResult(UserDatabaseScope.ForTests(db));
         }

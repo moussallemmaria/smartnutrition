@@ -8,9 +8,12 @@ using SmartNutrition.Planning;
 
 namespace SmartNutrition.Controllers;
 
-// FR-060 Dietitian Search and Profiles. Verified dietitians only; the caller is the JWT subject.
+// FR-060 Dietitian Search and Profiles (directory implementation).
+// Verified dietitians only; the caller is the JWT subject.
+// Mounted under dietitian-directory so it coexists with DietitianBrowseController
+// at api/account/dietitians (FR-060 browse + FR-063 booking entry).
 [ApiController]
-[Route("api/account/dietitians")]
+[Route("api/account/dietitian-directory")]
 [Produces("application/json")]
 [Authorize]
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]

@@ -20,6 +20,9 @@ public sealed class NutritionAssistantOptions
     public string Model { get; set; } = "gpt-4o-mini";
 
     public int TimeoutSeconds { get; set; } = 45;
+
+    /// <summary>FR-077 Part 10: further models an administrator may choose (besides <see cref="Model"/>).</summary>
+    public List<string> AllowedModels { get; set; } = [];
 }
 
 /// <summary>
@@ -92,9 +95,11 @@ public sealed class OpenAiCompatibleNutritionAssistantProvider : INutritionAssis
         messages.Add(new ChatMessageDto { Role = "user", Content = request.UserMessage });
 
         using var http = _httpClientFactory.CreateClient(nameof(OpenAiCompatibleNutritionAssistantProvider));
-        if (_options.TimeoutSeconds > 0)
+        // FR-077 Part 10: an administrator's timeout and model apply per request (no restart needed).
+        var timeoutSeconds = request.Runtime?.TimeoutSeconds ?? _options.TimeoutSeconds;
+        if (timeoutSeconds > 0)
         {
-            http.Timeout = TimeSpan.FromSeconds(_options.TimeoutSeconds);
+            http.Timeout = TimeSpan.FromSeconds(timeoutSeconds);
         }
 
         using var httpRequest = new HttpRequestMessage(HttpMethod.Post, _options.Endpoint);
@@ -102,7 +107,7 @@ public sealed class OpenAiCompatibleNutritionAssistantProvider : INutritionAssis
         httpRequest.Content = JsonContent.Create(
             new ChatCompletionRequest
             {
-                Model = _options.Model,
+                Model = request.Runtime?.Model ?? _options.Model,
                 Messages = messages,
                 Temperature = 0.4
             },

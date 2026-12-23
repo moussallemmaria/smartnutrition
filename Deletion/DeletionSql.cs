@@ -56,7 +56,9 @@ public static class DeletionSql
     public static IReadOnlyList<string> AnonymizeStatements { get; } =
     [
         """UPDATE public."MedicalConditions" SET "UserID" = NULL WHERE "UserID" = @userId""",
-        """UPDATE public."Payments" SET "UserID" = NULL, "ProviderReference" = NULL WHERE "UserID" = @userId""",
+        // FR-069: reversal references are provider references too. Runs only after
+        // UnresolvedDepositCount is zero, so no Pending or RefundPending payment loses its reference.
+        """UPDATE public."Payments" SET "UserID" = NULL, "ProviderReference" = NULL, "ReversalReference" = NULL WHERE "UserID" = @userId""",
         """UPDATE public."Subscriptions" SET "UserID" = NULL WHERE "UserID" = @userId""",
         """UPDATE public."FeatureUsageEvents" SET "UserID" = NULL WHERE "UserID" = @userId""",
         """UPDATE public."Appointments" SET "UserID" = NULL WHERE "UserID" = @userId""",
@@ -73,6 +75,12 @@ public static class DeletionSql
         """DELETE FROM public."ClientAssignments" WHERE "UserID" = @userId"""
     ];
 
+    // FR-073 (D12): the professional audit histories keep their actor under ON DELETE RESTRICT and are
+    // never anonymised or deleted. An account recorded as an audit actor (only reachable after an operator
+    // changed a ClinicAdmin, Dietitian or Admin account to User) stops here with blocking_retention_reference,
+    // before Auth or the Users row is touched, instead of failing on the foreign key in Finalize.
+    // These tables exist only after Scripts/ApplyAppointmentClinicOwnership.sql: this API build must not
+    // run against a database without the FR-073 schema (the deployment order requires it already).
     public static IReadOnlyList<string> BlockingReferenceCounts { get; } =
     [
         """SELECT COUNT(*) FROM public."MedicalConditions" WHERE "UserID" = @userId""",
@@ -82,10 +90,38 @@ public static class DeletionSql
         """SELECT COUNT(*) FROM public."Appointments" WHERE "UserID" = @userId""",
         """SELECT COUNT(*) FROM public."ClientAssignments" WHERE "UserID" = @userId""",
         """SELECT COUNT(*) FROM public."Clinics" WHERE "ManagerUserID" = @userId""",
-        """SELECT COUNT(*) FROM public."Dietitians" WHERE "DietitianID" = @userId"""
+        """SELECT COUNT(*) FROM public."Dietitians" WHERE "DietitianID" = @userId""",
+        """SELECT COUNT(*) FROM public."DietitianClinicChanges" WHERE "ChangedByUserID" = @userId""",
+        """SELECT COUNT(*) FROM public."DietitianAvailabilityChanges" WHERE "ActorUserID" = @userId""",
+        // FR-075: fee payment and waiver actors and price configurers are kept under ON DELETE RESTRICT, like the
+        // FR-073 audit actors. Needs Scripts/ApplyPlatformClinicFees.sql (required by this API build anyway).
+        """SELECT COUNT(*) FROM public."ClinicPlatformFees" WHERE "PaidByUserID" = @userId""",
+        """SELECT COUNT(*) FROM public."ClinicPlatformFees" WHERE "WaivedByUserID" = @userId""",
+        """SELECT COUNT(*) FROM public."PlatformFeeSchedules" WHERE "CreatedByUserID" = @userId""",
+        // FR-076: the System Administrator who decided a dietitian application is kept (ON DELETE RESTRICT), like the
+        // FR-075 actors. Needs Scripts/ApplyDietitianApplications.sql (required by this API build anyway).
+        """SELECT COUNT(*) FROM public."DietitianApplications" WHERE "ReviewedByUserID" = @userId""",
+        // FR-077 (BR-114): the administrator named in the permanent audit log is kept (ON DELETE RESTRICT).
+        // Needs Scripts/ApplyAdminAuditLog.sql (required by this API build anyway).
+        """SELECT COUNT(*) FROM public."AdminAuditLog" WHERE "ActorUserID" = @userId""",
+        // FR-077: the administrator named on a suspended account is kept (ON DELETE RESTRICT).
+        // Needs Scripts/ApplyUserAccountSuspension.sql (required by this API build anyway).
+        """SELECT COUNT(*) FROM public."Users" WHERE "SuspendedByUserID" = @userId"""
     ];
 
     public const string DeleteUser = """DELETE FROM public."Users" WHERE "UserID" = @userId""";
+
+    /// <summary>
+    /// FR-069: the user's appointment deposits that are still unresolved. A Pending attempt can still
+    /// be confirmed by the provider, and a RefundPending payment still has to be reversed; both need
+    /// their provider reference, so Billing records are not anonymised or deleted until this is zero.
+    /// </summary>
+    public const string UnresolvedDepositCount = """
+        SELECT COUNT(*) FROM public."Payments"
+        WHERE "UserID" = @userId
+          AND "Purpose" = 'AppointmentDeposit'
+          AND "Status" IN ('Pending', 'RefundPending')
+        """;
 
     private static string DeleteStatement(string table) => table switch
     {

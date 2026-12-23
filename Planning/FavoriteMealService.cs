@@ -85,7 +85,8 @@ public sealed class FavoriteMealService
                 ServingSize = meal.ServingSize,
                 Cuisines = cuisinesByMeal[meal.MealID].OrderBy(name => name).ToList(),
                 SavedAt = favorite.SavedAt,
-                IsAvailable = true,
+                // FR-077 Part 9D: a retired meal stays saved and shown, but is no longer available.
+                IsAvailable = meal.CatalogStatus == DomainRules.CatalogStatuses.Active,
             };
         }).ToList();
 
@@ -150,9 +151,11 @@ public sealed class FavoriteMealService
                 "A meal id is required.");
         }
 
-        var mealExists = await db.Meals.AsNoTracking()
-            .AnyAsync(meal => meal.MealID == mealId, cancellationToken);
-        if (!mealExists)
+        var mealStatus = await db.Meals.AsNoTracking()
+            .Where(meal => meal.MealID == mealId)
+            .Select(meal => meal.CatalogStatus)
+            .SingleOrDefaultAsync(cancellationToken);
+        if (mealStatus is null)
         {
             await scope.CommitAsync(cancellationToken);
             return MealPlanResult<FavoriteMealStatusResponse>.Fail(
@@ -162,6 +165,17 @@ public sealed class FavoriteMealService
 
         var existing = await db.UserFavoriteMeals
             .SingleOrDefaultAsync(item => item.UserID == userId && item.MealID == mealId, cancellationToken);
+
+        // FR-077 Part 9D: a retired meal can't become a new favorite. A favorite saved before it was retired is kept,
+        // so saving it again still succeeds and it can still be read and removed.
+        if (existing is null && mealStatus != DomainRules.CatalogStatuses.Active)
+        {
+            await scope.CommitAsync(cancellationToken);
+            return MealPlanResult<FavoriteMealStatusResponse>.Fail(
+                MealPlanOutcome.Conflict,
+                "This meal is no longer offered, so it can't be added to favorites.");
+        }
+
         if (existing is null)
         {
             db.UserFavoriteMeals.Add(new UserFavoriteMeal

@@ -367,11 +367,13 @@ FodyWeavers.xsd
 !.env.example
 !.env.presentation.example
 !.env.oauthlab.example
+!.env.fr060.example
 .smartnutrition-dev/
 appsettings.Development.json
 appsettings.DeletionIsolated.json
 appsettings.Fr017Isolated.json
 appsettings.OAuthLab.json
+appsettings.Fr060Isolated.json
 secrets.json
 
 

@@ -13,6 +13,12 @@ public class MealPlan
 
     // Present only together with EstimatedCost. No currency is assumed.
     public string? CostCurrency { get; set; }
+
+    // FR-082. Set together, only when Status is Expired: the plan ended early because a
+    // recalculation after a goal change saved new targets. EndDate keeps its original value.
+    public DateTime? ExpiredAt { get; set; }
+    public DateOnly? ExpiredOn { get; set; }
+    public Guid? ExpiredByAssessmentID { get; set; }
 }
 
 public class PlanDay

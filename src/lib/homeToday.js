@@ -110,6 +110,19 @@ function pickNextStep({ hasProfile, readiness, hasPlan = false }) {
     };
   }
 
+  // FR-082. The previous plan expired because the targets changed: say so, then offer the replacement.
+  if (readiness.canGeneratePlan && !hasPlan && readiness.expiredPlan) {
+    return {
+      key: 'planExpired',
+      icon: '📅',
+      tint: 'lavender',
+      title: 'Your previous meal plan has expired',
+      body: readiness.expiredPlan.message,
+      actionLabel: 'Generate new plan',
+      href: '/plan',
+    };
+  }
+
   // With a plan in place, Home shows today's meals instead of a next step.
   if (readiness.canGeneratePlan && !hasPlan) {
     return {
@@ -286,11 +299,20 @@ const MENU_SECTIONS = Object.freeze([
     ],
   },
   {
+    key: 'care',
+    title: 'Care',
+    links: [
+      { key: 'dietitians', iconName: 'medkit-outline', label: 'Dietitians', tone: 'mist', href: '/dietitians' },
+      { key: 'appointments', iconName: 'calendar-outline', label: 'My appointments', tone: 'sage', href: '/appointments' },
+      { key: 'clients', iconName: 'people-outline', label: 'My clients', tone: 'lavender', href: '/clients' },
+      { key: 'availability', iconName: 'time-outline', label: 'My availability', tone: 'sand', href: '/availability' },
+    ],
+  },
+  {
     key: 'help',
     title: 'Help',
     links: [
       { key: 'assistant', iconName: 'chatbubble-ellipses-outline', label: 'Ask AI', tone: 'lavender', href: '/assistant' },
-      { key: 'dietitians', iconName: 'medkit-outline', label: 'Dietitians', tone: 'mist', href: '/dietitians' },
       // Moved here from Profile (2026-12-08): replays the five introduction cards.
       { key: 'intro', iconName: 'sparkles-outline', label: 'Replay App Introduction', tone: 'sand', href: '/app-introduction?mode=replay' },
     ],

@@ -100,7 +100,7 @@ function formatSlot(iso, now = new Date()) {
 }
 
 function describeAvailability(dietitian, now = new Date()) {
-  if (!dietitian?.nextAvailableAt) return 'No open times in the next 2 weeks';
+  if (!dietitian?.nextAvailableAt) return 'No free open times in the next 2 weeks';
   const next = formatSlot(dietitian.nextAvailableAt, now);
   const count = dietitian.openSlotsNextTwoWeeks;
   return `Next: ${next} · ${count} open time${count === 1 ? '' : 's'} in 2 weeks`;
@@ -112,7 +112,7 @@ function formatSlotMode(mode) {
   return 'Online or in person';
 }
 
-// Query string for GET /api/account/dietitians. Empty filters are left out.
+// Query string for GET /api/account/dietitian-directory. Empty filters are left out.
 function buildQuery(filters = {}) {
   const params = [];
   const add = (key, value) => {

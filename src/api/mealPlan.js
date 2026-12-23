@@ -39,19 +39,34 @@ export async function getCurrentMealPlan(token, { force = false } = {}) {
   });
 }
 
+// FR-082 live fix. Creating a plan is not idempotent: an automatic retry after a client timeout reached the server
+// after the first request had already saved the plan, and was refused as an overlap. So no automatic retry, a longer
+// timeout for this heavier request, and after a connection failure the cached data is dropped, because the plan may
+// exist even though the answer was lost.
+export const GENERATE_PLAN_TIMEOUT_MS = 90000;
+
 export async function generateMealPlan(token, days) {
   const { status, body, networkError } = await request('/api/account/meal-plans', {
     method: 'POST',
     body: { days },
     token,
+    retry: false,
+    timeoutMs: GENERATE_PLAN_TIMEOUT_MS,
   });
-  if (networkError) return networkFailure(networkError);
+  if (networkError) {
+    invalidateUserData();
+    return { ...networkFailure(networkError), mayHaveCreated: true };
+  }
   if (status === 401) return unauthorized();
   if (status === 201 || status === 200) {
     invalidateUserData();
     return { ok: true, plan: pickPlan(body) };
   }
   if (status === 422) return { ok: false, ...describePlanProblem(body) };
+  if (status === 409) {
+    invalidateUserData();
+    return { ok: false, conflict: true, ...describeFailure(status, body, 'Your meal plan could not be created.', ['days']) };
+  }
   return { ok: false, ...describeFailure(status, body, 'Your meal plan could not be created.', ['days']) };
 }
 

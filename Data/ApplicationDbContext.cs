@@ -23,6 +23,7 @@ namespace SmartNutrition.Data
         public DbSet<GoalChange> GoalChanges => Set<GoalChange>();
         public DbSet<AccountDeletionRequest> AccountDeletionRequests => Set<AccountDeletionRequest>();
         public DbSet<PlatformSetting> PlatformSettings => Set<PlatformSetting>();
+        public DbSet<AdminAuditEntry> AdminAuditLog => Set<AdminAuditEntry>();
 
         public DbSet<Food> Foods => Set<Food>();
         public DbSet<FoodPrice> FoodPrices => Set<FoodPrice>();
@@ -71,13 +72,19 @@ namespace SmartNutrition.Data
         public DbSet<DietitianAvailability> DietitianAvailability => Set<DietitianAvailability>();
         public DbSet<ClientAssignment> ClientAssignments => Set<ClientAssignment>();
         public DbSet<Appointment> Appointments => Set<Appointment>();
+        public DbSet<DietitianClinicChange> DietitianClinicChanges => Set<DietitianClinicChange>();
+        public DbSet<DietitianApplication> DietitianApplications => Set<DietitianApplication>();
+        public DbSet<DietitianAvailabilityChange> DietitianAvailabilityChanges => Set<DietitianAvailabilityChange>();
 
         public DbSet<SubscriptionPlan> SubscriptionPlans => Set<SubscriptionPlan>();
         public DbSet<PlanEntitlement> PlanEntitlements => Set<PlanEntitlement>();
         public DbSet<FeatureUsageEvent> FeatureUsageEvents => Set<FeatureUsageEvent>();
         public DbSet<Subscription> Subscriptions => Set<Subscription>();
         public DbSet<Payment> Payments => Set<Payment>();
+        public DbSet<PaymentCallbackEvent> PaymentCallbackEvents => Set<PaymentCallbackEvent>();
+        public DbSet<PaymentConfirmationEmail> PaymentConfirmationEmails => Set<PaymentConfirmationEmail>();
         public DbSet<ClinicPlatformFee> ClinicPlatformFees => Set<ClinicPlatformFee>();
+        public DbSet<PlatformFeeSchedule> PlatformFeeSchedules => Set<PlatformFeeSchedule>();
         public DbSet<Notification> Notifications => Set<Notification>();
         public DbSet<NotificationPreference> NotificationPreferences => Set<NotificationPreference>();
 
@@ -103,10 +110,14 @@ namespace SmartNutrition.Data
 
             // Keep historical and health records from being removed through a parent delete.
             // A deletion request is the exception: removing the user row clears that link.
+            // FR-069: so is the payment callback log, so FR-004 can still delete a user's payment rows;
+            // the log row stays and only loses its PaymentID. FR-070: the confirmation email marker is removed with its payment.
             foreach (var foreignKey in modelBuilder.Model.GetEntityTypes()
                 .SelectMany(entity => entity.GetForeignKeys()))
             {
-                if (foreignKey.DeclaringEntityType.ClrType == typeof(AccountDeletionRequest))
+                if (foreignKey.DeclaringEntityType.ClrType == typeof(AccountDeletionRequest)
+                    || foreignKey.DeclaringEntityType.ClrType == typeof(PaymentCallbackEvent)
+                    || foreignKey.DeclaringEntityType.ClrType == typeof(PaymentConfirmationEmail))
                 {
                     continue;
                 }

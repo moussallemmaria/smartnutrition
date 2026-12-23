@@ -2,15 +2,17 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
-import { signIn } from '../../api/auth';
+import { revokeSession, signIn } from '../../api/auth';
 import { cancelDeletion, requestDeletion } from '../../api/deletion';
+import { listManagedClinics } from '../../api/clinicAdmin';
+import { listDietitianClients } from '../../api/dietitianClients';
 import { getProfileOptions } from '../../api/profile';
 import { getSubscription } from '../../api/subscription';
 import { getSync } from '../../api/sync';
 import { ChipList, InfoRow, Section } from '../../components/form';
 import { ScreenShell } from '../../components/ScreenShell';
 import { BottomSheet, CalmRow, PhotoHero, SoftNote, StatGrid, StatTile } from '../../components/calmPage';
-import { IconBadge, InfoNote, TextLink, TextLinks } from '../../components/modern';
+import { FoldRow, IconBadge, InfoNote, RowGroup, TextLink, TextLinks } from '../../components/modern';
 
 import { Field, GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
 import {
@@ -32,7 +34,13 @@ import {
 import { profileSectionHref } from '../../lib/profileSections';
 import { fetchAuthIdentities, unlinkAuthIdentity } from '../../api/auth';
 import { AuthOAuthButtons, AuthOAuthUnavailableNote } from '../../components/AuthOAuthButtons';
-import { getOAuthReadiness, refreshOAuthReadiness, runOAuthProvider } from '../../lib/oauthClient';
+import {
+  getOAuthReadiness,
+  refreshOAuthReadiness,
+  runOAuthProvider,
+  runOAuthReauthentication,
+} from '../../lib/oauthClient';
+import { confirmAndRequestDeletion, deletionConfirmationMethod, sessionUserId } from '../../lib/deletionReauth';
 import { canUnlinkIdentity, normalizeIdentities } from '../../lib/oauthLinking';
 import { loadSession, saveSession, signOutSession } from '../../session';
 import { calmColors as colors, colors as classicColors, calmRadius as radius } from '../../theme';
@@ -53,12 +61,13 @@ const namesOf = (lookup, ids) =>
   (lookup ?? []).filter((item) => ids.includes(item.id)).map((item) => item.name);
 
 // FR-004. Sits apart at the very bottom of Profile. The confirmation dialog
-// re-checks the password (the server requires a recent sign-in) and creates the
-// deletion request; the server then permanently removes the Supabase login and
+// re-checks the password, or for a Google-only account runs Google sign-in again
+// (the server requires a recent sign-in either way), and creates the deletion request; the server then permanently removes the Supabase login and
 // associated data after the 30-day waiting period.
 function DeletionAccountSection({
   email,
   deletionRequest,
+  confirmMethod = 'password',
   confirmingDeletion,
   deletionPassword,
   setDeletionPassword,
@@ -115,6 +124,7 @@ function DeletionAccountSection({
       <DeleteAccountDialog
         visible={confirmingDeletion && !pending}
         email={email}
+        confirmMethod={confirmMethod}
         password={deletionPassword}
         setPassword={setDeletionPassword}
         deleting={deleting}
@@ -126,7 +136,19 @@ function DeletionAccountSection({
   );
 }
 
-function DeleteAccountDialog({ visible, email, password, setPassword, deleting, notice, onCancel, onConfirm }) {
+function DeleteAccountDialog({
+  visible,
+  email,
+  confirmMethod = 'password',
+  password,
+  setPassword,
+  deleting,
+  notice,
+  onCancel,
+  onConfirm,
+}) {
+  const google = confirmMethod === 'google';
+  const blocked = deleting || (!google && !password);
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={deleting ? undefined : onCancel}>
       <View style={styles.dialogBackdrop}>
@@ -145,31 +167,41 @@ function DeleteAccountDialog({ visible, email, password, setPassword, deleting, 
             Deletion is scheduled 30 days after you confirm. Until then your account stays active and you can
             cancel the request from your profile.
           </Text>
-          <Field
-            label="Password"
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry
-            autoComplete="current-password"
-            hint="Checked with your login to confirm it's you. It is not stored."
-          />
+          {google ? (
+            <Text style={styles.dialogText}>
+              You sign in with Google, so you'll confirm it's you with Google. Choose the same Google account
+              you use for SmartNutrition. Your Google password is never entered in or seen by SmartNutrition.
+              If you cancel, no deletion request is made.
+            </Text>
+          ) : (
+            <Field
+              label="Password"
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry
+              autoComplete="current-password"
+              hint="Checked with your login to confirm it's you. It is not stored."
+            />
+          )}
           {notice ? <MessageBox {...notice} /> : null}
           <View style={styles.dialogActions}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Delete my account"
+              accessibilityLabel={google ? 'Confirm with Google and delete my account' : 'Delete my account'}
               onPress={() => onConfirm(email)}
-              disabled={!password || deleting}
+              disabled={blocked}
               style={({ pressed }) => [
                 styles.confirmDelete,
-                (!password || deleting) && styles.confirmDeleteDisabled,
+                blocked && styles.confirmDeleteDisabled,
                 pressed && { opacity: 0.85 },
               ]}
             >
               {deleting ? (
                 <ActivityIndicator color={colors.white} />
               ) : (
-                <Text style={styles.confirmDeleteText}>Delete my account</Text>
+                <Text style={styles.confirmDeleteText}>
+                  {google ? 'Confirm with Google and delete' : 'Delete my account'}
+                </Text>
               )}
             </Pressable>
             <GhostButton title="Keep my account" onPress={onCancel} disabled={deleting} />
@@ -186,6 +218,8 @@ export default function Profile() {
   const [deletionPassword, setDeletionPassword] = useState('');
   const [confirmingDeletion, setConfirmingDeletion] = useState(false);
   const [deletionNotice, setDeletionNotice] = useState(null);
+  // Blocks a second confirmation while one is still running (double tap).
+  const deletionInFlight = useRef(false);
   const focusedRef = useRef(false);
   const appStateRef = useRef(AppState.currentState);
 
@@ -219,16 +253,19 @@ export default function Profile() {
       return;
     }
 
-    setState((current) => (current.status === 'ready' || current.status === 'empty' ? current : { status: 'loading' }));
+    setState((current) =>
+      current.status === 'ready' || current.status === 'empty' || current.status === 'dietitian' || current.status === 'clinicAdmin'
+        ? current
+        : { status: 'loading' },
+    );
     // FR-003: force-refresh sync whenever Profile gains focus (server is source of truth).
-    const [syncResult, optionsResult, subscriptionResult, identitiesResult] = await Promise.all([
+    // Dietitian JWTs are rejected by sync — load a role-aware account profile instead.
+    const [syncResult, identitiesResult] = await Promise.all([
       getSync(session.accessToken, { force: true }),
-      getProfileOptions(session.accessToken),
-      getSubscription(session.accessToken),
       fetchAuthIdentities(session.accessToken),
     ]);
 
-    if (syncResult.unauthorized || optionsResult.unauthorized || identitiesResult.unauthorized) {
+    if (syncResult.unauthorized || identitiesResult.unauthorized) {
       await signOut(true);
       return;
     }
@@ -238,7 +275,42 @@ export default function Profile() {
     }
 
     if (!syncResult.ok) {
+      if (syncResult.forbidden || syncResult.regularUserOnly) {
+        const clientsResult = await listDietitianClients(session.accessToken, { force: true });
+        if (clientsResult.unauthorized) {
+          await signOut(true);
+          return;
+        }
+        if (clientsResult.ok) {
+          setState({
+            status: 'dietitian',
+            session,
+            clientCount: Array.isArray(clientsResult.items) ? clientsResult.items.length : 0,
+          });
+          return;
+        }
+        // FR-071: clinic administrators get their own account view instead of the Regular User error.
+        const clinicsResult = await listManagedClinics(session.accessToken);
+        if (clinicsResult.unauthorized) {
+          await signOut(true);
+          return;
+        }
+        if (clinicsResult.ok) {
+          setState({ status: 'clinicAdmin', session, clinics: clinicsResult.clinics });
+          return;
+        }
+      }
       setState({ status: 'error', message: syncResult });
+      return;
+    }
+
+    const [optionsResult, subscriptionResult] = await Promise.all([
+      getProfileOptions(session.accessToken),
+      getSubscription(session.accessToken),
+    ]);
+
+    if (optionsResult.unauthorized) {
+      await signOut(true);
       return;
     }
 
@@ -366,30 +438,44 @@ export default function Profile() {
   }, []);
 
   const submitDeletion = useCallback(async (email) => {
+    if (deletionInFlight.current) return;
     const session = await loadSession();
     if (!session) {
       await signOut(true);
       return;
     }
 
+    deletionInFlight.current = true;
     setDeleting(true);
     setDeletionNotice(null);
-    // Backend requires a recent sign-in (iat) before creating a deletion request.
-    const signedIn = await signIn({ email, password: deletionPassword });
-    if (!signedIn.ok || !signedIn.session) {
+    let outcome;
+    try {
+      // Backend requires a recent sign-in (iat) before creating a deletion request.
+      outcome = await confirmAndRequestDeletion({
+        method: deletionConfirmationMethod(identities),
+        email,
+        password: deletionPassword,
+        expectedUserId: sessionUserId(session),
+        deps: {
+          signIn,
+          reauthenticateWithGoogle: ({ expectedUserId }) =>
+            runOAuthReauthentication({ provider: 'google', expectedUserId }),
+          revokeSession,
+          saveSession,
+          requestDeletion,
+        },
+      });
+    } finally {
+      deletionInFlight.current = false;
       setDeleting(false);
-      setDeletionNotice(
-        signedIn.ok
-          ? { kind: 'warning', title: 'Sign in again to confirm account deletion.' }
-          : signedIn,
-      );
+    }
+
+    if (!outcome.result) {
+      setDeletionNotice(outcome.notice);
       return;
     }
 
-    await saveSession(signedIn.session);
-    const result = await requestDeletion(signedIn.session.accessToken);
-    setDeleting(false);
-
+    const result = outcome.result;
     if (result.unauthorized) {
       await signOut(true);
       return;
@@ -407,7 +493,7 @@ export default function Profile() {
         'Deletion request received. Your account stays active, and you can cancel until processing starts. Nothing has been permanently deleted.',
     });
     await load();
-  }, [applyDeletionRequest, deletionPassword, load, signOut]);
+  }, [applyDeletionRequest, deletionPassword, identities, load, signOut]);
 
   const cancelDeletionRequest = useCallback(async () => {
     const session = await loadSession();
@@ -491,6 +577,7 @@ export default function Profile() {
   );
 
   const deletionProps = {
+    confirmMethod: deletionConfirmationMethod(identities),
     confirmingDeletion,
     deletionPassword,
     setDeletionPassword,
@@ -521,6 +608,203 @@ export default function Profile() {
       <ScreenShell variant="modern" title="Your profile" right={signOutButton}>
         <MessageBox {...state.message} />
         <GhostButton title="Try again" onPress={load} />
+        {/* FR-070: clinic administrators have no profile here, but can see their clinic's payments. */}
+        <GhostButton title="Payments" onPress={() => router.push('/payments')} />
+      </ScreenShell>
+    );
+  }
+
+  if (state.status === 'clinicAdmin') {
+    const name = state.session?.user?.fullName || state.session?.user?.FullName || null;
+    const email = state.session?.user?.email || state.session?.user?.Email || null;
+    const firstName = name?.split(/\s+/)[0] || null;
+    const clinicNames = state.clinics.map((clinic) => clinic.name);
+    const firstClinicId = state.clinics[0]?.clinicId ?? null;
+    const withClinic = (pathname) => (firstClinicId ? { pathname, params: { clinicId: firstClinicId } } : pathname);
+    return (
+      <ScreenShell variant="modern" title="Your profile" right={signOutButton}>
+        <View style={styles.welcome}>
+          <Text style={styles.welcomeEmoji}>🏥</Text>
+          <Text style={styles.welcomeTitle} accessibilityRole="header">
+            {firstName ? `${firstName}'s clinic administrator account` : 'Clinic administrator account'}
+          </Text>
+          <Text style={styles.welcomeText}>
+            This Profile shows your clinic administrator account. Nutrition tracking is for user accounts, so it is
+            not shown here.
+          </Text>
+        </View>
+        <RowGroup label="Account">
+          <FoldRow
+            key="account"
+            iconName="person-outline"
+            tone="mist"
+            title={name || 'Clinic administrator'}
+            summary={email || 'Signed in'}
+          >
+            <InfoRow label="Name" value={name} />
+            <InfoRow label="Email" value={email} />
+            <InfoRow label="Role" value="Clinic administrator" />
+            <InfoRow label={clinicNames.length > 1 ? 'Clinics' : 'Clinic'} value={clinicNames.length ? clinicNames.join(', ') : 'No clinic linked yet'} />
+          </FoldRow>
+        </RowGroup>
+        <RowGroup label="Clinic">
+          <FoldRow
+            key="clinic-tools"
+            iconName="business-outline"
+            tone="sage"
+            title="Clinic tools"
+            summary="Dashboard, clinic information, clients, appointments, statistics and payments"
+          >
+            <TextLinks>
+              <TextLink title="Clinic dashboard" icon="grid-outline" onPress={() => router.push('/home')} />
+              {firstClinicId ? (
+                <TextLink title="Clinic information" icon="business-outline" onPress={() => router.push(withClinic('/clinic/edit'))} />
+              ) : null}
+              {firstClinicId ? (
+                <TextLink title="Clinic clients" icon="people-outline" onPress={() => router.push(withClinic('/clinic/clients'))} />
+              ) : null}
+              {firstClinicId ? (
+                <TextLink title="Clinic dietitians" icon="medkit-outline" onPress={() => router.push(withClinic('/clinic/dietitians'))} />
+              ) : null}
+              {firstClinicId ? (
+                <TextLink title="Clinic appointments" icon="calendar-outline" onPress={() => router.push(withClinic('/clinic/appointments'))} />
+              ) : null}
+              {firstClinicId ? (
+                <TextLink title="Clinic availability" icon="time-outline" onPress={() => router.push(withClinic('/clinic/availability'))} />
+              ) : null}
+              {firstClinicId ? (
+                <TextLink title="Clinic statistics" icon="stats-chart-outline" onPress={() => router.push(withClinic('/clinic/statistics'))} />
+              ) : null}
+              <TextLink title="Payments" icon="receipt-outline" onPress={() => router.push('/payments')} />
+            </TextLinks>
+          </FoldRow>
+        </RowGroup>
+      </ScreenShell>
+    );
+  }
+
+  if (state.status === 'dietitian') {
+    const name = state.session?.user?.fullName || state.session?.user?.FullName || null;
+    const email = state.session?.user?.email || state.session?.user?.Email || null;
+    const firstName = name?.split(/\s+/)[0] || null;
+    return (
+      <ScreenShell variant="modern" title="Your profile" right={signOutButton}>
+        <View style={styles.welcome}>
+          <Text style={styles.welcomeEmoji}>🩺</Text>
+          <Text style={styles.welcomeTitle} accessibilityRole="header">
+            {firstName ? `${firstName}'s dietitian account` : 'Dietitian account'}
+          </Text>
+          <Text style={styles.welcomeText}>
+            This Profile shows your dietitian account and sign-in methods. Client nutrition data stays
+            under My clients — it is not loaded here.
+          </Text>
+        </View>
+        <RowGroup label="Account">
+          <FoldRow
+            key="account"
+            iconName="person-outline"
+            tone="mist"
+            title={name || 'Dietitian'}
+            summary={email || 'Signed in'}
+          >
+            <InfoRow label="Name" value={name} />
+            <InfoRow label="Email" value={email} />
+            <InfoRow
+              label="Active clients"
+              value={
+                typeof state.clientCount === 'number' ? String(state.clientCount) : null
+              }
+            />
+          </FoldRow>
+          <FoldRow
+            key="signin"
+            iconName="lock-closed-outline"
+            tone="lavender"
+            title="Sign-in methods"
+            summary={summarizeSignIn(identities)}
+          >
+            <InfoNote
+              title="Link Google to this account only"
+              details={[
+                'SmartNutrition never merges accounts. Matching verified emails may still be linked automatically by Supabase during Google sign-in.',
+              ]}
+            />
+            {identities.length > 0 ? (
+              identities.map((identity) => {
+                const id = identity.identityId || identity.id;
+                const canUnlink = canUnlinkIdentity(identities, id).ok;
+                return (
+                  <View key={id} style={styles.identityRow}>
+                    <View style={{ flex: 1 }}>
+                      <InfoRow label={identity.provider} value={identity.email || 'Connected'} />
+                    </View>
+                    {canUnlink ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Unlink ${identity.provider}`}
+                        disabled={linkBusy}
+                        onPress={() => unlinkProvider(identity)}
+                        style={styles.unlinkButton}
+                      >
+                        <Text style={styles.unlinkText}>Unlink</Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                );
+              })
+            ) : (
+              <Text style={styles.muted}>Email and password remain available on this account.</Text>
+            )}
+            {linkNotice ? <MessageBox {...linkNotice} /> : null}
+            <AuthOAuthButtons
+              readiness={oauthReadiness}
+              mode="link"
+              busy={linkBusy}
+              linkedProviders={identities.map((row) => row.provider)}
+              onGooglePress={() => linkProvider('google')}
+            />
+            <AuthOAuthUnavailableNote readiness={oauthReadiness} mode="link" />
+          </FoldRow>
+        </RowGroup>
+        <RowGroup label="Workspace">
+          <FoldRow
+            key="workspace"
+            iconName="briefcase-outline"
+            tone="sage"
+            title="Dietitian tools"
+            summary="Clients, appointments, availability, and price"
+          >
+            <TextLinks>
+              <TextLink
+                title="Professional profile"
+                icon="ribbon-outline"
+                onPress={() => router.push('/dietitian-profile')}
+              />
+              <TextLink title="My clients" icon="people-outline" onPress={() => router.push('/clients')} />
+              <TextLink
+                title="My appointments"
+                icon="calendar-outline"
+                onPress={() => router.push('/appointments')}
+              />
+              <TextLink title="Payments" icon="receipt-outline" onPress={() => router.push('/payments')} />
+              <TextLink
+                title="My availability"
+                icon="time-outline"
+                onPress={() => router.push('/availability')}
+              />
+              <TextLink
+                title="Consultation price"
+                icon="pricetag-outline"
+                onPress={() => router.push('/consultation-price')}
+              />
+              <TextLink
+                title="Appointment reminders"
+                icon="notifications-outline"
+                onPress={() => router.push('/appointment-reminders')}
+              />
+            </TextLinks>
+          </FoldRow>
+        </RowGroup>
       </ScreenShell>
     );
   }
@@ -628,6 +912,13 @@ export default function Profile() {
           onPress={() => setSheet('health')}
         />
         <CalmRow
+          iconName="medkit-outline"
+          tone="lavender"
+          title="Dietitians and appointments"
+          subtitle="Appointments, payments, clients and reminders"
+          onPress={() => setSheet('care')}
+        />
+        <CalmRow
           iconName="settings-outline"
           tone="mist"
           title="Account"
@@ -666,6 +957,24 @@ export default function Profile() {
         <TextLinks>
           <TextLink title="Edit health" icon="create-outline" onPress={() => openSection('health')} />
         </TextLinks>
+      </BottomSheet>
+
+      <BottomSheet visible={sheet === 'care'} title="Dietitians and appointments" onClose={() => setSheet(null)}>
+        <View style={styles.accountCard}>
+          {CARE_LINKS.map((link, index) => (
+            <Pressable
+              key={link.title}
+              accessibilityRole="button"
+              onPress={() => {
+                setSheet(null);
+                link.go();
+              }}
+              style={({ pressed }) => [pressed && { opacity: 0.7 }]}
+            >
+              <AccountRow iconName={link.iconName} tone={link.tone} label={link.hint} value={link.title} divider={index > 0} right={<Ionicons name="chevron-forward" size={16} color={ui.muted} />} />
+            </Pressable>
+          ))}
+        </View>
       </BottomSheet>
 
       <BottomSheet visible={sheet === 'account'} title="Account" onClose={() => setSheet(null)}>
@@ -766,6 +1075,8 @@ export default function Profile() {
 }
 
 const styles = calmSheet({
+  identityRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  unlinkButton: { paddingHorizontal: 10, paddingVertical: 8 },
   accountCard: { backgroundColor: ui.card, borderRadius: 20, borderWidth: 1, borderColor: ui.line, paddingHorizontal: 14 },
   accountRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 },
   accountDivider: { borderTopWidth: 1, borderTopColor: ui.line },
@@ -1035,6 +1346,16 @@ const signOutStyles = StyleSheet.create({
     color: classicColors.text,
   },
 });
+
+const CARE_LINKS = [
+  { title: 'Find a dietitian', hint: 'Browse', iconName: 'search-outline', tone: 'sage', go: () => router.push('/dietitians') },
+  { title: 'My appointments', hint: 'Visits', iconName: 'calendar-outline', tone: 'lavender', go: () => router.push('/appointments') },
+  { title: 'Payments', hint: 'Receipts', iconName: 'receipt-outline', tone: 'sand', go: () => router.push('/payments') },
+  { title: 'My clients', hint: 'For dietitians', iconName: 'people-outline', tone: 'blush', go: () => router.push('/clients') },
+  { title: 'My availability', hint: 'For dietitians', iconName: 'time-outline', tone: 'mist', go: () => router.push('/availability') },
+  { title: 'Appointment reminders', hint: 'Notifications', iconName: 'notifications-outline', tone: 'sage', go: () => router.push('/appointment-reminders') },
+  { title: 'Meal & plan notifications', hint: 'Notifications', iconName: 'alarm-outline', tone: 'sand', go: () => router.push('/notification-settings') },
+];
 
 // Account sheet row: colored icon, small label, value that wraps instead of running off the edge.
 function AccountRow({ iconName, tone, label, value, right = null, divider = false }) {

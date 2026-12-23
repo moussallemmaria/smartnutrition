@@ -96,7 +96,8 @@ internal static class DomainRules
 
     public static class PlanStatuses
     {
-        public static readonly string[] All = ["Draft", "Active", "Completed"];
+        public const string Expired = "Expired"; // FR-082 early expiry, not period completion
+        public static readonly string[] All = ["Draft", "Active", "Completed", Expired];
     }
 
     public static class AdaptationLevels
@@ -191,6 +192,61 @@ internal static class DomainRules
         public static readonly string[] All = ["Pending", "Verified", "Rejected"];
     }
 
+    /// <summary>
+    /// FR-077 (BR-114): the kinds of resource an administrative audit entry can describe, and the limits the
+    /// database enforces on each entry (Scripts/ApplyAdminAuditLog.sql keeps the same values).
+    /// </summary>
+    /// <summary>FR-077: the stored account status on Users (Scripts/ApplyUserAccountSuspension.sql keeps the same values).</summary>
+    public static class AccountStatuses
+    {
+        public const string Active = "Active";
+        public const string Suspended = "Suspended";
+        public const int MaxLength = 20;
+
+        public static readonly string[] All = [Active, Suspended];
+    }
+
+    // FR-077 catalog retirement. Retired records are kept; they are never offered in new recommendations.
+    public static class CatalogStatuses
+    {
+        public const string Active = "Active";
+        public const string Retired = "Retired";
+        public const int MaxLength = 20;
+
+        public static readonly string[] All = [Active, Retired];
+    }
+
+    public static class AdminAudit
+    {
+        public const string User = "User";
+        public const string Clinic = "Clinic";
+        public const string Food = "Food";
+        public const string Meal = "Meal";
+        public const string Restaurant = "Restaurant";
+        public const string RestaurantDish = "RestaurantDish";
+        public const string PlatformSetting = "PlatformSetting";
+        public static readonly string[] ResourceTypes = [User, Clinic, Food, Meal, Restaurant, RestaurantDish, PlatformSetting];
+
+        /// <summary>Lower-case dotted action names such as <c>user.suspend</c> or <c>catalog.food.retire</c>.</summary>
+        public const string ActionPattern = "^[a-z]+(\\.[a-z_]+){1,3}$";
+        public const int MaxActionLength = 80;
+        public const int MaxResourceIdLength = 100;
+        public const int MaxValuesBytes = 16384;
+
+        /// <summary>Keys (any depth, case-insensitive) that are never accepted in before/after values.</summary>
+        public const string SensitiveKeyPattern =
+            "(password|passwd|secret|token|api[_-]?key|credential|authorization|service[_-]?role|private[_-]?key|connection[_-]?string)";
+    }
+
+    /// <summary>FR-076: a dietitian application is Pending until a System Administrator approves or rejects it.</summary>
+    public static class DietitianApplicationStatuses
+    {
+        public const string Pending = "Pending";
+        public const string Approved = "Approved";
+        public const string Rejected = "Rejected";
+        public static readonly string[] All = [Pending, Approved, Rejected];
+    }
+
     public static class AvailabilityModes
     {
         public static readonly string[] All = ["Online", "InPerson", "Either"];
@@ -215,6 +271,34 @@ internal static class DomainRules
     public static class AssignmentStatuses
     {
         public static readonly string[] All = ["Active", "Ended"];
+    }
+
+    // FR-073: provenance of Appointments.ClinicID.
+    public static class ClinicAttributions
+    {
+        public const string Booking = "Booking";
+        public const string Independent = "Independent";
+        public const string Unresolved = "Unresolved";
+        public static readonly string[] All = [Booking, Independent, Unresolved];
+    }
+
+    // FR-073: DietitianClinicChanges.Source.
+    public static class ClinicChangeSources
+    {
+        public const string ClinicAdmin = "ClinicAdmin";
+        public const string Baseline = "Baseline";
+        public static readonly string[] All = [ClinicAdmin, Baseline];
+    }
+
+    // FR-073: DietitianAvailabilityChanges.Action and ActorType.
+    public static class AvailabilityChangeActions
+    {
+        public static readonly string[] All = ["Created", "Edited", "Removed", "Deleted"];
+    }
+
+    public static class AvailabilityChangeActors
+    {
+        public static readonly string[] All = ["Dietitian", "ClinicAdmin", "Admin", "Backend", "Database"];
     }
 
     public static class SubscriptionStatuses
@@ -243,8 +327,67 @@ internal static class DomainRules
 
     public static class PaymentStatuses
     {
+        public const string Pending = "Pending";
+        public const string Succeeded = "Succeeded";
+        public const string Failed = "Failed";
+        /// <summary>FR-065: a settled deposit returned after a dietitian cancellation.</summary>
+        public const string Refunded = "Refunded";
+        /// <summary>
+        /// FR-069 (BR-060): the provider confirmed a payment that cannot be used (late, duplicate or
+        /// wrong amount). It must be voided or refunded; the appointment is never confirmed by it.
+        /// </summary>
+        public const string RefundPending = "RefundPending";
+        /// <summary>FR-069 (BR-060): a RefundPending payment that the provider voided or refunded.</summary>
+        public const string Reversed = "Reversed";
+
         public static readonly string[] All =
-            ["Pending", "Succeeded", "Failed", "Refunded"];
+            [Pending, Succeeded, Failed, Refunded, RefundPending, Reversed];
+    }
+
+    /// <summary>FR-069: why a payment attempt ended as Failed or RefundPending.</summary>
+    /// <summary>FR-070: state of a payment confirmation email (PaymentConfirmationEmails.Status).</summary>
+    public static class PaymentConfirmationEmailStatuses
+    {
+        public const string Sending = "Sending";
+        public const string Sent = "Sent";
+        public const string Failed = "Failed";
+
+        public static readonly string[] All = [Sending, Sent, Failed];
+    }
+
+    public static class PaymentStatusReasons
+    {
+        public const string Declined = "Declined";
+        public const string Abandoned = "Abandoned";
+        public const string Expired = "Expired";
+        public const string Superseded = "Superseded";
+        public const string ProviderRecordLost = "ProviderRecordLost";
+        public const string ProviderUnavailable = "ProviderUnavailable";
+        public const string AppointmentCancelled = "AppointmentCancelled";
+        public const string LateAfterHold = "LateAfterHold";
+        public const string Duplicate = "Duplicate";
+        public const string AmountMismatch = "AmountMismatch";
+
+        public static readonly string[] All =
+        [
+            Declined, Abandoned, Expired, Superseded, ProviderRecordLost, ProviderUnavailable,
+            AppointmentCancelled, LateAfterHold, Duplicate, AmountMismatch,
+        ];
+    }
+
+    /// <summary>FR-069 (BR-058): what the backend did with an accepted provider callback.</summary>
+    public static class PaymentCallbackOutcomes
+    {
+        /// <summary>The provider's verified status changed the payment.</summary>
+        public const string Applied = "Applied";
+        /// <summary>Verified, but the payment already had that status.</summary>
+        public const string NoChange = "NoChange";
+        /// <summary>The provider did not confirm what the callback claimed; nothing changed.</summary>
+        public const string Unverified = "Unverified";
+        /// <summary>No payment matches the provider reference; nothing changed.</summary>
+        public const string PaymentNotFound = "PaymentNotFound";
+
+        public static readonly string[] All = [Applied, NoChange, Unverified, PaymentNotFound];
     }
 
     public static class ClinicFeeStatuses

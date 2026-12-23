@@ -101,6 +101,7 @@ public sealed class PostgresDeletionStepExecutor : IDeletionStepExecutor
             && billing == RetentionDisposition.Delete
             && clinic == RetentionDisposition.Delete)
         {
+            await RequireNoUnresolvedDepositAsync(userId, cancellationToken);
             await ExecuteAllAsync(DeletionSql.DeleteHeldStatements, userId, cancellationToken);
         }
         else if (medical == RetentionDisposition.Anonymize
@@ -112,6 +113,7 @@ public sealed class PostgresDeletionStepExecutor : IDeletionStepExecutor
                 throw new DeletionStepException("retention_schema_unapproved");
             }
 
+            await RequireNoUnresolvedDepositAsync(userId, cancellationToken);
             await ExecuteAllAsync(DeletionSql.AnonymizeStatements, userId, cancellationToken);
         }
         else
@@ -123,6 +125,11 @@ public sealed class PostgresDeletionStepExecutor : IDeletionStepExecutor
                 && !_policy.AllowAnonymization)
             {
                 throw new DeletionStepException("retention_schema_unapproved");
+            }
+
+            if (billing is RetentionDisposition.Anonymize or RetentionDisposition.Delete)
+            {
+                await RequireNoUnresolvedDepositAsync(userId, cancellationToken);
             }
 
             await ApplyOneAsync("Medical conditions", userId, medical, cancellationToken);
@@ -170,6 +177,19 @@ public sealed class PostgresDeletionStepExecutor : IDeletionStepExecutor
                 statement.Contains("Appointments", StringComparison.Ordinal)
                 || statement.Contains("ClientAssignments", StringComparison.Ordinal)).ToArray()
         };
+    }
+
+    // FR-069: a Pending or RefundPending appointment deposit still needs its provider reference
+    // (to be confirmed or reversed), so Billing records are not anonymised or deleted yet. The request
+    // is marked Failed with this code and the queue picks it up again on a later run.
+    // The database refuses the same change (payment_reference_required_until_resolved and
+    // payment_unresolved_cannot_be_deleted), so a payment started after this check is also protected.
+    private async Task RequireNoUnresolvedDepositAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        if (await CountAsync(DeletionSql.UnresolvedDepositCount, userId, cancellationToken) > 0)
+        {
+            throw new DeletionStepException("payment_reversal_pending");
+        }
     }
 
     private async Task RequireNoBlockingReferenceAsync(Guid userId, CancellationToken cancellationToken)

@@ -36,6 +36,15 @@
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "OAuthLab"
       }
+    },
+    "Fr060Isolated": {
+      "commandName": "Project",
+      "dotnetRunMessages": true,
+      "launchBrowser": false,
+      "applicationUrl": "http://0.0.0.0:5257",
+      "environmentVariables": {
+        "ASPNETCORE_ENVIRONMENT": "Fr060Isolated"
+      }
     }
   }
 }

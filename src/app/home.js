@@ -3,12 +3,19 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { getPlanningReviewStatus } from '../api/adaptivePlan';
+import { listManagedClinics } from '../api/clinicAdmin';
+import { listDietitianClients } from '../api/dietitianClients';
 import { getCurrentMealPlan, setWaterIntakeStatus } from '../api/mealPlan';
 import { schedulePlanPeriodReminder } from '../lib/planPeriodReminderScheduler';
 import { getNutritionAssessmentReadiness } from '../api/nutritionAssessment';
 import { getSync } from '../api/sync';
+import { ClinicAdminHome } from '../components/ClinicAdminHome';
+import { SystemAdminHome } from '../components/SystemAdminHome';
+import { getPlatformFeeSchedule } from '../api/platformFees';
+import { getDietitianApplicationStatus } from '../api/dietitianApplications';
+import { hasApplicationDraft } from '../lib/dietitianApplicationDraftStore';
 import { ScreenShell } from '../components/ScreenShell';
-import { PillButton, Ring, TONES } from '../components/modern';
+import { PillButton, Ring, Tile, TileLabel, TONES } from '../components/modern';
 import { dishPhotoFor, otherMealPhotoFor } from '../components/mealPhotos';
 import { SideMenu } from '../components/SideMenu';
 import { MessageBox } from '../components/ui';
@@ -18,11 +25,12 @@ import {
   describeRenewReminder,
   describeWaterReminder,
   displayFirstName,
+  formatToday,
   greetingFor,
   pickNextMeal,
   pickNextStep,
 } from '../lib/homeToday';
-import { todayIndex } from '../lib/mealPlanUi';
+import { todayIndex, usablePlan } from '../lib/mealPlanUi';
 import { showDevTools } from '../lib/devFlags';
 import { startTimer } from '../lib/perf';
 import { clearSession, loadSession } from '../session';
@@ -73,6 +81,52 @@ export default function Home() {
       return;
     }
     if (!syncResult.ok) {
+      // Sync is Regular-User only. Dietitian JWTs fail here — detect via FR-061 clients API
+      // and stay on Home with a dietitian hub (do not force-replace to /clients; that hid
+      // bottom-nav Profile and blocked FR-062 My availability).
+      const clientsResult = await listDietitianClients(session.accessToken, { force: true });
+      if (clientsResult.unauthorized) {
+        await clearSession();
+        router.replace('/sign-in?expired=1');
+        return;
+      }
+      if (clientsResult.ok) {
+        readyRef.current = true;
+        setState({
+          status: 'dietitian',
+          session,
+          clientCount: Array.isArray(clientsResult.items) ? clientsResult.items.length : 0,
+        });
+        timer.end({ sync: 'dietitian-hub' });
+        return;
+      }
+      // FR-071: clinic administrators get their clinic dashboard, never the Regular User Today screen.
+      const clinicsResult = await listManagedClinics(session.accessToken);
+      if (clinicsResult.unauthorized) {
+        await clearSession();
+        router.replace('/sign-in?expired=1');
+        return;
+      }
+      if (clinicsResult.ok) {
+        readyRef.current = true;
+        setState({ status: 'clinicAdmin', session, clinics: clinicsResult.clinics });
+        timer.end({ sync: 'clinic-admin-hub' });
+        return;
+      }
+      // FR-075: the System Administrator (stored role Admin) gets the platform fee workspace. The server decides the
+      // role; any other account is refused there and keeps the error below.
+      const adminResult = clinicsResult.forbidden ? await getPlatformFeeSchedule(session.accessToken) : { ok: false };
+      if (adminResult.unauthorized) {
+        await clearSession();
+        router.replace('/sign-in?expired=1');
+        return;
+      }
+      if (adminResult.ok) {
+        readyRef.current = true;
+        setState({ status: 'systemAdmin', session });
+        timer.end({ sync: 'system-admin-hub' });
+        return;
+      }
       if (!keepVisible) {
         setState({
           status: 'error',
@@ -88,6 +142,27 @@ export default function Home() {
       }
       timer.end({ sync: 'failed' });
       return;
+    }
+
+    // FR-076: an account with no SmartNutrition profile may be a dietitian applicant (registered for review, or
+    // with professional details saved before e-mail confirmation). Applicants see their application, never the
+    // Regular User onboarding. The server decides; a plain new account continues as before.
+    if (!syncResult.sync?.profile) {
+      const application = await getDietitianApplicationStatus(session.accessToken);
+      if (application.unauthorized) {
+        await clearSession();
+        router.replace('/sign-in?expired=1');
+        return;
+      }
+      if (
+        application.ok
+        && (application.value.accountState === 'Application'
+          || (application.value.accountState === 'None' && (await hasApplicationDraft(session.user?.email))))
+      ) {
+        timer.end({ sync: 'dietitian-applicant' });
+        router.replace('/dietitian-application');
+        return;
+      }
     }
 
     if (!keepVisible) {
@@ -119,17 +194,19 @@ export default function Home() {
     // FR-054 (changed 2026-12-08): an ended planning period no longer redirects;
     // Home shows a renew-plan reminder with a button instead.
     readyRef.current = true;
+    // Same rule as the Plan screen: a plan with no days is shown as "no plan yet".
+    const currentPlan = planResult.ok ? usablePlan(planResult.plan) : null;
     setState({
       status: 'ready',
       session,
       sync: syncResult.sync,
       readiness: readinessResult.ok ? readinessResult.readiness : null,
-      plan: planResult.ok ? planResult.plan : null,
+      plan: currentPlan,
       review: reviewResult.ok ? reviewResult.review : null,
       refreshing: false,
     });
     // FR-052. Remind the user when this planning period ends.
-    if (planResult.ok && planResult.plan) schedulePlanPeriodReminder(planResult.plan);
+    if (currentPlan) schedulePlanPeriodReminder(currentPlan);
     timer.end({ soft: keepVisible });
   }, []);
 
@@ -188,6 +265,78 @@ export default function Home() {
       <ScreenShell variant="modern" title="Today">
         <MessageBox {...state.message} />
         <PillButton title="Try again" onPress={load} />
+      </ScreenShell>
+    );
+  }
+
+  if (state.status === 'systemAdmin') {
+    return <SystemAdminHome session={state.session} />;
+  }
+
+  if (state.status === 'clinicAdmin') {
+    return <ClinicAdminHome session={state.session} clinics={state.clinics} onRetry={load} />;
+  }
+
+  if (state.status === 'dietitian') {
+    const name =
+      state.session?.user?.fullName || state.session?.user?.FullName || null;
+    const firstName = displayFirstName(name);
+    return (
+      <ScreenShell variant="modern">
+        <View style={styles.dietitianHero}>
+          <Text style={styles.date}>{formatToday()}</Text>
+          <Text style={styles.title} accessibilityRole="header">
+            {firstName ? `Hi ${firstName}` : 'Welcome back'}
+          </Text>
+          <Text style={styles.subtitle}>
+            Dietitian workspace. Use Profile for account settings, or open clients and availability
+            below. Regular-user Today summaries are not shown on this account.
+          </Text>
+        </View>
+        <Tile tone="sage" style={styles.card}>
+          <TileLabel tone="sage">My clients</TileLabel>
+          <Text style={styles.cardBody}>
+            View assigned clients, assessments, plans, appointments, and progress
+            {typeof state.clientCount === 'number' ? ` · ${state.clientCount} active` : ''}.
+          </Text>
+          <PillButton title="Open My clients" onPress={() => router.push('/clients')} />
+        </Tile>
+        <Tile tone="lavender" style={styles.card}>
+          <TileLabel tone="lavender">My appointments</TileLabel>
+          <Text style={styles.cardBody}>
+            Open every booking for your dietitian account — Booked, PendingDeposit, and other
+            statuses — without opening a client first.
+          </Text>
+          <PillButton title="Open My appointments" onPress={() => router.push('/appointments')} />
+        </Tile>
+        <Tile tone="mist" style={styles.card}>
+          <TileLabel tone="mist">My availability</TileLabel>
+          <Text style={styles.cardBody}>
+            Create, update, and remove open appointment windows shown on your public profile.
+          </Text>
+          <PillButton title="Open My availability" onPress={() => router.push('/availability')} />
+        </Tile>
+        <Tile tone="sage" style={styles.card}>
+          <TileLabel tone="sage">Consultation price</TileLabel>
+          <Text style={styles.cardBody}>
+            Set, update, or clear the one price users pay for online and in-person consultations.
+          </Text>
+          <PillButton title="Open Consultation price" onPress={() => router.push('/consultation-price')} />
+        </Tile>
+        <Tile tone="mist" style={styles.card}>
+          <TileLabel tone="mist">Professional profile</TileLabel>
+          <Text style={styles.cardBody}>
+            Independent or clinic member, verification status, specialization, languages and visit modes.
+          </Text>
+          <PillButton title="Open Professional profile" onPress={() => router.push('/dietitian-profile')} />
+        </Tile>
+        <Tile tone="white" style={styles.card}>
+          <TileLabel tone="white">Profile</TileLabel>
+          <Text style={styles.cardBody}>
+            Account details and sign-in methods. You can also open Profile from the tab bar.
+          </Text>
+          <PillButton title="Open Profile" onPress={() => router.push('/profile')} />
+        </Tile>
       </ScreenShell>
     );
   }
@@ -490,6 +639,12 @@ function MacroChip({ tone, letter, grams }) {
 
 const styles = StyleSheet.create({
   center: { paddingVertical: 80, alignItems: 'center' },
+  dietitianHero: { gap: 6, paddingTop: 4, paddingBottom: 8 },
+  date: { fontFamily: font.medium, fontSize: 12, color: ui.muted },
+  title: { fontFamily: font.heavy, fontSize: 30, color: ui.ink, letterSpacing: -0.8, lineHeight: 36 },
+  subtitle: { fontFamily: font.regular, fontSize: 14, lineHeight: 20, color: ui.inkSoft },
+  card: { gap: 8, paddingVertical: 14, paddingHorizontal: 14, marginTop: 10 },
+  cardBody: { fontFamily: font.regular, fontSize: 13, lineHeight: 18, color: ui.inkSoft },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   greeting: { flex: 1, gap: 2 },
   hello: { fontFamily: font.bold, fontSize: 22, color: ui.ink, letterSpacing: -0.4 },

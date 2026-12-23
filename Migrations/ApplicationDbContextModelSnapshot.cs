@@ -130,6 +130,55 @@ namespace SmartNutrition.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartNutrition.Data.AdminAuditEntry", b =>
+                {
+                    b.Property<Guid>("AuditEntryID")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<Guid>("ActorUserID")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("AfterValues")
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("BeforeValues")
+                        .HasColumnType("jsonb");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("ResourceID")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("ResourceType")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
+                    b.HasKey("AuditEntryID");
+
+                    b.HasIndex("OccurredAt");
+
+                    b.HasIndex("ActorUserID", "OccurredAt");
+
+                    b.HasIndex("ResourceType", "ResourceID", "OccurredAt");
+
+                    b.ToTable("AdminAuditLog", "public", t =>
+                        {
+                            t.HasCheckConstraint("CK_AdminAuditLog_Action", "\"Action\" ~ '^[a-z]+(\\.[a-z_]+){1,3}$'");
+
+                            t.HasCheckConstraint("CK_AdminAuditLog_ResourceType", "\"ResourceType\" IN ('User', 'Clinic', 'Food', 'Meal', 'Restaurant', 'RestaurantDish', 'PlatformSetting')");
+
+                            t.HasCheckConstraint("CK_AdminAuditLog_Values", "(\"BeforeValues\" IS NOT NULL OR \"AfterValues\" IS NOT NULL) AND (\"BeforeValues\" IS NULL OR (jsonb_typeof(\"BeforeValues\") = 'object' AND octet_length(\"BeforeValues\"::text) <= 16384)) AND (\"AfterValues\" IS NULL OR (jsonb_typeof(\"AfterValues\") = 'object' AND octet_length(\"AfterValues\"::text) <= 16384))");
+                        });
+                });
+
             modelBuilder.Entity("SmartNutrition.Data.AiConversation", b =>
                 {
                     b.Property<Guid>("ConversationID")
@@ -280,6 +329,16 @@ namespace SmartNutrition.Migrations
                     b.Property<Guid>("AppointmentID")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ClinicAttribution")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Unresolved");
+
+                    b.Property<Guid?>("ClinicID")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("ConsultationCurrency")
                         .IsRequired()
                         .HasMaxLength(3)
@@ -289,6 +348,11 @@ namespace SmartNutrition.Migrations
                     b.Property<decimal>("ConsultationPriceSnapshot")
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric(10,2)");
+
+                    b.Property<DateTime?>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("clock_timestamp()");
 
                     b.Property<Guid>("DietitianID")
                         .HasColumnType("uuid");
@@ -325,12 +389,19 @@ namespace SmartNutrition.Migrations
 
                     b.HasIndex("RescheduledFromAppointmentID");
 
+                    b.HasIndex("ClinicID", "StartsAt")
+                        .HasFilter("\"ClinicID\" IS NOT NULL");
+
                     b.HasIndex("DietitianID", "StartsAt");
 
                     b.HasIndex("UserID", "StartsAt");
 
                     b.ToTable("Appointments", "public", t =>
                         {
+                            t.HasCheckConstraint("CK_Appointments_ClinicAttribution", "\"ClinicAttribution\" IN ('Booking', 'Independent', 'Unresolved')");
+
+                            t.HasCheckConstraint("CK_Appointments_ClinicAttributionClinic", "(\"ClinicAttribution\" = 'Booking' AND \"ClinicID\" IS NOT NULL) OR (\"ClinicAttribution\" IN ('Independent', 'Unresolved') AND \"ClinicID\" IS NULL)");
+
                             t.HasCheckConstraint("CK_Appointments_CurrencyCode", "\"ConsultationCurrency\" ~ '^[A-Z]{3}$'");
 
                             t.HasCheckConstraint("CK_Appointments_Mode", "\"Mode\" IN ('Online', 'InPerson')");
@@ -466,6 +537,11 @@ namespace SmartNutrition.Migrations
                     b.Property<string>("Address")
                         .HasColumnType("text");
 
+                    b.Property<DateOnly>("BillingStartMonth")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("date")
+                        .HasDefaultValueSql("(date_trunc('month', now() AT TIME ZONE 'Asia/Beirut') + interval '1 month')::date");
+
                     b.Property<string>("ClinicName")
                         .IsRequired()
                         .HasMaxLength(160)
@@ -478,7 +554,10 @@ namespace SmartNutrition.Migrations
 
                     b.HasIndex("ManagerUserID");
 
-                    b.ToTable("Clinics", "public");
+                    b.ToTable("Clinics", "public", t =>
+                        {
+                            t.HasCheckConstraint("CK_Clinics_BillingStartMonth", "\"BillingStartMonth\" = date_trunc('month', \"BillingStartMonth\")::date");
+                        });
                 });
 
             modelBuilder.Entity("SmartNutrition.Data.ClinicPlatformFee", b =>
@@ -493,11 +572,25 @@ namespace SmartNutrition.Migrations
                     b.Property<Guid>("ClinicID")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("now()");
+
                     b.Property<string>("Currency")
                         .IsRequired()
                         .HasMaxLength(3)
                         .HasColumnType("character(3)")
                         .IsFixedLength();
+
+                    b.Property<DateOnly>("DueDate")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime?>("PaidAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("PaidByUserID")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid?>("PaymentID")
                         .HasColumnType("uuid");
@@ -508,27 +601,65 @@ namespace SmartNutrition.Migrations
                     b.Property<DateOnly>("PeriodStart")
                         .HasColumnType("date");
 
+                    b.Property<Guid>("ScheduleID")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(25)
                         .HasColumnType("character varying(25)");
 
+                    b.Property<DateTime>("UpdatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<DateTime?>("WaivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("WaivedByUserID")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("WaiverReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
                     b.HasKey("FeeID");
 
-                    b.HasIndex("PaymentID");
+                    b.HasIndex("PaidByUserID");
+
+                    b.HasIndex("ScheduleID");
+
+                    b.HasIndex("WaivedByUserID");
 
                     b.HasIndex("ClinicID", "PeriodStart")
                         .IsUnique();
+
+                    b.HasIndex(new[] { "PaymentID" }, "IX_ClinicPlatformFees_PaymentID");
+
+                    b.HasIndex(new[] { "PeriodStart", "Status" }, "IX_ClinicPlatformFees_PeriodStart_Status");
+
+                    b.HasIndex(new[] { "PaymentID" }, "UX_ClinicPlatformFees_PaymentID")
+                        .IsUnique()
+                        .HasFilter("\"PaymentID\" IS NOT NULL");
 
                     b.ToTable("ClinicPlatformFees", "public", t =>
                         {
                             t.HasCheckConstraint("CK_ClinicPlatformFees_Amount", "\"Amount\" > 0");
 
+                            t.HasCheckConstraint("CK_ClinicPlatformFees_Currency", "\"Currency\" = 'USD'");
+
                             t.HasCheckConstraint("CK_ClinicPlatformFees_CurrencyCode", "\"Currency\" ~ '^[A-Z]{3}$'");
 
                             t.HasCheckConstraint("CK_ClinicPlatformFees_Dates", "\"PeriodStart\" <= \"PeriodEnd\"");
 
+                            t.HasCheckConstraint("CK_ClinicPlatformFees_DueDate", "\"DueDate\" = \"PeriodStart\" + 9");
+
+                            t.HasCheckConstraint("CK_ClinicPlatformFees_Period", "\"PeriodStart\" = date_trunc('month', \"PeriodStart\")::date AND \"PeriodEnd\" = (date_trunc('month', \"PeriodStart\") + interval '1 month' - interval '1 day')::date");
+
                             t.HasCheckConstraint("CK_ClinicPlatformFees_Status", "\"Status\" IN ('Due', 'Paid', 'Waived')");
+
+                            t.HasCheckConstraint("CK_ClinicPlatformFees_StatusShape", "(\"Status\" = 'Due' AND \"PaymentID\" IS NULL AND \"PaidAt\" IS NULL AND \"PaidByUserID\" IS NULL AND \"WaivedAt\" IS NULL AND \"WaivedByUserID\" IS NULL AND \"WaiverReason\" IS NULL)\nOR (\"Status\" = 'Paid' AND \"PaymentID\" IS NOT NULL AND \"PaidAt\" IS NOT NULL AND \"PaidByUserID\" IS NOT NULL AND \"WaivedAt\" IS NULL AND \"WaivedByUserID\" IS NULL AND \"WaiverReason\" IS NULL)\nOR (\"Status\" = 'Waived' AND \"PaymentID\" IS NULL AND \"PaidAt\" IS NULL AND \"PaidByUserID\" IS NULL AND \"WaivedAt\" IS NOT NULL AND \"WaivedByUserID\" IS NOT NULL AND \"WaiverReason\" IS NOT NULL AND char_length(btrim(\"WaiverReason\")) BETWEEN 3 AND 500)");
                         });
                 });
 
@@ -786,6 +917,86 @@ namespace SmartNutrition.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartNutrition.Data.DietitianApplication", b =>
+                {
+                    b.Property<Guid>("ApplicationID")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ApplicantUserID")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<string>("FullName")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Languages")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<bool>("OffersInPerson")
+                        .HasColumnType("boolean");
+
+                    b.Property<bool>("OffersOnline")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("ProfessionalDescription")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReviewedByUserID")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Specialization")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("ApplicationID");
+
+                    b.HasIndex("ReviewedByUserID");
+
+                    b.HasIndex("Status", "SubmittedAt");
+
+                    b.HasIndex(new[] { "ApplicantUserID" }, "UX_DietitianApplications_OneApprovedPerApplicant")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 'Approved'");
+
+                    b.HasIndex(new[] { "ApplicantUserID" }, "UX_DietitianApplications_OnePendingPerApplicant")
+                        .IsUnique()
+                        .HasFilter("\"Status\" = 'Pending'");
+
+                    b.ToTable("DietitianApplications", "public", t =>
+                        {
+                            t.HasCheckConstraint("CK_DietitianApplications_Modes", "\"OffersOnline\" OR \"OffersInPerson\"");
+
+                            t.HasCheckConstraint("CK_DietitianApplications_Review", "(\"Status\" = 'Pending' AND \"ReviewedByUserID\" IS NULL AND \"ReviewedAt\" IS NULL AND \"RejectionReason\" IS NULL) OR (\"Status\" = 'Approved' AND \"ReviewedByUserID\" IS NOT NULL AND \"ReviewedAt\" IS NOT NULL AND \"RejectionReason\" IS NULL) OR (\"Status\" = 'Rejected' AND \"ReviewedByUserID\" IS NOT NULL AND \"ReviewedAt\" IS NOT NULL AND \"RejectionReason\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_DietitianApplications_Status", "\"Status\" IN ('Pending', 'Approved', 'Rejected')");
+                        });
+                });
+
             modelBuilder.Entity("SmartNutrition.Data.DietitianAvailability", b =>
                 {
                     b.Property<Guid>("AvailabilityID")
@@ -821,6 +1032,130 @@ namespace SmartNutrition.Migrations
                             t.HasCheckConstraint("CK_DietitianAvailability_Status", "\"Status\" IN ('Open', 'Removed')");
 
                             t.HasCheckConstraint("CK_DietitianAvailability_Time", "\"StartsAt\" < \"EndsAt\"");
+                        });
+                });
+
+            modelBuilder.Entity("SmartNutrition.Data.DietitianAvailabilityChange", b =>
+                {
+                    b.Property<Guid>("ChangeID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("ActorType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid?>("ActorUserID")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("AvailabilityID")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ChangedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("clock_timestamp()");
+
+                    b.Property<Guid>("DietitianID")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("NewEndsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("NewMode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime?>("NewStartsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("NewStatus")
+                        .HasMaxLength(25)
+                        .HasColumnType("character varying(25)");
+
+                    b.Property<DateTime?>("PreviousEndsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PreviousMode")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime?>("PreviousStartsAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PreviousStatus")
+                        .HasMaxLength(25)
+                        .HasColumnType("character varying(25)");
+
+                    b.HasKey("ChangeID");
+
+                    b.HasIndex("ActorUserID");
+
+                    b.HasIndex("AvailabilityID", "ChangedAt");
+
+                    b.HasIndex("DietitianID", "ChangedAt");
+
+                    b.ToTable("DietitianAvailabilityChanges", "public", t =>
+                        {
+                            t.HasCheckConstraint("CK_DietitianAvailabilityChanges_Action", "\"Action\" IN ('Created', 'Edited', 'Removed', 'Deleted')");
+
+                            t.HasCheckConstraint("CK_DietitianAvailabilityChanges_Actor", "(\"ActorType\" IN ('Dietitian', 'ClinicAdmin', 'Admin') AND \"ActorUserID\" IS NOT NULL) OR (\"ActorType\" IN ('Backend', 'Database') AND \"ActorUserID\" IS NULL)");
+
+                            t.HasCheckConstraint("CK_DietitianAvailabilityChanges_ActorType", "\"ActorType\" IN ('Dietitian', 'ClinicAdmin', 'Admin', 'Backend', 'Database')");
+                        });
+                });
+
+            modelBuilder.Entity("SmartNutrition.Data.DietitianClinicChange", b =>
+                {
+                    b.Property<Guid>("ChangeID")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasDefaultValueSql("gen_random_uuid()");
+
+                    b.Property<DateTime>("ChangedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("clock_timestamp()");
+
+                    b.Property<Guid?>("ChangedByUserID")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DietitianID")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("NewClinicID")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("PreviousClinicID")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("ChangeID");
+
+                    b.HasIndex("ChangedByUserID");
+
+                    b.HasIndex("NewClinicID");
+
+                    b.HasIndex("PreviousClinicID");
+
+                    b.HasIndex("DietitianID", "ChangedAt");
+
+                    b.ToTable("DietitianClinicChanges", "public", t =>
+                        {
+                            t.HasCheckConstraint("CK_DietitianClinicChanges_Shape", "(\"Source\" = 'ClinicAdmin' AND \"ChangedByUserID\" IS NOT NULL AND \"PreviousClinicID\" IS DISTINCT FROM \"NewClinicID\") OR (\"Source\" = 'Baseline' AND \"ChangedByUserID\" IS NULL AND \"PreviousClinicID\" IS NULL AND \"NewClinicID\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_DietitianClinicChanges_Source", "\"Source\" IN ('ClinicAdmin', 'Baseline')");
                         });
                 });
 
@@ -892,6 +1227,13 @@ namespace SmartNutrition.Migrations
                         .HasPrecision(8, 2)
                         .HasColumnType("numeric(8,2)");
 
+                    b.Property<string>("CatalogStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Active");
+
                     b.Property<decimal?>("FatPer100g")
                         .HasPrecision(8, 2)
                         .HasColumnType("numeric(8,2)");
@@ -905,7 +1247,12 @@ namespace SmartNutrition.Migrations
                         .HasPrecision(8, 2)
                         .HasColumnType("numeric(8,2)");
 
+                    b.Property<DateTime?>("RetiredAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.HasKey("FoodID");
+
+                    b.HasIndex("CatalogStatus");
 
                     b.HasIndex("Name");
 
@@ -915,9 +1262,13 @@ namespace SmartNutrition.Migrations
 
                             t.HasCheckConstraint("CK_Foods_Carbs", "\"CarbsPer100g\" IS NULL OR \"CarbsPer100g\" >= 0");
 
+                            t.HasCheckConstraint("CK_Foods_CatalogStatus", "\"CatalogStatus\" IN ('Active', 'Retired')");
+
                             t.HasCheckConstraint("CK_Foods_Fat", "\"FatPer100g\" IS NULL OR \"FatPer100g\" >= 0");
 
                             t.HasCheckConstraint("CK_Foods_Protein", "\"ProteinPer100g\" IS NULL OR \"ProteinPer100g\" >= 0");
+
+                            t.HasCheckConstraint("CK_Foods_Retirement", "(\"CatalogStatus\" = 'Active' AND \"RetiredAt\" IS NULL) OR (\"CatalogStatus\" = 'Retired' AND \"RetiredAt\" IS NOT NULL)");
                         });
 
                     b.HasData(
@@ -926,6 +1277,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000001-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 262m,
                             CarbsPer100g = 55.0m,
+                            CatalogStatus = "Active",
                             FatPer100g = 2.6m,
                             Name = "Whole wheat pita bread",
                             ProteinPer100g = 9.8m
@@ -935,6 +1287,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000002-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 389m,
                             CarbsPer100g = 66.3m,
+                            CatalogStatus = "Active",
                             FatPer100g = 6.9m,
                             Name = "Rolled oats",
                             ProteinPer100g = 16.9m
@@ -944,6 +1297,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000003-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 83m,
                             CarbsPer100g = 18.6m,
+                            CatalogStatus = "Active",
                             FatPer100g = 0.2m,
                             Name = "Bulgur, cooked",
                             ProteinPer100g = 3.1m
@@ -953,6 +1307,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000004-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 123m,
                             CarbsPer100g = 25.6m,
+                            CatalogStatus = "Active",
                             FatPer100g = 1.0m,
                             Name = "Brown rice, cooked",
                             ProteinPer100g = 2.7m
@@ -962,6 +1317,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000005-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 130m,
                             CarbsPer100g = 28.2m,
+                            CatalogStatus = "Active",
                             FatPer100g = 0.3m,
                             Name = "White rice, cooked",
                             ProteinPer100g = 2.7m
@@ -971,6 +1327,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000006-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 149m,
                             CarbsPer100g = 30.0m,
+                            CatalogStatus = "Active",
                             FatPer100g = 1.7m,
                             Name = "Whole wheat pasta, cooked",
                             ProteinPer100g = 5.8m
@@ -980,6 +1337,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000007-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 120m,
                             CarbsPer100g = 21.3m,
+                            CatalogStatus = "Active",
                             FatPer100g = 1.9m,
                             Name = "Quinoa, cooked",
                             ProteinPer100g = 4.4m
@@ -989,6 +1347,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000008-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 90m,
                             CarbsPer100g = 20.7m,
+                            CatalogStatus = "Active",
                             FatPer100g = 0.2m,
                             Name = "Sweet potato, baked",
                             ProteinPer100g = 2.0m
@@ -998,6 +1357,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000009-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 87m,
                             CarbsPer100g = 20.1m,
+                            CatalogStatus = "Active",
                             FatPer100g = 0.1m,
                             Name = "Potato, boiled",
                             ProteinPer100g = 1.9m
@@ -1007,6 +1367,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f200000a-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 164m,
                             CarbsPer100g = 27.4m,
+                            CatalogStatus = "Active",
                             FatPer100g = 2.6m,
                             Name = "Chickpeas, cooked",
                             ProteinPer100g = 8.9m
@@ -1016,6 +1377,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f200000b-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 116m,
                             CarbsPer100g = 20.1m,
+                            CatalogStatus = "Active",
                             FatPer100g = 0.4m,
                             Name = "Lentils, cooked",
                             ProteinPer100g = 9.0m
@@ -1025,6 +1387,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f200000c-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 110m,
                             CarbsPer100g = 19.7m,
+                            CatalogStatus = "Active",
                             FatPer100g = 0.4m,
                             Name = "Fava beans, cooked",
                             ProteinPer100g = 7.6m
@@ -1034,6 +1397,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f200000d-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 166m,
                             CarbsPer100g = 14.3m,
+                            CatalogStatus = "Active",
                             FatPer100g = 9.6m,
                             Name = "Hummus",
                             ProteinPer100g = 7.9m
@@ -1043,6 +1407,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f200000e-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 595m,
                             CarbsPer100g = 21.0m,
+                            CatalogStatus = "Active",
                             FatPer100g = 53.8m,
                             Name = "Tahini",
                             ProteinPer100g = 17.0m
@@ -1052,6 +1417,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f200000f-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 165m,
                             CarbsPer100g = 0m,
+                            CatalogStatus = "Active",
                             FatPer100g = 3.6m,
                             Name = "Chicken breast, grilled",
                             ProteinPer100g = 31.0m
@@ -1061,6 +1427,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000010-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 217m,
                             CarbsPer100g = 0m,
+                            CatalogStatus = "Active",
                             FatPer100g = 12.0m,
                             Name = "Lean beef, grilled",
                             ProteinPer100g = 26.0m
@@ -1070,6 +1437,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000011-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 250m,
                             CarbsPer100g = 0m,
+                            CatalogStatus = "Active",
                             FatPer100g = 15.0m,
                             Name = "Lean ground beef, cooked",
                             ProteinPer100g = 26.0m
@@ -1079,6 +1447,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000012-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 206m,
                             CarbsPer100g = 0m,
+                            CatalogStatus = "Active",
                             FatPer100g = 12.4m,
                             Name = "Salmon, baked",
                             ProteinPer100g = 22.0m
@@ -1088,6 +1457,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000013-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 124m,
                             CarbsPer100g = 0m,
+                            CatalogStatus = "Active",
                             FatPer100g = 2.6m,
                             Name = "Sea bass, baked",
                             ProteinPer100g = 23.6m
@@ -1097,6 +1467,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000014-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 116m,
                             CarbsPer100g = 0m,
+                            CatalogStatus = "Active",
                             FatPer100g = 0.8m,
                             Name = "Tuna, canned in water",
                             ProteinPer100g = 25.5m
@@ -1106,6 +1477,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000015-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 99m,
                             CarbsPer100g = 0.2m,
+                            CatalogStatus = "Active",
                             FatPer100g = 0.3m,
                             Name = "Shrimp, cooked",
                             ProteinPer100g = 24.0m
@@ -1115,6 +1487,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000016-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 155m,
                             CarbsPer100g = 1.1m,
+                            CatalogStatus = "Active",
                             FatPer100g = 10.6m,
                             Name = "Eggs, boiled",
                             ProteinPer100g = 12.6m
@@ -1124,6 +1497,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000017-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 73m,
                             CarbsPer100g = 3.9m,
+                            CatalogStatus = "Active",
                             FatPer100g = 1.9m,
                             Name = "Greek yogurt, plain low-fat",
                             ProteinPer100g = 10.0m
@@ -1133,6 +1507,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000018-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 154m,
                             CarbsPer100g = 4.5m,
+                            CatalogStatus = "Active",
                             FatPer100g = 12.0m,
                             Name = "Labneh",
                             ProteinPer100g = 6.0m
@@ -1142,6 +1517,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000019-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 264m,
                             CarbsPer100g = 4.1m,
+                            CatalogStatus = "Active",
                             FatPer100g = 21.3m,
                             Name = "Feta cheese",
                             ProteinPer100g = 14.2m
@@ -1151,6 +1527,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f200001a-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 321m,
                             CarbsPer100g = 2.2m,
+                            CatalogStatus = "Active",
                             FatPer100g = 25.0m,
                             Name = "Halloumi cheese",
                             ProteinPer100g = 22.0m
@@ -1160,6 +1537,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f200001b-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 42m,
                             CarbsPer100g = 5.0m,
+                            CatalogStatus = "Active",
                             FatPer100g = 1.0m,
                             Name = "Low-fat milk",
                             ProteinPer100g = 3.4m
@@ -1169,6 +1547,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f200001c-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 144m,
                             CarbsPer100g = 2.8m,
+                            CatalogStatus = "Active",
                             FatPer100g = 8.7m,
                             Name = "Firm tofu",
                             ProteinPer100g = 15.7m
@@ -1178,6 +1557,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f200001d-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 884m,
                             CarbsPer100g = 0m,
+                            CatalogStatus = "Active",
                             FatPer100g = 100m,
                             Name = "Olive oil",
                             ProteinPer100g = 0m
@@ -1187,6 +1567,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f200001e-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 18m,
                             CarbsPer100g = 3.9m,
+                            CatalogStatus = "Active",
                             FatPer100g = 0.2m,
                             Name = "Tomato",
                             ProteinPer100g = 0.9m
@@ -1196,6 +1577,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f200001f-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 15m,
                             CarbsPer100g = 3.6m,
+                            CatalogStatus = "Active",
                             FatPer100g = 0.1m,
                             Name = "Cucumber",
                             ProteinPer100g = 0.7m
@@ -1205,6 +1587,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000020-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 15m,
                             CarbsPer100g = 2.9m,
+                            CatalogStatus = "Active",
                             FatPer100g = 0.2m,
                             Name = "Lettuce, mixed greens",
                             ProteinPer100g = 1.4m
@@ -1214,6 +1597,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000021-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 36m,
                             CarbsPer100g = 6.3m,
+                            CatalogStatus = "Active",
                             FatPer100g = 0.8m,
                             Name = "Parsley",
                             ProteinPer100g = 3.0m
@@ -1223,6 +1607,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000022-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 40m,
                             CarbsPer100g = 9.3m,
+                            CatalogStatus = "Active",
                             FatPer100g = 0.1m,
                             Name = "Onion",
                             ProteinPer100g = 1.1m
@@ -1232,6 +1617,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000023-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 31m,
                             CarbsPer100g = 6.0m,
+                            CatalogStatus = "Active",
                             FatPer100g = 0.3m,
                             Name = "Bell pepper",
                             ProteinPer100g = 1.0m
@@ -1241,6 +1627,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000024-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 35m,
                             CarbsPer100g = 8.7m,
+                            CatalogStatus = "Active",
                             FatPer100g = 0.2m,
                             Name = "Eggplant, roasted",
                             ProteinPer100g = 0.8m
@@ -1250,6 +1637,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000025-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 17m,
                             CarbsPer100g = 3.1m,
+                            CatalogStatus = "Active",
                             FatPer100g = 0.3m,
                             Name = "Zucchini",
                             ProteinPer100g = 1.2m
@@ -1259,6 +1647,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000026-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 23m,
                             CarbsPer100g = 3.6m,
+                            CatalogStatus = "Active",
                             FatPer100g = 0.4m,
                             Name = "Spinach",
                             ProteinPer100g = 2.9m
@@ -1268,6 +1657,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000027-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 35m,
                             CarbsPer100g = 7.2m,
+                            CatalogStatus = "Active",
                             FatPer100g = 0.4m,
                             Name = "Broccoli",
                             ProteinPer100g = 2.4m
@@ -1277,6 +1667,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000028-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 22m,
                             CarbsPer100g = 3.3m,
+                            CatalogStatus = "Active",
                             FatPer100g = 0.3m,
                             Name = "Mushrooms",
                             ProteinPer100g = 3.1m
@@ -1286,6 +1677,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000029-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 22m,
                             CarbsPer100g = 6.9m,
+                            CatalogStatus = "Active",
                             FatPer100g = 0.2m,
                             Name = "Lemon juice",
                             ProteinPer100g = 0.4m
@@ -1295,6 +1687,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f200002a-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 89m,
                             CarbsPer100g = 22.8m,
+                            CatalogStatus = "Active",
                             FatPer100g = 0.3m,
                             Name = "Banana",
                             ProteinPer100g = 1.1m
@@ -1304,6 +1697,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f200002b-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 52m,
                             CarbsPer100g = 13.8m,
+                            CatalogStatus = "Active",
                             FatPer100g = 0.2m,
                             Name = "Apple",
                             ProteinPer100g = 0.3m
@@ -1313,6 +1707,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f200002c-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 57m,
                             CarbsPer100g = 14.5m,
+                            CatalogStatus = "Active",
                             FatPer100g = 0.3m,
                             Name = "Mixed berries",
                             ProteinPer100g = 0.7m
@@ -1322,6 +1717,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f200002d-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 282m,
                             CarbsPer100g = 75.0m,
+                            CatalogStatus = "Active",
                             FatPer100g = 0.4m,
                             Name = "Dates",
                             ProteinPer100g = 2.5m
@@ -1331,6 +1727,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f200002e-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 579m,
                             CarbsPer100g = 21.6m,
+                            CatalogStatus = "Active",
                             FatPer100g = 49.9m,
                             Name = "Almonds",
                             ProteinPer100g = 21.2m
@@ -1340,6 +1737,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f200002f-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 654m,
                             CarbsPer100g = 13.7m,
+                            CatalogStatus = "Active",
                             FatPer100g = 65.2m,
                             Name = "Walnuts",
                             ProteinPer100g = 15.2m
@@ -1349,6 +1747,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000030-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 588m,
                             CarbsPer100g = 20.0m,
+                            CatalogStatus = "Active",
                             FatPer100g = 50.0m,
                             Name = "Peanut butter",
                             ProteinPer100g = 25.0m
@@ -1358,6 +1757,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000031-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 304m,
                             CarbsPer100g = 82.4m,
+                            CatalogStatus = "Active",
                             FatPer100g = 0m,
                             Name = "Honey",
                             ProteinPer100g = 0.3m
@@ -1367,6 +1767,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000032-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 276m,
                             CarbsPer100g = 40.0m,
+                            CatalogStatus = "Active",
                             FatPer100g = 8.0m,
                             Name = "Za'atar spice mix",
                             ProteinPer100g = 9.0m
@@ -1376,6 +1777,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000033-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 115m,
                             CarbsPer100g = 6.3m,
+                            CatalogStatus = "Active",
                             FatPer100g = 10.7m,
                             Name = "Black olives",
                             ProteinPer100g = 0.8m
@@ -1385,6 +1787,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000034-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 160m,
                             CarbsPer100g = 8.5m,
+                            CatalogStatus = "Active",
                             FatPer100g = 14.7m,
                             Name = "Avocado",
                             ProteinPer100g = 2.0m
@@ -1394,6 +1797,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000035-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 41m,
                             CarbsPer100g = 9.6m,
+                            CatalogStatus = "Active",
                             FatPer100g = 0.2m,
                             Name = "Carrot",
                             ProteinPer100g = 0.9m
@@ -1403,6 +1807,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000036-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 70m,
                             CarbsPer100g = 14.9m,
+                            CatalogStatus = "Active",
                             FatPer100g = 0.9m,
                             Name = "Fresh mint",
                             ProteinPer100g = 3.8m
@@ -1412,6 +1817,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000037-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 47m,
                             CarbsPer100g = 11.8m,
+                            CatalogStatus = "Active",
                             FatPer100g = 0.1m,
                             Name = "Orange",
                             ProteinPer100g = 0.9m
@@ -1421,6 +1827,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000038-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 486m,
                             CarbsPer100g = 42.1m,
+                            CatalogStatus = "Active",
                             FatPer100g = 30.7m,
                             Name = "Chia seeds",
                             ProteinPer100g = 16.5m
@@ -1430,6 +1837,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000039-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 218m,
                             CarbsPer100g = 44.6m,
+                            CatalogStatus = "Active",
                             FatPer100g = 2.9m,
                             Name = "Corn tortilla",
                             ProteinPer100g = 5.7m
@@ -1439,6 +1847,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f200003a-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 132m,
                             CarbsPer100g = 23.7m,
+                            CatalogStatus = "Active",
                             FatPer100g = 0.5m,
                             Name = "Black beans, cooked",
                             ProteinPer100g = 8.9m
@@ -1448,6 +1857,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f200003b-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 98m,
                             CarbsPer100g = 3.4m,
+                            CatalogStatus = "Active",
                             FatPer100g = 4.3m,
                             Name = "Cottage cheese, low-fat",
                             ProteinPer100g = 11.1m
@@ -1457,6 +1867,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f200003c-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 33m,
                             CarbsPer100g = 1.7m,
+                            CatalogStatus = "Active",
                             FatPer100g = 1.6m,
                             Name = "Soy milk, unsweetened",
                             ProteinPer100g = 2.9m
@@ -1466,6 +1877,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f200003d-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 1m,
                             CarbsPer100g = 0m,
+                            CatalogStatus = "Active",
                             FatPer100g = 0m,
                             Name = "Green tea, brewed",
                             ProteinPer100g = 0.2m
@@ -1475,6 +1887,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f200003e-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 1m,
                             CarbsPer100g = 0m,
+                            CatalogStatus = "Active",
                             FatPer100g = 0m,
                             Name = "Coffee, brewed",
                             ProteinPer100g = 0.1m
@@ -1484,6 +1897,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f200003f-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 19m,
                             CarbsPer100g = 3.7m,
+                            CatalogStatus = "Active",
                             FatPer100g = 0.2m,
                             Name = "Coconut water",
                             ProteinPer100g = 0.7m
@@ -1493,6 +1907,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000040-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 104m,
                             CarbsPer100g = 4.0m,
+                            CatalogStatus = "Active",
                             FatPer100g = 2.0m,
                             Name = "Turkey breast slices",
                             ProteinPer100g = 17.0m
@@ -1502,6 +1917,7 @@ namespace SmartNutrition.Migrations
                             FoodID = new Guid("f2000041-0000-4000-8000-000000000000"),
                             CaloriesPer100g = 247m,
                             CarbsPer100g = 41.0m,
+                            CatalogStatus = "Active",
                             FatPer100g = 3.4m,
                             Name = "Whole grain bread",
                             ProteinPer100g = 13.0m
@@ -1698,8 +2114,6 @@ namespace SmartNutrition.Migrations
                     b.HasIndex("DishID");
 
                     b.HasIndex("MealID");
-
-                    b.HasIndex("MealSlotID");
 
                     b.HasIndex("MealSlotID")
                         .IsUnique()
@@ -2051,6 +2465,13 @@ namespace SmartNutrition.Migrations
                         .HasPrecision(8, 2)
                         .HasColumnType("numeric(8,2)");
 
+                    b.Property<string>("CatalogStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Active");
+
                     b.Property<decimal?>("FatG")
                         .HasPrecision(8, 2)
                         .HasColumnType("numeric(8,2)");
@@ -2072,11 +2493,16 @@ namespace SmartNutrition.Migrations
                         .HasPrecision(8, 2)
                         .HasColumnType("numeric(8,2)");
 
+                    b.Property<DateTime?>("RetiredAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("ServingSize")
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");
 
                     b.HasKey("MealID");
+
+                    b.HasIndex("CatalogStatus");
 
                     b.HasIndex("Name");
 
@@ -2086,11 +2512,15 @@ namespace SmartNutrition.Migrations
 
                             t.HasCheckConstraint("CK_Meals_Carbs", "\"CarbsG\" IS NULL OR \"CarbsG\" >= 0");
 
+                            t.HasCheckConstraint("CK_Meals_CatalogStatus", "\"CatalogStatus\" IN ('Active', 'Retired')");
+
                             t.HasCheckConstraint("CK_Meals_Fat", "\"FatG\" IS NULL OR \"FatG\" >= 0");
 
                             t.HasCheckConstraint("CK_Meals_MealType", "\"MealType\" IN ('Breakfast', 'Lunch', 'Dinner', 'Snack', 'Drink')");
 
                             t.HasCheckConstraint("CK_Meals_Protein", "\"ProteinG\" IS NULL OR \"ProteinG\" >= 0");
+
+                            t.HasCheckConstraint("CK_Meals_Retirement", "(\"CatalogStatus\" = 'Active' AND \"RetiredAt\" IS NULL) OR (\"CatalogStatus\" = 'Retired' AND \"RetiredAt\" IS NOT NULL)");
                         });
 
                     b.HasData(
@@ -2099,6 +2529,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000001-0000-4000-8000-000000000000"),
                             Calories = 300m,
                             CarbsG = 40.2m,
+                            CatalogStatus = "Active",
                             FatG = 12.8m,
                             MealType = "Breakfast",
                             Name = "Labneh and cucumber pita",
@@ -2110,6 +2541,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000002-0000-4000-8000-000000000000"),
                             Calories = 428m,
                             CarbsG = 64.7m,
+                            CatalogStatus = "Active",
                             FatG = 12.0m,
                             MealType = "Breakfast",
                             Name = "Foul medames",
@@ -2121,6 +2553,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000003-0000-4000-8000-000000000000"),
                             Calories = 330m,
                             CarbsG = 48.2m,
+                            CatalogStatus = "Active",
                             FatG = 13.2m,
                             MealType = "Breakfast",
                             Name = "Za'atar pita with fresh vegetables",
@@ -2132,6 +2565,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000004-0000-4000-8000-000000000000"),
                             Calories = 411m,
                             CarbsG = 58.0m,
+                            CatalogStatus = "Active",
                             FatG = 13.2m,
                             MealType = "Breakfast",
                             Name = "Oatmeal with berries and almonds",
@@ -2143,6 +2577,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000005-0000-4000-8000-000000000000"),
                             Calories = 320m,
                             CarbsG = 29.7m,
+                            CatalogStatus = "Active",
                             FatG = 13.8m,
                             MealType = "Breakfast",
                             Name = "Greek yogurt parfait",
@@ -2154,6 +2589,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000006-0000-4000-8000-000000000000"),
                             Calories = 408m,
                             CarbsG = 30.9m,
+                            CatalogStatus = "Active",
                             FatG = 21.6m,
                             MealType = "Breakfast",
                             Name = "Shakshuka with whole grain bread",
@@ -2165,6 +2601,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000007-0000-4000-8000-000000000000"),
                             Calories = 408m,
                             CarbsG = 23.9m,
+                            CatalogStatus = "Active",
                             FatG = 22.6m,
                             MealType = "Breakfast",
                             Name = "Vegetable omelette with toast",
@@ -2176,6 +2613,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000008-0000-4000-8000-000000000000"),
                             Calories = 416m,
                             CarbsG = 28.2m,
+                            CatalogStatus = "Active",
                             FatG = 21.8m,
                             MealType = "Breakfast",
                             Name = "Tofu scramble with toast",
@@ -2187,6 +2625,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000009-0000-4000-8000-000000000000"),
                             Calories = 355m,
                             CarbsG = 51.4m,
+                            CatalogStatus = "Active",
                             FatG = 12.3m,
                             MealType = "Breakfast",
                             Name = "Peanut butter banana toast",
@@ -2198,6 +2637,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e300000a-0000-4000-8000-000000000000"),
                             Calories = 394m,
                             CarbsG = 61.7m,
+                            CatalogStatus = "Active",
                             FatG = 11.0m,
                             MealType = "Breakfast",
                             Name = "Overnight chia oats",
@@ -2209,6 +2649,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e300000b-0000-4000-8000-000000000000"),
                             Calories = 352m,
                             CarbsG = 31.8m,
+                            CatalogStatus = "Active",
                             FatG = 18.5m,
                             MealType = "Breakfast",
                             Name = "Halloumi and tomato plate",
@@ -2220,6 +2661,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e300000c-0000-4000-8000-000000000000"),
                             Calories = 344m,
                             CarbsG = 31.9m,
+                            CatalogStatus = "Active",
                             FatG = 17.3m,
                             MealType = "Breakfast",
                             Name = "Avocado and egg toast",
@@ -2231,6 +2673,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e300000d-0000-4000-8000-000000000000"),
                             Calories = 329m,
                             CarbsG = 26.1m,
+                            CatalogStatus = "Active",
                             FatG = 15.3m,
                             MealType = "Breakfast",
                             Name = "Cottage cheese and apple bowl",
@@ -2242,6 +2685,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e300000e-0000-4000-8000-000000000000"),
                             Calories = 302m,
                             CarbsG = 36.7m,
+                            CatalogStatus = "Active",
                             FatG = 12.8m,
                             MealType = "Breakfast",
                             Name = "Hummus and avocado toast",
@@ -2253,6 +2697,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e300000f-0000-4000-8000-000000000000"),
                             Calories = 415m,
                             CarbsG = 9.1m,
+                            CatalogStatus = "Active",
                             FatG = 33.1m,
                             MealType = "Breakfast",
                             Name = "Eggs with avocado, feta, and spinach",
@@ -2264,6 +2709,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000010-0000-4000-8000-000000000000"),
                             Calories = 459m,
                             CarbsG = 26.1m,
+                            CatalogStatus = "Active",
                             FatG = 16.7m,
                             MealType = "Lunch",
                             Name = "Grilled chicken fattoush",
@@ -2275,6 +2721,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000011-0000-4000-8000-000000000000"),
                             Calories = 516m,
                             CarbsG = 45.9m,
+                            CatalogStatus = "Active",
                             FatG = 12.5m,
                             MealType = "Lunch",
                             Name = "Chicken shawarma bowl",
@@ -2286,6 +2733,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000012-0000-4000-8000-000000000000"),
                             Calories = 469m,
                             CarbsG = 76.0m,
+                            CatalogStatus = "Active",
                             FatG = 8.9m,
                             MealType = "Lunch",
                             Name = "Lentil soup with pita",
@@ -2297,6 +2745,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000013-0000-4000-8000-000000000000"),
                             Calories = 487m,
                             CarbsG = 71.0m,
+                            CatalogStatus = "Active",
                             FatG = 13.1m,
                             MealType = "Lunch",
                             Name = "Mujaddara with yogurt and cucumber",
@@ -2308,6 +2757,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000014-0000-4000-8000-000000000000"),
                             Calories = 375m,
                             CarbsG = 21.7m,
+                            CatalogStatus = "Active",
                             FatG = 14.8m,
                             MealType = "Lunch",
                             Name = "Tabbouleh with grilled sea bass",
@@ -2319,6 +2769,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000015-0000-4000-8000-000000000000"),
                             Calories = 533m,
                             CarbsG = 39.6m,
+                            CatalogStatus = "Active",
                             FatG = 25.1m,
                             MealType = "Lunch",
                             Name = "Salmon quinoa bowl",
@@ -2330,6 +2781,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000016-0000-4000-8000-000000000000"),
                             Calories = 531m,
                             CarbsG = 33.4m,
+                            CatalogStatus = "Active",
                             FatG = 26.3m,
                             MealType = "Lunch",
                             Name = "Beef kafta with salad",
@@ -2341,6 +2793,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000017-0000-4000-8000-000000000000"),
                             Calories = 364m,
                             CarbsG = 24.7m,
+                            CatalogStatus = "Active",
                             FatG = 12.9m,
                             MealType = "Lunch",
                             Name = "Tuna and chickpea salad",
@@ -2352,6 +2805,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000018-0000-4000-8000-000000000000"),
                             Calories = 479m,
                             CarbsG = 70.7m,
+                            CatalogStatus = "Active",
                             FatG = 14.1m,
                             MealType = "Lunch",
                             Name = "Baked falafel-style chickpea bowl",
@@ -2363,6 +2817,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000019-0000-4000-8000-000000000000"),
                             Calories = 517m,
                             CarbsG = 56.6m,
+                            CatalogStatus = "Active",
                             FatG = 14.8m,
                             MealType = "Lunch",
                             Name = "Chicken pasta primavera",
@@ -2374,6 +2829,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e300001a-0000-4000-8000-000000000000"),
                             Calories = 461m,
                             CarbsG = 52.0m,
+                            CatalogStatus = "Active",
                             FatG = 9.4m,
                             MealType = "Lunch",
                             Name = "Shrimp vegetable stir-fry with rice",
@@ -2385,6 +2841,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e300001b-0000-4000-8000-000000000000"),
                             Calories = 508m,
                             CarbsG = 87.4m,
+                            CatalogStatus = "Active",
                             FatG = 10.4m,
                             MealType = "Lunch",
                             Name = "Black bean burrito bowl",
@@ -2396,6 +2853,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e300001c-0000-4000-8000-000000000000"),
                             Calories = 530m,
                             CarbsG = 56.0m,
+                            CatalogStatus = "Active",
                             FatG = 22.0m,
                             MealType = "Lunch",
                             Name = "Tofu vegetable curry with rice",
@@ -2407,6 +2865,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e300001d-0000-4000-8000-000000000000"),
                             Calories = 426m,
                             CarbsG = 40.4m,
+                            CatalogStatus = "Active",
                             FatG = 23.6m,
                             MealType = "Lunch",
                             Name = "Greek salad with chickpeas",
@@ -2418,6 +2877,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e300001e-0000-4000-8000-000000000000"),
                             Calories = 340m,
                             CarbsG = 41.0m,
+                            CatalogStatus = "Active",
                             FatG = 8.9m,
                             MealType = "Lunch",
                             Name = "Turkey and avocado sandwich",
@@ -2429,6 +2889,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e300001f-0000-4000-8000-000000000000"),
                             Calories = 442m,
                             CarbsG = 10.0m,
+                            CatalogStatus = "Active",
                             FatG = 23.0m,
                             MealType = "Lunch",
                             Name = "Grilled chicken and avocado salad",
@@ -2440,6 +2901,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000020-0000-4000-8000-000000000000"),
                             Calories = 570m,
                             CarbsG = 49.3m,
+                            CatalogStatus = "Active",
                             FatG = 24.4m,
                             MealType = "Dinner",
                             Name = "Baked salmon with sweet potato",
@@ -2451,6 +2913,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000021-0000-4000-8000-000000000000"),
                             Calories = 447m,
                             CarbsG = 30.4m,
+                            CatalogStatus = "Active",
                             FatG = 12.9m,
                             MealType = "Dinner",
                             Name = "Grilled chicken with bulgur pilaf",
@@ -2462,6 +2925,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000022-0000-4000-8000-000000000000"),
                             Calories = 524m,
                             CarbsG = 42.7m,
+                            CatalogStatus = "Active",
                             FatG = 17.6m,
                             MealType = "Dinner",
                             Name = "Spiced sea bass with potatoes",
@@ -2473,6 +2937,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000023-0000-4000-8000-000000000000"),
                             Calories = 432m,
                             CarbsG = 38.3m,
+                            CatalogStatus = "Active",
                             FatG = 16.1m,
                             MealType = "Dinner",
                             Name = "Zucchini with beef and rice",
@@ -2484,6 +2949,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000024-0000-4000-8000-000000000000"),
                             Calories = 444m,
                             CarbsG = 71.9m,
+                            CatalogStatus = "Active",
                             FatG = 9.3m,
                             MealType = "Dinner",
                             Name = "Lentil and vegetable stew",
@@ -2495,6 +2961,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000025-0000-4000-8000-000000000000"),
                             Calories = 516m,
                             CarbsG = 43.7m,
+                            CatalogStatus = "Active",
                             FatG = 12.6m,
                             MealType = "Dinner",
                             Name = "Shish tawook with brown rice",
@@ -2506,6 +2973,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000026-0000-4000-8000-000000000000"),
                             Calories = 523m,
                             CarbsG = 86.9m,
+                            CatalogStatus = "Active",
                             FatG = 14.1m,
                             MealType = "Dinner",
                             Name = "Eggplant and chickpea maghmour with rice",
@@ -2517,6 +2985,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000027-0000-4000-8000-000000000000"),
                             Calories = 600m,
                             CarbsG = 54.5m,
+                            CatalogStatus = "Active",
                             FatG = 23.7m,
                             MealType = "Dinner",
                             Name = "Beef and broccoli stir-fry",
@@ -2528,6 +2997,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000028-0000-4000-8000-000000000000"),
                             Calories = 444m,
                             CarbsG = 51.5m,
+                            CatalogStatus = "Active",
                             FatG = 11.4m,
                             MealType = "Dinner",
                             Name = "Shrimp and zucchini pasta",
@@ -2539,6 +3009,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000029-0000-4000-8000-000000000000"),
                             Calories = 491m,
                             CarbsG = 41.2m,
+                            CatalogStatus = "Active",
                             FatG = 23.4m,
                             MealType = "Dinner",
                             Name = "Tofu and mushroom quinoa",
@@ -2550,6 +3021,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e300002a-0000-4000-8000-000000000000"),
                             Calories = 469m,
                             CarbsG = 34.8m,
+                            CatalogStatus = "Active",
                             FatG = 14.5m,
                             MealType = "Dinner",
                             Name = "Baked white fish with quinoa",
@@ -2561,6 +3033,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e300002b-0000-4000-8000-000000000000"),
                             Calories = 521m,
                             CarbsG = 40.8m,
+                            CatalogStatus = "Active",
                             FatG = 18.0m,
                             MealType = "Dinner",
                             Name = "Chicken fajita plate",
@@ -2572,6 +3045,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e300002c-0000-4000-8000-000000000000"),
                             Calories = 508m,
                             CarbsG = 47.7m,
+                            CatalogStatus = "Active",
                             FatG = 18.5m,
                             MealType = "Dinner",
                             Name = "Kafta and potato bake",
@@ -2583,6 +3057,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e300002d-0000-4000-8000-000000000000"),
                             Calories = 521m,
                             CarbsG = 83.0m,
+                            CatalogStatus = "Active",
                             FatG = 13.7m,
                             MealType = "Dinner",
                             Name = "Chickpea and spinach curry with rice",
@@ -2594,6 +3069,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e300002e-0000-4000-8000-000000000000"),
                             Calories = 479m,
                             CarbsG = 11.5m,
+                            CatalogStatus = "Active",
                             FatG = 29.8m,
                             MealType = "Dinner",
                             Name = "Salmon with greens",
@@ -2605,6 +3081,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e300002f-0000-4000-8000-000000000000"),
                             Calories = 432m,
                             CarbsG = 5.5m,
+                            CatalogStatus = "Active",
                             FatG = 26.5m,
                             MealType = "Dinner",
                             Name = "Beef and mushroom skillet",
@@ -2616,6 +3093,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000030-0000-4000-8000-000000000000"),
                             Calories = 194m,
                             CarbsG = 25.0m,
+                            CatalogStatus = "Active",
                             FatG = 10.3m,
                             MealType = "Snack",
                             Name = "Apple with almonds",
@@ -2627,6 +3105,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000031-0000-4000-8000-000000000000"),
                             Calories = 154m,
                             CarbsG = 14.9m,
+                            CatalogStatus = "Active",
                             FatG = 3.2m,
                             MealType = "Snack",
                             Name = "Greek yogurt with honey",
@@ -2638,6 +3117,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000032-0000-4000-8000-000000000000"),
                             Calories = 144m,
                             CarbsG = 19.1m,
+                            CatalogStatus = "Active",
                             FatG = 6.0m,
                             MealType = "Snack",
                             Name = "Hummus with vegetable sticks",
@@ -2649,6 +3129,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000033-0000-4000-8000-000000000000"),
                             Calories = 183m,
                             CarbsG = 24.6m,
+                            CatalogStatus = "Active",
                             FatG = 9.9m,
                             MealType = "Snack",
                             Name = "Dates and walnuts",
@@ -2660,6 +3141,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000034-0000-4000-8000-000000000000"),
                             Calories = 177m,
                             CarbsG = 25.8m,
+                            CatalogStatus = "Active",
                             FatG = 7.8m,
                             MealType = "Snack",
                             Name = "Banana with peanut butter",
@@ -2671,6 +3153,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000035-0000-4000-8000-000000000000"),
                             Calories = 167m,
                             CarbsG = 4.0m,
+                            CatalogStatus = "Active",
                             FatG = 10.7m,
                             MealType = "Snack",
                             Name = "Boiled eggs and cucumber",
@@ -2682,6 +3165,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000036-0000-4000-8000-000000000000"),
                             Calories = 101m,
                             CarbsG = 7.8m,
+                            CatalogStatus = "Active",
                             FatG = 6.2m,
                             MealType = "Snack",
                             Name = "Labneh with fresh vegetables",
@@ -2693,6 +3177,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000037-0000-4000-8000-000000000000"),
                             Calories = 193m,
                             CarbsG = 16.7m,
+                            CatalogStatus = "Active",
                             FatG = 6.7m,
                             MealType = "Snack",
                             Name = "Cottage cheese with berries",
@@ -2704,6 +3189,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000038-0000-4000-8000-000000000000"),
                             Calories = 175m,
                             CarbsG = 21.9m,
+                            CatalogStatus = "Active",
                             FatG = 7.1m,
                             MealType = "Snack",
                             Name = "Roasted chickpeas",
@@ -2715,6 +3201,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000039-0000-4000-8000-000000000000"),
                             Calories = 157m,
                             CarbsG = 20.9m,
+                            CatalogStatus = "Active",
                             FatG = 7.6m,
                             MealType = "Snack",
                             Name = "Orange with almonds",
@@ -2726,6 +3213,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e300003a-0000-4000-8000-000000000000"),
                             Calories = 140m,
                             CarbsG = 15.0m,
+                            CatalogStatus = "Active",
                             FatG = 8.3m,
                             MealType = "Snack",
                             Name = "Carrots with tahini dip",
@@ -2737,6 +3225,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e300003b-0000-4000-8000-000000000000"),
                             Calories = 134m,
                             CarbsG = 34.5m,
+                            CatalogStatus = "Active",
                             FatG = 0.4m,
                             MealType = "Snack",
                             Name = "Fresh fruit salad",
@@ -2748,6 +3237,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e300003c-0000-4000-8000-000000000000"),
                             Calories = 10m,
                             CarbsG = 2.8m,
+                            CatalogStatus = "Active",
                             FatG = 0.1m,
                             MealType = "Drink",
                             Name = "Fresh mint lemonade, unsweetened",
@@ -2759,6 +3249,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e300003d-0000-4000-8000-000000000000"),
                             Calories = 2m,
                             CarbsG = 0.0m,
+                            CatalogStatus = "Active",
                             FatG = 0.0m,
                             MealType = "Drink",
                             Name = "Green tea",
@@ -2770,6 +3261,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e300003e-0000-4000-8000-000000000000"),
                             Calories = 2m,
                             CarbsG = 0.0m,
+                            CatalogStatus = "Active",
                             FatG = 0.0m,
                             MealType = "Drink",
                             Name = "Black coffee",
@@ -2781,6 +3273,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e300003f-0000-4000-8000-000000000000"),
                             Calories = 48m,
                             CarbsG = 9.2m,
+                            CatalogStatus = "Active",
                             FatG = 0.5m,
                             MealType = "Drink",
                             Name = "Coconut water",
@@ -2792,6 +3285,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000040-0000-4000-8000-000000000000"),
                             Calories = 173m,
                             CarbsG = 32.8m,
+                            CatalogStatus = "Active",
                             FatG = 2.3m,
                             MealType = "Drink",
                             Name = "Banana milk smoothie",
@@ -2803,6 +3297,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000041-0000-4000-8000-000000000000"),
                             Calories = 140m,
                             CarbsG = 18.8m,
+                            CatalogStatus = "Active",
                             FatG = 4.3m,
                             MealType = "Drink",
                             Name = "Berry soy smoothie",
@@ -2814,6 +3309,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000042-0000-4000-8000-000000000000"),
                             Calories = 88m,
                             CarbsG = 4.7m,
+                            CatalogStatus = "Active",
                             FatG = 2.3m,
                             MealType = "Drink",
                             Name = "Ayran yogurt drink",
@@ -2825,6 +3321,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000043-0000-4000-8000-000000000000"),
                             Calories = 94m,
                             CarbsG = 23.6m,
+                            CatalogStatus = "Active",
                             FatG = 0.2m,
                             MealType = "Drink",
                             Name = "Fresh orange juice",
@@ -2836,6 +3333,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000044-0000-4000-8000-000000000000"),
                             Calories = 269m,
                             CarbsG = 30.5m,
+                            CatalogStatus = "Active",
                             FatG = 12.7m,
                             MealType = "Breakfast",
                             Name = "Chia pudding with berries",
@@ -2847,6 +3345,7 @@ namespace SmartNutrition.Migrations
                             MealID = new Guid("e3000045-0000-4000-8000-000000000000"),
                             Calories = 314m,
                             CarbsG = 51.7m,
+                            CatalogStatus = "Active",
                             FatG = 7.7m,
                             MealType = "Breakfast",
                             Name = "Quinoa breakfast bowl with apple",
@@ -2897,7 +3396,7 @@ namespace SmartNutrition.Migrations
 
                     b.ToTable("MealChanges", "public", t =>
                         {
-                            t.HasCheckConstraint("CK_MealChanges_Targets", "((\"PreviousMealID\" IS NOT NULL AND \"PreviousDishID\" IS NULL) OR (\"PreviousMealID\" IS NULL AND \"PreviousDishID\" IS NOT NULL))\r\nAND ((\"NewMealID\" IS NOT NULL AND \"NewDishID\" IS NULL) OR (\"NewMealID\" IS NULL AND \"NewDishID\" IS NOT NULL))\r\nAND (\"PreviousMealID\" IS DISTINCT FROM \"NewMealID\" OR \"PreviousDishID\" IS DISTINCT FROM \"NewDishID\")");
+                            t.HasCheckConstraint("CK_MealChanges_Targets", "((\"PreviousMealID\" IS NOT NULL AND \"PreviousDishID\" IS NULL) OR (\"PreviousMealID\" IS NULL AND \"PreviousDishID\" IS NOT NULL))\nAND ((\"NewMealID\" IS NOT NULL AND \"NewDishID\" IS NULL) OR (\"NewMealID\" IS NULL AND \"NewDishID\" IS NOT NULL))\nAND (\"PreviousMealID\" IS DISTINCT FROM \"NewMealID\" OR \"PreviousDishID\" IS DISTINCT FROM \"NewDishID\")");
                         });
                 });
 
@@ -7996,6 +8495,15 @@ namespace SmartNutrition.Migrations
                         .HasPrecision(10, 2)
                         .HasColumnType("numeric(10,2)");
 
+                    b.Property<DateTime?>("ExpiredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ExpiredByAssessmentID")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("ExpiredOn")
+                        .HasColumnType("date");
+
                     b.Property<DateOnly>("StartDate")
                         .HasColumnType("date");
 
@@ -8011,6 +8519,8 @@ namespace SmartNutrition.Migrations
 
                     b.HasIndex("AssessmentID");
 
+                    b.HasIndex("ExpiredByAssessmentID");
+
                     b.HasIndex("UserID", "StartDate");
 
                     b.ToTable("MealPlans", "public", t =>
@@ -8025,7 +8535,9 @@ namespace SmartNutrition.Migrations
 
                             t.HasCheckConstraint("CK_MealPlans_Dates", "\"StartDate\" <= \"EndDate\"");
 
-                            t.HasCheckConstraint("CK_MealPlans_Status", "\"Status\" IN ('Draft', 'Active', 'Completed')");
+                            t.HasCheckConstraint("CK_MealPlans_Expiry", "(\"Status\" = 'Expired') = (\"ExpiredAt\" IS NOT NULL AND \"ExpiredOn\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_MealPlans_Status", "\"Status\" IN ('Draft', 'Active', 'Completed', 'Expired')");
                         });
                 });
 
@@ -8070,7 +8582,7 @@ namespace SmartNutrition.Migrations
                         {
                             t.HasCheckConstraint("CK_MealSlots_PreparationMode", "\"PreparationMode\" IN ('Home', 'Restaurant')");
 
-                            t.HasCheckConstraint("CK_MealSlots_Selection", "(\"PreparationMode\" = 'Home' AND \"SelectedDishID\" IS NULL)\r\nOR (\"PreparationMode\" = 'Restaurant' AND \"SelectedMealID\" IS NULL)");
+                            t.HasCheckConstraint("CK_MealSlots_Selection", "(\"PreparationMode\" = 'Home' AND \"SelectedDishID\" IS NULL)\nOR (\"PreparationMode\" = 'Restaurant' AND \"SelectedMealID\" IS NULL)");
 
                             t.HasCheckConstraint("CK_MealSlots_SlotType", "\"SlotType\" IN ('Breakfast', 'Lunch', 'Dinner', 'Snack', 'Drink')");
 
@@ -8297,7 +8809,13 @@ namespace SmartNutrition.Migrations
                     b.Property<Guid?>("AppointmentID")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("AttemptExpiresAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid?>("ClinicID")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("ClinicPlatformFeeID")
                         .HasColumnType("uuid");
 
                     b.Property<DateTime>("CreatedAt")
@@ -8327,16 +8845,38 @@ namespace SmartNutrition.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("character varying(40)");
 
+                    b.Property<DateTime?>("RecordLostAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("ReversalAttempts")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
+                    b.Property<string>("ReversalReference")
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(25)
                         .HasColumnType("character varying(25)");
 
+                    b.Property<string>("StatusReason")
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)");
+
                     b.Property<Guid?>("SubscriptionID")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid?>("UserID")
                         .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("VerifiedAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.HasKey("PaymentID");
 
@@ -8347,9 +8887,29 @@ namespace SmartNutrition.Migrations
 
                     b.HasIndex("ClinicID");
 
+                    b.HasIndex("ClinicPlatformFeeID")
+                        .HasDatabaseName("IX_Payments_ClinicPlatformFeeID");
+
                     b.HasIndex("SubscriptionID");
 
+                    b.HasIndex("Provider", "ProviderReference")
+                        .IsUnique()
+                        .HasDatabaseName("UX_Payments_ProviderReference")
+                        .HasFilter("\"Provider\" IS NOT NULL AND \"ProviderReference\" IS NOT NULL");
+
                     b.HasIndex("UserID", "CreatedAt");
+
+                    b.HasIndex(new[] { "AppointmentID" }, "UX_Payments_OnePendingDepositAttempt")
+                        .IsUnique()
+                        .HasFilter("\"Purpose\" = 'AppointmentDeposit' AND \"Status\" = 'Pending'");
+
+                    b.HasIndex(new[] { "ClinicPlatformFeeID" }, "UX_Payments_OnePendingFeeAttempt")
+                        .IsUnique()
+                        .HasFilter("\"Purpose\" = 'ClinicPlatformFee' AND \"Status\" = 'Pending'");
+
+                    b.HasIndex(new[] { "ClinicPlatformFeeID" }, "UX_Payments_OneSucceededFeePayment")
+                        .IsUnique()
+                        .HasFilter("\"Purpose\" = 'ClinicPlatformFee' AND \"Status\" = 'Succeeded'");
 
                     b.ToTable("Payments", "public", t =>
                         {
@@ -8361,9 +8921,88 @@ namespace SmartNutrition.Migrations
 
                             t.HasCheckConstraint("CK_Payments_Purpose", "\"Purpose\" IN ('AppointmentDeposit', 'Subscription', 'ClinicPlatformFee')");
 
-                            t.HasCheckConstraint("CK_Payments_PurposeTarget", "(\"Purpose\" = 'AppointmentDeposit' AND \"AppointmentID\" IS NOT NULL AND \"SubscriptionID\" IS NULL AND \"ClinicID\" IS NULL)\r\nOR (\"Purpose\" = 'Subscription' AND \"SubscriptionID\" IS NOT NULL AND \"AppointmentID\" IS NULL AND \"ClinicID\" IS NULL)\r\nOR (\"Purpose\" = 'ClinicPlatformFee' AND \"ClinicID\" IS NOT NULL AND \"AppointmentID\" IS NULL AND \"SubscriptionID\" IS NULL)");
+                            t.HasCheckConstraint("CK_Payments_PurposeTarget", "(\"Purpose\" = 'AppointmentDeposit' AND \"AppointmentID\" IS NOT NULL AND \"SubscriptionID\" IS NULL AND \"ClinicID\" IS NULL AND \"ClinicPlatformFeeID\" IS NULL)\nOR (\"Purpose\" = 'Subscription' AND \"SubscriptionID\" IS NOT NULL AND \"AppointmentID\" IS NULL AND \"ClinicID\" IS NULL AND \"ClinicPlatformFeeID\" IS NULL)\nOR (\"Purpose\" = 'ClinicPlatformFee' AND \"ClinicID\" IS NOT NULL AND \"ClinicPlatformFeeID\" IS NOT NULL AND \"AppointmentID\" IS NULL AND \"SubscriptionID\" IS NULL)");
 
-                            t.HasCheckConstraint("CK_Payments_Status", "\"Status\" IN ('Pending', 'Succeeded', 'Failed', 'Refunded')");
+                            t.HasCheckConstraint("CK_Payments_RecordLostAt", "\"RecordLostAt\" IS NULL OR \"Status\" IN ('RefundPending', 'Reversed')");
+
+                            t.HasCheckConstraint("CK_Payments_ReversalAttempts", "\"ReversalAttempts\" >= 0");
+
+                            t.HasCheckConstraint("CK_Payments_Status", "\"Status\" IN ('Pending', 'Succeeded', 'Failed', 'Refunded', 'RefundPending', 'Reversed')");
+
+                            t.HasCheckConstraint("CK_Payments_StatusReason", "\"StatusReason\" IN ('Declined', 'Abandoned', 'Expired', 'Superseded', 'ProviderRecordLost', 'ProviderUnavailable', 'AppointmentCancelled', 'LateAfterHold', 'Duplicate', 'AmountMismatch')");
+                        });
+                });
+
+            modelBuilder.Entity("SmartNutrition.Data.PaymentCallbackEvent", b =>
+                {
+                    b.Property<Guid>("CallbackEventID")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Outcome")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid?>("PaymentID")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Provider")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("ProviderEventID")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("character varying(160)");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("CallbackEventID");
+
+                    b.HasIndex("PaymentID")
+                        .HasDatabaseName("IX_PaymentCallbackEvents_PaymentID");
+
+                    b.HasIndex("Provider", "ProviderEventID")
+                        .IsUnique()
+                        .HasDatabaseName("UX_PaymentCallbackEvents_ProviderEvent");
+
+                    b.ToTable("PaymentCallbackEvents", "public", t =>
+                        {
+                            t.HasCheckConstraint("CK_PaymentCallbackEvents_Outcome", "\"Outcome\" IN ('Applied', 'NoChange', 'Unverified', 'PaymentNotFound')");
+                        });
+                });
+
+            modelBuilder.Entity("SmartNutrition.Data.PaymentConfirmationEmail", b =>
+                {
+                    b.Property<Guid>("PaymentID")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("LastAttemptAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("SentAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.HasKey("PaymentID");
+
+                    b.ToTable("PaymentConfirmationEmails", "public", t =>
+                        {
+                            t.HasCheckConstraint("CK_PaymentConfirmationEmails_Attempts", "\"Attempts\" >= 0");
+
+                            t.HasCheckConstraint("CK_PaymentConfirmationEmails_Status", "\"Status\" IN ('Sending', 'Sent', 'Failed')");
                         });
                 });
 
@@ -8700,6 +9339,48 @@ namespace SmartNutrition.Migrations
                         });
                 });
 
+            modelBuilder.Entity("SmartNutrition.Data.PlatformFeeSchedule", b =>
+                {
+                    b.Property<Guid>("ScheduleID")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("now()");
+
+                    b.Property<Guid>("CreatedByUserID")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("character(3)")
+                        .IsFixedLength();
+
+                    b.Property<DateOnly>("EffectiveMonth")
+                        .HasColumnType("date");
+
+                    b.HasKey("ScheduleID");
+
+                    b.HasIndex("CreatedByUserID");
+
+                    b.HasIndex("EffectiveMonth", "CreatedAt");
+
+                    b.ToTable("PlatformFeeSchedules", "public", t =>
+                        {
+                            t.HasCheckConstraint("CK_PlatformFeeSchedules_Amount", "\"Amount\" > 0");
+
+                            t.HasCheckConstraint("CK_PlatformFeeSchedules_Currency", "\"Currency\" = 'USD'");
+
+                            t.HasCheckConstraint("CK_PlatformFeeSchedules_EffectiveMonth", "\"EffectiveMonth\" = date_trunc('month', \"EffectiveMonth\")::date");
+                        });
+                });
+
             modelBuilder.Entity("SmartNutrition.Data.PlatformSetting", b =>
                 {
                     b.Property<string>("SettingKey")
@@ -8779,6 +9460,13 @@ namespace SmartNutrition.Migrations
                     b.Property<Guid>("RestaurantID")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("CatalogStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Active");
+
                     b.Property<string>("ExternalReference")
                         .HasMaxLength(160)
                         .HasColumnType("character varying(160)");
@@ -8791,11 +9479,21 @@ namespace SmartNutrition.Migrations
                         .HasMaxLength(160)
                         .HasColumnType("character varying(160)");
 
+                    b.Property<DateTime?>("RetiredAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.HasKey("RestaurantID");
+
+                    b.HasIndex("CatalogStatus");
 
                     b.HasIndex("Name");
 
-                    b.ToTable("Restaurants", "public");
+                    b.ToTable("Restaurants", "public", t =>
+                        {
+                            t.HasCheckConstraint("CK_Restaurants_CatalogStatus", "\"CatalogStatus\" IN ('Active', 'Retired')");
+
+                            t.HasCheckConstraint("CK_Restaurants_Retirement", "(\"CatalogStatus\" = 'Active' AND \"RetiredAt\" IS NULL) OR (\"CatalogStatus\" = 'Retired' AND \"RetiredAt\" IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("SmartNutrition.Data.RestaurantDish", b =>
@@ -8806,6 +9504,13 @@ namespace SmartNutrition.Migrations
                     b.Property<decimal?>("CarbsG")
                         .HasPrecision(8, 2)
                         .HasColumnType("numeric(8,2)");
+
+                    b.Property<string>("CatalogStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Active");
 
                     b.Property<string>("Currency")
                         .HasMaxLength(3)
@@ -8839,7 +9544,12 @@ namespace SmartNutrition.Migrations
                     b.Property<Guid>("RestaurantID")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("RetiredAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.HasKey("DishID");
+
+                    b.HasIndex("CatalogStatus");
 
                     b.HasIndex("RestaurantID");
 
@@ -8848,6 +9558,8 @@ namespace SmartNutrition.Migrations
                             t.HasCheckConstraint("CK_RestaurantDishes_Calories", "\"EstimatedCalories\" IS NULL OR \"EstimatedCalories\" >= 0");
 
                             t.HasCheckConstraint("CK_RestaurantDishes_Carbs", "\"CarbsG\" IS NULL OR \"CarbsG\" >= 0");
+
+                            t.HasCheckConstraint("CK_RestaurantDishes_CatalogStatus", "\"CatalogStatus\" IN ('Active', 'Retired')");
 
                             t.HasCheckConstraint("CK_RestaurantDishes_CurrencyCode", "\"Currency\" IS NULL OR \"Currency\" ~ '^[A-Z]{3}$'");
 
@@ -8858,6 +9570,8 @@ namespace SmartNutrition.Migrations
                             t.HasCheckConstraint("CK_RestaurantDishes_PriceCurrency", "(\"Price\" IS NULL AND \"Currency\" IS NULL) OR (\"Price\" IS NOT NULL AND \"Currency\" IS NOT NULL)");
 
                             t.HasCheckConstraint("CK_RestaurantDishes_Protein", "\"ProteinG\" IS NULL OR \"ProteinG\" >= 0");
+
+                            t.HasCheckConstraint("CK_RestaurantDishes_Retirement", "(\"CatalogStatus\" = 'Active' AND \"RetiredAt\" IS NULL) OR (\"CatalogStatus\" = 'Retired' AND \"RetiredAt\" IS NOT NULL)");
                         });
                 });
 
@@ -8916,7 +9630,7 @@ namespace SmartNutrition.Migrations
 
                     b.ToTable("ScheduledWaterIntakes", "public", t =>
                         {
-                            t.HasCheckConstraint("CK_ScheduledWaterIntakes_Completion", "(\"Status\" = 'Planned' AND \"CompletedAt\" IS NULL)\r\nOR (\"Status\" = 'Completed' AND \"CompletedAt\" IS NOT NULL)");
+                            t.HasCheckConstraint("CK_ScheduledWaterIntakes_Completion", "(\"Status\" = 'Planned' AND \"CompletedAt\" IS NULL)\nOR (\"Status\" = 'Completed' AND \"CompletedAt\" IS NOT NULL)");
 
                             t.HasCheckConstraint("CK_ScheduledWaterIntakes_Log", "\"WaterLogID\" IS NULL OR \"Status\" = 'Completed'");
 
@@ -9008,6 +9722,13 @@ namespace SmartNutrition.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("UserID");
 
+                    b.Property<string>("AccountStatus")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Active");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -9026,14 +9747,28 @@ namespace SmartNutrition.Migrations
                         .HasMaxLength(25)
                         .HasColumnType("character varying(25)");
 
+                    b.Property<DateTime?>("SuspendedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("SuspendedByUserID")
+                        .HasColumnType("uuid");
+
                     b.HasKey("UserID");
+
+                    b.HasIndex("AccountStatus");
 
                     b.HasIndex("Email")
                         .IsUnique();
 
+                    b.HasIndex("SuspendedByUserID");
+
                     b.ToTable("Users", "public", t =>
                         {
+                            t.HasCheckConstraint("CK_Users_AccountStatus", "\"AccountStatus\" IN ('Active', 'Suspended')");
+
                             t.HasCheckConstraint("CK_Users_Role", "\"Role\" IN ('User', 'Dietitian', 'ClinicAdmin', 'Admin')");
+
+                            t.HasCheckConstraint("CK_Users_Suspension", "(\"AccountStatus\" = 'Active' AND \"SuspendedAt\" IS NULL AND \"SuspendedByUserID\" IS NULL) OR (\"AccountStatus\" = 'Suspended' AND \"SuspendedAt\" IS NOT NULL AND \"SuspendedByUserID\" IS NOT NULL)");
                         });
                 });
 
@@ -9279,6 +10014,15 @@ namespace SmartNutrition.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("SmartNutrition.Data.AdminAuditEntry", b =>
+                {
+                    b.HasOne("SmartNutrition.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("ActorUserID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("SmartNutrition.Data.AiConversation", b =>
                 {
                     b.HasOne("SmartNutrition.Data.User", null)
@@ -9299,6 +10043,11 @@ namespace SmartNutrition.Migrations
 
             modelBuilder.Entity("SmartNutrition.Data.Appointment", b =>
                 {
+                    b.HasOne("SmartNutrition.Data.Clinic", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicID")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SmartNutrition.Data.Dietitian", null)
                         .WithMany()
                         .HasForeignKey("DietitianID")
@@ -9374,9 +10123,25 @@ namespace SmartNutrition.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("SmartNutrition.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("PaidByUserID")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SmartNutrition.Data.Payment", null)
                         .WithMany()
                         .HasForeignKey("PaymentID")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SmartNutrition.Data.PlatformFeeSchedule", null)
+                        .WithMany()
+                        .HasForeignKey("ScheduleID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SmartNutrition.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("WaivedByUserID")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
@@ -9403,6 +10168,14 @@ namespace SmartNutrition.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("SmartNutrition.Data.DietitianApplication", b =>
+                {
+                    b.HasOne("SmartNutrition.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewedByUserID")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("SmartNutrition.Data.DietitianAvailability", b =>
                 {
                     b.HasOne("SmartNutrition.Data.Dietitian", null)
@@ -9410,6 +10183,44 @@ namespace SmartNutrition.Migrations
                         .HasForeignKey("DietitianID")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("SmartNutrition.Data.DietitianAvailabilityChange", b =>
+                {
+                    b.HasOne("SmartNutrition.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("ActorUserID")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SmartNutrition.Data.Dietitian", null)
+                        .WithMany()
+                        .HasForeignKey("DietitianID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SmartNutrition.Data.DietitianClinicChange", b =>
+                {
+                    b.HasOne("SmartNutrition.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("ChangedByUserID")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SmartNutrition.Data.Dietitian", null)
+                        .WithMany()
+                        .HasForeignKey("DietitianID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SmartNutrition.Data.Clinic", null)
+                        .WithMany()
+                        .HasForeignKey("NewClinicID")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SmartNutrition.Data.Clinic", null)
+                        .WithMany()
+                        .HasForeignKey("PreviousClinicID")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("SmartNutrition.Data.DietitianLanguage", b =>
@@ -9692,6 +10503,11 @@ namespace SmartNutrition.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("SmartNutrition.Data.NutritionAssessment", null)
+                        .WithMany()
+                        .HasForeignKey("ExpiredByAssessmentID")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SmartNutrition.Data.User", null)
                         .WithMany()
                         .HasForeignKey("UserID")
@@ -9784,6 +10600,11 @@ namespace SmartNutrition.Migrations
                         .HasForeignKey("ClinicID")
                         .OnDelete(DeleteBehavior.Restrict);
 
+                    b.HasOne("SmartNutrition.Data.ClinicPlatformFee", null)
+                        .WithMany()
+                        .HasForeignKey("ClinicPlatformFeeID")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SmartNutrition.Data.Subscription", null)
                         .WithMany()
                         .HasForeignKey("SubscriptionID")
@@ -9793,6 +10614,23 @@ namespace SmartNutrition.Migrations
                         .WithMany()
                         .HasForeignKey("UserID")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("SmartNutrition.Data.PaymentCallbackEvent", b =>
+                {
+                    b.HasOne("SmartNutrition.Data.Payment", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentID")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("SmartNutrition.Data.PaymentConfirmationEmail", b =>
+                {
+                    b.HasOne("SmartNutrition.Data.Payment", null)
+                        .WithOne()
+                        .HasForeignKey("SmartNutrition.Data.PaymentConfirmationEmail", "PaymentID")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("SmartNutrition.Data.PlanDay", b =>
@@ -9841,6 +10679,15 @@ namespace SmartNutrition.Migrations
                     b.HasOne("SmartNutrition.Data.PlanQuestionnaire", null)
                         .WithMany()
                         .HasForeignKey("QuestionnaireID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SmartNutrition.Data.PlatformFeeSchedule", b =>
+                {
+                    b.HasOne("SmartNutrition.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserID")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -9913,6 +10760,15 @@ namespace SmartNutrition.Migrations
                         .WithMany()
                         .HasForeignKey("UserID")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("SmartNutrition.Data.User", b =>
+                {
+                    b.HasOne("SmartNutrition.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("SuspendedByUserID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .HasConstraintName("FK_Users_Users_SuspendedByUserID");
                 });
 
             modelBuilder.Entity("SmartNutrition.Data.UserAllergy", b =>

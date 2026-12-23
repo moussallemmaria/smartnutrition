@@ -22,7 +22,13 @@ public enum SupabaseAuthFailure
     ManualLinkingDisabled,
     InvalidRedirectUri,
     ProviderUnavailable,
-    Rejected
+    Rejected,
+    /// <summary>Supabase Auth refused the account itself (for example a banned / disabled user).</summary>
+    AccountDisabled,
+    /// <summary>Supabase Auth refused the API's own request (key or URL), not the user's credentials.</summary>
+    ServerMisconfigured,
+    /// <summary>The app names a different Supabase project than the API is configured for.</summary>
+    ProjectMismatch
 }
 
 public sealed class SupabaseAuthResult
@@ -67,7 +73,7 @@ public interface ISupabaseAuthService
         string accessToken,
         string identityId,
         CancellationToken cancellationToken);
-    OAuthReadinessResponse GetOAuthReadiness();
+    Task<OAuthReadinessResponse> GetOAuthReadinessAsync(CancellationToken cancellationToken);
 }
 
 // Supabase Auth owns credentials. Passwords are forwarded once over HTTPS and are
@@ -76,45 +82,167 @@ public sealed class SupabaseAuthService : ISupabaseAuthService
 {
     private static readonly ConcurrentDictionary<Guid, SemaphoreSlim> UnlinkGates = new();
 
+    private static readonly TimeSpan ProviderStatusTimeout = TimeSpan.FromSeconds(8);
+
     private readonly HttpClient _http;
     private readonly SupabaseAuthSettings? _settings;
     private readonly ILogger<SupabaseAuthService> _logger;
+    private readonly SupabaseProviderStatusCache _providerStatus;
 
     public SupabaseAuthService(
         HttpClient http,
         ILogger<SupabaseAuthService> logger,
-        SupabaseAuthSettings? settings = null)
+        SupabaseAuthSettings? settings = null,
+        SupabaseProviderStatusCache? providerStatus = null)
     {
         _http = http;
         _settings = settings;
         _logger = logger;
+        _providerStatus = providerStatus ?? new SupabaseProviderStatusCache();
     }
 
-    public OAuthReadinessResponse GetOAuthReadiness()
+    // Google is offered only when the Auth project itself reports the provider enabled,
+    // so a local flag can no longer drift from the Supabase Dashboard.
+    public async Task<OAuthReadinessResponse> GetOAuthReadinessAsync(CancellationToken cancellationToken)
     {
         var allowed = _settings?.AllowedOAuthRedirectUris.FirstOrDefault()
             ?? SupabaseAuthSettings.DefaultAllowedRedirectUri;
         var policyReady = _settings?.PolicyReadyForManualLinking == true;
-        var googleOn = _settings?.GoogleEnabled == true;
 
+        bool? providerEnabled = null;
+        string? reason;
+        if (_settings is null)
+        {
+            reason = OAuthUnavailableReasons.AuthNotConfigured;
+        }
+        else if (_settings.GoogleEnabled == false)
+        {
+            reason = OAuthUnavailableReasons.DisabledByConfig;
+        }
+        else
+        {
+            providerEnabled = await GetGoogleProviderEnabledAsync(_settings, cancellationToken).ConfigureAwait(false);
+            reason = providerEnabled switch
+            {
+                true => null,
+                false => OAuthUnavailableReasons.ProviderDisabled,
+                null => OAuthUnavailableReasons.ProviderStatusUnknown
+            };
+        }
+
+        var googleOn = reason is null;
         return new OAuthReadinessResponse
         {
             ManualLinkingPolicyReady = policyReady,
             ManualLinkingEnabled = _settings?.ManualLinkingEnabled == true,
             AllowedRedirectUri = allowed,
+            SupabaseProjectUrl = TrySupabaseProjectUrl(_settings?.AuthBaseUri),
             Google = new OAuthProviderReadinessItem
             {
                 SignInAvailable = googleOn,
-                LinkAvailable = googleOn && policyReady
+                LinkAvailable = googleOn && policyReady,
+                ProviderEnabled = providerEnabled,
+                UnavailableReason = reason
             }
         };
     }
 
+    private async Task<bool?> GetGoogleProviderEnabledAsync(
+        SupabaseAuthSettings settings,
+        CancellationToken cancellationToken)
+    {
+        if (_providerStatus.TryGet(settings.AuthBaseUri, out var cached))
+        {
+            return cached;
+        }
+
+        var status = await ReadGoogleProviderStatusAsync(settings, cancellationToken).ConfigureAwait(false);
+        if (_providerStatus.Store(settings.AuthBaseUri, status))
+        {
+            if (status is null)
+            {
+                _logger.LogWarning("Supabase Auth provider settings could not be read; Google sign-in is hidden until they can.");
+            }
+            else
+            {
+                _logger.LogInformation("Supabase Auth reports the Google provider {State}.", status == true ? "enabled" : "disabled");
+            }
+        }
+
+        return status;
+    }
+
+    private async Task<bool?> ReadGoogleProviderStatusAsync(
+        SupabaseAuthSettings settings,
+        CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(ProviderStatusTimeout);
+        using var message = new HttpRequestMessage(HttpMethod.Get, new Uri(settings.AuthBaseUri, "settings"));
+        message.Headers.Add("apikey", settings.PublishableKey);
+
+        try
+        {
+            using var response = await _http.SendAsync(message, timeout.Token).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                return null;
+            }
+
+            using var document = await ReadJsonAsync(response, timeout.Token).ConfigureAwait(false);
+            if (document is null
+                || document.RootElement.ValueKind != JsonValueKind.Object
+                || !document.RootElement.TryGetProperty("external", out var external)
+                || external.ValueKind != JsonValueKind.Object
+                || !external.TryGetProperty("google", out var google))
+            {
+                return null;
+            }
+
+            return google.ValueKind switch
+            {
+                JsonValueKind.True => true,
+                JsonValueKind.False => false,
+                _ => null
+            };
+        }
+        catch (HttpRequestException)
+        {
+            return null;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+    }
+
+    internal static string? TrySupabaseProjectUrl(Uri? authBaseUri)
+    {
+        if (authBaseUri is null)
+        {
+            return null;
+        }
+
+        var text = authBaseUri.GetLeftPart(UriPartial.Path).TrimEnd('/');
+        const string authSuffix = "/auth/v1";
+        if (text.EndsWith(authSuffix, StringComparison.OrdinalIgnoreCase))
+        {
+            text = text[..^authSuffix.Length].TrimEnd('/');
+        }
+
+        return string.IsNullOrWhiteSpace(text) ? null : text;
+    }
+
     public async Task<SupabaseAuthResult> SignUpAsync(SignUpRequest request, CancellationToken cancellationToken)
     {
+        if (_settings is not null && !IsSameProject(request.SupabaseProjectUrl, "sign-up"))
+        {
+            return SupabaseAuthResult.Fail(SupabaseAuthFailure.ProjectMismatch);
+        }
+
         var body = new
         {
-            email = request.Email.Trim(),
+            email = NormalizeAuthEmail(request.Email),
             password = request.Password,
             data = new { full_name = request.FullName.Trim() }
         };
@@ -124,15 +252,31 @@ public sealed class SupabaseAuthService : ISupabaseAuthService
 
     public async Task<SupabaseAuthResult> SignInAsync(SignInRequest request, CancellationToken cancellationToken)
     {
+        if (_settings is not null && !IsSameProject(request.SupabaseProjectUrl, "sign-in"))
+        {
+            return SupabaseAuthResult.Fail(SupabaseAuthFailure.ProjectMismatch);
+        }
+
         var body = new
         {
-            email = request.Email.Trim(),
+            email = NormalizeAuthEmail(request.Email),
             password = request.Password
         };
 
-        return await SendAsync("token?grant_type=password", body, isSignUp: false, cancellationToken)
+        return await SendAsync(
+                "token?grant_type=password",
+                body,
+                isSignUp: false,
+                cancellationToken,
+                MapPasswordSignInFailure)
             .ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Supabase Auth stores emails in a case-insensitive form; normalize before every password grant.
+    /// </summary>
+    public static string NormalizeAuthEmail(string email) =>
+        (email ?? string.Empty).Trim().ToLowerInvariant();
 
     public async Task<SupabaseAuthResult> RefreshAsync(RefreshTokenRequest request, CancellationToken cancellationToken)
     {
@@ -540,7 +684,8 @@ public sealed class SupabaseAuthService : ISupabaseAuthService
         string relativePath,
         object body,
         bool isSignUp,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        Func<HttpStatusCode, string?, SupabaseAuthFailure>? mapFailure = null)
     {
         if (_settings is null)
         {
@@ -587,9 +732,22 @@ public sealed class SupabaseAuthService : ISupabaseAuthService
                 (int)response.StatusCode,
                 errorCode ?? "none");
 
-            return SupabaseAuthResult.Fail(isSignUp
-                ? MapSignUpFailure(response.StatusCode, errorCode)
-                : MapOAuthOrSignInFailure(response.StatusCode, errorCode));
+            var failure = mapFailure is not null
+                ? mapFailure(response.StatusCode, errorCode)
+                : isSignUp
+                    ? MapSignUpFailure(response.StatusCode, errorCode)
+                    : MapOAuthOrSignInFailure(response.StatusCode, errorCode);
+            if (failure == SupabaseAuthFailure.ServerMisconfigured)
+            {
+                _logger.LogError(
+                    "Supabase Auth at {AuthHost} refused the API's own request ({StatusCode}). "
+                    + "Check {Key} and Authentication:SupabaseJwt:Issuer for this environment.",
+                    _settings.AuthBaseUri.Host,
+                    (int)response.StatusCode,
+                    SupabaseAuthSettings.PublishableKeyName);
+            }
+
+            return SupabaseAuthResult.Fail(failure);
         }
     }
 
@@ -714,6 +872,78 @@ public sealed class SupabaseAuthService : ISupabaseAuthService
         return errorCode == "email_not_confirmed"
             ? SupabaseAuthFailure.EmailNotConfirmed
             : SupabaseAuthFailure.InvalidCredentials;
+    }
+
+    /// <summary>
+    /// Password grant only. "Invalid email or password" is reserved for Supabase's credential
+    /// codes; a refusal of the API's own key/URL, a disabled account, and unknown refusals are
+    /// reported as what they are. Supabase deliberately answers a wrong password, an unknown email,
+    /// and an account that has no password (for example Google-only) with the same code, so those
+    /// stay one outcome and accounts cannot be enumerated.
+    /// </summary>
+    public static SupabaseAuthFailure MapPasswordSignInFailure(HttpStatusCode status, string? errorCode)
+    {
+        if (status == HttpStatusCode.TooManyRequests || IsRateLimitCode(errorCode))
+        {
+            return SupabaseAuthFailure.RateLimited;
+        }
+
+        if ((int)status >= 500)
+        {
+            return SupabaseAuthFailure.Unavailable;
+        }
+
+        switch (errorCode)
+        {
+            case "invalid_credentials" or "invalid_grant" or "user_not_found":
+                return SupabaseAuthFailure.InvalidCredentials;
+            case "email_not_confirmed":
+                return SupabaseAuthFailure.EmailNotConfirmed;
+            case "user_banned":
+                return SupabaseAuthFailure.AccountDisabled;
+            case "no_authorization" or "bad_jwt" or "not_admin" or "invalid_api_key":
+                return SupabaseAuthFailure.ServerMisconfigured;
+        }
+
+        // A password grant never answers wrong credentials with 401/403/404: those mean the gateway
+        // rejected the API's key, or the configured Auth URL is wrong.
+        if (status is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden or HttpStatusCode.NotFound)
+        {
+            return SupabaseAuthFailure.ServerMisconfigured;
+        }
+
+        return SupabaseAuthFailure.Rejected;
+    }
+
+    /// <summary>
+    /// True when the app did not name a project, or named the same Supabase project (host) as the API.
+    /// </summary>
+    public static bool IsSameSupabaseProject(Uri authBaseUri, string? expectedProjectUrl)
+    {
+        if (string.IsNullOrWhiteSpace(expectedProjectUrl))
+        {
+            return true;
+        }
+
+        return Uri.TryCreate(expectedProjectUrl.Trim(), UriKind.Absolute, out var expected)
+               && string.Equals(expected.Host, authBaseUri.Host, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private bool IsSameProject(string? expectedProjectUrl, string operation)
+    {
+        if (IsSameSupabaseProject(_settings!.AuthBaseUri, expectedProjectUrl))
+        {
+            return true;
+        }
+
+        // Project hosts are public identifiers, not secrets.
+        _logger.LogError(
+            "Refused {Operation}: the app expects Supabase project {ExpectedHost} but this API uses {AuthHost}. "
+            + "Start the app and the API with the same environment.",
+            operation,
+            Uri.TryCreate(expectedProjectUrl!.Trim(), UriKind.Absolute, out var expected) ? expected.Host : "(unparseable)",
+            _settings.AuthBaseUri.Host);
+        return false;
     }
 
     public static SupabaseAuthFailure MapLinkStartFailure(HttpStatusCode status, string? errorCode)

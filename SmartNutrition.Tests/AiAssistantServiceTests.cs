@@ -14,7 +14,7 @@ using Xunit;
 
 namespace SmartNutrition.Tests;
 
-public class AiAssistantServiceTests
+public partial class AiAssistantServiceTests
 {
     private static readonly DateTimeOffset ClockNow = new(2026, 11, 15, 10, 0, 0, TimeSpan.Zero);
 

@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { signUp } from '../api/auth';
 import {
   AuthErrorMessage,
@@ -10,10 +10,10 @@ import {
   AuthTextField,
 } from '../components/AuthLayout';
 import { AuthOAuthButtons, AuthOAuthUnavailableNote } from '../components/AuthOAuthButtons';
-import { AUTH_COPY, AUTH_ROUTES } from '../lib/authUi';
+import { AUTH_COLORS, AUTH_COPY, AUTH_FONTS, AUTH_ROUTES } from '../lib/authUi';
 import { getOAuthReadiness, refreshOAuthReadiness, runOAuthProvider } from '../lib/oauthClient';
 import { saveSession } from '../session';
-import { validateSignUp } from '../validation';
+import { normalizeAuthEmail, validateSignUp } from '../validation';
 
 export default function SignUp() {
   const [fullName, setFullName] = useState('');
@@ -63,7 +63,12 @@ export default function SignUp() {
   const submit = async () => {
     if (submitting || oauthBusy) return;
 
-    const values = { fullName: fullName.trim(), email: email.trim(), password, confirmPassword };
+    const values = {
+      fullName: fullName.trim(),
+      email: normalizeAuthEmail(email),
+      password,
+      confirmPassword,
+    };
     const errors = validateSignUp(values);
     setFieldErrors(errors);
     setMessage(null);
@@ -98,6 +103,9 @@ export default function SignUp() {
         subtitle={AUTH_COPY.success.thanks}
       >
         <AuthErrorMessage {...message} />
+        {completed.requiresEmailConfirmation ? (
+          <Text style={styles.confirmBody}>{AUTH_COPY.success.confirmEmailBody}</Text>
+        ) : null}
         <View style={styles.after}>
           {completed.session ? (
             <AuthPrimaryButton
@@ -196,6 +204,13 @@ export default function SignUp() {
       <AuthErrorMessage {...message} />
 
       <AuthSecondaryAction
+        prompt="Are you a dietitian?"
+        actionLabel="Register as a Dietitian"
+        onPress={() => router.push('/dietitian-application/register')}
+        disabled={submitting || oauthBusy}
+      />
+
+      <AuthSecondaryAction
         prompt={AUTH_COPY.signUp.switchPrompt}
         actionLabel={AUTH_COPY.signUp.switchAction}
         onPress={() => router.replace(AUTH_ROUTES.signIn)}
@@ -208,5 +223,13 @@ export default function SignUp() {
 const styles = StyleSheet.create({
   after: {
     marginTop: 20,
+  },
+  confirmBody: {
+    marginTop: 12,
+    fontSize: 14,
+    lineHeight: 21,
+    fontFamily: AUTH_FONTS.regular,
+    color: AUTH_COLORS.muted,
+    textAlign: 'center',
   },
 });

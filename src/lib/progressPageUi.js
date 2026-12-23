@@ -10,6 +10,24 @@ function chartBars(state, { relative = false } = {}) {
   const min = Math.min(...values);
   const floor = relative ? min - Math.max((max - min) * 0.5, 0.5) : 0;
   const span = max - floor || 1;
+  // FR-050: with a date axis, every calendar day gets a column so gaps stay visible.
+  const slots = Array.isArray(state?.slots) ? state.slots : [];
+  if (slots.length) {
+    const lastRecorded = slots.reduce((found, slot, index) => (slot.point ? index : found), -1);
+    return slots.map((slot, index) => {
+      const value = slot.point ? Number(slot.point.value) : null;
+      const recorded = Number.isFinite(value);
+      return {
+        key: slot.key ?? slot.date ?? String(index),
+        label: slot.label ?? '',
+        showLabel: slot.showLabel === true,
+        value: recorded ? value : null,
+        empty: !recorded,
+        fraction: recorded ? Math.max(0.06, (value - floor) / span) : 0,
+        isLast: index === lastRecorded,
+      };
+    });
+  }
   return points.map((point, index) => {
     const value = Number(point.value);
     return {

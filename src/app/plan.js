@@ -3,6 +3,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { getPlanningReviewStatus } from '../api/adaptivePlan';
+import { getNutritionAssessmentReadiness } from '../api/nutritionAssessment';
 import { toggleFavorite } from '../api/favorites';
 import {
   generateMealPlan,
@@ -17,6 +18,7 @@ import {
 } from '../api/mealPlan';
 import { getSlotRestaurantDishes } from '../api/restaurants';
 import { schedulePlanPeriodReminder } from '../lib/planPeriodReminderScheduler';
+import { notifyNewPlan, syncPlanNotificationsForSession } from '../lib/planNotificationScheduler';
 import { ScreenShell } from '../components/ScreenShell';
 import { dishPhotoFor, restaurantDishPhotoFor } from '../components/mealPhotos';
 import { Chip, InfoNote, MealThumb, PillButton, PillToggle, SHEET_ACCENT, SHEET_ACCENT_INK, SHEET_ACCENT_LINE, TextLink, TextLinks, TONES, Tile } from '../components/modern';
@@ -38,6 +40,7 @@ import {
   slotIcon,
   slotLabel,
   todayIndex,
+  usablePlan,
   withSlot,
 } from '../lib/mealPlanUi';
 import {
@@ -103,6 +106,25 @@ export default function PlanScreen() {
   const [busy, setBusy] = useState(false);
   const [favoriteBusyMealId, setFavoriteBusyMealId] = useState(null);
   const [notice, setNotice] = useState(null);
+  // FR-082. The previous plan expired because the targets changed; shown only while there is no plan.
+  const [expiredPlan, setExpiredPlan] = useState(null);
+  const noPlan = !(state.status === 'plan' && state.plan?.days?.length) && state.status !== 'loading';
+  useEffect(() => {
+    if (!noPlan) {
+      setExpiredPlan(null);
+      return undefined;
+    }
+    let active = true;
+    (async () => {
+      const session = await loadSession();
+      if (!session?.accessToken) return;
+      const result = await getNutritionAssessmentReadiness(session.accessToken, { force: true });
+      if (active) setExpiredPlan(result.ok ? result.readiness?.expiredPlan ?? null : null);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [noPlan]);
   // FR-014: local picks until Confirm persists them (no API / no swap quota on tap).
   const [pendingBySlotId, setPendingBySlotId] = useState({});
   const [confirmingSlotId, setConfirmingSlotId] = useState(null);
@@ -159,15 +181,19 @@ export default function PlanScreen() {
     const settings = settingsResult.ok
       ? settingsResult.settings
       : { supportedPeriods: [3, 7, 14], defaultPeriod: 7, optionsPerMeal: 3 };
+    // A plan shell with no days still crashes the day picker — treat it as empty.
+    const plan = usablePlan(planResult.plan);
     setPendingBySlotId({});
     setConfirmingSlotId(null);
     setDishesBySlotId({});
     setPendingDishBySlotId({});
-    setState({ status: planResult.plan ? 'plan' : 'empty', plan: planResult.plan, settings });
+    setState({ status: plan ? 'plan' : 'empty', plan, settings });
     // FR-052. Remind the user when this planning period ends.
-    if (planResult.plan) schedulePlanPeriodReminder(planResult.plan);
-    setPicksBySlotId(planResult.plan ? await loadRestaurantPicks(restaurantSlotIds(planResult.plan)) : {});
-    if (planResult.plan) setDayIndex(todayIndex(planResult.plan));
+    if (plan) schedulePlanPeriodReminder(plan);
+    // FR-079. Reschedule meal and drink reminders from the plan as loaded (stale ones are cancelled).
+    loadSession().then((session) => (session ? syncPlanNotificationsForSession(session, { plan }) : null)).catch(() => null);
+    setPicksBySlotId(plan ? await loadRestaurantPicks(restaurantSlotIds(plan)) : {});
+    if (plan) setDayIndex(Math.max(0, todayIndex(plan)));
     else setDays(settings.defaultPeriod);
   }, [expired]);
 
@@ -191,12 +217,29 @@ export default function PlanScreen() {
       await expired();
       return;
     }
+    // FR-082 live fix. A lost answer or an overlap can mean the plan already exists: show it instead of an error.
+    if (!result.ok && (result.conflict || result.mayHaveCreated)) {
+      const current = await getCurrentMealPlan(session.accessToken, { force: true });
+      if (current.ok && usablePlan(current.plan)) {
+        await load();
+        return;
+      }
+    }
     if (!result.ok) {
       setNotice(result);
       return;
     }
-    setDayIndex(todayIndex(result.plan));
+    if (!result.plan?.days?.length) {
+      setNotice({
+        kind: 'warning',
+        title: 'Your meal plan was created, but no days came back. Try again.',
+      });
+      return;
+    }
+    setDayIndex(Math.max(0, todayIndex(result.plan)));
     setState((current) => ({ ...current, status: 'plan', plan: result.plan }));
+    // FR-079. Only after a successful generation: one new-plan notice per plan, then reminders for it.
+    notifyNewPlan(session, result.plan).catch(() => false);
   };
 
   const applySlot = (result) =>
@@ -519,18 +562,25 @@ export default function PlanScreen() {
     );
   }
 
-  if (state.status === 'empty') {
-    const periods = state.settings.supportedPeriods.map((value) => ({ value, label: `${value} days` }));
+  const plan = state.status === 'plan' && state.plan?.days?.length ? state.plan : null;
+  if (!plan) {
+    const periods = (state.settings?.supportedPeriods ?? [3, 7, 14]).map((value) => ({
+      value,
+      label: `${value} days`,
+    }));
     return (
       <ScreenShell variant="modern" title="Create your meal plan" onBack={back}>
+        {expiredPlan ? (
+          <MessageBox kind="warning" title={expiredPlan.message} />
+        ) : null}
         <Tile style={styles.slotTile}>
           <Text style={styles.cardTitle}>How many days should it cover?</Text>
           <PillToggle options={periods} value={days} onChange={setDays} disabled={busy} />
           <Text style={styles.muted}>
-            Each meal comes with {state.settings.optionsPerMeal} options built from your nutrition targets, preferences,
+            Each meal comes with {state.settings?.optionsPerMeal ?? 3} options built from your nutrition targets, preferences,
             and favourite cuisines. Foods you're allergic to or dislike are never included.
           </Text>
-          <PillButton title="Create my plan" onPress={create} loading={busy} />
+          <PillButton title={expiredPlan ? 'Generate new plan' : 'Create my plan'} onPress={create} loading={busy} />
         </Tile>
         {notice ? <MessageBox {...notice} /> : null}
         {notice?.blocked ? (
@@ -543,12 +593,12 @@ export default function PlanScreen() {
     );
   }
 
-  const { plan } = state;
-  const day = plan.days[dayIndex] ?? plan.days[0];
+  const safeDayIndex = dayIndex >= 0 && dayIndex < plan.days.length ? dayIndex : 0;
+  const day = plan.days[safeDayIndex];
   const totals = dayTotalsWithPending(day, {}, activePicks(plan, picksBySlotId));
   const completedTotals = dayCompletedTotals(day);
   // Compare plan days with the server's idea of today (the profile time zone).
-  const todayIso = plan.swapStatus.today ?? isoDate();
+  const todayIso = plan.swapStatus?.today ?? isoDate();
   const relation = dayRelation(day.date, todayIso);
   const prompt = pendingSlot ? describeNewOptionsPrompt(plan.swapStatus, pendingSlot.slotType, relation) : null;
   const modification = describeDayModification(day, plan.swapStatus, relation);
@@ -565,7 +615,7 @@ export default function PlanScreen() {
 
   const dayChips = plan.days.map((item, index) => {
     const chip = formatDayChip(item.date);
-    const selected = index === dayIndex;
+    const selected = index === safeDayIndex;
     const itemRelation = dayRelation(item.date, todayIso);
     const mark = dayMark(item);
     return (

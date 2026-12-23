@@ -157,10 +157,13 @@ function photoMutationResult(status, body, failureTitle) {
   return { ok: false, ...describeFailure(status, body, failureTitle) };
 }
 
+// Photo changes are never retried automatically: a repeat after a lost reply would act on a change
+// that already happened (a repeated removal reports "not found"). Only the user retries.
+// Uploads use executePhotoUpload, which makes exactly one request.
 export async function removeBodyPhoto(token, assessmentId, view) {
   const { status, body, networkError } = await request(
     `/api/account/body-assessments/${assessmentId}/photos/${encodeURIComponent(view)}`,
-    { method: 'DELETE', token },
+    { method: 'DELETE', token, retry: false },
   );
   if (networkError) return networkFailure(networkError);
   return photoMutationResult(status, body, 'The photo could not be removed.');
@@ -169,23 +172,51 @@ export async function removeBodyPhoto(token, assessmentId, view) {
 export async function retryBodyPhotoCleanup(token, assessmentId, cleanupId) {
   const { status, body, networkError } = await request(
     `/api/account/body-assessments/${assessmentId}/photo-cleanups/${cleanupId}/retry`,
-    { method: 'POST', token },
+    { method: 'POST', token, retry: false },
   );
   if (networkError) return networkFailure(networkError);
   return photoMutationResult(status, body, 'Storage cleanup could not be retried.');
 }
 
-export async function analyzeBodyAssessment(token, assessmentId) {
+// FR-006. externalAiConsent is sent only after the user agreed in the consent dialog; the server
+// refuses (409) to read or send photos to an external AI provider without it. No automatic retry:
+// one consent never causes two external requests.
+// consentVersion names the consent wording the user agreed to; the server refuses (409) any other version.
+export async function analyzeBodyAssessment(token, assessmentId, { externalAiConsent = false, consentVersion = null } = {}) {
+  const consented = externalAiConsent === true;
   const { status, body, networkError } = await request(`/api/account/body-assessments/${assessmentId}/analyze`, {
     method: 'POST',
     token,
+    body: consented && consentVersion
+      ? { externalAiConsent: true, consentVersion: String(consentVersion) }
+      : { externalAiConsent: consented },
+    timeoutMs: 120000,
+    retry: false,
   });
   if (networkError) return networkFailure(networkError);
   if (status === 401) {
     return { ok: false, unauthorized: true, kind: 'warning', title: 'Your session has ended. Sign in again.', fieldErrors: {}, errors: [] };
   }
   if (status === 200) return { ok: true, analysis: body };
-  return { ok: false, ...describeFailure(status, body, 'The demonstration could not be run.') };
+  if (status === 409) {
+    return { ok: false, consentRequired: true, ...describeFailure(status, body, 'Agree to send your photos before running the AI assessment.') };
+  }
+  return {
+    ok: false,
+    notUsable: status === 422,
+    ...describeFailure(status, body, 'The assessment could not be run. No estimate was saved.'),
+  };
+}
+
+// FR-006. Whether analysis sends photos to an external AI provider (consent needed) or is the simulated demo.
+export async function getBodyAssessmentProvider(token) {
+  const { status, body, networkError } = await request('/api/account/body-assessments/provider', { token });
+  if (networkError) return networkFailure(networkError);
+  if (status === 401) {
+    return { ok: false, unauthorized: true, kind: 'warning', title: 'Your session has ended. Sign in again.', fieldErrors: {}, errors: [] };
+  }
+  if (status === 200) return { ok: true, provider: body };
+  return { ok: false, ...describeFailure(status, body, 'The assessment mode could not be loaded.') };
 }
 
 // FR-007 / BR-024. Save or delete photographs for one assessment.

@@ -158,6 +158,66 @@ export async function runOAuthProvider({
 }
 
 /**
+ * FR-004: re-confirms the signed-in Google user before an account deletion
+ * request. Same Supabase PKCE flow as sign-in; the authorize URL asks Google to
+ * show the account chooser, and the exchanged session must belong to
+ * expectedUserId (checked in completeOAuthCallback). The caller saves the
+ * session; this never reads or stores a Google password.
+ */
+export async function runOAuthReauthentication({
+  provider = 'google',
+  expectedUserId,
+  openAuthSession = null,
+}) {
+  if (!expectedUserId) {
+    return { ok: false, kind: 'danger', title: 'Sign in again first.', cancelled: false, session: null };
+  }
+
+  const started = await beginOAuthRequest({
+    provider,
+    mode: 'sign-in',
+    env: readExpoEnv(),
+    serverReadiness: cachedServerReadiness,
+    prompt: 'select_account',
+  });
+
+  if (!started.ok) {
+    return { ok: false, kind: 'danger', title: started.title, cancelled: false, session: null };
+  }
+
+  await savePendingOAuth({
+    ...started.pending,
+    state: started.state,
+    codeVerifier: started.codeVerifier,
+    redirectUri: started.redirectUri,
+    provider: started.provider,
+    mode: 'reauth',
+    expectedUserId,
+  });
+
+  let browserResult;
+  try {
+    browserResult = await openBrowser(started.authorizeUrl, started.redirectUri, openAuthSession);
+  } catch {
+    await clearPendingOAuth();
+    return {
+      ok: false,
+      kind: 'danger',
+      title: 'Could not open the Google sign-in browser.',
+      cancelled: false,
+      session: null,
+    };
+  }
+
+  if (browserResult?.type !== 'success' || !browserResult.url) {
+    await clearPendingOAuth();
+    return { ok: false, kind: 'warning', title: 'Google confirmation was cancelled.', cancelled: true, session: null };
+  }
+
+  return completeOAuthCallback(browserResult.url);
+}
+
+/**
  * Authenticated manual Google identity linking via Supabase
  * GET /user/identities/authorize (proxied by POST /api/auth/oauth/link/start).
  */
@@ -297,7 +357,8 @@ export async function completeOAuthCallback(url) {
     };
   }
 
-  if (pending.mode === 'link' && pending.expectedUserId) {
+  // FR-004 re-authentication uses the same same-account guard as linking.
+  if ((pending.mode === 'link' || pending.mode === 'reauth') && pending.expectedUserId) {
     const preserved = assertLinkPreservesUserId(pending.expectedUserId, exchanged.session.user?.id);
     if (!preserved.ok) {
       // Do not save the foreign session. Best-effort revoke it. Keep original local session.

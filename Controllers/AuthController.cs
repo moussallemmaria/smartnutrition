@@ -73,6 +73,7 @@ public sealed class AuthController : ControllerBase
     [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status403Forbidden)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status429TooManyRequests)]
     [ProducesResponseType<ProblemDetails>(StatusCodes.Status503ServiceUnavailable)]
     public async Task<IActionResult> SignIn([FromBody] SignInRequest request, CancellationToken cancellationToken)
@@ -84,14 +85,18 @@ public sealed class AuthController : ControllerBase
             return Ok(result.Session);
         }
 
+        // Each outcome keeps its own status and a stable "code" so the app never reports a server,
+        // configuration, or project problem as a wrong password.
         return result.Failure switch
         {
-            SupabaseAuthFailure.InvalidCredentials => Problem(
-                statusCode: StatusCodes.Status401Unauthorized,
-                title: "Invalid email or password."),
-            SupabaseAuthFailure.EmailNotConfirmed => Problem(
-                statusCode: StatusCodes.Status403Forbidden,
-                title: "Confirm your email address before signing in."),
+            SupabaseAuthFailure.InvalidCredentials => CodedProblem(
+                StatusCodes.Status401Unauthorized,
+                InvalidCredentialsTitle,
+                "invalid_credentials"),
+            SupabaseAuthFailure.EmailNotConfirmed => CodedProblem(
+                StatusCodes.Status403Forbidden,
+                "Confirm your email address before signing in.",
+                "email_not_confirmed"),
             _ => CommonFailure(result.Failure, "Sign in could not be completed.")
         };
     }
@@ -131,7 +136,8 @@ public sealed class AuthController : ControllerBase
     [HttpGet("oauth/readiness")]
     [AllowAnonymous]
     [ProducesResponseType<OAuthReadinessResponse>(StatusCodes.Status200OK)]
-    public IActionResult OAuthReadiness() => Ok(_auth.GetOAuthReadiness());
+    public async Task<IActionResult> OAuthReadiness(CancellationToken cancellationToken) =>
+        Ok(await _auth.GetOAuthReadinessAsync(cancellationToken));
 
     [HttpPost("oauth/exchange")]
     [ProducesResponseType<AuthSessionResponse>(StatusCodes.Status200OK)]
@@ -292,16 +298,61 @@ public sealed class AuthController : ControllerBase
         return ValidationProblem(ModelState);
     }
 
+    /// <summary>
+    /// Supabase answers a wrong password, an unknown email, and an account without a password
+    /// (created with Google) identically, so the hint covers all three without revealing which.
+    /// </summary>
+    public const string InvalidCredentialsTitle =
+        "Invalid email or password. If you created this account with Google, use Continue with Google.";
+
+    public const string ProjectMismatchTitle =
+        "This app and the server are set up for different Supabase projects, so sign-in was stopped. "
+        + "Restart the app and the API with the same environment.";
+
+    public const string ServerMisconfiguredTitle =
+        "Sign-in is not set up correctly on the server: Supabase Auth refused the API's project key or address. "
+        + "This is not a problem with your email or password.";
+
     private IActionResult CommonFailure(SupabaseAuthFailure? failure, string rejectedTitle) => failure switch
     {
-        SupabaseAuthFailure.RateLimited => Problem(
-            statusCode: StatusCodes.Status429TooManyRequests,
-            title: "Too many attempts. Try again later."),
-        SupabaseAuthFailure.NotConfigured or SupabaseAuthFailure.Unavailable or null => Problem(
-            statusCode: StatusCodes.Status503ServiceUnavailable,
-            title: "Sign-in could not reach Supabase Auth. Check that the project is running and that Authentication:SupabaseJwt:Issuer is correct."),
-        _ => Problem(
-            statusCode: StatusCodes.Status400BadRequest,
-            title: rejectedTitle)
+        SupabaseAuthFailure.RateLimited => CodedProblem(
+            StatusCodes.Status429TooManyRequests,
+            "Too many attempts. Try again later.",
+            "rate_limited"),
+        SupabaseAuthFailure.AccountDisabled => CodedProblem(
+            StatusCodes.Status403Forbidden,
+            "This account is disabled and cannot sign in.",
+            "account_disabled"),
+        SupabaseAuthFailure.ProjectMismatch => CodedProblem(
+            StatusCodes.Status409Conflict,
+            ProjectMismatchTitle,
+            "supabase_project_mismatch"),
+        SupabaseAuthFailure.ServerMisconfigured => CodedProblem(
+            StatusCodes.Status503ServiceUnavailable,
+            ServerMisconfiguredTitle,
+            "auth_server_misconfigured"),
+        SupabaseAuthFailure.NotConfigured => CodedProblem(
+            StatusCodes.Status503ServiceUnavailable,
+            "Sign-in is not configured on the server (Supabase publishable key or issuer missing).",
+            "auth_not_configured"),
+        SupabaseAuthFailure.Unavailable or null => CodedProblem(
+            StatusCodes.Status503ServiceUnavailable,
+            "Sign-in could not reach Supabase Auth. Check that the project is running and that Authentication:SupabaseJwt:Issuer is correct.",
+            "auth_unavailable"),
+        _ => CodedProblem(
+            StatusCodes.Status400BadRequest,
+            rejectedTitle,
+            "auth_rejected")
     };
+
+    private ObjectResult CodedProblem(int statusCode, string title, string code)
+    {
+        var problem = ProblemDetailsFactory.CreateProblemDetails(HttpContext, statusCode: statusCode, title: title);
+        problem.Extensions["code"] = code;
+        return new ObjectResult(problem)
+        {
+            StatusCode = statusCode,
+            ContentTypes = { "application/problem+json" }
+        };
+    }
 }

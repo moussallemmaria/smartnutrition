@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using SmartNutrition.Data;
 using SmartNutrition.Models.Dietitians;
 using SmartNutrition.Planning;
+using SmartNutrition.Professional;
 
 namespace SmartNutrition.Dietitians;
 
@@ -19,14 +20,20 @@ public sealed class DietitianDirectoryService
     private const int MaxProfileSlots = 20;
 
     private readonly IUserDatabase _database;
+    private readonly ITrustedDatabase? _trusted;
     private readonly TimeProvider _clock;
     private readonly IDietitianNameSource _names;
 
-    public DietitianDirectoryService(IUserDatabase database, TimeProvider clock, IDietitianNameSource names)
+    public DietitianDirectoryService(
+        IUserDatabase database,
+        TimeProvider clock,
+        IDietitianNameSource names,
+        ITrustedDatabase? trusted = null)
     {
         _database = database;
         _clock = clock;
         _names = names;
+        _trusted = trusted;
     }
 
     public async Task<MealPlanResult<DietitianSearchResponse>> SearchAsync(
@@ -63,7 +70,7 @@ public sealed class DietitianDirectoryService
             return MealPlanResult<DietitianSearchResponse>.Fail(gate.Value);
         }
 
-        var directory = await LoadDirectoryAsync(db, null, cancellationToken);
+        var directory = await LoadDirectoryAsync(db, null, _trusted, _clock.GetUtcNow().UtcDateTime, cancellationToken);
         var now = _clock.GetUtcNow().UtcDateTime;
         var matches = directory.Entries.Where(entry => Matches(entry, request, mode, now)).ToList();
         var names = await _names.LoadAsync(db, matches.Select(entry => entry.Dietitian.DietitianID).ToList(), cancellationToken);
@@ -113,7 +120,7 @@ public sealed class DietitianDirectoryService
             return MealPlanResult<DietitianProfileDto>.Fail(gate.Value);
         }
 
-        var directory = await LoadDirectoryAsync(db, dietitianId, cancellationToken);
+        var directory = await LoadDirectoryAsync(db, dietitianId, _trusted, _clock.GetUtcNow().UtcDateTime, cancellationToken);
         var entry = directory.Entries.SingleOrDefault();
         if (entry is null)
         {
@@ -136,7 +143,7 @@ public sealed class DietitianDirectoryService
             notes.Add("This dietitian has not said whether they offer online or in-person visits.");
         }
 
-        var upcoming = UpcomingSlots(entry, now).Take(MaxProfileSlots).ToList();
+        var upcoming = EligibleUpcomingSlots(entry, now).Take(MaxProfileSlots).ToList();
         if (upcoming.Count == 0)
         {
             notes.Add($"No open times in the next {AvailabilityWindowDays} days.");
@@ -163,13 +170,16 @@ public sealed class DietitianDirectoryService
         Dietitian Dietitian,
         IReadOnlyList<string> Languages,
         Clinic? Clinic,
-        IReadOnlyList<DietitianAvailability> Availability);
+        IReadOnlyList<DietitianAvailability> Availability,
+        IReadOnlyList<(DateTime StartsAt, DateTime EndsAt)> Blocking);
 
     private sealed record Directory(IReadOnlyList<Entry> Entries);
 
     private static async Task<Directory> LoadDirectoryAsync(
         ApplicationDbContext db,
         Guid? onlyDietitianId,
+        ITrustedDatabase? trusted,
+        DateTime nowUtc,
         CancellationToken cancellationToken)
     {
         var dietitians = await db.Dietitians.AsNoTracking()
@@ -194,13 +204,17 @@ public sealed class DietitianDirectoryService
                 .Where(item => ids.Contains(item.DietitianID) && item.Status == "Open")
                 .ToListAsync(cancellationToken))
             .ToLookup(item => item.DietitianID);
+        var blockingByDietitian = await AvailabilityEligibility.LoadBlockingIntervalsByDietitianForEligibilityAsync(
+            trusted, db, ids, nowUtc, cancellationToken);
 
         return new Directory(dietitians
             .Select(item => new Entry(
                 item,
                 languages[item.DietitianID].Where(name => !string.IsNullOrWhiteSpace(name)).OrderBy(name => name).ToList(),
                 item.ClinicID is Guid clinicId ? clinics.GetValueOrDefault(clinicId) : null,
-                availability[item.DietitianID].OrderBy(slot => slot.StartsAt).ToList()))
+                availability[item.DietitianID].OrderBy(slot => slot.StartsAt).ToList(),
+                blockingByDietitian.GetValueOrDefault(item.DietitianID)
+                    ?? Array.Empty<(DateTime, DateTime)>()))
             .ToList());
     }
 
@@ -222,6 +236,7 @@ public sealed class DietitianDirectoryService
 
         if (request.MaxPrice is decimal max
             && (dietitian.ConsultationPrice is not decimal price
+                || price <= 0
                 || !string.Equals(dietitian.ConsultationCurrency, request.Currency!.Trim(), StringComparison.OrdinalIgnoreCase)
                 || price > max))
         {
@@ -246,26 +261,36 @@ public sealed class DietitianDirectoryService
         if (request.AvailableWithinDays is int days)
         {
             var until = now.AddDays(days);
-            return entry.Availability.Any(slot =>
-                slot.StartsAt >= now && slot.StartsAt <= until && SlotFitsMode(slot, mode));
+            return EligibleUpcomingSlots(entry, now)
+                .Any(slot => slot.StartsAt <= until && SlotFitsMode(slot, mode));
         }
 
         return true;
     }
 
     private static bool SlotFitsMode(DietitianAvailability slot, string? mode) =>
-        mode is null || slot.Mode == "Either" || slot.Mode == mode;
+        AvailabilityEligibility.WindowSupportsMode(slot.Mode, mode);
 
-    private static IEnumerable<DietitianAvailability> UpcomingSlots(Entry entry, DateTime now)
+    private static IEnumerable<DietitianAvailability> EligibleUpcomingSlots(Entry entry, DateTime now)
     {
         var until = now.AddDays(AvailabilityWindowDays);
-        return entry.Availability.Where(slot => slot.StartsAt >= now && slot.StartsAt <= until);
+        return entry.Availability.Where(slot =>
+            slot.StartsAt >= now
+            && slot.StartsAt <= until
+            && AvailabilityEligibility.IsEligibleOpenWindow(
+                slot.Status,
+                slot.StartsAt,
+                slot.EndsAt,
+                now,
+                entry.Blocking,
+                slot.Mode));
     }
 
     private static DietitianSummaryDto ToSummary(Entry entry, IReadOnlyDictionary<Guid, string> names, DateTime now)
     {
-        var upcoming = UpcomingSlots(entry, now).ToList();
-        var hasPrice = entry.Dietitian.ConsultationPrice is not null && !string.IsNullOrWhiteSpace(entry.Dietitian.ConsultationCurrency);
+        var upcoming = EligibleUpcomingSlots(entry, now).ToList();
+        // FR-067: zero or negative is treated as no price, the same rule as browse and booking.
+        var hasPrice = entry.Dietitian.ConsultationPrice is > 0 && !string.IsNullOrWhiteSpace(entry.Dietitian.ConsultationCurrency);
         return new DietitianSummaryDto
         {
             DietitianId = entry.Dietitian.DietitianID,

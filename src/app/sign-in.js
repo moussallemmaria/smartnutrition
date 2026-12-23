@@ -12,7 +12,7 @@ import { AuthOAuthButtons, AuthOAuthUnavailableNote } from '../components/AuthOA
 import { AUTH_COPY, AUTH_ROUTES } from '../lib/authUi';
 import { getOAuthReadiness, refreshOAuthReadiness, runOAuthProvider } from '../lib/oauthClient';
 import { saveSession } from '../session';
-import { validateSignIn } from '../validation';
+import { normalizeAuthEmail, validateSignIn } from '../validation';
 
 export default function SignIn() {
   const { expired } = useLocalSearchParams();
@@ -41,7 +41,7 @@ export default function SignIn() {
   const submit = async () => {
     if (submitting || oauthBusy) return;
 
-    const values = { email: email.trim(), password };
+    const values = { email: normalizeAuthEmail(email), password };
     const errors = validateSignIn(values);
     setFieldErrors(errors);
     setMessage(null);

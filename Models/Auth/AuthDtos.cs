@@ -24,6 +24,13 @@ public sealed class SignUpRequest
     [Compare(nameof(Password), ErrorMessage = "The password and confirmation password do not match.")]
     [DataType(DataType.Password)]
     public string ConfirmPassword { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Optional. The Supabase project URL the app was built for (EXPO_PUBLIC_SUPABASE_URL). When sent
+    /// and it names a different project than the API's, the request is refused before Supabase is called.
+    /// </summary>
+    [StringLength(200)]
+    public string? SupabaseProjectUrl { get; init; }
 }
 
 public sealed class SignInRequest
@@ -37,6 +44,13 @@ public sealed class SignInRequest
     [StringLength(72)]
     [DataType(DataType.Password)]
     public string Password { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Optional. The Supabase project URL the app was built for (EXPO_PUBLIC_SUPABASE_URL). When sent
+    /// and it names a different project than the API's, the request is refused before Supabase is called.
+    /// </summary>
+    [StringLength(200)]
+    public string? SupabaseProjectUrl { get; init; }
 }
 
 public sealed class AuthUserResponse
@@ -141,6 +155,18 @@ public sealed class OAuthProviderReadinessItem
 {
     public required bool SignInAvailable { get; init; }
     public required bool LinkAvailable { get; init; }
+    /// <summary>Live provider status from the Auth project; null when it could not be read.</summary>
+    public bool? ProviderEnabled { get; init; }
+    /// <summary>One of <see cref="OAuthUnavailableReasons"/> when sign-in is unavailable; otherwise null.</summary>
+    public string? UnavailableReason { get; init; }
+}
+
+public static class OAuthUnavailableReasons
+{
+    public const string AuthNotConfigured = "auth_not_configured";
+    public const string DisabledByConfig = "disabled_by_config";
+    public const string ProviderDisabled = "provider_disabled";
+    public const string ProviderStatusUnknown = "provider_status_unknown";
 }
 
 public sealed class OAuthReadinessResponse
@@ -153,6 +179,12 @@ public sealed class OAuthReadinessResponse
     /// </summary>
     public bool AutomaticSameEmailLinkingCanBeDisabled => false;
     public required string AllowedRedirectUri { get; init; }
+    /// <summary>
+    /// Public Supabase project URL derived from JWT issuer (https://&lt;ref&gt;.supabase.co).
+    /// Clients use this when Expo env is missing EXPO_PUBLIC_SUPABASE_URL so Google buttons
+    /// can still appear once the Auth project reports Google enabled.
+    /// </summary>
+    public string? SupabaseProjectUrl { get; init; }
     public required OAuthProviderReadinessItem Google { get; init; }
 }
 

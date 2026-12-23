@@ -67,7 +67,7 @@ test('price, visit types and availability read naturally', () => {
   assert.equal(formatSlotMode('InPerson'), 'In person');
   assert.equal(formatSlotMode('Either'), 'Online or in person');
   assert.match(describeAvailability(rana, new Date('2026-12-06T08:00:00Z')), /2 open times in 2 weeks/);
-  assert.equal(describeAvailability({ nextAvailableAt: null }), 'No open times in the next 2 weeks');
+  assert.equal(describeAvailability({ nextAvailableAt: null }), 'No free open times in the next 2 weeks');
 });
 
 test('query string includes only set filters and price only with a currency', () => {

@@ -267,6 +267,61 @@ public class AdaptiveMealPlanServiceTests
         Assert.NotNull(status.Value.QuestionnaireId);
     }
 
+    // FR-010. The adaptive next Home plan ranks by the same saved FR-002 budget and real prices as the first plan.
+    // Price rows are in-memory test fixtures.
+    [Fact]
+    public async Task Adaptive_next_home_plan_ranks_with_the_saved_budget()
+    {
+        var database = await TestDb.CreateAsync();
+        Assert.Equal(
+            MealPlanOutcome.Success,
+            (await database.CreateMealPlanService(MidPlan).GenerateAsync(database.UserId, 3, CancellationToken.None)).Outcome);
+
+        HashSet<Guid> expensiveDinners;
+        await using (var db = database.CreateContext())
+        {
+            var catalog = await MealPlanService.LoadOfferableCatalogAsync(db, CancellationToken.None);
+            var dinners = catalog.Where(meal => meal.MealType == "Dinner").Select(meal => meal.MealId).ToHashSet();
+            var ingredients = await db.MealIngredients.AsNoTracking().ToListAsync();
+            var expensiveFood = ingredients.Where(row => dinners.Contains(row.MealID))
+                .GroupBy(row => row.FoodID)
+                .Select(group => (Food: group.Key, Meals: group.Select(row => row.MealID).ToHashSet()))
+                .Where(item => dinners.Count - item.Meals.Count >= 12)
+                .OrderByDescending(item => item.Meals.Count)
+                .ThenBy(item => item.Food)
+                .First().Food;
+            expensiveDinners = ingredients.Where(row => row.FoodID == expensiveFood && dinners.Contains(row.MealID)).Select(row => row.MealID).ToHashSet();
+            foreach (var foodId in ingredients.Select(row => row.FoodID).Distinct())
+            {
+                db.FoodPrices.Add(new FoodPrice
+                {
+                    FoodPriceID = Guid.NewGuid(),
+                    FoodID = foodId,
+                    PricePer100g = foodId == expensiveFood ? 200m : 0.05m,
+                    Currency = "USD",
+                    Source = DomainRules.PriceSources.Recorded,
+                    EffectiveOn = BeirutMid
+                });
+            }
+
+            var profile = await db.UserProfiles.SingleAsync(item => item.UserID == database.UserId);
+            profile.DailyBudget = 10m;
+            profile.BudgetCurrency = "USD";
+            await db.SaveChangesAsync();
+        }
+
+        var adaptive = database.CreateAdaptiveService(AfterPlan);
+        await AnswerCoreAsync(adaptive, database.UserId, days: "3");
+        Assert.Equal(MealPlanOutcome.Success, (await adaptive.CompleteQuestionnaireAsync(database.UserId, CancellationToken.None)).Outcome);
+        var generated = await adaptive.GenerateNextAsync(database.UserId, CancellationToken.None);
+
+        Assert.Equal(MealPlanOutcome.Success, generated.Outcome);
+        var dinnerOptions = generated.Value!.Plan.Days.SelectMany(day => day.Slots).Where(slot => slot.SlotType == "Dinner").ToList();
+        Assert.NotEmpty(dinnerOptions);
+        Assert.All(dinnerOptions, slot => Assert.Equal(3, slot.Options.Count));
+        Assert.DoesNotContain(dinnerOptions.SelectMany(slot => slot.Options), option => expensiveDinners.Contains(option.MealId));
+    }
+
     private static async Task AnswerCoreAsync(AdaptiveMealPlanService adaptive, Guid userId, string days)
     {
         Assert.Equal(

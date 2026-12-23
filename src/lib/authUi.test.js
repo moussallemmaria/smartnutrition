@@ -127,14 +127,16 @@ test('Sign In copy and login fields remain intact', () => {
   assert.equal(AUTH_COPY.signIn.title, 'Welcome back');
   assert.ok(AUTH_COPY.signIn.subtitle.length > 10);
   assert.equal(AUTH_COPY.signIn.submit, 'Sign In');
-  assert.equal(AUTH_COPY.signIn.switchPrompt, "Don't have an account?");
-  assert.equal(AUTH_COPY.signIn.switchAction, 'Get Started');
+  assert.match(AUTH_COPY.signIn.switchPrompt, /development environment|account/i);
+  assert.equal(AUTH_COPY.signIn.switchAction, 'Create account');
+  assert.match(AUTH_COPY.success.confirmEmailBody, /confirm/i);
   assert.deepEqual(AUTH_FIELDS.signIn, ['email', 'password']);
 });
 
 test('Sign Up and Sign In still use the existing validation contract', () => {
   assert.match(validationSource, /export function validateSignUp/);
   assert.match(validationSource, /export function validateSignIn/);
+  assert.match(validationSource, /export function normalizeAuthEmail/);
   assert.match(validationSource, /Enter a valid email address/);
   assert.match(validationSource, /Password must be at least 8 characters/);
   assert.match(validationSource, /The passwords do not match/);
@@ -144,6 +146,8 @@ test('Sign Up and Sign In still use the existing validation contract', () => {
   const signInSource = fs.readFileSync(path.join(repoRoot, 'src/app/sign-in.js'), 'utf8');
   assert.match(signUpSource, /validateSignUp\(values\)/);
   assert.match(signInSource, /validateSignIn\(values\)/);
+  assert.match(signUpSource, /normalizeAuthEmail\(email\)/);
+  assert.match(signInSource, /normalizeAuthEmail\(email\)/);
   assert.match(signUpSource, /await signUp\(values\)/);
   assert.match(signInSource, /await signIn\(values\)/);
   assert.match(signUpSource, /if \(submitting(?: \|\| oauthBusy)?\) return/);

@@ -244,3 +244,41 @@ test('review card explains the modification rules for each kind of day', () => {
   const flexible = fr034.describeDayModification({ isFlexibleDay: true }, free, 'today');
   assert.ok(flexible.lines[0].includes('free day'));
 });
+
+// Empty plan shell (an Active plan row with no days): Home and Plan both show "no plan yet".
+test('usablePlan treats a plan with no days as no plan', () => {
+  const { usablePlan } = require('./mealPlanUi');
+  const empty = { planId: 'p0', startDate: '2026-12-08', endDate: '2026-12-14', status: 'Active', days: [] };
+  assert.equal(usablePlan(empty), null);
+  assert.equal(usablePlan({ planId: 'p0' }), null);
+  assert.equal(usablePlan(null), null);
+  assert.equal(usablePlan(undefined), null);
+  const real = pickPlan(raw);
+  assert.equal(usablePlan(real), real);
+});
+
+test('Home and Plan use the same empty-plan rule, so Home never shows "Day 0 of 0"', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const root = path.join(__dirname, '..', '..');
+  const home = fs.readFileSync(path.join(root, 'src/app/home.js'), 'utf8');
+  const plan = fs.readFileSync(path.join(root, 'src/app/plan.js'), 'utf8');
+  assert.match(home, /const currentPlan = planResult\.ok \? usablePlan\(planResult\.plan\) : null;/);
+  assert.match(home, /plan: currentPlan,/);
+  assert.match(home, /if \(currentPlan\) schedulePlanPeriodReminder\(currentPlan\);/);
+  assert.doesNotMatch(home, /plan: planResult\.ok \? planResult\.plan : null/);
+  assert.match(plan, /const plan = usablePlan\(planResult\.plan\);/);
+  // With no usable plan, Home's next step offers plan creation instead of the plan card.
+  assert.match(home, /hasPlan: Boolean\(plan\)/);
+});
+
+test('Home with an empty plan shell offers "Create my plan" instead of the plan card', () => {
+  const { usablePlan } = require('./mealPlanUi');
+  const { pickNextStep } = require('./homeToday');
+  const plan = usablePlan({ planId: 'p0', status: 'Active', days: [] });
+  const step = pickNextStep({ hasProfile: true, readiness: { canGeneratePlan: true, planBlockers: [] }, hasPlan: Boolean(plan) });
+  assert.equal(plan, null);
+  assert.equal(step.key, 'readyForPlan');
+  assert.equal(step.actionLabel, 'Create my plan');
+  assert.equal(step.href, '/plan');
+});

@@ -112,10 +112,30 @@ public sealed class BodyAssessmentController : ControllerBase
         RunWithTokenAsync((userId, token) =>
             _assessments.RetryPhotoCleanupAsync(userId, token, id, cleanupId, cancellationToken));
 
+    // FR-006. Tells the app whether analysis sends photos to an external AI provider.
+    [HttpGet("provider")]
+    [ProducesResponseType<BodyAssessmentProviderResponse>(StatusCodes.Status200OK)]
+    public IActionResult Provider() =>
+        ApplicationRoleResolver.TryGetUserId(User, out _) ? Ok(_assessments.DescribeProvider()) : Unauthorized();
+
+    // FR-006. A real provider needs { "externalAiConsent": true, "consentVersion": "<current>" } in this request;
+    // without both, the photos are not read or sent (409). The simulated fallback ignores the body.
     [HttpPost("{id:guid}/analyze")]
     [ProducesResponseType<BodyAssessmentAnalyzeResponse>(StatusCodes.Status200OK)]
-    public Task<IActionResult> Analyze(Guid id, CancellationToken cancellationToken) =>
-        RunAsync(userId => _assessments.AnalyzeAsync(userId, id, cancellationToken));
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status409Conflict)]
+    [ProducesResponseType<ProblemDetails>(StatusCodes.Status422UnprocessableEntity)]
+    public Task<IActionResult> Analyze(
+        Guid id,
+        [FromBody(EmptyBodyBehavior = Microsoft.AspNetCore.Mvc.ModelBinding.EmptyBodyBehavior.Allow)] BodyAssessmentAnalyzeRequest? request,
+        CancellationToken cancellationToken) =>
+        RunWithTokenAsync((userId, token) =>
+            _assessments.AnalyzeAsync(
+                userId,
+                id,
+                cancellationToken,
+                accessToken: token,
+                externalAiConsent: request?.ExternalAiConsent == true,
+                consentVersion: request?.ConsentVersion));
 
     // FR-007 / BR-024. Save or delete body assessment photographs after the assessment.
     [HttpPut("{id:guid}/photo-retention")]
@@ -200,6 +220,18 @@ public sealed class BodyAssessmentController : ControllerBase
             BodyAssessmentOutcome.ComparisonInvalidPair => Problem(
                 statusCode: StatusCodes.Status400BadRequest,
                 title: "Choose two different assessments to compare."),
+            BodyAssessmentOutcome.ExternalAiConsentRequired => Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                title: result.Message ?? "Consent is required before photos are sent to the AI provider."),
+            BodyAssessmentOutcome.AnalysisNotUsable => Problem(
+                statusCode: StatusCodes.Status422UnprocessableEntity,
+                title: result.Message ?? "The photos could not be assessed. No estimate was saved."),
+            BodyAssessmentOutcome.AnalysisUnavailable => Problem(
+                statusCode: StatusCodes.Status503ServiceUnavailable,
+                title: result.Message ?? "The AI body assessment is unavailable right now. No estimate was saved."),
+            BodyAssessmentOutcome.PhotosChangedDuringAnalysis => Problem(
+                statusCode: StatusCodes.Status409Conflict,
+                title: result.Message ?? "Your photos changed while the assessment was running. Run it again."),
             BodyAssessmentOutcome.StorageUnavailable => Problem(
                 statusCode: StatusCodes.Status503ServiceUnavailable,
                 title: "Photo storage is unavailable. Try again when Supabase Storage is reachable."),

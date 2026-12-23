@@ -92,6 +92,59 @@ public class DeletionJwtPipelineTests
         Assert.Empty(await database.ListRequestsAsync(database.UserId));
     }
 
+    // FR-004 Google re-authentication: the app gets a fresh token from the Google OAuth (PKCE)
+    // exchange. The server treats it exactly like a password sign-in token: only iat counts.
+    [Fact]
+    public async Task Fresh_google_oauth_token_can_create_a_deletion_request()
+    {
+        var database = await PipelineDatabase.CreateWithUserAsync();
+        using var host = await CreateHostAsync(database);
+        var client = host.GetTestClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            WriteToken(database.UserId, issuedAt: ClockNow.AddSeconds(-20), googleOAuth: true));
+
+        var post = await client.PostAsync("/api/account/deletion", null);
+
+        Assert.Equal(HttpStatusCode.Created, post.StatusCode);
+        Assert.Single(await database.ListRequestsAsync(database.UserId));
+    }
+
+    [Fact]
+    public async Task Stale_google_oauth_token_is_rejected_for_deletion_request()
+    {
+        var database = await PipelineDatabase.CreateWithUserAsync();
+        using var host = await CreateHostAsync(database);
+        var client = host.GetTestClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            WriteToken(database.UserId, issuedAt: ClockNow.AddMinutes(-10), googleOAuth: true));
+
+        var post = await client.PostAsync("/api/account/deletion", null);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, post.StatusCode);
+        Assert.Empty(await database.ListRequestsAsync(database.UserId));
+    }
+
+    [Fact]
+    public async Task A_client_claim_of_reauthentication_does_not_replace_a_fresh_token()
+    {
+        var database = await PipelineDatabase.CreateWithUserAsync();
+        using var host = await CreateHostAsync(database);
+        var client = host.GetTestClient();
+        client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(
+            "Bearer",
+            WriteToken(database.UserId, issuedAt: ClockNow.AddMinutes(-10), googleOAuth: true));
+        client.DefaultRequestHeaders.Add("X-Reauthenticated", "true");
+
+        var post = await client.PostAsync(
+            "/api/account/deletion?reauthenticated=true",
+            new StringContent("{\"reauthenticated\":true}", Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, post.StatusCode);
+        Assert.Empty(await database.ListRequestsAsync(database.UserId));
+    }
+
     [Fact]
     public async Task Ownership_is_enforced_across_authenticated_subjects()
     {
@@ -189,7 +242,7 @@ public class DeletionJwtPipelineTests
             .StartAsync();
     }
 
-    private static string WriteToken(Guid userId, DateTimeOffset issuedAt)
+    private static string WriteToken(Guid userId, DateTimeOffset issuedAt, bool googleOAuth = false)
     {
         // Lifetime uses wall clock (JwtBearer does). iat is separate for RecentSignIn checks.
         var credentials = new SigningCredentials(
@@ -202,7 +255,15 @@ public class DeletionJwtPipelineTests
             [
                 new Claim("sub", userId.ToString("D")),
                 new Claim("role", "authenticated"),
-                new Claim("iat", issuedAt.ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64)
+                new Claim("iat", issuedAt.ToUnixTimeSeconds().ToString(), ClaimValueTypes.Integer64),
+                .. (googleOAuth
+                    ? new[]
+                    {
+                        // Shape of a Supabase token after the Google OAuth exchange.
+                        new Claim("app_metadata", "{\"provider\":\"google\",\"providers\":[\"google\"]}", JsonClaimValueTypes.Json),
+                        new Claim("amr", "[{\"method\":\"oauth\",\"timestamp\":" + issuedAt.ToUnixTimeSeconds() + "}]", JsonClaimValueTypes.JsonArray)
+                    }
+                    : [])
             ],
             notBefore: DateTime.UtcNow.AddMinutes(-1),
             expires: DateTime.UtcNow.AddMinutes(30),

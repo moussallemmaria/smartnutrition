@@ -8,6 +8,12 @@ const {
   deviceProxyUrl,
   buildEnvFileContents,
   hasStaleHardcodedLanFallback,
+  resolveDevAspNetEnvironment,
+  resolveSupabasePublicEnvForStartup,
+  ISOLATED_SUPABASE_PROJECT_REF,
+  SHARED_SUPABASE_PROJECT_REF,
+  isIsolatedSupabaseProjectUrl,
+  isSharedSupabaseProjectUrl,
 } = require('./api-env');
 
 test('pickLanIpv4 prefers Wi-Fi and excludes VMware/Tailscale/APIPA', () => {
@@ -84,6 +90,25 @@ test('buildEnvFileContents writes Expo public keys only', () => {
   assert.doesNotMatch(text, /password|secret|service_role/i);
 });
 
+test('buildEnvFileContents preserves Supabase public URLs from existing env', () => {
+  const text = buildEnvFileContents({
+    apiUrl: 'http://192.168.10.45:5228',
+    existingEnvText: [
+      'EXPO_PUBLIC_API_ENV=fr060',
+      'EXPO_PUBLIC_API_URL=http://127.0.0.1:5257',
+      'EXPO_PUBLIC_SUPABASE_URL=https://oyfkgluxjnflnppkijyb.supabase.co',
+      'EXPO_PUBLIC_SUPABASE_AUTH_ISSUER=https://oyfkgluxjnflnppkijyb.supabase.co/auth/v1',
+      '',
+    ].join('\n'),
+  });
+  assert.match(text, /EXPO_PUBLIC_SUPABASE_URL=https:\/\/oyfkgluxjnflnppkijyb\.supabase\.co/);
+  assert.match(
+    text,
+    /EXPO_PUBLIC_SUPABASE_AUTH_ISSUER=https:\/\/oyfkgluxjnflnppkijyb\.supabase\.co\/auth\/v1/,
+  );
+  assert.match(text, /EXPO_PUBLIC_API_URL=http:\/\/192\.168\.10\.45:5228/);
+});
+
 test('hasStaleHardcodedLanFallback detects the old failure mode', () => {
   assert.equal(
     hasStaleHardcodedLanFallback("export const DEV_API_URL = 'http://192.168.10.45:5228';"),
@@ -98,4 +123,66 @@ test('committed src/devApiUrl.js no longer hardcodes a LAN IP', () => {
   const source = fs.readFileSync(path.join(__dirname, '..', 'src', 'devApiUrl.js'), 'utf8');
   assert.equal(hasStaleHardcodedLanFallback(source), false);
   assert.match(source, /DEV_API_URL\s*=\s*null/);
+});
+
+test('resolveDevAspNetEnvironment defaults to Development (shared personal accounts)', () => {
+  assert.equal(
+    resolveDevAspNetEnvironment({ hasFr060IsolatedAppsettings: true }),
+    'Development',
+  );
+  assert.equal(
+    resolveDevAspNetEnvironment({ hasFr060IsolatedAppsettings: false }),
+    'Development',
+  );
+  assert.equal(
+    resolveDevAspNetEnvironment({
+      explicit: 'Fr060Isolated',
+      hasFr060IsolatedAppsettings: true,
+    }),
+    'Fr060Isolated',
+  );
+});
+
+test('Fr060Isolated startup prefers isolated Supabase over shared .env leftovers', () => {
+  const shared = [
+    'EXPO_PUBLIC_SUPABASE_URL=https://punnhqbwgvprdjrvtwpf.supabase.co',
+    'EXPO_PUBLIC_SUPABASE_AUTH_ISSUER=https://punnhqbwgvprdjrvtwpf.supabase.co/auth/v1',
+  ].join('\n');
+  const isolated = [
+    'EXPO_PUBLIC_SUPABASE_URL=https://oyfkgluxjnflnppkijyb.supabase.co',
+    'EXPO_PUBLIC_SUPABASE_AUTH_ISSUER=https://oyfkgluxjnflnppkijyb.supabase.co/auth/v1',
+  ].join('\n');
+  const resolved = resolveSupabasePublicEnvForStartup({
+    aspNetEnvironment: 'Fr060Isolated',
+    existingEnvText: shared,
+    fr060EnvText: isolated,
+  });
+  assert.equal(resolved.projectRef, ISOLATED_SUPABASE_PROJECT_REF);
+  assert.equal(isIsolatedSupabaseProjectUrl(resolved.supabaseUrl), true);
+  assert.equal(isSharedSupabaseProjectUrl(resolved.supabaseUrl), false);
+});
+
+test('Development startup forces shared Supabase over isolated .env leftovers', () => {
+  const isolated = [
+    'EXPO_PUBLIC_SUPABASE_URL=https://oyfkgluxjnflnppkijyb.supabase.co',
+    'EXPO_PUBLIC_SUPABASE_AUTH_ISSUER=https://oyfkgluxjnflnppkijyb.supabase.co/auth/v1',
+  ].join('\n');
+  const resolved = resolveSupabasePublicEnvForStartup({
+    aspNetEnvironment: 'Development',
+    existingEnvText: isolated,
+    fr060EnvText: isolated,
+  });
+  assert.equal(resolved.projectRef, SHARED_SUPABASE_PROJECT_REF);
+  assert.equal(isSharedSupabaseProjectUrl(resolved.supabaseUrl), true);
+  assert.equal(isIsolatedSupabaseProjectUrl(resolved.supabaseUrl), false);
+});
+
+test('resolveApiBaseUrl uses the configured Expo public API URL in development', () => {
+  const resolved = resolveApiBaseUrl({
+    envName: 'development',
+    EXPO_PUBLIC_API_URL: 'http://192.168.10.45:5228',
+  });
+  assert.equal(resolved.ok, true);
+  assert.equal(resolved.url, 'http://192.168.10.45:5228');
+  assert.equal(resolved.source, 'EXPO_PUBLIC_API_URL');
 });

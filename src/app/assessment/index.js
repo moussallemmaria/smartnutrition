@@ -6,6 +6,7 @@ import { ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, Style
 import {
   analyzeBodyAssessment,
   createBodyAssessment,
+  getBodyAssessmentProvider,
   getLatestBodyAssessment,
   removeBodyPhoto,
   retryBodyPhotoCleanup,
@@ -14,7 +15,7 @@ import {
 } from '../../api/bodyAssessment';
 import { ScreenShell } from '../../components/ScreenShell';
 import { PillButton, TONES } from '../../components/modern';
-import { CalmRow, PhotoHero, SoftNote } from '../../components/calmPage';
+import { BottomSheet, CalmRow, PhotoHero, SoftNote } from '../../components/calmPage';
 import { showDevTools } from '../../lib/devFlags';
 import {
   bumpAssessmentEpoch,
@@ -25,9 +26,17 @@ import {
   shouldPromptPhotoRetention,
 } from '../../lib/bodyPhotoRetentionUi';
 import {
+  CONSENT_VERSION,
+  analyzeButtonTitle,
+  consentCopy,
+  describeAnalysis,
+  normalizeProvider,
+} from '../../lib/bodyAssessmentAiUi';
+import {
   mimeFromName,
   normalizeNativePickMime,
 } from '../../lib/nativePickMime';
+import { afterRemovalFailure, needsRefresh } from '../../lib/bodyPhotoRemoval';
 import { clearSession, loadSession } from '../../session';
 import { font, ui } from '../../theme';
 
@@ -196,6 +205,57 @@ async function pickSampleImage() {
   return pickNativeImage();
 }
 
+// FR-006. Informed consent before photos go to an external AI provider. Declining sends nothing.
+function AiConsentPanel({ provider, busy, onAgree, onDecline }) {
+  const copy = consentCopy(provider.displayName, provider.country);
+  return (
+    <View style={styles.consent} accessibilityRole="alert">
+      <Text style={styles.sheetTitle}>{copy.title}</Text>
+      {copy.points.map((point) => (
+        <Text key={point} style={styles.sheetBody}>
+          • {point}
+        </Text>
+      ))}
+      <PillButton title={copy.agree} onPress={onAgree} loading={busy} disabled={busy} />
+      <Pressable accessibilityRole="button" onPress={onDecline} disabled={busy} style={styles.cancel}>
+        <Text style={styles.cancelText}>{copy.decline}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+function AnalysisResult({ view }) {
+  if (!view) return null;
+  const estimate = view.estimate;
+  return (
+    <View style={styles.result}>
+      <Text style={styles.resultLabel}>{view.heading}</Text>
+      {estimate ? (
+        <>
+          <Text style={styles.resultBody}>
+            Estimated body fat: {estimate.bodyFat ?? 'not estimated from these photos'}
+          </Text>
+          <Text style={styles.resultBody}>Confidence: {estimate.confidence}</Text>
+          {estimate.notes ? <Text style={styles.resultBody}>Body composition: {estimate.notes}</Text> : null}
+          {estimate.characteristics.length > 0 ? (
+            <Text style={styles.resultBody}>Visible characteristics: {estimate.characteristics.join('; ')}</Text>
+          ) : null}
+          {estimate.unusableViews.length > 0 ? (
+            <Text style={styles.resultBody}>Not assessed: {estimate.unusableViews.join('; ')}</Text>
+          ) : null}
+          {estimate.limitations.map((item) => (
+            <Text key={item} style={styles.resultBody}>
+              • {item}
+            </Text>
+          ))}
+        </>
+      ) : (
+        <Text style={styles.resultBody}>{view.summary}</Text>
+      )}
+    </View>
+  );
+}
+
 export default function AssessmentScreen() {
   const [assessment, setAssessment] = useState(null);
   const [notice, setNotice] = useState(null);
@@ -205,6 +265,11 @@ export default function AssessmentScreen() {
   const [confirmDeletePhotos, setConfirmDeletePhotos] = useState(false);
   // Photo privacy choice opens in a bottom sheet (2026-12-18 redesign).
   const [privacyOpen, setPrivacyOpen] = useState(false);
+  // FR-006: real AI (external, consent per analysis) or the simulated fallback.
+  const [provider, setProvider] = useState(() => normalizeProvider(null));
+  const [consentOpen, setConsentOpen] = useState(false);
+  // AI result details open in a sheet so the page stays short.
+  const [resultOpen, setResultOpen] = useState(false);
   // Bumped around photo mutations so a focus refresh started while the iOS
   // image picker was open cannot overwrite the post-upload preview state.
   const assessmentEpochRef = useRef(0);
@@ -237,7 +302,11 @@ export default function AssessmentScreen() {
       await signOut();
       return null;
     }
-    const latest = await getLatestBodyAssessment(session.accessToken);
+    const [latest, mode] = await Promise.all([
+      getLatestBodyAssessment(session.accessToken),
+      getBodyAssessmentProvider(session.accessToken),
+    ]);
+    if (mode.ok) setProvider(normalizeProvider(mode.provider));
     if (latest.unauthorized) {
       await signOut();
       return null;
@@ -392,15 +461,42 @@ export default function AssessmentScreen() {
 
       assessmentEpochRef.current = bumpAssessmentEpoch(assessmentEpochRef.current);
       const removed = await removeBodyPhoto(session.accessToken, id, view);
-      setBusy(false);
-      setBusyView(null);
       if (removed.unauthorized) {
+        setBusy(false);
+        setBusyView(null);
         await signOut();
         return;
       }
       if (!removed.ok) {
-        setAssessment(previous);
+        // The removal may have happened even though its reply failed. Reload (read only, never
+        // repeating the removal) and report what the server actually holds.
+        const latest = await getLatestBodyAssessment(session.accessToken);
+        setBusy(false);
+        setBusyView(null);
+        if (latest.unauthorized) {
+          await signOut();
+          return;
+        }
+        const check = afterRemovalFailure(view, id, latest);
+        if (check.kind === 'already-removed') {
+          setAssessment(latest.assessment);
+          setNotice(check.notice);
+          return;
+        }
+        setAssessment(check.kind === 'still-present' ? latest.assessment : previous);
         setNotice(removed);
+        return;
+      }
+      setBusy(false);
+      setBusyView(null);
+
+      if (needsRefresh(removed)) {
+        // Removed and cleaned up, but the server could not read the assessment back.
+        await refresh();
+        setNotice({
+          kind: 'success',
+          title: `${view} photo removed completely from your assessment and private Storage.`,
+        });
         return;
       }
 
@@ -414,7 +510,7 @@ export default function AssessmentScreen() {
       }
       // Success message removed (2026-12-18): no confirmation pop-ups.
     },
-    [applyPhotoState, assessment, ensureAssessment, signOut],
+    [applyPhotoState, assessment, ensureAssessment, refresh, signOut],
   );
 
   const onRetryCleanup = useCallback(
@@ -452,6 +548,15 @@ export default function AssessmentScreen() {
         return;
       }
 
+      if (needsRefresh(retried)) {
+        await refresh();
+        setNotice({
+          kind: 'success',
+          title: 'Pending Storage cleanup finished.',
+        });
+        return;
+      }
+
       applyPhotoState(current, retried.photo);
       if (retried.pendingCleanup || retried.complete === false) {
         setNotice({
@@ -462,10 +567,19 @@ export default function AssessmentScreen() {
       }
       // Success message removed (2026-12-18): no confirmation pop-ups.
     },
-    [applyPhotoState, assessment, ensureAssessment, signOut],
+    [applyPhotoState, assessment, ensureAssessment, refresh, signOut],
   );
 
-  const onAnalyze = useCallback(async () => {
+  // FR-006. With an external AI provider, the first tap only opens the consent step; photos are
+  // sent only from the consent step's agree button (consent = true for that one request).
+  const onAnalyze = useCallback(async (consent = false) => {
+    if (busy) return;
+    if (provider.external && consent !== true) {
+      setNotice(null);
+      setConsentOpen(true);
+      return;
+    }
+    setConsentOpen(false);
     setNotice(null);
     setBusy(true);
     setBusyView(null);
@@ -480,10 +594,20 @@ export default function AssessmentScreen() {
       setBusy(false);
       return;
     }
-    const result = await analyzeBodyAssessment(session.accessToken, current.bodyAssessmentId);
+    const result = await analyzeBodyAssessment(session.accessToken, current.bodyAssessmentId, {
+      externalAiConsent: consent === true,
+      // The version of the consent wording the user just agreed to (the panel shows consentCopy).
+      consentVersion: consent === true ? CONSENT_VERSION : null,
+    });
     setBusy(false);
     if (result.unauthorized) {
       await signOut();
+      return;
+    }
+    if (result.consentRequired) {
+      // The server uses a real provider: ask before anything is sent.
+      setProvider((prev) => (prev.external ? prev : normalizeProvider(null)));
+      setConsentOpen(true);
       return;
     }
     if (!result.ok) {
@@ -503,7 +627,7 @@ export default function AssessmentScreen() {
       photoRetentionChoice: false,
       photoRetentionDecidedAt: null,
     }));
-  }, [ensureAssessment, signOut]);
+  }, [busy, ensureAssessment, provider.external, signOut]);
 
   const onRetentionChoice = useCallback(
     async (retainPhotos) => {
@@ -581,17 +705,17 @@ export default function AssessmentScreen() {
       title="Body scan"
       footer={
         <PillButton
-          title={busy && !busyView && !privacyOpen ? 'Scanning…' : scanDone ? 'Run scan again' : 'Run scan'}
-          onPress={onAnalyze}
-          loading={busy && !busyView && !privacyOpen}
-          disabled={busy || uploaded.size === 0}
+          title={busy && !busyView && !privacyOpen ? analyzeButtonTitle(provider, true) : scanDone ? 'Scan again' : analyzeButtonTitle(provider, false)}
+          onPress={() => onAnalyze(false)}
+          loading={busy && !busyView && !privacyOpen && !consentOpen}
+          disabled={busy || consentOpen || uploaded.size === 0}
         />
       }
     >
       <PhotoHero source={HERO} height={110}>
         <View style={styles.heroLabel}>
           <Text style={styles.heroTitle}>Your body scan</Text>
-          <Text style={styles.heroMeta}>Simulated demo · photos stay private</Text>
+          <Text style={styles.heroMeta}>{provider.external ? 'AI estimate · photos stay private' : 'Simulated demo · photos stay private'}</Text>
         </View>
       </PhotoHero>
 
@@ -640,7 +764,16 @@ export default function AssessmentScreen() {
         iconName={scanDone ? 'sparkles' : 'sparkles-outline'}
         tone="lavender"
         title={scanDone ? 'Your result' : 'Scan result'}
-        subtitle={analysis?.estimateSummary || (photosDone ? 'Tap Run scan below. Results are a demo.' : 'Add at least one photo first.')}
+        subtitle={
+          scanDone
+            ? describeAnalysis(analysis)?.heading || 'Tap to see your result'
+            : photosDone
+              ? provider.external
+                ? 'Tap Get AI estimate below. You will be asked first.'
+                : 'Tap Run scan below. Results are a demo.'
+              : 'Add at least one photo first.'
+        }
+        onPress={scanDone ? () => setResultOpen(true) : undefined}
       />
       <CalmRow
         iconName={privacyDone ? 'lock-closed' : 'lock-closed-outline'}
@@ -730,6 +863,15 @@ export default function AssessmentScreen() {
           </View>
         </View>
       </Modal>
+
+      {/* FR-006: consent before photos go to an external AI provider. Declining sends nothing. */}
+      <BottomSheet visible={consentOpen} title="Before we send your photos" onClose={() => (busy ? null : setConsentOpen(false))}>
+        <AiConsentPanel provider={provider} busy={busy} onAgree={() => onAnalyze(true)} onDecline={() => setConsentOpen(false)} />
+      </BottomSheet>
+
+      <BottomSheet visible={resultOpen && Boolean(analysis)} title="Your result" onClose={() => setResultOpen(false)}>
+        <AnalysisResult view={describeAnalysis(analysis)} />
+      </BottomSheet>
     </ScreenShell>
   );
 }
@@ -862,6 +1004,9 @@ const styles = StyleSheet.create({
   sheetBody: { fontFamily: font.regular, fontSize: 13, lineHeight: 19, color: ui.inkSoft },
   choice: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, backgroundColor: ui.card, borderRadius: 18, borderWidth: 1, borderColor: ui.line },
   choiceCopy: { flex: 1, gap: 2 },
+  consent: { gap: 10 },
+  resultLabel: { fontFamily: font.bold, fontSize: 16, color: ui.ink },
+  resultBody: { fontFamily: font.regular, fontSize: 14, lineHeight: 21, color: ui.inkSoft },
   cancel: { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 16 },
   cancelText: { fontFamily: font.semibold, fontSize: 14, color: ui.inkSoft },
 });

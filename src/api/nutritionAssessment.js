@@ -1,4 +1,4 @@
-import { cacheKey, dedupe, invalidate, tokenPart } from '../lib/apiCache';
+import { cacheKey, dedupe, invalidate, invalidateUserData, tokenPart } from '../lib/apiCache';
 import { describeFailure, networkFailure, request } from './http';
 import { pickAssessmentFields, pickReadiness } from '../lib/nutritionAssessmentUi';
 
@@ -62,7 +62,10 @@ export async function calculateNutritionAssessment(token) {
   });
   if (networkError) return networkFailure(networkError);
   if (status === 201 || status === 200) {
-    return { ok: true, assessment: pickAssessmentFields(body) };
+    const assessment = pickAssessmentFields(body);
+    // FR-082. Targets changed: refresh cached readiness, plan, Home and grocery data.
+    invalidateUserData();
+    return { ok: true, assessment, expiredPlan: assessment?.expiredPlan ?? null };
   }
   return failure(status, body, 'The nutrition assessment could not be calculated.');
 }

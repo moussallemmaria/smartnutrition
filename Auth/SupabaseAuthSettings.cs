@@ -11,9 +11,12 @@ namespace SmartNutrition.Auth;
 //     The project's publishable key (sb_publishable_...) or legacy anon key.
 //     Secret keys (sb_secret_...) and service_role keys are rejected at startup.
 //     The key is sent only from this server to Supabase and is never returned to clients.
-// Authentication:SupabaseAuth:OAuth:*
-//     Explicit operator-certified flags for Google and manual-linking policy.
-//     These do not change the Supabase Dashboard; they only gate API/UI readiness.
+// Authentication:SupabaseAuth:OAuth:GoogleEnabled
+//     Optional. Unset: follow the Auth project's live Google provider status
+//     (GET /auth/v1/settings). false: keep Google off on this API. true: same as unset;
+//     it can never show Google when the Auth project reports the provider disabled.
+// Authentication:SupabaseAuth:OAuth:ManualLinkingEnabled
+//     Operator-certified manual-linking policy. Does not change the Supabase Dashboard.
 //     Apple Sign-In is out of product scope and is not supported.
 public sealed class SupabaseAuthSettings
 {
@@ -27,7 +30,8 @@ public sealed class SupabaseAuthSettings
     public required Uri AuthBaseUri { get; init; }
     public required string PublishableKey { get; init; }
     public required IReadOnlyList<string> AllowedOAuthRedirectUris { get; init; }
-    public required bool GoogleEnabled { get; init; }
+    /// <summary>null = follow the Auth project; false = forced off on this API.</summary>
+    public required bool? GoogleEnabled { get; init; }
     /// <summary>
     /// Operator certifies that Supabase Dashboard Manual Linking (beta) is enabled.
     /// Does not disable automatic same-email linking (Supabase has no such setting).
@@ -37,7 +41,7 @@ public sealed class SupabaseAuthSettings
     public bool PolicyReadyForManualLinking => ManualLinkingEnabled;
 
     public bool IsProviderEnabled(string provider) =>
-        provider.Equals("google", StringComparison.OrdinalIgnoreCase) && GoogleEnabled;
+        provider.Equals("google", StringComparison.OrdinalIgnoreCase) && GoogleEnabled != false;
 
     public bool IsAllowedRedirectUri(string? redirectUri)
     {
@@ -94,7 +98,7 @@ public sealed class SupabaseAuthSettings
             AuthBaseUri = baseUri,
             PublishableKey = key,
             AllowedOAuthRedirectUris = allowed,
-            GoogleEnabled = configuration.GetValue($"{SectionName}:OAuth:GoogleEnabled", false),
+            GoogleEnabled = configuration.GetValue<bool?>($"{SectionName}:OAuth:GoogleEnabled"),
             ManualLinkingEnabled = configuration.GetValue($"{SectionName}:OAuth:ManualLinkingEnabled", false)
         };
     }

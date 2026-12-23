@@ -2,6 +2,8 @@
 
 Builds on FR-025 adaptive meal plans (`adaptive-meal-plan-fr025.md`). Numbering follows the current SRS detailed tables (see `Docs/requirements/srs-numbering-baseline.md`). No migration; `TargetMigration` unchanged.
 
+**Early expiry (FR-082, 2026-12-22).** Period completion (status `Completed`, end date passed) is separate from early expiry (status `Expired`, set when a recalculation after a goal change saves new targets). An expired plan never starts the FR-052/053 review or questionnaire and never becomes an adaptive `PreviousPlanID`; its replacement uses the regular generator. "One plan at a time" (FR-054) still holds, but expired plans no longer block a new plan. Migration `AddMealPlanExpiry` applied to the isolated project 2026-12-22 (`Scripts/ApplyMealPlanExpiry.sql`). See `goal-modification-fr082.md`.
+
 | FR | Title | SRS acceptance |
 |---|---|---|
 | FR-051 | Future Planning | A subsequent plan is generated using available current and historical user information rather than treating each period independently |
@@ -42,6 +44,8 @@ New optional core question `desired_meals`: "Which meals or foods would you like
 Before, only Home and Plan redirected. Now the root layout checks the review status on every navigation (cached 30 s) and sends any main screen to `/planning-review` while `mainAppLocked`. Open while locked: `/profile/*`, `/water-reminders` (settings), `/nutrition-assessment` (the next plan needs a current assessment), `/planning-review`, and the sign-in screens. Errors fail open; Home and Plan still check on load.
 
 **Changed 2026-12-08 (product decision):** the app no longer redirects when the period ends. The app opens on Home, which shows a "Time to renew your meal plan" reminder tile (or "Your next plan is ready to create" once the questionnaire is done) with a button to `/planning-review` (`describeRenewReminder` in `src/lib/homeToday.js`). The root-layout redirect is removed; opening Plan still goes to the review. Planning review now has a back button. The server still reports `mainAppLocked` unchanged; `src/lib/mainAppLock.js` is kept but no longer used by the layout. This departs from the SRS wording of FR-054 ("locked"), so the status doc should note it.
+
+**2026-12-22:** the root-layout redirect was briefly restored and then reverted at the owner's request. The 2026-12-08 decision above stands, and FR-052 / FR-054 remain **P** against the SRS wording.
 
 ### FR-055: the new plan is shown immediately
 

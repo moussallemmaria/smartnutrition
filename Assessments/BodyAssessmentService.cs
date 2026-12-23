@@ -20,31 +20,48 @@ public enum BodyAssessmentOutcome
 
     // FR-008. Comparison requires two distinct completed assessments owned by the caller.
     ComparisonNotReady,
-    ComparisonInvalidPair
+    ComparisonInvalidPair,
+
+    // FR-006 real vision provider. Consent is required for each external analysis request.
+    ExternalAiConsentRequired,
+    AnalysisNotUsable,
+    AnalysisUnavailable,
+    PhotosChangedDuringAnalysis
 }
 
 public sealed class BodyAssessmentResult<T>
 {
-    private BodyAssessmentResult(BodyAssessmentOutcome outcome, T? value, BodyPhotoInvalidReason? invalidReason = null)
+    private BodyAssessmentResult(
+        BodyAssessmentOutcome outcome,
+        T? value,
+        BodyPhotoInvalidReason? invalidReason = null,
+        string? message = null)
     {
         Outcome = outcome;
         Value = value;
         InvalidReason = invalidReason;
+        Message = message;
     }
 
     public BodyAssessmentOutcome Outcome { get; }
     public T? Value { get; }
     public BodyPhotoInvalidReason? InvalidReason { get; }
 
+    // FR-006. A user-safe explanation for analysis failures (no image data, no secrets).
+    public string? Message { get; }
+
     public static BodyAssessmentResult<T> Ok(T value) => new(BodyAssessmentOutcome.Success, value);
     public static BodyAssessmentResult<T> PendingCleanup(T value) =>
         new(BodyAssessmentOutcome.StorageCleanupPending, value);
     public static BodyAssessmentResult<T> Fail(BodyAssessmentOutcome outcome) => new(outcome, default);
+    public static BodyAssessmentResult<T> Fail(BodyAssessmentOutcome outcome, string message) =>
+        new(outcome, default, message: message);
     public static BodyAssessmentResult<T> Invalid(BodyPhotoInvalidReason reason) =>
         new(BodyAssessmentOutcome.InvalidPhoto, default, reason);
 }
 
-// FR-006. Orchestrates Storage + DB. Simulated AI never reads photo bytes.
+// FR-006. Orchestrates Storage + DB. The simulated provider never reads photo bytes; a real
+// vision provider gets them only after the user's explicit consent for that request.
 public sealed class BodyAssessmentService
 {
     private readonly IUserDatabase _database;
@@ -52,19 +69,28 @@ public sealed class BodyAssessmentService
     private readonly IBodyAssessmentAiProvider _ai;
     private readonly TimeProvider _clock;
     private readonly ILogger<BodyAssessmentService> _logger;
+    private readonly string _providerDisplayName;
+    private readonly string _providerCountry;
 
     public BodyAssessmentService(
         IUserDatabase database,
         IBodyPhotoStorage storage,
         IBodyAssessmentAiProvider ai,
         TimeProvider clock,
-        ILogger<BodyAssessmentService> logger)
+        ILogger<BodyAssessmentService> logger,
+        Microsoft.Extensions.Options.IOptions<BodyAssessmentAnalysisOptions>? analysisOptions = null)
     {
         _database = database;
         _storage = storage;
         _ai = ai;
         _clock = clock;
         _logger = logger;
+        _providerDisplayName = string.IsNullOrWhiteSpace(analysisOptions?.Value.ProviderDisplayName)
+            ? "the AI provider"
+            : analysisOptions!.Value.ProviderDisplayName.Trim();
+        _providerCountry = string.IsNullOrWhiteSpace(analysisOptions?.Value.ProviderCountry)
+            ? "the United States"
+            : analysisOptions!.Value.ProviderCountry.Trim();
     }
 
     public async Task<BodyAssessmentResult<BodyAssessmentResponse>> CreateAsync(
@@ -484,11 +510,10 @@ public sealed class BodyAssessmentService
             if (cleanup.Status != BodyPhotoStorageStatus.Success)
             {
                 _logger.LogError(
-                    "Orphan cleanup failed for storage path after DB failure. UserId={UserId} AssessmentId={AssessmentId} Bucket={Bucket} StoragePath={StoragePath} FailureCode={FailureCode}. Deletion was not confirmed.",
-                    userId,
+                    "Orphan cleanup failed for storage path after DB failure. AssessmentId={AssessmentId} Bucket={Bucket} ObjectName={ObjectName} FailureCode={FailureCode}. Deletion was not confirmed.",
                     assessmentId,
                     MediaPathGuard.BucketName,
-                    newPath,
+                    StorageObjectName(newPath),
                     cleanup.FailureCode ?? "unknown");
             }
 
@@ -530,11 +555,10 @@ public sealed class BodyAssessmentService
                     {
                         _logger.LogError(
                             exception,
-                            "Previous body photo cleanup failed after replacement and could not be queued. UserId={UserId} AssessmentId={AssessmentId} Bucket={Bucket} StoragePath={StoragePath} FailureCode={FailureCode}. Deletion was not confirmed.",
-                            userId,
+                            "Previous body photo cleanup failed after replacement and could not be queued. AssessmentId={AssessmentId} Bucket={Bucket} ObjectName={ObjectName} FailureCode={FailureCode}. Deletion was not confirmed.",
                             assessmentId,
                             MediaPathGuard.BucketName,
-                            previousPath,
+                            StorageObjectName(previousPath),
                             removed.FailureCode ?? "unknown");
                         return BodyAssessmentResult<BodyAssessmentPhotoResponse>.Ok(
                             await BuildPhotoResponseAsync(
@@ -548,12 +572,9 @@ public sealed class BodyAssessmentService
                 }
 
                 _logger.LogWarning(
-                    "Previous body photo cleanup pending after successful replacement. UserId={UserId} AssessmentId={AssessmentId} CleanupId={CleanupId} Bucket={Bucket} StoragePath={StoragePath} FailureCode={FailureCode}.",
-                    userId,
+                    "Previous body photo cleanup pending after successful replacement. AssessmentId={AssessmentId} CleanupId={CleanupId} FailureCode={FailureCode}.",
                     assessmentId,
                     cleanup.CleanupID,
-                    MediaPathGuard.BucketName,
-                    previousPath,
                     cleanup.LastFailureCode);
 
                 return BodyAssessmentResult<BodyAssessmentPhotoResponse>.PendingCleanup(
@@ -725,11 +746,126 @@ public sealed class BodyAssessmentService
             cancellationToken);
     }
 
+    // FR-006. Whether analysis sends photographs to an external AI provider (drives the consent step).
+    // Log-safe identifier for a Storage object: only the generated object name ({view}-{guid}.{ext}), never the
+    // full path, which starts with the user's ID. The path itself stays in the database and cleanup rows.
+    internal static string StorageObjectName(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return "unknown";
+        }
+
+        var slash = path.LastIndexOf('/');
+        return slash >= 0 ? path[(slash + 1)..] : path;
+    }
+
+    public BodyAssessmentProviderResponse DescribeProvider() => new()
+    {
+        Mode = _ai.SendsPhotosToExternalProvider ? "External" : "Simulated",
+        ExternalAiConsentRequired = _ai.SendsPhotosToExternalProvider,
+        ProviderDisplayName = _ai.SendsPhotosToExternalProvider ? _providerDisplayName : null,
+        ProviderCountry = _ai.SendsPhotosToExternalProvider ? _providerCountry : null,
+        ConsentVersion = _ai.SendsPhotosToExternalProvider ? BodyAssessmentConsent.CurrentVersion : null
+    };
+
+    // accessToken is the caller's JWT for reading their own Storage objects; externalAiConsent is the
+    // user's explicit agreement, for this request, to send the photos to an external AI provider, given
+    // to the consent wording named by consentVersion. None of them is needed by the simulated provider.
     public async Task<BodyAssessmentResult<BodyAssessmentAnalyzeResponse>> AnalyzeAsync(
         Guid userId,
         Guid assessmentId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string? accessToken = null,
+        bool externalAiConsent = false,
+        string? consentVersion = null)
     {
+        IReadOnlyList<MediaFile> media;
+        await using (var read = await _database.BeginAsync(userId, cancellationToken))
+        {
+            var owned = await OwnedAsync(read.Db, userId, assessmentId, cancellationToken);
+            if (owned is null)
+            {
+                return BodyAssessmentResult<BodyAssessmentAnalyzeResponse>.Fail(BodyAssessmentOutcome.NotFound);
+            }
+
+            media = (await MediaAsync(read.Db, assessmentId, cancellationToken))
+                .Where(file => file.UserID == userId)
+                .ToList();
+            await read.CommitAsync(cancellationToken);
+        }
+
+        var views = ViewsFrom(media);
+        if (views.Count == 0)
+        {
+            return BodyAssessmentResult<BodyAssessmentAnalyzeResponse>.Fail(BodyAssessmentOutcome.NoPhotosForAnalyze);
+        }
+
+        var photos = new List<BodyAssessmentPhoto>();
+        if (_ai.SendsPhotosToExternalProvider)
+        {
+            // Nothing leaves the server, and nothing is downloaded, without consent for this request
+            // to the current consent wording.
+            if (!externalAiConsent)
+            {
+                return BodyAssessmentResult<BodyAssessmentAnalyzeResponse>.Fail(
+                    BodyAssessmentOutcome.ExternalAiConsentRequired,
+                    "Agree to send your photos to the AI provider before running the AI assessment.");
+            }
+
+            if (!BodyAssessmentConsent.IsCurrent(consentVersion))
+            {
+                return BodyAssessmentResult<BodyAssessmentAnalyzeResponse>.Fail(
+                    BodyAssessmentOutcome.ExternalAiConsentRequired,
+                    "The consent information has been updated. Review it and agree again before your photos are sent.");
+            }
+
+            if (string.IsNullOrWhiteSpace(accessToken))
+            {
+                return BodyAssessmentResult<BodyAssessmentAnalyzeResponse>.Fail(BodyAssessmentOutcome.StorageUnavailable);
+            }
+
+            foreach (var file in media.Where(file => file.BodyView is not null))
+            {
+                var downloaded = await _storage.DownloadAsync(userId, accessToken, file.StoragePath, cancellationToken);
+                if (downloaded.Status != BodyPhotoStorageStatus.Success || downloaded.Content is null)
+                {
+                    _logger.LogWarning(
+                        "Body assessment photo could not be read for analysis. AssessmentId={AssessmentId} View={View} Failure={FailureCode}",
+                        assessmentId,
+                        file.BodyView,
+                        downloaded.FailureCode ?? "(none)");
+                    return BodyAssessmentResult<BodyAssessmentAnalyzeResponse>.Fail(BodyAssessmentOutcome.StorageUnavailable);
+                }
+
+                var contentType = BodyPhotoValidation.DetectContentType(downloaded.Content);
+                if (contentType is null)
+                {
+                    return BodyAssessmentResult<BodyAssessmentAnalyzeResponse>.Fail(
+                        BodyAssessmentOutcome.AnalysisNotUsable,
+                        $"The {file.BodyView} photo is not a readable JPEG, PNG or WebP image. Replace it and try again.");
+                }
+
+                photos.Add(new BodyAssessmentPhoto(file.BodyView!, contentType, downloaded.Content));
+            }
+        }
+
+        BodyAssessmentAiResult ai;
+        try
+        {
+            ai = await _ai.AnalyzeAsync(
+                new BodyAssessmentAiRequest(assessmentId, userId, views, photos),
+                cancellationToken);
+        }
+        catch (BodyAssessmentAnalysisNotUsableException exception)
+        {
+            return BodyAssessmentResult<BodyAssessmentAnalyzeResponse>.Fail(BodyAssessmentOutcome.AnalysisNotUsable, exception.Message);
+        }
+        catch (BodyAssessmentAnalysisUnavailableException exception)
+        {
+            return BodyAssessmentResult<BodyAssessmentAnalyzeResponse>.Fail(BodyAssessmentOutcome.AnalysisUnavailable, exception.Message);
+        }
+
         await using var scope = await _database.BeginAsync(userId, cancellationToken);
         var assessment = await OwnedAsync(scope.Db, userId, assessmentId, cancellationToken);
         if (assessment is null)
@@ -737,15 +873,16 @@ public sealed class BodyAssessmentService
             return BodyAssessmentResult<BodyAssessmentAnalyzeResponse>.Fail(BodyAssessmentOutcome.NotFound);
         }
 
-        var views = await ViewsAsync(scope.Db, assessmentId, cancellationToken);
-        if (views.Count == 0)
+        // The estimate must describe the photos that were analyzed.
+        var current = await MediaAsync(scope.Db, assessmentId, cancellationToken);
+        if (!current.Select(file => file.MediaID).OrderBy(id => id)
+                .SequenceEqual(media.Select(file => file.MediaID).OrderBy(id => id)))
         {
-            return BodyAssessmentResult<BodyAssessmentAnalyzeResponse>.Fail(BodyAssessmentOutcome.NoPhotosForAnalyze);
+            return BodyAssessmentResult<BodyAssessmentAnalyzeResponse>.Fail(
+                BodyAssessmentOutcome.PhotosChangedDuringAnalysis,
+                "Your photos changed while the assessment was running. Run it again.");
         }
 
-        var ai = await _ai.AnalyzeAsync(
-            new BodyAssessmentAiRequest(assessmentId, userId, views),
-            cancellationToken);
         assessment.EstimateSummary = ai.Summary;
         await scope.Db.SaveChangesAsync(cancellationToken);
         await scope.CommitAsync(cancellationToken);
@@ -755,7 +892,8 @@ public sealed class BodyAssessmentService
             BodyAssessmentId = assessmentId,
             EstimateSummary = ai.Summary,
             IsSimulated = ai.IsSimulated,
-            UploadedViews = views
+            UploadedViews = views,
+            Estimate = ai.Estimate is null ? null : BodyAssessmentEstimateDto.From(ai.Estimate)
         });
     }
 
@@ -793,24 +931,49 @@ public sealed class BodyAssessmentService
             await scope.CommitAsync(cancellationToken);
 
             _logger.LogInformation(
-                "Body assessment storage cleanup completed. UserId={UserId} AssessmentId={AssessmentId} CleanupId={CleanupId} Bucket={Bucket} StoragePath={StoragePath} AttemptCount={AttemptCount}",
-                userId,
+                "Body assessment storage cleanup completed. AssessmentId={AssessmentId} CleanupId={CleanupId} AttemptCount={AttemptCount}",
                 assessmentId,
                 cleanupId,
-                MediaPathGuard.BucketName,
-                path,
                 cleanup.AttemptCount);
 
-            var complete = await BuildPhotoResponseAsync(
-                userId,
-                accessToken,
-                assessmentId,
-                view,
-                path,
-                cancellationToken,
-                storageCleanupPending: false,
-                cleanupId: cleanupId,
-                cleanupStatus: BodyPhotoCleanupStatuses.Completed);
+            BodyAssessmentPhotoResponse complete;
+            try
+            {
+                complete = await BuildPhotoResponseAsync(
+                    userId,
+                    accessToken,
+                    assessmentId,
+                    view,
+                    path,
+                    cancellationToken,
+                    storageCleanupPending: false,
+                    cleanupId: cleanupId,
+                    cleanupStatus: BodyPhotoCleanupStatuses.Completed);
+            }
+            catch (UserDatabaseUnavailableException exception)
+            {
+                // The removal and the Storage cleanup are already committed. Reporting a failure here made the
+                // client repeat a change that had succeeded, so report the success and ask it to reload.
+                _logger.LogWarning(
+                    "Body assessment photo cleanup completed but the follow-up read failed; returning success with refresh needed. AssessmentId={AssessmentId} CleanupId={CleanupId} Reason={Reason}",
+                    assessmentId,
+                    cleanupId,
+                    (exception.InnerException ?? exception).GetType().Name);
+                complete = new BodyAssessmentPhotoResponse
+                {
+                    BodyAssessmentId = assessmentId,
+                    View = view,
+                    StoragePath = path,
+                    UploadedViews = [],
+                    Photos = [],
+                    StorageCleanupPending = false,
+                    CleanupId = cleanupId,
+                    CleanupStatus = BodyPhotoCleanupStatuses.Completed,
+                    PendingCleanups = [],
+                    RefreshNeeded = true
+                };
+            }
+
             return BodyAssessmentResult<BodyAssessmentPhotoResponse>.Ok(complete);
         }
 
@@ -819,12 +982,9 @@ public sealed class BodyAssessmentService
         await scope.CommitAsync(cancellationToken);
 
         _logger.LogWarning(
-            "Body assessment storage cleanup still pending. UserId={UserId} AssessmentId={AssessmentId} CleanupId={CleanupId} Bucket={Bucket} StoragePath={StoragePath} FailureCode={FailureCode} AttemptCount={AttemptCount} Status={Status}",
-            userId,
+            "Body assessment storage cleanup still pending. AssessmentId={AssessmentId} CleanupId={CleanupId} FailureCode={FailureCode} AttemptCount={AttemptCount} Status={Status}",
             assessmentId,
             cleanupId,
-            MediaPathGuard.BucketName,
-            path,
             cleanup.LastFailureCode,
             cleanup.AttemptCount,
             cleanup.Status);

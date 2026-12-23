@@ -1,5 +1,7 @@
 // FR-029 Progress Analytics + FR-049 Progress Tracking UI helpers.
 
+const { pickGoalProgress } = require('./goalProgressUi');
+
 const PROGRESS_WINDOW_OPTIONS = [
   { value: 7, label: '7 days' },
   { value: 30, label: '30 days' },
@@ -299,6 +301,8 @@ function pickAnalytics(raw) {
     detailed,
     notes: Array.isArray(raw.notes) ? raw.notes.filter(Boolean) : [],
     upgradePrompt: raw.upgradePrompt ?? null,
+    // FR-081: current and historical progress toward the goal (all tiers).
+    goalProgress: pickGoalProgress(raw.goalProgress),
   };
 }
 

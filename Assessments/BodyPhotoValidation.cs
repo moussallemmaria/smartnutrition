@@ -108,6 +108,20 @@ public static class BodyPhotoValidation
         return true;
     }
 
+    // FR-006. Content type of stored bytes from their signature (JPEG, PNG or WebP), else null.
+    public static string? DetectContentType(ReadOnlySpan<byte> content)
+    {
+        foreach (var type in new[] { "image/jpeg", "image/png", "image/webp" })
+        {
+            if (MatchesMagic(type, content))
+            {
+                return type;
+            }
+        }
+
+        return null;
+    }
+
     private static bool MatchesMagic(string contentType, ReadOnlySpan<byte> content)
     {
         if (contentType.Equals("image/jpeg", StringComparison.OrdinalIgnoreCase))

@@ -11,6 +11,8 @@ import { chartBars, heroLine, summaryTiles } from '../../lib/progressPageUi';
 import { PROGRESS_WINDOW_OPTIONS, describeProgressState, normalizeWindowDays } from '../../lib/progressUi';
 import { buildProgressVisualizations } from '../../lib/progressVisualization';
 import { startTimer } from '../../lib/perf';
+import { PROGRESS_PHOTOS_ROUTE } from '../../lib/progressPhotosUi';
+import { goalTitle, periodRange, weightLine } from '../../lib/goalProgressUi';
 import { weekComparison } from '../../lib/weekCompareUi';
 import { clearSession, loadSession } from '../../session';
 import { font, ui } from '../../theme';
@@ -27,6 +29,8 @@ const CHART_TABS = [
 
 const RANGE_OPTIONS = PROGRESS_WINDOW_OPTIONS.map((option) => ({ value: String(option.value), label: option.label }));
 
+// FR-081: the goal view opens as a sheet from the Goal button.
+const GOAL_PANEL = { value: 'goal', label: 'Goal' };
 const COMPARE_RANGES = [
   { value: '7', label: '7 days' },
   { value: '30', label: '30 days' },
@@ -167,7 +171,24 @@ export default function ProgressAnalyticsScreen() {
   const chartHeight = compact ? 52 : 84;
 
   return (
-    <ScreenShell variant="modern" topTitle={<TopTitle>Progress</TopTitle>} onBack={back} disableContentScroll>
+    <ScreenShell
+      variant="modern"
+      topTitle={<TopTitle>Progress</TopTitle>}
+      onBack={back}
+      disableContentScroll
+      right={
+        // FR-080: private progress photos (save, view, compare, delete).
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Progress photos"
+          onPress={() => router.push(PROGRESS_PHOTOS_ROUTE)}
+          hitSlop={6}
+          style={({ pressed }) => [styles.photosButton, pressed && { opacity: 0.8 }]}
+        >
+          <Ionicons name="images-outline" size={18} color={ui.ink} />
+        </Pressable>
+      }
+    >
       <View style={[styles.page, compact && styles.pageCompact]}>
         <PhotoHero source={HERO_PHOTO} height={compact ? 100 : 124}>
           <View style={styles.heroLabel}>
@@ -219,10 +240,15 @@ export default function ProgressAnalyticsScreen() {
                 })}
               </View>
               {bars.length ? (
-                <View style={[styles.chart, { height: chartHeight + 20 }]}>
+                <View style={[styles.chart, bars.length > 31 && styles.chartDense, { height: chartHeight + 20 }]}>
                   {bars.map((bar) => (
-                    <View key={bar.key} style={styles.barCol} accessible accessibilityLabel={`${bar.label}: ${bar.value}`}>
-                      <View style={[styles.barTrack, { height: chartHeight }]}>
+                    <View
+                      key={bar.key}
+                      style={styles.barCol}
+                      accessible
+                      accessibilityLabel={bar.empty ? `${bar.label}: nothing recorded` : `${bar.label}: ${bar.value}`}
+                    >
+                      <View style={[styles.barTrack, bar.empty && styles.barTrackEmpty, { height: chartHeight }]}>
                         <View
                           style={[
                             styles.barFill,
@@ -247,19 +273,54 @@ export default function ProgressAnalyticsScreen() {
                 <Ionicons name="git-compare-outline" size={16} color={ui.ink} />
                 <Text style={styles.bottomText}>Compare</Text>
               </Pressable>
+              {/* FR-081: progress toward the current goal and earlier goals. */}
+              <Pressable accessibilityRole="button" onPress={() => setPanel(GOAL_PANEL.value)} style={({ pressed }) => [styles.bottomButton, pressed && { opacity: 0.7 }]}>
+                <Ionicons name="flag-outline" size={16} color={ui.ink} />
+                <Text style={styles.bottomText}>{GOAL_PANEL.label}</Text>
+              </Pressable>
               <Pressable
                 accessibilityRole="button"
                 onPress={() => router.push(`/progress/details?days=${windowDays}`)}
                 style={({ pressed }) => [styles.bottomButton, pressed && { opacity: 0.7 }]}
               >
                 <Ionicons name="stats-chart-outline" size={16} color={ui.ink} />
-                <Text style={styles.bottomText}>All details</Text>
+                <Text style={styles.bottomText}>Details</Text>
               </Pressable>
             </View>
           </>
         )}
       </View>
 
+      <BottomSheet visible={panel === 'goal'} title="Your goals" onClose={() => setPanel('overview')}>
+        <ScrollView style={styles.compareList} contentContainerStyle={styles.compareListContent} showsVerticalScrollIndicator={false}>
+          {analytics.goalProgress ? (
+            <>
+              <View style={styles.card}>
+                <Text style={styles.compareTitle}>Current goal · {periodRange(analytics.goalProgress.current)}</Text>
+                <Text style={styles.goalTitle}>{goalTitle(analytics.goalProgress.current)}</Text>
+                <Text style={styles.goalWeight}>{weightLine(analytics.goalProgress.current)}</Text>
+                {analytics.goalProgress.current.interpretation ? (
+                  <Text style={styles.muted}>{analytics.goalProgress.current.interpretation}</Text>
+                ) : null}
+              </View>
+              <Text style={styles.compareTitle}>Earlier goals</Text>
+              {analytics.goalProgress.history.length ? (
+                analytics.goalProgress.history.map((period, index) => (
+                  <View key={`${period.goal}-${period.endedOn}-${index}`} style={styles.card}>
+                    <Text style={styles.muted}>{periodRange(period)}</Text>
+                    <Text style={styles.goalHistoryTitle}>{goalTitle(period)}</Text>
+                    <Text style={styles.goalWeight}>{weightLine(period)}</Text>
+                  </View>
+                ))
+              ) : (
+                <Text style={styles.muted}>No earlier goals. Goals you change on your profile appear here.</Text>
+              )}
+            </>
+          ) : (
+            <Text style={[styles.muted, styles.centerText]}>Goal progress is not available yet.</Text>
+          )}
+        </ScrollView>
+      </BottomSheet>
       <BottomSheet visible={panel === 'compare'} title="Compare" onClose={() => setPanel('overview')}>
           <View style={styles.compareHead}>
             <Text style={styles.compareTitle} numberOfLines={2}>{comparison?.title ?? ''}</Text>
@@ -293,6 +354,10 @@ export default function ProgressAnalyticsScreen() {
 
 const styles = StyleSheet.create({
   center: { paddingVertical: 80, alignItems: 'center', gap: 12 },
+  goalTitle: { fontFamily: font.bold, fontSize: 20, color: ui.ink },
+  goalHistoryTitle: { fontFamily: font.semibold, fontSize: 15, color: ui.ink },
+  goalWeight: { fontFamily: font.medium, fontSize: 14, color: ui.inkSoft },
+  photosButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: ui.card, borderWidth: 1, borderColor: ui.line, alignItems: 'center', justifyContent: 'center' },
   centerText: { textAlign: 'center' },
   compareHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   compareTitle: { flex: 1, fontFamily: font.medium, fontSize: 12, color: ui.inkSoft },
@@ -305,7 +370,7 @@ const styles = StyleSheet.create({
   pageCompact: { gap: 8 },
   heroLabel: { position: 'absolute', left: 12, bottom: 12, right: 60, backgroundColor: ui.card, borderRadius: 16, paddingVertical: 8, paddingHorizontal: 12, gap: 1 },
   bottomRow: { flexDirection: 'row', gap: 8 },
-  bottomButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 999, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card, paddingVertical: 11 },
+  bottomButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, borderRadius: 999, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card, paddingVertical: 11 },
   bottomText: { fontFamily: font.semibold, fontSize: 13, color: ui.ink },
   kicker: { fontFamily: font.medium, fontSize: 13, color: ui.inkSoft },
   heroTitle: { fontFamily: font.bold, fontSize: 22, color: ui.ink, letterSpacing: -0.4 },
@@ -325,10 +390,13 @@ const styles = StyleSheet.create({
   tab: { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: 999 },
   tabText: { fontFamily: font.medium, fontSize: 12, color: ui.muted },
   chart: { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
+  chartDense: { gap: 0 },
   chartEmpty: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
   barCol: { flex: 1, alignItems: 'center', gap: 4 },
   barTrack: { width: '100%', maxWidth: 18, borderRadius: 9, backgroundColor: ui.line, justifyContent: 'flex-end', overflow: 'hidden' },
+  barTrackEmpty: { backgroundColor: 'transparent' },
   barFill: { width: '100%', borderRadius: 9 },
-  barLabel: { fontFamily: font.regular, fontSize: 10, color: ui.muted },
+  // Wider than a 30/90-day column on purpose; the date axis spaces shown labels apart.
+  barLabel: { width: 36, textAlign: 'center', fontFamily: font.regular, fontSize: 10, color: ui.muted },
   barLabelLast: { fontFamily: font.bold, color: ui.ink },
 });

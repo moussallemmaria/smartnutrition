@@ -10,7 +10,7 @@ using Xunit;
 namespace SmartNutrition.Tests;
 
 // FR-028 (revised): budget-based restaurant meal recommendations from menu prices.
-public class BudgetOptimizationServiceTests
+public partial class BudgetOptimizationServiceTests
 {
     private static readonly DateTimeOffset Now = DateTimeOffset.Parse("2026-11-20T10:00:00Z");
     private static readonly DateOnly BeirutToday = new(2026, 11, 20);

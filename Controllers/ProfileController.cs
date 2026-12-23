@@ -112,6 +112,22 @@ public sealed class ProfileController : ControllerBase
                 title: "Profiles are temporarily unavailable.");
         }
         catch (DbUpdateException exception)
+            when (exception.InnerException is PostgresException { MessageText: "dietitian_applicant_cannot_create_user_profile" })
+        {
+            // FR-076 (BR-096): an account registered for a dietitian application never becomes a Regular User.
+            return Problem(
+                statusCode: StatusCodes.Status403Forbidden,
+                title: "This account was registered for a dietitian application. Use a separate account for personal nutrition tracking.");
+        }
+        catch (DbUpdateException exception)
+            when (exception.InnerException is PostgresException { MessageText: "dietitian_applicant_cannot_create_user_profile" })
+        {
+            // FR-076 (BR-096): an account registered for a dietitian application never becomes a Regular User.
+            return Problem(
+                statusCode: StatusCodes.Status403Forbidden,
+                title: "This account was registered for a dietitian application. Use a separate account for personal nutrition tracking.");
+        }
+        catch (DbUpdateException exception)
             when (exception.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation } unique)
         {
             var title = unique.ConstraintName?.Contains("Email", StringComparison.OrdinalIgnoreCase) == true
