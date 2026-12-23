@@ -45,3 +45,7 @@ Safe rollback:
 ```sql
 DROP FUNCTION IF EXISTS public.list_care_relationship_client_public_names();
 ```
+
+## Verification (2026-12-23)
+
+FR-061 was phone-verified on the isolated project `oyfkgluxjnflnppkijyb` **without** executing this script. The real client name appeared on the client detail screen. The script is therefore not required for FR-061 acceptance on that host. It stays an optional hardening step for hosts where the restrictive `users_select` policy hides names, and is not applied; any execution needs separate owner approval. Without names, the app labels clients "Client · <goal>" or "Assigned client".

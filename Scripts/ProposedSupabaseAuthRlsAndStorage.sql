@@ -1936,10 +1936,10 @@ BEGIN
         FOR UPDATE
     LOOP
         BEGIN
-            IF (NEW."ChangedAt" AT TIME ZONE (quota_row)."TimeZone")::date
-               = (quota_row)."SwapDate" THEN
-                swap_date := (quota_row)."SwapDate";
-                free_used := (quota_row)."FreeSwapsUsed";
+            IF (NEW."ChangedAt" AT TIME ZONE quota_row."TimeZone")::date
+               = quota_row."SwapDate" THEN
+                swap_date := quota_row."SwapDate";
+                free_used := quota_row."FreeSwapsUsed";
                 EXIT;
             END IF;
         EXCEPTION

@@ -61,12 +61,14 @@ Migration `20261114105432_AddMealCatalogSeed` only adds:
 
 Meal macros are computed from ingredient values per 100 g. Dietary-preference links are derived from ingredient flags; the rules are listed at the top of `MealCatalogSeed.cs`. Halal and kosher links assume certified meat and poultry. Low-sodium excludes cheeses, olives, and deli meat because the catalog has no sodium values.
 
-## Budget ranking (FR-010, 2026-12-22) — implemented; blocked on real prices
+## Budget ranking (FR-010, 2026-12-22) — implemented; real-price verification outstanding (accepted exception)
 
-**Status: IT / B.** The SRS acceptance criterion (a plan consistent with the user's recorded nutritional requirements and restrictions) is met and tested. Budget, one of the system-level inputs, is now used. It can't be verified with real data until real food prices exist.
+**Status: CV**, with the owner-accepted real-price verification exception of 2026-12-23 (below). The SRS acceptance criterion (a plan consistent with the user's recorded nutritional requirements and restrictions) is met and tested. Budget, one of the system-level inputs, is used. Real-price ranking remains an accepted outstanding limitation: it can't be verified with real data until real food prices exist.
+
+**2026-12-23: IT → CV** with an owner-accepted verification exception. **Accepted verification exception — real-price budget ranking (owner-accepted, 2026-12-23):** the budget-aware ranking is implemented in first-plan generation, adaptive plan generation and meal swaps, and covered by automated tests, but it has **not** been verified against real prices: the isolated `FoodPrices` table has **0** records (read-only aggregate check 2026-12-23: 0 rows; 0 of the 66 foods used by active meals priced; the 2 saved profile budgets are USD). The automated budget tests use in-memory test prices. Budget ranking is a **soft preference, not a hard spending cap**: the application does **not** guarantee that a full day's meals cost less than or equal to the user's daily budget. Real-price budget ranking is not claimed as verified. The project owner accepts this outstanding limitation and approves CV on the core SRS acceptance criterion and the completed implementation and testing.
 
 - **Budget source:** only the saved FR-002 profile budget, `UserProfiles.DailyBudget` + `BudgetCurrency`. There is no second budget field.
-- **Where:** every Home plan generation: the first plan (`MealPlanService.GenerateAsync`) and later Home plans (`AdaptiveMealPlanService`) call `MealPlanService.LoadBudgetRankingAsync` and pass a `BudgetRanking` to `MealPlanGenerator.Generate`. Meal swaps (FR-015 / FR-021) are unchanged.
+- **Where:** every Home plan generation: the first plan (`MealPlanService.GenerateAsync`) and later Home plans (`AdaptiveMealPlanService`) call `MealPlanService.LoadBudgetRankingAsync` and pass a `BudgetRanking` to `MealPlanGenerator.Generate`. Meal swaps (FR-015 / FR-021) use the same ranking: `MealPlanService.ReplaceOptionsAsync` calls `LoadBudgetRankingAsync` for the slot's plan date and passes the budget to `MealPlanGenerator.SuggestReplacements`.
 - **Meal cost:** for each ingredient, `QuantityGrams / 100 × PricePer100g`, using that food's latest `FoodPrices` row **in the budget's currency** with `EffectiveOn` on or before the plan's start date.
   - No currency conversion.
   - A meal with any unpriced ingredient, or with no ingredients, has an **unknown** cost. It is left out; it is never treated as zero.

@@ -224,6 +224,95 @@ public class SecurityScriptInvariantTests
         return count;
     }
 
+    // FR-017 / FR-021 regression (2026-12-23). In PL/pgSQL, (quota_row)."Field" turns the loop
+    // record into an anonymous composite and fails at run time with 42703 "could not identify
+    // column ... in record data type" on the existing-quota-row branch (every second swap of a day).
+    // These are static script checks; the in-memory test database does not run PostgreSQL triggers.
+    private static readonly string[] MealSwapFunctionScripts =
+    [
+        "ApplyMealSwapQuotaTrigger.sql",
+        "ProposedSupabaseAuthRlsAndStorage.sql",
+        "FixMealSwapQuotaRecordFields.sql",
+    ];
+
+    private static string EnforceMealSwapFunction(string fileName)
+    {
+        var sql = File.ReadAllText(FindScript(fileName)).Replace("\r\n", "\n", StringComparison.Ordinal);
+        var start = sql.IndexOf("CREATE OR REPLACE FUNCTION public.enforce_meal_swap()", StringComparison.Ordinal);
+        Assert.True(start >= 0, $"{fileName} has no enforce_meal_swap() definition.");
+        var end = sql.IndexOf("\n$$;", start, StringComparison.Ordinal);
+        Assert.True(end > start, $"{fileName}: enforce_meal_swap() body is not terminated.");
+        return sql[start..(end + 4)];
+    }
+
+    private static string WithoutComments(string body) =>
+        string.Join("\n", body.Split('\n')
+            .Select(line => line.Trim())
+            .Where(line => line.Length > 0 && !line.StartsWith("--", StringComparison.Ordinal)));
+
+    [Theory]
+    [InlineData("ApplyMealSwapQuotaTrigger.sql")]
+    [InlineData("ProposedSupabaseAuthRlsAndStorage.sql")]
+    [InlineData("FixMealSwapQuotaRecordFields.sql")]
+    public void Enforce_meal_swap_reads_quota_record_fields_without_parentheses(string fileName)
+    {
+        var body = EnforceMealSwapFunction(fileName);
+
+        Assert.DoesNotMatch(new System.Text.RegularExpressions.Regex(@"\(\s*[a-z_][a-z0-9_]*\s*\)\s*\.\s*"""), body);
+        Assert.Contains("IF (NEW.\"ChangedAt\" AT TIME ZONE quota_row.\"TimeZone\")::date", body, StringComparison.Ordinal);
+        Assert.Contains("= quota_row.\"SwapDate\" THEN", body, StringComparison.Ordinal);
+        Assert.Contains("swap_date := quota_row.\"SwapDate\";", body, StringComparison.Ordinal);
+        Assert.Contains("free_used := quota_row.\"FreeSwapsUsed\";", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Enforce_meal_swap_definitions_stay_identical_and_keep_the_quota_rules()
+    {
+        var bodies = MealSwapFunctionScripts.Select(name => WithoutComments(EnforceMealSwapFunction(name))).ToList();
+        Assert.All(bodies, body => Assert.Equal(bodies[0], body));
+
+        var body = bodies[0];
+        foreach (var rule in new[]
+        {
+            "SECURITY DEFINER",
+            "SET search_path = pg_catalog, public, pg_temp",
+            "RAISE EXCEPTION 'swap_user_must_own_plan';",
+            "FOR quota_row IN",
+            "SELECT quota.\"SwapDate\", quota.\"FreeSwapsUsed\", quota.\"TimeZone\"",
+            "ON CONFLICT (\"UserID\", \"SwapDate\") DO NOTHING;",
+            "SET \"FreeSwapsUsed\" = 1",
+            "AND entitlement.\"FeatureCode\" = 'MultipleMealSwaps'",
+            "SET \"ExtraSwapsUsed\" = \"ExtraSwapsUsed\" + 1",
+            "RAISE EXCEPTION 'free_swap_limit';",
+        })
+        {
+            Assert.Contains(rule, body, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void Meal_swap_fix_script_only_replaces_the_function_inside_one_transaction()
+    {
+        var sql = File.ReadAllText(FindScript("FixMealSwapQuotaRecordFields.sql"));
+        var code = WithoutComments(sql.Replace("\r\n", "\n", StringComparison.Ordinal));
+
+        Assert.StartsWith("BEGIN;", code, StringComparison.Ordinal);
+        Assert.EndsWith("COMMIT;", code, StringComparison.Ordinal);
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Matches(code, @"\bCREATE\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase).Count);
+        Assert.Contains("CREATE OR REPLACE FUNCTION public.enforce_meal_swap()", code, StringComparison.Ordinal);
+        foreach (var forbidden in new[] { "DROP ", "ALTER ", "GRANT ", "REVOKE ", "TRUNCATE ", "CREATE TRIGGER", "CREATE TABLE", "CREATE POLICY", "DELETE FROM" })
+        {
+            Assert.DoesNotContain(forbidden, code, StringComparison.OrdinalIgnoreCase);
+        }
+
+        // Writes appear only inside the function body (the trigger's own quota bookkeeping).
+        var outsideFunction = code.Replace(WithoutComments(EnforceMealSwapFunction("FixMealSwapQuotaRecordFields.sql")), string.Empty, StringComparison.Ordinal);
+        foreach (var write in new[] { "INSERT ", "UPDATE ", "DELETE " })
+        {
+            Assert.DoesNotContain(write, outsideFunction, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
     private static string FindScript(string fileName)
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);

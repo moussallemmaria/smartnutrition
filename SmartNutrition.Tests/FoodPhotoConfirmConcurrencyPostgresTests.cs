@@ -16,8 +16,10 @@ public sealed class FoodPhotoPostgresCollection : ICollectionFixture<object>
 
 /// <summary>
 /// FR-041 multi-instance concurrency against PostgreSQL (FOR UPDATE + unique FoodLog index).
-/// Uses ConnectionStrings:DefaultConnection from the main project's user secrets when available.
-/// Skips when the connection is missing, unreachable, or the project identity is unexpected.
+/// 2026-12-23: runs only against the isolated project (oyfkgluxjnflnppkijyb), using
+/// ConnectionStrings:DefaultConnection (PostgreSQL owner login) from appsettings.Fr060Isolated.json, and only when
+/// FR041_ISOLATED_PG=1 is set. User Secrets (often the shared project) are no longer read. Returns early when not
+/// opted in, the file or connection is missing, or the server is unreachable; any other target is refused.
 /// </summary>
 [Collection("FoodPhotoPostgres")]
 public class FoodPhotoConfirmConcurrencyPostgresTests
@@ -147,7 +149,7 @@ public class FoodPhotoConfirmConcurrencyPostgresTests
     }
 
     [Fact]
-    public async Task Production_project_has_no_foodlog_duplicates_and_unique_index()
+    public async Task Isolated_project_has_no_foodlog_duplicates_and_unique_index()
     {
         if (!TryOpenOwnerConnection(out var connectionString, out _))
         {
@@ -155,7 +157,8 @@ public class FoodPhotoConfirmConcurrencyPostgresTests
         }
 
         var builder = new NpgsqlConnectionStringBuilder(connectionString!);
-        Assert.Contains("punnhqbwgvprdjrvtwpf", builder.Username ?? string.Empty, StringComparison.Ordinal);
+        Assert.Equal($"db.{TestDatabaseTargetGuard.IsolatedProjectRef}.supabase.co", builder.Host);
+        Assert.DoesNotContain(TestDatabaseTargetGuard.ForbiddenProjectRef, connectionString!, StringComparison.OrdinalIgnoreCase);
 
         await using var conn = new NpgsqlConnection(connectionString);
         await conn.OpenAsync();
@@ -177,19 +180,17 @@ public class FoodPhotoConfirmConcurrencyPostgresTests
             Assert.Equal(0, duplicates);
         }
 
-        var script = await File.ReadAllTextAsync(
-            Path.Combine(FindRepoRoot(), "Scripts", "ApplyFoodPhotoAnalysisFoodLogUnique.sql"));
-        await using (var apply = new NpgsqlCommand(script, conn))
-        {
-            await apply.ExecuteNonQueryAsync();
-        }
-
+        // Verify only: the companion script was applied to the isolated project separately (2026-12-23, owner-approved).
         await using (var index = new NpgsqlCommand(
             """
             SELECT COUNT(*)::int
-            FROM pg_indexes
-            WHERE schemaname = 'public'
-              AND indexname = 'UX_FoodPhotoAnalyses_FoodLog';
+            FROM pg_index i
+            JOIN pg_class c ON c.oid = i.indexrelid
+            WHERE i.indrelid = 'public."FoodPhotoAnalyses"'::regclass
+              AND c.relname = 'UX_FoodPhotoAnalyses_FoodLog'
+              AND i.indisunique
+              AND i.indisvalid
+              AND pg_get_expr(i.indpred, i.indrelid) = '("FoodLogID" IS NOT NULL)';
             """,
             conn))
         {
@@ -220,9 +221,20 @@ public class FoodPhotoConfirmConcurrencyPostgresTests
         skipReason = string.Empty;
         try
         {
-            var config = new ConfigurationBuilder()
-                .AddUserSecrets("abe348d5-080e-414a-b333-8325bd67755a")
-                .Build();
+            if (Environment.GetEnvironmentVariable("FR041_ISOLATED_PG") != "1")
+            {
+                skipReason = "FR041_ISOLATED_PG=1 is not set.";
+                return false;
+            }
+
+            var settings = Path.Combine(FindRepoRoot(), "appsettings.Fr060Isolated.json");
+            if (!File.Exists(settings))
+            {
+                skipReason = "appsettings.Fr060Isolated.json is not present.";
+                return false;
+            }
+
+            var config = new ConfigurationBuilder().AddJsonFile(settings, optional: false).Build();
             var cs = config.GetConnectionString("DefaultConnection");
             if (string.IsNullOrWhiteSpace(cs))
             {
@@ -230,17 +242,37 @@ public class FoodPhotoConfirmConcurrencyPostgresTests
                 return false;
             }
 
-            // Central guard: User Secrets often hold the shared/production project. That target fails the test with a
-            // clear error here, before any SQL runs or any Auth account is created (it is never skipped silently).
-            TestDatabaseTargetGuard.Validate(cs, "User Secrets ConnectionStrings:DefaultConnection");
+            // Central guard first (refuses the shared project and any non-isolated remote host), then require the
+            // isolated pooler and project explicitly, before any SQL runs or any Auth account is created.
+            TestDatabaseTargetGuard.Validate(cs, "appsettings.Fr060Isolated.json ConnectionStrings:DefaultConnection");
+            var target = new NpgsqlConnectionStringBuilder(cs);
+            if (!(target.Host ?? string.Empty).EndsWith(".pooler.supabase.com", StringComparison.Ordinal)
+                || !(target.Username ?? string.Empty).EndsWith("." + TestDatabaseTargetGuard.IsolatedProjectRef, StringComparison.Ordinal)
+                || cs.Contains(TestDatabaseTargetGuard.ForbiddenProjectRef, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new UnsafeTestDatabaseTargetException("FR-041 concurrency tests run only against the isolated project.");
+            }
 
+            // 2026-12-23 (Option A): the central guard cannot read the pooler username at connection time, so use the
+            // isolated project's direct host, derived from the already verified project identity. The guard is unchanged
+            // and validates this derived target too.
             var builder = new NpgsqlConnectionStringBuilder(cs)
             {
+                Host = $"db.{TestDatabaseTargetGuard.IsolatedProjectRef}.supabase.co",
+                Port = 5432,
+                Username = "postgres",
+                SslMode = SslMode.Require,
                 Timeout = 30,
                 CommandTimeout = 60,
                 MaxPoolSize = 8,
                 KeepAlive = 30
             };
+            TestDatabaseTargetGuard.Validate(builder.ConnectionString, "FR-041 isolated direct host");
+            if (!string.Equals(builder.Host, $"db.{TestDatabaseTargetGuard.IsolatedProjectRef}.supabase.co", StringComparison.Ordinal)
+                || builder.ConnectionString.Contains(TestDatabaseTargetGuard.ForbiddenProjectRef, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new UnsafeTestDatabaseTargetException("FR-041 direct host is not the isolated project.");
+            }
             if (!string.Equals(builder.Username?.Split('.')[0], "postgres", StringComparison.OrdinalIgnoreCase))
             {
                 skipReason = "Unexpected database username for FR-041 concurrency probe.";
@@ -261,6 +293,11 @@ public class FoodPhotoConfirmConcurrencyPostgresTests
         catch (UnsafeTestDatabaseTargetException)
         {
             throw;
+        }
+        catch (Exception exception) when (Environment.GetEnvironmentVariable("FR041_ISOLATED_PG") == "1")
+        {
+            // Opted in: a connection failure (DNS, IPv6, network, login) must fail visibly, never pass silently.
+            throw new InvalidOperationException("FR-041 isolated connection failed: " + exception.GetType().Name + ": " + exception.Message, exception);
         }
         catch (Exception exception)
         {
