@@ -7,11 +7,10 @@ import { cancelDeletion, requestDeletion } from '../../api/deletion';
 import { getProfileOptions } from '../../api/profile';
 import { getSubscription } from '../../api/subscription';
 import { getSync } from '../../api/sync';
-import { premiumExtras } from '../../lib/subscriptionUi';
 import { ChipList, InfoRow, Section } from '../../components/form';
 import { ScreenShell } from '../../components/ScreenShell';
 import { BottomSheet, CalmRow, PhotoHero, SoftNote, StatGrid, StatTile } from '../../components/calmPage';
-import { InfoNote, TextLink, TextLinks } from '../../components/modern';
+import { IconBadge, InfoNote, TextLink, TextLinks } from '../../components/modern';
 
 import { Field, GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
 import {
@@ -555,7 +554,6 @@ export default function Profile() {
   }
 
   const { profile, options, sync, subscription } = state;
-  const extras = premiumExtras(subscription);
   const fullName = displayName(profile.fullName);
   const budget =
     profile.dailyBudget != null ? `${Number(profile.dailyBudget).toLocaleString()} ${profile.budgetCurrency}` : null;
@@ -671,80 +669,89 @@ export default function Profile() {
       </BottomSheet>
 
       <BottomSheet visible={sheet === 'account'} title="Account" onClose={() => setSheet(null)}>
-        <InfoRow label="Email" value={profile.email} />
-        <InfoRow label="Time zone" value={profile.timeZone} />
-        {subscription ? (
-          <View style={styles.sheetBlock}>
-            <Text style={styles.blockTitle}>{subscription.isPremium ? 'Premium plan' : 'Free plan'}</Text>
-            {subscription.isPremium ? (
-              <Text style={styles.muted}>You can change meals on any day of your plan, as often as you like, plus every other Premium feature.</Text>
-            ) : (
-              <>
-                <Text style={styles.muted}>Your assessment and meal plan are included, with one free meal change a day. Premium adds:</Text>
-                {extras.map((label) => (
-                  <Text key={label} style={styles.planExtra}>• {label}</Text>
-                ))}
-              </>
-            )}
-          </View>
-        ) : null}
-        <View style={styles.sheetBlock}>
-          <Text style={styles.blockTitle}>Sign-in methods</Text>
-          <InfoNote
-            title="Link Google to this account only"
-            details={[
-              'SmartNutrition never merges accounts or moves meal plans between users. Matching verified emails may still be linked automatically by Supabase during Google sign-in. That is platform behavior, not an app merge.',
-            ]}
-          />
+        <View style={styles.accountCard}>
+          <AccountRow iconName="mail-outline" tone="sage" label="Email" value={profile.email} />
+          <AccountRow iconName="globe-outline" tone="mist" label="Time zone" value={profile.timeZone} divider />
+          {subscription ? (
+            <AccountRow
+              iconName={subscription.isPremium ? 'star' : 'leaf-outline'}
+              tone={subscription.isPremium ? 'lavender' : 'sand'}
+              label="Plan"
+              value={subscription.isPremium ? 'Premium' : 'Free · 1 meal change a day'}
+              divider
+            />
+          ) : null}
+        </View>
+
+        <Text style={styles.accountHeading}>Sign-in methods</Text>
+        <View style={styles.accountCard}>
           {identities.length > 0 ? (
-            identities.map((identity) => {
+            identities.map((identity, index) => {
               const id = identity.identityId || identity.id;
               const canUnlink = canUnlinkIdentity(identities, id).ok;
+              const google = String(identity.provider).toLowerCase() === 'google';
               return (
-                <View key={id} style={styles.identityRow}>
-                  <View style={{ flex: 1 }}>
-                    <InfoRow label={identity.provider} value={identity.email || 'Connected'} />
-                  </View>
-                  {canUnlink ? (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Unlink ${identity.provider}`}
-                      disabled={linkBusy}
-                      onPress={() => unlinkProvider(identity)}
-                      style={styles.unlinkButton}
-                    >
-                      <Text style={styles.unlinkText}>Unlink</Text>
-                    </Pressable>
-                  ) : null}
-                </View>
+                <AccountRow
+                  key={id}
+                  iconName={google ? 'logo-google' : 'key-outline'}
+                  tone={google ? 'blush' : 'sand'}
+                  label={google ? 'Google' : 'Email and password'}
+                  value={identity.email || 'Connected'}
+                  divider={index > 0}
+                  right={
+                    canUnlink ? (
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Unlink ${identity.provider}`}
+                        disabled={linkBusy}
+                        onPress={() => unlinkProvider(identity)}
+                        hitSlop={8}
+                      >
+                        <Text style={styles.unlinkText}>Unlink</Text>
+                      </Pressable>
+                    ) : null
+                  }
+                />
               );
             })
           ) : (
-            <Text style={styles.muted}>Email and password.</Text>
+            <AccountRow iconName="key-outline" tone="sand" label="Email and password" value={profile.email} />
           )}
-          {linkNotice ? <MessageBox {...linkNotice} /> : null}
-          <AuthOAuthButtons
-            readiness={oauthReadiness}
-            mode="link"
-            busy={linkBusy}
-            linkedProviders={identities.map((row) => row.provider)}
-            onGooglePress={() => linkProvider('google')}
-          />
-          <AuthOAuthUnavailableNote readiness={oauthReadiness} mode="link" />
         </View>
-        <View style={styles.sheetBlock}>
-          <Text style={styles.blockTitle}>Synced with your login</Text>
-          <InfoRow
+        {linkNotice ? <MessageBox {...linkNotice} /> : null}
+        <AuthOAuthButtons
+          readiness={oauthReadiness}
+          mode="link"
+          busy={linkBusy}
+          linkedProviders={identities.map((row) => row.provider)}
+          onGooglePress={() => linkProvider('google')}
+        />
+        <AuthOAuthUnavailableNote readiness={oauthReadiness} mode="link" />
+        <InfoNote
+          title="Link Google to this account only"
+          details={[
+            'SmartNutrition never merges accounts or moves meal plans between users. Matching verified emails may still be linked automatically by Supabase during Google sign-in. That is platform behavior, not an app merge.',
+          ]}
+        />
+
+        <Text style={styles.accountHeading}>Synced with your login</Text>
+        <View style={styles.accountCard}>
+          <AccountRow
+            iconName="calendar-outline"
+            tone="sage"
             label="Meal plan"
             value={sync.currentMealPlan ? `${sync.currentMealPlan.startDate} to ${sync.currentMealPlan.endDate}` : null}
           />
-          <InfoRow
+          <AccountRow
+            iconName="trending-up-outline"
+            tone="lavender"
             label="Latest progress"
             value={
               sync.latestProgress
-                ? `${sync.latestProgress.recordedOn}${sync.latestProgress.weightKg != null ? `, ${Number(sync.latestProgress.weightKg)} kg` : ''}`
+                ? `${sync.latestProgress.recordedOn}${sync.latestProgress.weightKg != null ? ` · ${Number(sync.latestProgress.weightKg)} kg` : ''}`
                 : null
             }
+            divider
           />
         </View>
       </BottomSheet>
@@ -759,6 +766,13 @@ export default function Profile() {
 }
 
 const styles = calmSheet({
+  accountCard: { backgroundColor: ui.card, borderRadius: 20, borderWidth: 1, borderColor: ui.line, paddingHorizontal: 14 },
+  accountRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 },
+  accountDivider: { borderTopWidth: 1, borderTopColor: ui.line },
+  accountText: { flex: 1, minWidth: 0, gap: 1 },
+  accountLabel: { fontFamily: font.regular, fontSize: 12, color: ui.muted },
+  accountValue: { fontFamily: font.semibold, fontSize: 14, color: ui.ink },
+  accountHeading: { fontFamily: font.bold, fontSize: 15, color: ui.ink, marginTop: 6 },
   rowList: {
     gap: 8,
   },
@@ -796,8 +810,6 @@ const styles = calmSheet({
     marginBottom: 6,
   },
   head: { alignItems: 'center', marginTop: -52, gap: 2 },
-  sheetBlock: { gap: 6, paddingTop: 8, borderTopWidth: 1, borderTopColor: ui.line },
-  blockTitle: { fontFamily: font.bold, fontSize: 15, color: ui.ink },
   avatarEdit: { position: 'absolute', right: 0, bottom: 0, width: 26, height: 26, borderRadius: 13, backgroundColor: ui.ink, borderWidth: 2, borderColor: ui.page, alignItems: 'center', justifyContent: 'center' },
   hero: {
     flexDirection: 'row',
@@ -871,11 +883,6 @@ const styles = calmSheet({
     marginTop: 12,
     fontSize: 14,
     lineHeight: 20,
-    color: colors.text,
-  },
-  planExtra: {
-    fontSize: 14,
-    lineHeight: 21,
     color: colors.text,
   },
   dangerZone: {
@@ -968,15 +975,6 @@ const styles = calmSheet({
     fontWeight: '700',
     color: colors.white,
   },
-  identityRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  unlinkButton: {
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-  },
   unlinkText: {
     fontSize: 13,
     fontWeight: '700',
@@ -1037,3 +1035,19 @@ const signOutStyles = StyleSheet.create({
     color: classicColors.text,
   },
 });
+
+// Account sheet row: colored icon, small label, value that wraps instead of running off the edge.
+function AccountRow({ iconName, tone, label, value, right = null, divider = false }) {
+  return (
+    <View style={[styles.accountRow, divider && styles.accountDivider]}>
+      <IconBadge iconName={iconName} tone={tone} size={34} />
+      <View style={styles.accountText}>
+        <Text style={styles.accountLabel}>{label}</Text>
+        <Text style={styles.accountValue} numberOfLines={2}>{value || '—'}</Text>
+      </View>
+      {right}
+    </View>
+  );
+}
+
+

@@ -1,12 +1,12 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { getProgressAnalytics } from '../../api/progress';
 import { PillButton, PillToggle, TONES } from '../../components/modern';
 import { ScreenShell } from '../../components/ScreenShell';
 import { CompareRow, compareLabels } from '../../components/WeekCompare';
-import { MessageBox } from '../../components/ui';
+import { BottomSheet, PhotoHero, SoftNote, TopTitle } from '../../components/calmPage';
 import { chartBars, heroLine, summaryTiles } from '../../lib/progressPageUi';
 import { PROGRESS_WINDOW_OPTIONS, describeProgressState, normalizeWindowDays } from '../../lib/progressUi';
 import { buildProgressVisualizations } from '../../lib/progressVisualization';
@@ -27,11 +27,6 @@ const CHART_TABS = [
 
 const RANGE_OPTIONS = PROGRESS_WINDOW_OPTIONS.map((option) => ({ value: String(option.value), label: option.label }));
 
-// Overview: tiles and the chart. Compare: this period against the one before it.
-const VIEW_OPTIONS = [
-  { value: 'overview', label: 'Overview' },
-  { value: 'compare', label: 'Compare' },
-];
 const COMPARE_RANGES = [
   { value: '7', label: '7 days' },
   { value: '30', label: '30 days' },
@@ -144,7 +139,7 @@ export default function ProgressAnalyticsScreen() {
   // The page fits one screen (no scrolling), like Home.
   if (view === 'loading') {
     return (
-      <ScreenShell variant="modern" title="Progress" onBack={back} disableContentScroll>
+      <ScreenShell variant="modern" topTitle={<TopTitle>Progress</TopTitle>} onBack={back} disableContentScroll>
         <View style={styles.center}>
           <ActivityIndicator color={ui.ink} />
           <Text style={styles.muted}>Loading progress…</Text>
@@ -155,9 +150,9 @@ export default function ProgressAnalyticsScreen() {
 
   if (view === 'error') {
     return (
-      <ScreenShell variant="modern" title="Progress" onBack={back} disableContentScroll>
+      <ScreenShell variant="modern" topTitle={<TopTitle>Progress</TopTitle>} onBack={back} disableContentScroll>
         <View style={styles.page}>
-          <MessageBox {...(state.message || { title: 'Something went wrong.' })} />
+          <SoftNote iconName="alert-circle-outline" tone="blush">{state.message?.title || 'Something went wrong.'}</SoftNote>
           <PillButton title="Try again" onPress={() => load({ soft: false })} />
         </View>
       </ScreenShell>
@@ -172,22 +167,19 @@ export default function ProgressAnalyticsScreen() {
   const chartHeight = compact ? 52 : 84;
 
   return (
-    <ScreenShell variant="modern" title="Progress" onBack={back} disableContentScroll>
+    <ScreenShell variant="modern" topTitle={<TopTitle>Progress</TopTitle>} onBack={back} disableContentScroll>
       <View style={[styles.page, compact && styles.pageCompact]}>
-        <View style={[styles.hero, compact && styles.heroCompact]}>
-          <View style={styles.heroText}>
+        <PhotoHero source={HERO_PHOTO} height={compact ? 100 : 124}>
+          <View style={styles.heroLabel}>
             <Text style={styles.kicker}>{analytics.goalLabel ? 'Your goal' : 'No goal set yet'}</Text>
-            <Text style={[styles.heroTitle, compact && styles.heroTitleCompact]} numberOfLines={2}>
+            <Text style={[styles.heroTitle, compact && styles.heroTitleCompact]} numberOfLines={1}>
               {analytics.goalLabel || 'Set a goal on your profile'}
             </Text>
-            <Text style={styles.heroMeta} numberOfLines={2}>{heroLine(analytics)}</Text>
+            <Text style={styles.heroMeta} numberOfLines={1}>{heroLine(analytics)}</Text>
           </View>
-          <Image source={HERO_PHOTO} style={[styles.heroPhoto, compact && styles.heroPhotoCompact]} accessibilityIgnoresInvertColors />
-        </View>
+        </PhotoHero>
 
-        <PillToggle options={VIEW_OPTIONS} value={panel} onChange={setPanel} green />
-
-        {panel === 'overview' ? (
+        {(
           <>
             <PillToggle options={RANGE_OPTIONS} value={String(windowDays)} onChange={onChangeWindow} green />
 
@@ -250,38 +242,51 @@ export default function ProgressAnalyticsScreen() {
                 </View>
               )}
             </View>
-          </>
-        ) : (
-          <>
-            <View style={styles.compareHead}>
-              <Text style={styles.compareTitle} numberOfLines={2}>{comparison?.title ?? ''}</Text>
-              <View style={styles.compareToggle}>
-                <PillToggle options={COMPARE_RANGES} value={compareRange} onChange={setCompareRange} green />
-              </View>
+            <View style={styles.bottomRow}>
+              <Pressable accessibilityRole="button" onPress={() => setPanel('compare')} style={({ pressed }) => [styles.bottomButton, pressed && { opacity: 0.7 }]}>
+                <Ionicons name="git-compare-outline" size={16} color={ui.ink} />
+                <Text style={styles.bottomText}>Compare</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => router.push(`/progress/details?days=${windowDays}`)}
+                style={({ pressed }) => [styles.bottomButton, pressed && { opacity: 0.7 }]}
+              >
+                <Ionicons name="stats-chart-outline" size={16} color={ui.ink} />
+                <Text style={styles.bottomText}>All details</Text>
+              </Pressable>
             </View>
-            {compareState.status === 'loading' ? (
-              <View style={styles.compareLoading}>
-                <ActivityIndicator color={ui.ink} />
-              </View>
-            ) : null}
-            {compareState.status === 'error' ? (
-              <>
-                <MessageBox {...(compareState.message || { title: 'Something went wrong.' })} />
-                <PillButton title="Try again" onPress={() => loadCompare(compareRange)} />
-              </>
-            ) : null}
-            {comparison ? (
-              // Small phones scroll just the four cards; the rest of the page stays put.
-              <ScrollView style={styles.compareList} contentContainerStyle={styles.compareListContent} showsVerticalScrollIndicator={false}>
-                {comparison.rows.map((row) => (
-                  <CompareRow key={row.key} row={row} compact {...compareLabels(compareState.days)} />
-                ))}
-              </ScrollView>
-            ) : null}
           </>
         )}
       </View>
 
+      <BottomSheet visible={panel === 'compare'} title="Compare" onClose={() => setPanel('overview')}>
+          <View style={styles.compareHead}>
+            <Text style={styles.compareTitle} numberOfLines={2}>{comparison?.title ?? ''}</Text>
+            <View style={styles.compareToggle}>
+              <PillToggle options={COMPARE_RANGES} value={compareRange} onChange={setCompareRange} green />
+            </View>
+          </View>
+          {compareState.status === 'loading' ? (
+            <View style={styles.compareLoading}>
+              <ActivityIndicator color={ui.ink} />
+            </View>
+          ) : null}
+          {compareState.status === 'error' ? (
+            <>
+              <SoftNote iconName="alert-circle-outline" tone="blush">{compareState.message?.title || 'Something went wrong.'}</SoftNote>
+              <PillButton title="Try again" onPress={() => loadCompare(compareRange)} />
+            </>
+          ) : null}
+          {comparison ? (
+            // Small phones scroll just the four cards; the rest of the page stays put.
+            <ScrollView style={styles.compareList} contentContainerStyle={styles.compareListContent} showsVerticalScrollIndicator={false}>
+              {comparison.rows.map((row) => (
+                <CompareRow key={row.key} row={row} compact {...compareLabels(compareState.days)} />
+              ))}
+            </ScrollView>
+          ) : null}
+      </BottomSheet>
     </ScreenShell>
   );
 }
@@ -293,20 +298,19 @@ const styles = StyleSheet.create({
   compareTitle: { flex: 1, fontFamily: font.medium, fontSize: 12, color: ui.inkSoft },
   compareToggle: { width: 180 },
   compareLoading: { paddingVertical: 40, alignItems: 'center' },
-  compareList: { flex: 1 },
+  compareList: { maxHeight: 420 },
   compareListContent: { gap: 10, paddingBottom: 4 },
   muted: { fontFamily: font.regular, fontSize: 12, color: ui.muted },
   page: { flex: 1, gap: 12, paddingBottom: 8 },
   pageCompact: { gap: 8 },
-  hero: { flexDirection: 'row', alignItems: 'center', backgroundColor: ui.sage, borderRadius: 26, paddingVertical: 14, paddingHorizontal: 18, gap: 12 },
-  heroCompact: { paddingVertical: 10 },
-  heroText: { flex: 1, gap: 2 },
+  heroLabel: { position: 'absolute', left: 12, bottom: 12, right: 60, backgroundColor: ui.card, borderRadius: 16, paddingVertical: 8, paddingHorizontal: 12, gap: 1 },
+  bottomRow: { flexDirection: 'row', gap: 8 },
+  bottomButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 999, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card, paddingVertical: 11 },
+  bottomText: { fontFamily: font.semibold, fontSize: 13, color: ui.ink },
   kicker: { fontFamily: font.medium, fontSize: 13, color: ui.inkSoft },
   heroTitle: { fontFamily: font.bold, fontSize: 22, color: ui.ink, letterSpacing: -0.4 },
   heroTitleCompact: { fontSize: 18 },
   heroMeta: { fontFamily: font.regular, fontSize: 13, color: ui.inkSoft },
-  heroPhoto: { width: 76, height: 76, borderRadius: 38 },
-  heroPhotoCompact: { width: 60, height: 60, borderRadius: 30 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
   tile: { width: '48%', flexGrow: 1, backgroundColor: ui.card, borderRadius: 18, borderWidth: 1, borderColor: ui.line, padding: 11, gap: 2 },
   tileIcon: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },

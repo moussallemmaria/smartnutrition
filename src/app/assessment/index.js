@@ -14,7 +14,7 @@ import {
 } from '../../api/bodyAssessment';
 import { ScreenShell } from '../../components/ScreenShell';
 import { PillButton, TONES } from '../../components/modern';
-import { MessageBox } from '../../components/ui';
+import { CalmRow, PhotoHero, SoftNote } from '../../components/calmPage';
 import { showDevTools } from '../../lib/devFlags';
 import {
   bumpAssessmentEpoch,
@@ -30,6 +30,8 @@ import {
 } from '../../lib/nativePickMime';
 import { clearSession, loadSession } from '../../session';
 import { font, ui } from '../../theme';
+
+const HERO = require('../../../assets/images/workouts/full-body.jpg');
 
 const DEV_TOOLS = showDevTools();
 
@@ -557,11 +559,10 @@ export default function AssessmentScreen() {
     shouldPromptPhotoRetention(assessment)
     || Boolean(analysis && retention?.photoRetentionDecisionRequired);
 
-  // Steps (2026-12-18 redesign): 1 photos, 2 scan, 3 photo privacy.
+  // Photos card, then rows for the result and photo privacy (2026-12-23 redesign).
   const photosDone = uploaded.size > 0;
   const scanDone = Boolean(analysis);
   const privacyDone = status === 'Retained' || status === 'Deleted';
-  const activeStep = !photosDone ? 1 : !scanDone ? 2 : !privacyDone ? 3 : 0;
   const privacySummary = {
     Retained: 'Saved in your private storage.',
     Deleted: 'Deleted. Your result is kept.',
@@ -587,15 +588,12 @@ export default function AssessmentScreen() {
         />
       }
     >
-      <View style={styles.hero}>
-        <View style={styles.heroIcon}>
-          <Ionicons name="scan" size={26} color={TONES.lavender.ink} />
-        </View>
-        <View style={styles.heroCopy}>
+      <PhotoHero source={HERO} height={110}>
+        <View style={styles.heroLabel}>
           <Text style={styles.heroTitle}>Your body scan</Text>
           <Text style={styles.heroMeta}>Simulated demo · photos stay private</Text>
         </View>
-      </View>
+      </PhotoHero>
 
       {DEV_TOOLS ? (
         <Text style={styles.hint}>
@@ -607,7 +605,11 @@ export default function AssessmentScreen() {
       ) : null}
 
       <View style={styles.card}>
-        <Step n={1} title="Add your photos" done={photosDone} active={activeStep === 1}>
+        <View style={styles.cardHead}>
+          <Text style={styles.cardTitle}>Your photos</Text>
+          <Text style={[styles.tiny, photosDone && styles.countDone]}>{uploaded.size} of 3 added</Text>
+        </View>
+        <View>
           <View style={styles.tiles}>
             {VIEWS.map((view) => {
               const pendingForView = pendingCleanups.find((item) => (item.view ?? item.View) === view);
@@ -630,60 +632,41 @@ export default function AssessmentScreen() {
               );
             })}
           </View>
-          <Text style={styles.tiny}>
-            {uploaded.size} of 3 added · JPEG, PNG or WebP up to 5 MB
-          </Text>
-        </Step>
-        <View style={styles.stepLine} />
-        <Step n={2} title="Run the scan" done={scanDone} active={activeStep === 2}>
-          {analysis?.estimateSummary ? (
-            <Text style={styles.result}>{analysis.estimateSummary}</Text>
-          ) : (
-            <Text style={styles.tiny}>Ready once at least one photo is added. Results are a demo, not a real body analysis.</Text>
-          )}
-        </Step>
-        <View style={styles.stepLine} />
-        <Step n={3} title="Choose what happens to your photos" done={privacyDone} active={activeStep === 3}>
-          <Text style={styles.tiny}>{privacySummary}</Text>
-          {showRetentionPrompt ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => setPrivacyOpen(true)}
-              disabled={busy}
-              style={({ pressed }) => [styles.smallPill, pressed && styles.pressed]}
-            >
-              <Text style={styles.smallPillText}>Choose</Text>
-            </Pressable>
-          ) : status === 'Retained' ? (
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => {
-                setConfirmDeletePhotos(true);
-                setPrivacyOpen(true);
-              }}
-              disabled={busy}
-              hitSlop={6}
-            >
-              <Text style={styles.link}>Delete saved photos</Text>
-            </Pressable>
-          ) : null}
-        </Step>
+          <Text style={styles.tiny}>JPEG, PNG or WebP, up to 5 MB each</Text>
+        </View>
       </View>
 
-      {/* FR-008: comparing two scans moved here from the Compare tab (2026-12-15). */}
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => router.push('/assessment/compare')}
-        style={({ pressed }) => [styles.linkRow, pressed && styles.pressed]}
-      >
-        <View style={[styles.rowIcon, { backgroundColor: TONES.mist.bg }]}>
-          <Ionicons name="git-compare-outline" size={16} color={TONES.mist.ink} />
-        </View>
-        <Text style={styles.rowTitle}>Compare scans</Text>
-        <Ionicons name="chevron-forward" size={16} color={ui.muted} />
-      </Pressable>
+      <CalmRow
+        iconName={scanDone ? 'sparkles' : 'sparkles-outline'}
+        tone="lavender"
+        title={scanDone ? 'Your result' : 'Scan result'}
+        subtitle={analysis?.estimateSummary || (photosDone ? 'Tap Run scan below. Results are a demo.' : 'Add at least one photo first.')}
+      />
+      <CalmRow
+        iconName={privacyDone ? 'lock-closed' : 'lock-closed-outline'}
+        tone="blush"
+        title="Photo privacy"
+        subtitle={privacySummary}
+        onPress={
+          showRetentionPrompt
+            ? () => setPrivacyOpen(true)
+            : status === 'Retained'
+              ? () => {
+                  setConfirmDeletePhotos(true);
+                  setPrivacyOpen(true);
+                }
+              : undefined
+        }
+      />
 
-      {notice ? <MessageBox {...notice} /> : null}
+      {/* FR-008: comparing two scans moved here from the Compare tab (2026-12-15). */}
+      <CalmRow iconName="git-compare-outline" tone="mist" title="Compare scans" subtitle="See how two scans differ" onPress={() => router.push('/assessment/compare')} />
+
+      {notice ? (
+        <SoftNote iconName={notice.kind === 'danger' ? 'alert-circle-outline' : 'information-circle-outline'} tone={notice.kind === 'danger' ? 'blush' : notice.kind === 'success' ? 'sage' : 'sand'}>
+          {[notice.title, ...(notice.errors ?? [])].filter(Boolean).join(' ')}
+        </SoftNote>
+      ) : null}
 
       <Modal visible={privacyOpen} transparent animationType="slide" onRequestClose={closePrivacy}>
         <View style={styles.sheetWrap}>
@@ -751,25 +734,6 @@ export default function AssessmentScreen() {
   );
 }
 
-function Step({ n, title, done, active, children }) {
-  return (
-    <View style={styles.step}>
-      <View style={[styles.stepDot, done && styles.stepDone, active && styles.stepActive]}>
-        {done ? (
-          <Ionicons name="checkmark" size={14} color={TONES.sage.ink} />
-        ) : (
-          <Text style={[styles.stepNum, active && styles.stepNumActive]}>{n}</Text>
-        )}
-      </View>
-      <View style={styles.stepBody}>
-        <Text style={[styles.stepTitle, !done && !active && styles.stepTitleIdle]}>{title}</Text>
-        {children}
-      </View>
-    </View>
-  );
-}
-
-// One photo: tap an empty tile to add, a filled one to replace; × removes.
 function PhotoTile({ view, uploaded, previewUrl, working, disabled, onUpload, onRemove, onRetryCleanup }) {
   return (
     <View style={styles.tileWrap}>
@@ -858,26 +822,20 @@ function SheetChoice({ icon, tone, title, detail, onPress, disabled }) {
 
 const styles = StyleSheet.create({
   hint: { fontFamily: font.regular, fontSize: 12, lineHeight: 17, color: ui.muted },
-  hero: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: ui.lavender, borderRadius: 24, paddingHorizontal: 16, paddingVertical: 14 },
-  heroIcon: { width: 52, height: 52, borderRadius: 26, backgroundColor: ui.card, alignItems: 'center', justifyContent: 'center' },
-  heroCopy: { flex: 1, gap: 2 },
-  heroTitle: { fontFamily: font.bold, fontSize: 18, color: ui.ink },
+  heroLabel: { position: 'absolute', left: 12, bottom: 12, backgroundColor: ui.card, borderRadius: 16, paddingVertical: 8, paddingHorizontal: 12, gap: 1 },
+  cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
+  cardTitle: { fontFamily: font.bold, fontSize: 16, color: ui.ink },
+  countDone: { color: ui.sageInk, fontFamily: font.semibold },
+  heroTitle: { fontFamily: font.bold, fontSize: 16, color: ui.ink },
   heroMeta: { fontFamily: font.regular, fontSize: 12, color: ui.inkSoft },
   card: { backgroundColor: ui.card, borderRadius: 22, borderWidth: 1, borderColor: ui.line, padding: 14 },
-  step: { flexDirection: 'row', gap: 12 },
-  stepDot: { width: 28, height: 28, borderRadius: 14, borderWidth: 1.5, borderColor: ui.lineStrong, alignItems: 'center', justifyContent: 'center', backgroundColor: ui.card },
-  stepDone: { backgroundColor: ui.sage, borderColor: ui.sageTrack },
-  stepActive: { backgroundColor: ui.ink, borderColor: ui.ink },
   stepNum: { fontFamily: font.semibold, fontSize: 13, color: ui.muted },
   stepNumActive: { color: ui.card },
-  stepBody: { flex: 1, gap: 8, paddingTop: 4 },
-  stepTitle: { fontFamily: font.semibold, fontSize: 14, color: ui.ink },
   stepTitleIdle: { color: ui.muted },
-  stepLine: { width: 1.5, height: 14, backgroundColor: ui.line, marginLeft: 13, marginVertical: 4 },
   tiles: { flexDirection: 'row', gap: 8 },
   tileWrap: { flex: 1, gap: 4 },
-  tile: { aspectRatio: 0.78, borderRadius: 16, overflow: 'hidden', backgroundColor: ui.page, borderWidth: 1, borderColor: ui.line },
-  tileEmpty: { borderStyle: 'dashed', borderWidth: 1.5, borderColor: ui.lineStrong, backgroundColor: ui.card },
+  tile: { aspectRatio: 1, borderRadius: 16, overflow: 'hidden', backgroundColor: ui.page, borderWidth: 1, borderColor: ui.line },
+  tileEmpty: { borderWidth: 0, backgroundColor: ui.lavender },
   tileImage: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
   tileEmptyInner: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 4 },
   camera: { width: 38, height: 38, borderRadius: 19, backgroundColor: ui.lavender, alignItems: 'center', justifyContent: 'center' },
@@ -889,9 +847,6 @@ const styles = StyleSheet.create({
   tiny: { fontFamily: font.regular, fontSize: 11, lineHeight: 16, color: ui.muted },
   result: { fontFamily: font.regular, fontSize: 13, lineHeight: 19, color: ui.inkSoft },
   link: { fontFamily: font.semibold, fontSize: 12, color: TONES.blush.ink },
-  smallPill: { alignSelf: 'flex-start', borderRadius: 999, backgroundColor: ui.ink, paddingVertical: 7, paddingHorizontal: 16 },
-  smallPillText: { fontFamily: font.semibold, fontSize: 13, color: ui.card },
-  linkRow: { flexDirection: 'row', alignItems: 'center', gap: 10, padding: 12, backgroundColor: ui.card, borderRadius: 18, borderWidth: 1, borderColor: ui.line },
   rowIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   rowTitle: { flex: 1, fontFamily: font.semibold, fontSize: 14, color: ui.ink },
   pressed: { opacity: 0.8 },

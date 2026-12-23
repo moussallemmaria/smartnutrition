@@ -166,7 +166,7 @@ export function AdherenceStackChart({ state }) {
   const selected = days.find((item) => item.key === selectedKey) || null;
 
   return (
-    <ChartShell title="Meal adherence" subtitle="Completed · skipped · planned (not selected-as-completed)">
+    <ChartShell title="Meal adherence" subtitle="Meals you ate, skipped and planned">
       <EmptyOrSingle
         state={state?.kind === 'empty' ? state : null}
         formatValue={(value) => `${value} slot${value === 1 ? '' : 's'}`}

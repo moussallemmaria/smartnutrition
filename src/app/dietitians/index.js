@@ -4,7 +4,8 @@ import { useCallback, useState } from 'react';
 import { ActivityIndicator, Image, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { searchDietitians } from '../../api/dietitians';
 import { ScreenShell } from '../../components/ScreenShell';
-import { TONES } from '../../components/modern';
+import { BottomSheet } from '../../components/calmPage';
+import { PillToggle, TONES } from '../../components/modern';
 import { MessageBox } from '../../components/ui';
 import { displayName, formatModes, initialsOf, nextDay, shortPrice } from '../../lib/dietitianUi';
 import { loadSelectedDietitian } from '../../selectedDietitianStore';
@@ -73,7 +74,9 @@ export default function DietitiansScreen() {
     clinicId: { title: 'Clinic', options: (choices?.clinics ?? []).map((item) => ({ value: item.clinicId, label: item.name })) },
   };
   const labelFor = (key) => lists[key].options.find((item) => item.value === filters[key])?.label;
-  const openSheet = sheet ? lists[sheet] : null;
+  const openSheet = sheet && lists[sheet] ? lists[sheet] : null;
+  const moreKeys = Object.keys(lists).filter((key) => lists[key].options.length);
+  const moreCount = moreKeys.filter((key) => filters[key] != null).length;
 
   return (
     <ScreenShell variant="modern" title="Dietitians">
@@ -109,22 +112,27 @@ export default function DietitiansScreen() {
       ) : null}
 
       <Text style={styles.section}>Browse dietitians</Text>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.chipScroll}>
-        <FilterChip label="Online" on={filters.mode === 'Online'} onPress={() => toggle('mode', 'Online')} />
-        <FilterChip label="In person" on={filters.mode === 'InPerson'} onPress={() => toggle('mode', 'InPerson')} />
-        <FilterChip label="This week" on={filters.availableWithinDays === 7} onPress={() => toggle('availableWithinDays', 7)} />
-        {Object.keys(lists).map((key) =>
-          lists[key].options.length ? (
-            <FilterChip
-              key={key}
-              label={labelFor(key) ?? lists[key].title}
-              on={filters[key] != null}
-              more
-              onPress={() => setSheet(key)}
-            />
-          ) : null,
-        )}
-      </ScrollView>
+      {/* How you meet: one even switch instead of loose chips. */}
+      <PillToggle
+        options={MODE_OPTIONS}
+        value={filters.mode ?? 'Any'}
+        onChange={(value) => setFilter('mode', value === 'Any' ? null : value)}
+        disabled={state.status === 'loading'}
+      />
+      <View style={styles.filterRow}>
+        <FilterButton
+          iconName="calendar-outline"
+          label="This week"
+          on={filters.availableWithinDays === 7}
+          onPress={() => toggle('availableWithinDays', 7)}
+        />
+        <FilterButton
+          iconName="options-outline"
+          label={moreCount ? `Filters · ${moreCount}` : 'More filters'}
+          on={moreCount > 0}
+          onPress={() => setSheet('more')}
+        />
+      </View>
 
       {state.status === 'loading' ? (
         <View style={styles.center}>
@@ -174,6 +182,40 @@ export default function DietitiansScreen() {
         </Text>
       ))}
 
+      <BottomSheet visible={sheet === 'more'} title="More filters" onClose={() => setSheet(null)}>
+        <View style={styles.group}>
+          {moreKeys.map((key, index) => (
+            <View key={key}>
+              {index ? <View style={styles.divider} /> : null}
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => setSheet(key)}
+                style={({ pressed }) => [styles.option, pressed && styles.pressed]}
+              >
+                <Text style={[styles.name, styles.grow]}>{lists[key].title}</Text>
+                <Text style={[styles.meta, filters[key] != null && styles.metaOn]}>{labelFor(key) ?? 'Any'}</Text>
+                <Ionicons name="chevron-forward" size={16} color={ui.muted} />
+              </Pressable>
+            </View>
+          ))}
+        </View>
+        {moreCount ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => {
+              const next = { ...filters };
+              moreKeys.forEach((key) => { next[key] = null; });
+              setFilters(next);
+              load(next);
+              setSheet(null);
+            }}
+            style={({ pressed }) => [styles.clear, pressed && styles.pressed]}
+          >
+            <Text style={styles.clearText}>Clear these filters</Text>
+          </Pressable>
+        ) : null}
+      </BottomSheet>
+
       <Modal visible={Boolean(openSheet)} transparent animationType="slide" onRequestClose={() => setSheet(null)}>
         <View style={styles.sheetWrap}>
           <Pressable style={styles.sheetBackdrop} onPress={() => setSheet(null)} accessibilityLabel="Close" />
@@ -220,19 +262,22 @@ function Avatar({ text, tone = 'sage', size = 42 }) {
   );
 }
 
-function FilterChip({ label, on, more = false, onPress }) {
+const MODE_OPTIONS = [
+  { value: 'Any', label: 'Any' },
+  { value: 'Online', label: 'Online' },
+  { value: 'InPerson', label: 'In person' },
+];
+
+function FilterButton({ iconName, label, on, onPress }) {
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected: on }}
       onPress={onPress}
-      style={({ pressed }) => [styles.chip, on && styles.chipOn, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.filterButton, on && styles.filterButtonOn, pressed && styles.pressed]}
     >
-      <Text style={[styles.chipText, on && styles.chipTextOn]}>
-        {on ? '✓  ' : ''}
-        {label}
-        {more ? '  ▾' : ''}
-      </Text>
+      <Ionicons name={on && iconName === 'calendar-outline' ? 'checkmark' : iconName} size={16} color={on ? TONES.sage.ink : ui.ink} />
+      <Text style={[styles.filterText, on && styles.filterTextOn]} numberOfLines={1}>{label}</Text>
     </Pressable>
   );
 }
@@ -249,12 +294,25 @@ const styles = StyleSheet.create({
   kicker: { fontFamily: font.medium, fontSize: 12, color: ui.inkSoft },
   selectedName: { fontFamily: font.bold, fontSize: 17, color: ui.ink },
   section: { fontFamily: font.bold, fontSize: 16, color: ui.ink, marginTop: 4 },
-  chipScroll: { flexGrow: 0, marginHorizontal: -2 },
-  chips: { gap: 8, paddingHorizontal: 2 },
-  chip: { borderRadius: 999, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card, paddingVertical: 7, paddingHorizontal: 12 },
-  chipOn: { backgroundColor: ui.sage, borderColor: ui.sageTrack },
-  chipText: { fontFamily: font.medium, fontSize: 13, color: ui.inkSoft },
-  chipTextOn: { color: ui.sageInk, fontFamily: font.semibold },
+  filterRow: { flexDirection: 'row', gap: 8 },
+  filterButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: ui.line,
+    backgroundColor: ui.card,
+    paddingVertical: 10,
+  },
+  filterButtonOn: { backgroundColor: ui.sage, borderColor: ui.sageTrack },
+  filterText: { fontFamily: font.semibold, fontSize: 13, color: ui.ink },
+  filterTextOn: { color: TONES.sage.ink },
+  metaOn: { color: TONES.sage.ink, fontFamily: font.semibold },
+  clear: { alignSelf: 'center', paddingVertical: 12 },
+  clearText: { fontFamily: font.semibold, fontSize: 14, color: ui.sageInk },
   group: { backgroundColor: ui.card, borderRadius: 20, borderWidth: 1, borderColor: ui.line, paddingHorizontal: 12 },
   divider: { height: 1, backgroundColor: ui.line },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 },

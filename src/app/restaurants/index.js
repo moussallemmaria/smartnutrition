@@ -118,7 +118,7 @@ export default function RestaurantsScreen() {
 
   if (state.status === 'loading' || (busy && state.status !== 'ready')) {
     return (
-      <ScreenShell variant="modern" topTitle={<TopTitle>Eat out</TopTitle>} onBack={back}>
+      <ScreenShell variant="modern" topTitle={<TopTitle>Restaurants</TopTitle>} onBack={back}>
         <View style={page.center}>
           <ActivityIndicator color={ui.ink} />
         </View>
@@ -128,7 +128,7 @@ export default function RestaurantsScreen() {
 
   if (state.status === 'error') {
     return (
-      <ScreenShell variant="modern" topTitle={<TopTitle>Eat out</TopTitle>} onBack={back}>
+      <ScreenShell variant="modern" topTitle={<TopTitle>Restaurants</TopTitle>} onBack={back}>
         <MessageBox kind={state.message.kind || 'danger'} title={state.message.title} errors={state.message.errors || []} />
         <PillButton title="Try again" onPress={() => runRecommend(locationQuery, nameQuery)} />
       </ScreenShell>
@@ -145,7 +145,7 @@ export default function RestaurantsScreen() {
   const exclusions = describeSlotExclusions(result);
 
   return (
-    <ScreenShell variant="modern" topTitle={<TopTitle>Eat out</TopTitle>} onBack={back}>
+    <ScreenShell variant="modern" topTitle={<TopTitle>Restaurants</TopTitle>} onBack={back}>
       <PhotoHero
         source={HERO}
         title="Restaurants near you"
