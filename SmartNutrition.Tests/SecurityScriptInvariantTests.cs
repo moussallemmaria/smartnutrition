@@ -18,7 +18,12 @@ public class SecurityScriptInvariantTests
         var sql = File.ReadAllText(FindScript("ProposedSupabaseAuthRlsAndStorage.sql"));
 
         Assert.DoesNotContain("DROP TABLE", sql, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("TRUNCATE", sql, StringComparison.OrdinalIgnoreCase);
+        // No TRUNCATE command (which would empty tables). NFR-004 (2026-12-23): the only TRUNCATE text allowed is the
+        // owner-approved removal of the privilege from the client roles, and both statements must be present.
+        Assert.DoesNotMatch(new System.Text.RegularExpressions.Regex(@"(^|;)\s*TRUNCATE\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Multiline), sql);
+        Assert.Contains("REVOKE TRUNCATE ON ALL TABLES IN SCHEMA public FROM anon, authenticated;", sql, StringComparison.Ordinal);
+        Assert.Contains("ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE TRUNCATE ON TABLES FROM anon, authenticated;", sql, StringComparison.Ordinal);
+        Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(sql, @"^[^-\r\n]*TRUNCATE", System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Multiline).Count);
         Assert.DoesNotContain("PASSWORD '", sql, StringComparison.OrdinalIgnoreCase);
         Assert.Contains(
             "CREATE ROLE smartnutrition_trusted NOINHERIT LOGIN BYPASSRLS;",
