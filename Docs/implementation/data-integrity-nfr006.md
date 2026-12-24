@@ -1,6 +1,6 @@
 # NFR-006 Data Integrity: audit, tests and PostgreSQL test plan
 
-**Date:** 2026-12-24. **Status:** IT (unchanged). **Sections 1 to 6 are kept as written before the fix. The three gaps are now fixed and tested on a local PostgreSQL 17: see section 7.**
+**Date:** 2026-12-24. **Status:** IT (unchanged). **Sections 1 to 6 are kept as written before the fix. The three gaps are now fixed and tested on a local PostgreSQL 17: see section 7. Appointments and payments were tested later the same day, which also found a missing index in the isolated project: see section 8.**
 **SRS:** NFR-006 (Must, Whole System).
 
 - User level: "The user's nutrition and progress information shall remain consistent."
@@ -212,3 +212,53 @@ The temporary server was stopped, and its data, password and program copy were d
 ### Status
 
 **Recommendation: stay at IT for now.** Water, activity, meals and plan selections are now shown to stay consistent on PostgreSQL. Two simultaneous sessions for appointments and payments are still untested. Sarah can either ask for that test, which needs a local copy of the isolated project's schema (structure only, a separate approval), or accept it as a limitation and move NFR-006 to CV.
+
+## 8. Appointments and payments on PostgreSQL (2026-12-24, later the same day)
+
+**Relayed by Maria: Sarah approved option 1:** read the isolated project's database structure once (no data), copy it to a temporary local server and test there.
+
+### How the structure was copied
+
+- One read-only transaction on the isolated project `oyfkgluxjnflnppkijyb` (pooler, port 6543; port 5432 was not used). It read table, rule, function, trigger and permission definitions only. No application table row was read and nothing was changed there.
+- Copied: 75 tables, 65 functions, 58 triggers and 146 policies (server 17.11), loaded into a temporary local PostgreSQL 17.12. Read back and compared, the definitions match, apart from PostgreSQL writing some checks in another form. Supabase's `storage` and other service schemas were not copied.
+- All user, appointment and payment rows were synthetic; the meal catalog came from our own EF model. Payments used the existing in-memory simulator; no money, email or AI service was involved.
+
+### Finding: the isolated project lacks the meal-log index
+
+**The unique index `UX_FoodLogs_PlanMealSlot` does not exist in the isolated project.** Section 1 lists meals as protected by it, but that is true only in the EF model. On the copied structure, two sessions choosing different meals for the same slot saved **2 meal logs**, so the check failed.
+
+`Scripts/ApplyPlanFoodLogMealSlotUnique.sql` was then run unchanged on the local copy. It removed the duplicate and added the index, and the check passed 20 of 20. **It has not been run on the isolated project.** Until it is, only the in-process lock prevents a double log, which is enough while one copy of the API runs. The shared project was not checked.
+
+### Results (20 runs each unless stated)
+
+| Plan # | Two sessions at once | Result |
+|---|---|---|
+| 8 | Two users book the same time | 1 booking, 1 conflict |
+| 8 | The same booking request twice | 1 appointment, same answer to both |
+| 9 | Payment arrives while the hold expires | Last run: 9 booked and paid, 11 cancelled with the payment reversed; never mixed |
+| 9 | Payment arrives while the user cancels | Last run: 11 booked and paid, 9 cancelled with the payment reversed; never mixed |
+| 10 | The same payment result twice, or with the app's return | 1 succeeded payment, 1 recorded event |
+| - | Two payment attempts started | 1 open attempt, 1 refused |
+| - | Reschedule the same appointment twice | 1 replacement, which keeps the deposit |
+| - | Reschedule to a time another user is booking | 1 of them gets it; the deposit stays with its owner |
+| 12 | Forced failure while booking or confirming a payment (1 run) | Nothing saved; delivering the payment result again works |
+
+- **Without the application's own locks,** the database rules alone still allowed only one booking per time and one open payment attempt. In that artificial case PostgreSQL sometimes stops the loser with a deadlock error instead of a clear refusal.
+- **Control:** with the lock and the overlap rule both removed (1 run, local only), the same time was booked twice, so the check does detect double booking.
+- **The 13 tests from section 7 were repeated on the copied structure:** 12 passed at once; the meal-choice test passed only after the index was added.
+- **Final run: 28 of 28 passed** (15 new, 13 from section 7), with that index added. Backend without database tests: **2,496 of 2,496 passed.**
+- **Corrected during the work:** the new tests first had a wrong expectation for the lock-off case and a wrong meeting point for payment against cancellation. Both were test mistakes. No application code changed.
+
+### Not tested
+
+- Cancellation by the dietitian, clinic platform fees, subscriptions, and progress records with two simultaneous sessions.
+- Food photo (check 11), and choosing a meal while asking for new options (check 6; still not fixed).
+- A real payment provider, the app, a phone, and the shared project. Existing data was not checked for duplicates.
+
+### Cleanup
+
+The local server, its data, its password and the copied structure were deleted. Port 55432 is free and the backup folder is unchanged. No `.env`, `appsettings` or User Secrets file was changed; `appsettings.Fr060Isolated.json` was read for the one connection.
+
+### Status
+
+**Recommendation: stay at IT until the meal-log index is applied to the isolated project, then move NFR-006 to CV.** Applying it needs Sarah's approval. The script deletes extra plan logs if a slot has more than one, so count them first.

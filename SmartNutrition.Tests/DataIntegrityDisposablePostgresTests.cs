@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Data.Common;
 using System.Reflection;
 using Microsoft.EntityFrameworkCore;
@@ -25,7 +26,7 @@ namespace SmartNutrition.Tests;
 /// Both sessions wait for each other just before saving. With <c>withLock: false</c> the database lock is
 /// suppressed, which shows that the check detects the gap.
 /// </summary>
-public class DataIntegrityDisposablePostgresTests
+public partial class DataIntegrityDisposablePostgresTests
 {
     private const int Repeats = 20;
     private static readonly DateTimeOffset Now = DateTimeOffset.UtcNow;
@@ -252,22 +253,35 @@ public class DataIntegrityDisposablePostgresTests
     {
         public const string FailureMessage = "NFR-006 forced failure before commit";
         private readonly TaskCompletionSource _both = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private int _arrived;
+        private readonly ConcurrentDictionary<Guid, bool> _arrived = new();
 
         public bool WithLock => withLock;
         public bool FailAfterSave { get; init; }
+
+        /// <summary>Meet at the first command containing one of these texts instead of at the first save.</summary>
+        public string[] MeetAt { get; init; } = [];
+
+        /// <summary>After meeting, the session taking a row lock lets the other one go first by this much.</summary>
+        public TimeSpan RowLockDelay { get; init; }
         public bool Met => _both.Task.IsCompleted;
 
         public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
             DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
         {
-            if (!FailAfterSave && eventData.Context!.ChangeTracker.HasChanges())
+            if (!FailAfterSave && MeetAt.Length == 0 && eventData.Context!.ChangeTracker.HasChanges())
             {
-                if (Interlocked.Increment(ref _arrived) == 2) _both.TrySetResult();
-                await Task.WhenAny(_both.Task, Task.Delay(400, cancellationToken));
+                await ArriveAsync(eventData.Context, cancellationToken);
             }
 
             return result;
+        }
+
+        /// <summary>Counts each session once, however often it saves.</summary>
+        public async Task ArriveAsync(DbContext session, CancellationToken cancellationToken)
+        {
+            if (_arrived.TryAdd(session.ContextId.InstanceId, true) && _arrived.Count == 2) _both.TrySetResult();
+            // At a command both always arrive; at a save the other may be waiting for this one's lock.
+            await Task.WhenAny(_both.Task, Task.Delay(MeetAt.Length > 0 ? 5000 : 400, cancellationToken));
         }
 
         public override ValueTask<int> SavedChangesAsync(
@@ -275,21 +289,33 @@ public class DataIntegrityDisposablePostgresTests
             FailAfterSave && result > 0 ? throw new InvalidOperationException(FailureMessage) : ValueTask.FromResult(result);
     }
 
-    private sealed class NoLock : DbCommandInterceptor
+    /// <summary>The meeting point at a command, and the switch that leaves out the application's own locks.</summary>
+    private sealed class PairCommands(Pair pair) : DbCommandInterceptor
     {
-        public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
-            DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default) =>
-            ValueTask.FromResult(command.CommandText.Contains("pg_advisory_xact_lock", StringComparison.Ordinal)
+        public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        {
+            bool Has(string text) => command.CommandText.Contains(text, StringComparison.Ordinal);
+            if (pair.MeetAt.Any(Has))
+            {
+                await pair.ArriveAsync(eventData.Context!, cancellationToken);
+                if (Has("FOR UPDATE")) await Task.Delay(pair.RowLockDelay, cancellationToken);
+            }
+
+            return !pair.WithLock && (Has("pg_advisory_xact_lock") || Has("FOR UPDATE"))
                 ? InterceptionResult<int>.SuppressWithResult(0)
-                : result);
+                : result;
+        }
     }
 
     private sealed class World : IAsyncDisposable
     {
         private readonly NpgsqlDataSource _owner;
         private readonly NpgsqlUserDatabase _user;
+        private readonly NpgsqlTrustedDatabase _trusted;
 
-        private World(NpgsqlDataSource owner, NpgsqlUserDatabase user) => (_owner, _user) = (owner, user);
+        private World(NpgsqlDataSource owner, NpgsqlUserDatabase user, NpgsqlTrustedDatabase trusted) =>
+            (_owner, _user, _trusted) = (owner, user, trusted);
 
         public static string Today { get; } =
             DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(Now, TimeZoneInfo.FindSystemTimeZoneById("Asia/Beirut")).DateTime).ToString("yyyy-MM-dd");
@@ -308,12 +334,15 @@ public class DataIntegrityDisposablePostgresTests
             };
             var configuration = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["ConnectionStrings:" + NpgsqlUserDatabase.ConnectionStringName] = Login("smartnutrition_api").ConnectionString
+                ["ConnectionStrings:" + NpgsqlUserDatabase.ConnectionStringName] = Login("smartnutrition_api").ConnectionString,
+                ["ConnectionStrings:" + NpgsqlTrustedDatabase.ConnectionStringName] = Login("smartnutrition_trusted").ConnectionString
             }).Build();
-            return new World(NpgsqlDataSourceGuard.Create(Login("postgres")), new NpgsqlUserDatabase(configuration));
+            return new World(NpgsqlDataSourceGuard.Create(Login("postgres")), new NpgsqlUserDatabase(configuration), new NpgsqlTrustedDatabase(configuration));
         }
 
         public IUserDatabase Database(Pair? pair = null) => pair is null ? _user : new PairedDatabase(_user, pair);
+
+        public ITrustedDatabase Trusted(Pair? pair = null) => pair is null ? _trusted : new PairedTrustedDatabase(_trusted, pair);
 
         public MealPlanService Plans(Guid _, Pair? pair = null) => Plans(Database(pair), new FixedTimeProvider(Now));
 
@@ -377,6 +406,7 @@ public class DataIntegrityDisposablePostgresTests
         public async ValueTask DisposeAsync()
         {
             await _user.DisposeAsync();
+            await _trusted.DisposeAsync();
             await _owner.DisposeAsync();
         }
     }
@@ -386,16 +416,26 @@ public class DataIntegrityDisposablePostgresTests
     {
         public bool IsConfigured => true;
 
-        public async Task<UserDatabaseScope> BeginAsync(Guid userId, CancellationToken cancellationToken)
+        public async Task<UserDatabaseScope> BeginAsync(Guid userId, CancellationToken cancellationToken) =>
+            await PairedAsync(await inner.BeginAsync(userId, cancellationToken), pair, cancellationToken);
+
+        internal static async Task<UserDatabaseScope> PairedAsync(UserDatabaseScope scope, Pair pair, CancellationToken cancellationToken)
         {
-            var real = (await inner.BeginAsync(userId, cancellationToken)).Db.Database;
+            var real = scope.Db.Database;
             var connection = (NpgsqlConnection)real.GetDbConnection();
             var transaction = (NpgsqlTransaction)real.CurrentTransaction!.GetDbTransaction();
-            var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseNpgsql(connection).AddInterceptors(pair);
-            if (!pair.WithLock) options.AddInterceptors(new NoLock());
-            var db = new ApplicationDbContext(options.Options);
+            var db = new ApplicationDbContext(new DbContextOptionsBuilder<ApplicationDbContext>()
+                .UseNpgsql(connection).AddInterceptors(pair, new PairCommands(pair)).Options);
             await db.Database.UseTransactionAsync(transaction, cancellationToken);
             return UserDatabaseScope.ForNpgsql(connection, transaction, db);
         }
+    }
+
+    private sealed class PairedTrustedDatabase(NpgsqlTrustedDatabase inner, Pair pair) : ITrustedDatabase
+    {
+        public bool IsConfigured => true;
+
+        public async Task<UserDatabaseScope> BeginAsync(CancellationToken cancellationToken) =>
+            await PairedDatabase.PairedAsync(await inner.BeginAsync(cancellationToken), pair, cancellationToken);
     }
 }
