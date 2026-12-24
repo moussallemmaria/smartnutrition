@@ -1,6 +1,6 @@
 # NFR-006 Data Integrity: audit, tests and PostgreSQL test plan
 
-**Date:** 2026-12-24. **Status:** IT (unchanged). **Sections 1 to 6 are kept as written before the fix. The three gaps are now fixed and tested on a local PostgreSQL 17: see section 7. Appointments and payments were tested later the same day, which also found a missing index in the isolated project: see section 8.**
+**Date:** 2026-12-24. **Status:** IT (unchanged). **Sections 1 to 6 are kept as written before the fix. The three gaps are now fixed and tested on a local PostgreSQL 17: see section 7. Appointments and payments were tested later the same day, which also found a missing index in the isolated project (section 8); it has since been added there (section 9).**
 **SRS:** NFR-006 (Must, Whole System).
 
 - User level: "The user's nutrition and progress information shall remain consistent."
@@ -262,3 +262,22 @@ The local server, its data, its password and the copied structure were deleted. 
 ### Status
 
 **Recommendation: stay at IT until the meal-log index is applied to the isolated project, then move NFR-006 to CV.** Applying it needs Sarah's approval. The script deletes extra plan logs if a slot has more than one, so count them first.
+
+## 9. Meal-log index applied to the isolated project (2026-12-24)
+
+**Approval relayed by Maria.** `Scripts/ApplyPlanFoodLogMealSlotUnique.sql` (SHA-256 with LF line endings `68e28b193254934f7f6969c58687f130bcd59be26e0d8ac284395a893396f3a2`) ran once, unchanged, on the isolated project `oyfkgluxjnflnppkijyb` (pooler, port 6543) and reached `COMMIT`.
+
+| Check | Before | After |
+|---|---|---|
+| Meal slots with more than one plan log | 0 | 0 |
+| Food logs / plan logs | 45 / 45 | 45 / 45 |
+| `UX_FoodLogs_PlanMealSlot` | Missing | Present, unique and valid |
+
+- The script deleted 0 rows. The new index has the same definition as the EF model.
+- The simultaneous meal test was not run on the isolated project; it passed on the local copy with the same index (section 8).
+- The encrypted backup of the isolated project does not contain this index if it was made before this change. After restoring such a backup, run the script again.
+- The shared project was not contacted, so whether it has this index is not known.
+
+**Undo, if ever needed:** `DROP INDEX public."UX_FoodLogs_PlanMealSlot";` (no data is affected).
+
+**Status:** the condition in section 8 is met, so **the recommendation is now to move NFR-006 to CV**, with the items under "Not tested" in section 8 as known limitations. It stays IT until Sarah confirms.
