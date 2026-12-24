@@ -547,7 +547,7 @@ DROP POLICY IF EXISTS users_own ON public."Users";
 DROP POLICY IF EXISTS users_select ON public."Users";
 CREATE POLICY users_select ON public."Users"
     FOR SELECT TO authenticated
-    USING ("UserID" = auth.uid() OR public.is_admin());
+    USING ("UserID" = auth.uid());
 
 DROP POLICY IF EXISTS users_insert ON public."Users";
 CREATE POLICY users_insert ON public."Users"
@@ -560,16 +560,14 @@ CREATE POLICY users_update ON public."Users"
     USING ("UserID" = auth.uid())
     WITH CHECK ("UserID" = auth.uid());
 
+-- NFR-005: owner only. The API sends an assigned dietitian six care fields through the trusted login.
 DROP POLICY IF EXISTS user_profiles_own ON public."UserProfiles";
 CREATE POLICY user_profiles_own ON public."UserProfiles"
     FOR ALL TO authenticated
-    USING ("UserID" = auth.uid() OR public.is_admin())
-    WITH CHECK ("UserID" = auth.uid() OR public.is_admin());
+    USING ("UserID" = auth.uid())
+    WITH CHECK ("UserID" = auth.uid());
 
 DROP POLICY IF EXISTS user_profiles_dietitian_read ON public."UserProfiles";
-CREATE POLICY user_profiles_dietitian_read ON public."UserProfiles"
-    FOR SELECT TO authenticated
-    USING (public.is_assigned_dietitian("UserID"));
 
 DROP POLICY IF EXISTS user_allergies_own ON public."UserAllergies";
 CREATE POLICY user_allergies_own ON public."UserAllergies"

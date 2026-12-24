@@ -506,7 +506,7 @@ public sealed class DietitianApplicationTests
         var id = await w.AddDietitianAsync(status, null);
 
         var availability = await new DietitianAvailabilityService(w, new Clock(Now)).ListAsync(id, null, CancellationToken.None);
-        var clients = await new DietitianClientManagementService(w, new Clock(Now)).ListAsync(id, null, CancellationToken.None);
+        var clients = await new DietitianClientManagementService(w, w, new Clock(Now)).ListAsync(id, null, CancellationToken.None);
 
         Assert.Equal(MealPlanOutcome.DietitianNotVerified, availability.Outcome);
         Assert.Equal(MealPlanOutcome.DietitianNotVerified, clients.Outcome);
@@ -521,7 +521,7 @@ public sealed class DietitianApplicationTests
         await w.Applications().ApproveAsync(w.AdminId, await w.ApplicationIdAsync(applicant), CancellationToken.None);
 
         var availability = await new DietitianAvailabilityService(w, new Clock(Now)).ListAsync(applicant, null, CancellationToken.None);
-        var clients = await new DietitianClientManagementService(w, new Clock(Now)).ListAsync(applicant, null, CancellationToken.None);
+        var clients = await new DietitianClientManagementService(w, w, new Clock(Now)).ListAsync(applicant, null, CancellationToken.None);
 
         Assert.Equal(MealPlanOutcome.Success, availability.Outcome);
         Assert.Equal(MealPlanOutcome.Success, clients.Outcome);
@@ -535,7 +535,7 @@ public sealed class DietitianApplicationTests
         await w.Applications().SubmitAsync(applicant, ApplicantEmail, Valid(), CancellationToken.None);
 
         var availability = await new DietitianAvailabilityService(w, new Clock(Now)).ListAsync(applicant, null, CancellationToken.None);
-        var clients = await new DietitianClientManagementService(w, new Clock(Now)).ListAsync(applicant, null, CancellationToken.None);
+        var clients = await new DietitianClientManagementService(w, w, new Clock(Now)).ListAsync(applicant, null, CancellationToken.None);
 
         Assert.NotEqual(MealPlanOutcome.Success, availability.Outcome);
         Assert.NotEqual(MealPlanOutcome.Success, clients.Outcome);

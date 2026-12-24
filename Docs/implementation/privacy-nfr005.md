@@ -291,7 +291,7 @@ Relayed by Maria from the project owner, Sarah:
 1. ~~The base script `ProposedSupabaseAuthRlsAndStorage.sql` needs the same policies (shared file; not edited).~~ Done, see section 12.
 2. ~~A device check after the policy change: add, view and delete a progress photo.~~ Passed, see section 14.
 3. An end-to-end check of body-assessment photos (depends on FR-006).
-4. An owner decision on the full `UserProfiles` row, which an assigned dietitian and an administrator can still read directly in the database.
+4. ~~An owner decision on the full `UserProfiles` row, which an assigned dietitian and an administrator can still read directly in the database.~~ Closed to both, see section 15.
 
 ## 12. Base script aligned (2026-12-24)
 
@@ -318,3 +318,116 @@ Maria tested on an iPhone (Expo Go) as a regular user, with the API on the isola
 The first two uploads were refused with 400 ("Use a JPEG, PNG or WebP photo."). The policy change was not the cause: the FR-080 screen sent iPhone HEIC files as they were. It now asks iOS for a compatible format, as the food-photo screen does (`src/app/progress-photos/index.js`). Frontend tests: 850/850.
 
 Not checked: taking a photo with the camera, body-assessment photos, and Android after the fix.
+
+## 15. Name-only profile access: applied to the isolated project (2026-12-24)
+
+**Decision by Maria; Maria gave the go-ahead to apply it when asked whether Sarah had approved.** In a direct database read, an assigned dietitian gets only the client's name, and an administrator gets no other person's `Users` or `UserProfiles` row. In the app, an assigned dietitian keeps goal, activity level, gender, height, weight and meals per day (FR-061).
+
+- **Server:** `DietitianClientManagementService` reads only those six fields through the trusted login, and checks the Active assignment again in the same query. Birth date, budget and planning notes are not read.
+- **Database:** `Scripts/ProposedNfr005ProfileNameOnly.sql` changes three policies: drops `user_profiles_dietitian_read`, and removes administrator access from `user_profiles_own` and `users_select`. `Scripts/VerifyNfr005ProfileNameOnlyIsolated.sql` is the rollback-only check; `Scripts/RollbackNfr005ProfileNameOnly.sql` is the undo.
+- **Order:** the server change first, then the policies. With the old server, the six fields would be empty.
+- **Automated tests:** 2,461/2,461 backend tests without a database. The tests use an in-memory database and read the scripts as text, so they do not prove the live rules.
+
+Unchanged: an assigned dietitian still directly reads medical conditions and body assessments (section 11 decision), and other related tables such as allergies keep their policies.
+
+The state below is in time order: the rolled-back check, then the applied change.
+
+### Rolled-back check (2026-12-24)
+
+Run once with the approval relayed by Maria, on the isolated project (pooler, port 6543); script SHA-256 (LF) `b62ff07f3536db20fcbe2b4bc26ba5ecf7801108a91e95d76c771f32f99c36a1`. **24 counted checks, 24 passed, 0 failed.** It ended in `ROLLBACK`: the live policies are unchanged. The shared project was not contacted.
+
+"Before" confirms today's access: the assigned dietitian reads the profile row; the administrator reads the profile and `Users` rows and can also change the profile.
+
+```
+target ok: isolated project oyfkgluxjnflnppkijyb, port 6543
+ROW | public | UserProfiles | user_profiles_dietitian_read | SELECT | is_assigned_dietitian("UserID") | -
+ROW | public | UserProfiles | user_profiles_own | ALL | (("UserID" = auth.uid()) OR is_admin()) | (("UserID" = auth.uid()) OR is_admin())
+ROW | public | Users | users_select | SELECT | (("UserID" = auth.uid()) OR is_admin()) | -
+INFO | before: UserProfiles row / owner         | rows 1
+INFO | before: UserProfiles row / assigned diet | rows 1
+INFO | before: UserProfiles row / other dietiti | rows 0
+INFO | before: UserProfiles row / other user    | rows 0
+INFO | before: UserProfiles row / administrator | rows 1
+INFO | before: Users row / owner                | rows 1
+INFO | before: Users row / assigned dietitian   | rows 0
+INFO | before: Users row / other dietitian      | rows 0
+INFO | before: Users row / other user           | rows 0
+INFO | before: Users row / administrator        | rows 1
+INFO | before: Profile update / owner           | rows 1
+INFO | before: Profile update / assigned dietit | rows 0
+INFO | before: Profile update / other dietitian | rows 0
+INFO | before: Profile update / other user      | rows 0
+INFO | before: Profile update / administrator   | rows 1
+INFO | before: Client name / owner              | rows 0
+INFO | before: Client name / assigned dietitian | rows 1
+INFO | before: Client name / other dietitian    | rows 0
+INFO | before: Client name / other user         | rows 0
+INFO | before: Client name / administrator      | rows 0
+PASS | after: UserProfiles row / owner          | expected 1 | got 1
+PASS | after: UserProfiles row / assigned dieti | expected 0 | got 0
+PASS | after: UserProfiles row / other dietitia | expected 0 | got 0
+PASS | after: UserProfiles row / other user     | expected 0 | got 0
+PASS | after: UserProfiles row / administrator  | expected 0 | got 0
+PASS | after: Users row / owner                 | expected 1 | got 1
+PASS | after: Users row / assigned dietitian    | expected 0 | got 0
+PASS | after: Users row / other dietitian       | expected 0 | got 0
+PASS | after: Users row / other user            | expected 0 | got 0
+PASS | after: Users row / administrator         | expected 0 | got 0
+PASS | after: Profile update / owner            | expected 1 | got 1
+PASS | after: Profile update / assigned dietiti | expected 0 | got 0
+PASS | after: Profile update / other dietitian  | expected 0 | got 0
+PASS | after: Profile update / other user       | expected 0 | got 0
+PASS | after: Profile update / administrator    | expected 0 | got 0
+PASS | after: Client name / owner               | expected 0 | got 0
+PASS | after: Client name / assigned dietitian  | expected 1 | got 1
+INFO | after: Client name / other dietitian     | rows 0
+PASS | after: Client name / other user          | expected 0 | got 0
+PASS | after: Client name / administrator       | expected 0 | got 0
+PASS | after: own Users row / assigned dietitia | expected 1
+PASS | after: is_admin() / assigned dietitian   | administrator only
+PASS | after: own Users row / administrator     | expected 1
+PASS | after: is_admin() / administrator        | administrator only
+PASS | after: trusted login can read profiles   | BYPASSRLS and SELECT
+SUMMARY | counted checks 24 | passed 24 | failed 0
+finished: script reached ROLLBACK
+```
+
+### Applied (2026-12-24)
+
+`Scripts/ProposedNfr005ProfileNameOnly.sql`, SHA-256 (LF) `243854284cc8af8442f3186734a5a2082799970a8126ede49a22f80fc4bb31f5`, ran once on the isolated project (pooler, port 6543) and reached `COMMIT`. Its guard passed: every other policy is unchanged. No data was changed. **The shared project was not contacted and does not have this change.**
+
+**Live check afterwards: 24 counted checks, 24 passed, 0 failed** (the same check without its change block, SHA-256 `22e9f1d94f079cc4450bc69219e662c8277ca3b3ad51e8d5da64fc69643d222e`; ended in `ROLLBACK`).
+
+The base script `Scripts/ProposedSupabaseAuthRlsAndStorage.sql` now carries the same three changes (file edit only, not executed); `PrivacyAccessMatrixTests` guards it. Any API on the isolated project needs this commit's server code: older code shows the six fields as empty in My clients.
+
+Remaining: a look at My clients in the running app. Undo: `Scripts/RollbackNfr005ProfileNameOnly.sql` (not run).
+
+```
+ROW | public | UserProfiles | user_profiles_own | ALL | ("UserID" = auth.uid()) | ("UserID" = auth.uid())
+ROW | public | Users | users_select | SELECT | ("UserID" = auth.uid()) | -
+PASS | after: UserProfiles row / owner          | expected 1 | got 1
+PASS | after: UserProfiles row / assigned dieti | expected 0 | got 0
+PASS | after: UserProfiles row / other dietitia | expected 0 | got 0
+PASS | after: UserProfiles row / other user     | expected 0 | got 0
+PASS | after: UserProfiles row / administrator  | expected 0 | got 0
+PASS | after: Users row / owner                 | expected 1 | got 1
+PASS | after: Users row / assigned dietitian    | expected 0 | got 0
+PASS | after: Users row / other dietitian       | expected 0 | got 0
+PASS | after: Users row / other user            | expected 0 | got 0
+PASS | after: Users row / administrator         | expected 0 | got 0
+PASS | after: Profile update / owner            | expected 1 | got 1
+PASS | after: Profile update / assigned dietiti | expected 0 | got 0
+PASS | after: Profile update / other dietitian  | expected 0 | got 0
+PASS | after: Profile update / other user       | expected 0 | got 0
+PASS | after: Profile update / administrator    | expected 0 | got 0
+PASS | after: Client name / owner               | expected 0 | got 0
+PASS | after: Client name / assigned dietitian  | expected 1 | got 1
+PASS | after: Client name / other user          | expected 0 | got 0
+PASS | after: Client name / administrator       | expected 0 | got 0
+PASS | after: own Users row / assigned dietitia | expected 1
+PASS | after: is_admin() / assigned dietitian   | administrator only
+PASS | after: own Users row / administrator     | expected 1
+PASS | after: is_admin() / administrator        | administrator only
+PASS | after: trusted login can read profiles   | BYPASSRLS and SELECT
+SUMMARY | counted checks 24 | passed 24 | failed 0
+```

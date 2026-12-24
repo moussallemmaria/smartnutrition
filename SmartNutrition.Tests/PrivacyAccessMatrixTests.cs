@@ -284,22 +284,24 @@ public sealed class PrivacyAccessMatrixTests
     }
 
     // The policy change for the isolated project: text checks only, no SQL is run.
-    [Fact]
-    public void Proposed_policy_change_is_the_one_the_rollback_only_check_exercises()
+    [Theory]
+    [InlineData("ProposedNfr005PrivacyPolicies.sql", "VerifyNfr005PrivacyPoliciesIsolated.sql", "RollbackNfr005PrivacyPolicies.sql")]
+    [InlineData("ProposedNfr005ProfileNameOnly.sql", "VerifyNfr005ProfileNameOnlyIsolated.sql", "RollbackNfr005ProfileNameOnly.sql")]
+    public void Proposed_policy_change_is_the_one_the_rollback_only_check_exercises(string proposedFile, string verifyFile, string rollbackFile)
     {
         static string Read(string name) =>
             File.ReadAllText(Path.Combine(AdminAuditServiceTests.RepoRoot(), "Scripts", name)).ReplaceLineEndings("\n");
         static string Change(string sql) => sql[sql.IndexOf("-- BEGIN PROPOSED CHANGE", StringComparison.Ordinal)..sql.IndexOf("-- END PROPOSED CHANGE", StringComparison.Ordinal)];
 
-        var proposed = Read("ProposedNfr005PrivacyPolicies.sql");
-        var verify = Read("VerifyNfr005PrivacyPoliciesIsolated.sql");
+        var proposed = Read(proposedFile);
+        var verify = Read(verifyFile);
         Assert.Equal(Change(proposed), Change(verify));
         Assert.DoesNotContain("is_admin", Change(proposed), StringComparison.Ordinal);
         Assert.DoesNotContain("is_assigned_dietitian", Change(proposed), StringComparison.Ordinal);
 
         Assert.DoesNotMatch(@"(?m)^\s*COMMIT\s*;", verify);
         Assert.EndsWith("ROLLBACK;", verify.TrimEnd(), StringComparison.Ordinal);
-        foreach (var sql in new[] { proposed, verify, Read("RollbackNfr005PrivacyPolicies.sql") })
+        foreach (var sql in new[] { proposed, verify, Read(rollbackFile) })
         {
             Assert.Contains("Isolated project only", sql, StringComparison.Ordinal);
             Assert.DoesNotMatch(@"(?im)^\s*(DELETE|TRUNCATE|DROP TABLE|UPDATE)\b", sql);
@@ -308,7 +310,7 @@ public sealed class PrivacyAccessMatrixTests
 
     // Running the base script again must not bring back the wider access.
     [Fact]
-    public void Base_script_keeps_photos_owner_only_and_administrators_out_of_health_rows()
+    public void Base_script_keeps_photos_and_profiles_owner_only_and_administrators_out_of_health_rows()
     {
         var sql = File.ReadAllText(Path.Combine(AdminAuditServiceTests.RepoRoot(), "Scripts", "ProposedSupabaseAuthRlsAndStorage.sql"))
             .ReplaceLineEndings("\n");
@@ -320,7 +322,8 @@ public sealed class PrivacyAccessMatrixTests
         }
 
         Assert.DoesNotContain("CREATE POLICY media_dietitian_read ", sql, StringComparison.Ordinal);
-        foreach (var name in new[] { "nutrition_photos_select", "media_own", "body_assessments_own", "medical_conditions_own" })
+        Assert.DoesNotContain("CREATE POLICY user_profiles_dietitian_read ", sql, StringComparison.Ordinal);
+        foreach (var name in new[] { "nutrition_photos_select", "media_own", "body_assessments_own", "medical_conditions_own", "user_profiles_own", "users_select" })
         {
             Assert.Contains("auth.uid()", Policy(name), StringComparison.Ordinal);
             Assert.DoesNotContain("is_admin", Policy(name), StringComparison.Ordinal);
@@ -413,7 +416,7 @@ public sealed class PrivacyAccessMatrixTests
         }
     }
 
-    private sealed class World : IUserDatabase
+    private sealed class World : IUserDatabase, ITrustedDatabase
     {
         private readonly string _name = "nfr005-" + Guid.NewGuid().ToString("N");
 
@@ -425,7 +428,7 @@ public sealed class PrivacyAccessMatrixTests
         public RecordingStorage Storage { get; } = new();
         public bool IsConfigured => true;
 
-        public DietitianClientManagementService Clients() => new(this, new Clock());
+        public DietitianClientManagementService Clients() => new(this, this, new Clock());
         public ProfileService Profiles() => new(this, new Clock());
         public ProgressPhotoService ProgressPhotos() => new(this, Storage, new Clock());
         public BodyAssessmentService BodyAssessments() =>
@@ -433,6 +436,9 @@ public sealed class PrivacyAccessMatrixTests
 
         public ApplicationDbContext Context() =>
             new(new DbContextOptionsBuilder<ApplicationDbContext>().UseInMemoryDatabase(_name).Options);
+
+        public Task<UserDatabaseScope> BeginAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(UserDatabaseScope.ForTests(Context()));
 
         public Task<UserDatabaseScope> BeginAsync(Guid userId, CancellationToken cancellationToken) =>
             Task.FromResult(UserDatabaseScope.ForTests(Context()));
