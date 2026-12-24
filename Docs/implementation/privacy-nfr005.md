@@ -198,11 +198,59 @@ Script at commit `f50691f`, SHA-256 (LF) `8328f91b0ae1eab9823b4face2c45db9b4f516
 
 **Result: 24 counted checks, 24 passed, 0 failed.** Its "before" lines equal those in section 8, with one client row in each table again, so the first run left nothing behind.
 
-**Still not applied.** Applying the revised `ProposedNfr005PrivacyPolicies.sql` needs Sarah's approval, since her earlier approval came before this revision.
+*(At the time of this check; applied later, see section 10.)* **Still not applied.** Applying the revised `ProposedNfr005PrivacyPolicies.sql` needs Sarah's approval, since her earlier approval came before this revision.
 
 **The app is unchanged:** no dietitian screen or API response shows medical conditions or body assessments. Showing them would be a separate feature.
 
 ```
+PASS | after: MedicalConditions / owner         | client owns 1 | sees 1
+PASS | after: MedicalConditions / assigned diet | client owns 1 | sees 1
+PASS | after: MedicalConditions / other dietiti | client owns 1 | sees 0
+PASS | after: MedicalConditions / other user    | client owns 1 | sees 0
+PASS | after: MedicalConditions / administrator | client owns 1 | sees 0
+PASS | after: BodyAssessments / owner           | client owns 1 | sees 1
+PASS | after: BodyAssessments / assigned dietit | client owns 1 | sees 1
+PASS | after: BodyAssessments / other dietitian | client owns 1 | sees 0
+PASS | after: BodyAssessments / other user      | client owns 1 | sees 0
+PASS | after: BodyAssessments / administrator   | client owns 1 | sees 0
+PASS | after: MediaFiles / owner                | client owns 1 | sees 1
+PASS | after: MediaFiles / assigned dietitian   | client owns 1 | sees 0
+PASS | after: MediaFiles / other dietitian      | client owns 1 | sees 0
+PASS | after: MediaFiles / other user           | client owns 1 | sees 0
+PASS | after: MediaFiles / administrator        | client owns 1 | sees 0
+PASS | after: Photo objects / owner             | client owns 1 | sees 1
+PASS | after: Photo objects / assigned dietitia | client owns 1 | sees 0
+PASS | after: Photo objects / other dietitian   | client owns 1 | sees 0
+PASS | after: Photo objects / other user        | client owns 1 | sees 0
+PASS | after: Photo objects / administrator     | client owns 1 | sees 0
+PASS | after: UserProfiles (kept) / owner       | client owns 1 | sees 1
+PASS | after: UserProfiles (kept) / assigned di | client owns 1 | sees 1
+PASS | after: UserProfiles (kept) / other dieti | client owns 1 | sees 0
+PASS | after: UserProfiles (kept) / other user  | client owns 1 | sees 0
+INFO | after: UserProfiles (kept) / administrat | client owns 1 | sees 1
+SUMMARY | counted checks 24 | passed 24 | failed 0
+```
+
+## 10. Change applied to the isolated project (2026-12-24)
+
+Sarah's approval of the revised change was relayed by Maria. `Scripts/ProposedNfr005PrivacyPolicies.sql` at commit `f50691f`, SHA-256 (LF) `f15b5aee0ed141582978ede42a11de6b0187ab1ca505fbb95afd2f485d1e8fa4`, ran once on the isolated project (pooler, port 6543) and reached `COMMIT`. Its built-in guard passed: every policy outside the five named ones is unchanged, and no wider access remains on these tables. No data was changed. **The shared project was not contacted and does not have this change.**
+
+**Live check afterwards: 24 counted checks, 24 passed, 0 failed.** It was the section 9 check without its change block (SHA-256 `9e1dc973b9018b07bc4b33474b7063f890723ad640adc2039433194441f8f0c0`), so it tested the live policies. It ended in `ROLLBACK`.
+
+Undo: `Scripts/RollbackNfr005PrivacyPolicies.sql` (not run).
+
+**Still open**
+
+- `Scripts/ProposedSupabaseAuthRlsAndStorage.sql` still has the old policies. Running it again would undo this change, so it needs the same edit (shared file; owner's agreement needed).
+- The owner has not yet answered on the permanent-deletion exception or on the status, so NFR-005 stays P.
+- An assigned dietitian and an administrator can still read the whole `UserProfiles` row in the database.
+- The app was not run on a device after the change. Body-assessment photos still need an end-to-end check (FR-006).
+
+```
+ROW | public | BodyAssessments | body_assessments_own | ALL | ("UserID" = auth.uid()) | ("UserID" = auth.uid())
+ROW | public | MediaFiles | media_own | ALL | ("UserID" = auth.uid()) | (("UserID" = auth.uid()) AND ("StoragePath" ~ (('^'::text || ("UserID")::text) || '/[A-Za-z0-9._-]{1,200}$'::text)))
+ROW | public | MedicalConditions | medical_conditions_own | ALL | ("UserID" = auth.uid()) | ("UserID" = auth.uid())
+ROW | storage | objects | nutrition_photos_select | SELECT | ((bucket_id = 'nutrition-photos'::text) AND ((storage.foldername(name))[1] = (auth.uid())::text)) | -
 PASS | after: MedicalConditions / owner         | client owns 1 | sees 1
 PASS | after: MedicalConditions / assigned diet | client owns 1 | sees 1
 PASS | after: MedicalConditions / other dietiti | client owns 1 | sees 0
