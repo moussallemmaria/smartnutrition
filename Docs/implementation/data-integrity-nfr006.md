@@ -1,6 +1,6 @@
 # NFR-006 Data Integrity: audit, tests and PostgreSQL test plan
 
-**Date:** 2026-12-24. **Status:** IT (unchanged). **Sections 1 to 6 are kept as written before the fix. The three gaps are now fixed and tested on a local PostgreSQL 17: see section 7. Appointments and payments were tested later the same day, which also found a missing index in the isolated project (section 8); it has since been added there (section 9).**
+**Date:** 2026-12-24. **Status:** CV since 2026-12-24 on owner approval (section 10); IT before that. **Sections 1 to 6 are kept as written before the fix. The three gaps are now fixed and tested on a local PostgreSQL 17: see section 7. Appointments and payments were tested later the same day, which also found a missing index in the isolated project (section 8); it has since been added there (section 9).**
 **SRS:** NFR-006 (Must, Whole System).
 
 - User level: "The user's nutrition and progress information shall remain consistent."
@@ -281,3 +281,15 @@ The local server, its data, its password and the copied structure were deleted. 
 **Undo, if ever needed:** `DROP INDEX public."UX_FoodLogs_PlanMealSlot";` (no data is affected).
 
 **Status:** the condition in section 8 is met, so **the recommendation is now to move NFR-006 to CV**, with the items under "Not tested" in section 8 as known limitations. It stays IT until Sarah confirms.
+
+## 10. Status decision (2026-12-24)
+
+**Relayed by Maria: Sarah approved moving NFR-006 from IT to CV.** The basis is the evidence in sections 7 to 9.
+
+Accepted limitations:
+
+- Not tested with two simultaneous sessions: cancellation by the dietitian, clinic platform fees, subscriptions and progress records.
+- Choosing a meal while asking for new options is neither tested nor fixed.
+- The fixes were not checked in the app or on a phone.
+- Existing data was not checked for old duplicate steps, water logs or plans. Meal logs were checked in the isolated project: none.
+- The shared project was not contacted or changed.
