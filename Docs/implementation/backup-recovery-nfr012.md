@@ -1,6 +1,6 @@
 # NFR-012 Data Backup and Recovery: policy and restore test
 
-**Date:** 2026-12-24. **Status:** P (M → P on 2026-12-24, owner approval; see section 12). Sections 1 to 11 are the proposal and plan as written before the test, except where marked. **The restore test passed; see section 12.**
+**Date:** 2026-12-24. **Status:** IT (M → P → IT on 2026-12-24, owner approval; see sections 12 and 13). Sections 1 to 11 are the proposal and plan as written before the test, except where marked. **The restore test passed; see section 12.**
 **SRS:** NFR-012 (Must, applies to Data Storage).
 
 - User level: "Important user records should not be permanently lost because of a system failure."
@@ -266,6 +266,8 @@ The temporary server was stopped, and its data, the dump, the outputs, the Postg
 
 ### Still open
 
+*As of the test. Items 2 and 3 are updated in section 13.*
+
 1. **No backup exists now.** The test dump was deleted as approved. The first real weekly backup, encrypted and in two places, has not been made.
 2. **Port 5432 was approved once.** Weekly backups need a standing exception for this one read-only use.
 3. The three unanswered questions at the top of this section.
@@ -273,3 +275,15 @@ The temporary server was stopped, and its data, the dump, the outputs, the Postg
 5. The list of completed deletions to apply after a restore (section 7) does not exist. It is needed before permanent deletion is ever enabled.
 
 **Status.** The verification criterion, "a controlled recovery test shall demonstrate restoration of eligible backed-up data", was demonstrated for the isolated project's database. The system-level text also says the system "shall maintain" backups, and none is kept yet. **Recommendation: P → IT now, and CV after the first real encrypted backup is stored.** Both are Sarah's decision.
+
+## 13. Owner decisions after the test (2026-12-24)
+
+Relayed by Maria: Sarah approved everything asked after the test.
+
+- **Status P → IT.**
+- **Port 5432:** allowed for the weekly read-only backup of the isolated project only. The rule stays for everything else, and the shared project is not included.
+- **Responsibilities:** Maria makes the weekly backup; Sarah keeps the encryption password.
+
+**Still without an answer:** where the two encrypted copies are kept, and which Supabase plan each project is on.
+
+**Needed for CV:** the first real encrypted backup, stored in two places and recorded here. None has been made yet. CV is Sarah's decision.
