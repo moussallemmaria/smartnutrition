@@ -4,6 +4,7 @@
 **Acceptance criteria:** The system sends water reminders according to the user's configured schedule.  
 **Priority:** Must  
 **Status:** Complete and verified (automated). Device OS delivery requires a native build / physical device check.  
+**Device verification complete (owner-confirmed, phone, isolated project, 2026-12-23):** (1) an hourly water reminder notification was received at 2:00 PM on 2026-12-23; (2) disabling reminders stopped the notifications; (3) the reminder settings persisted after closing and reopening the app.  
 **Related:** FR-044 water tracking and FR-045 targets are unchanged. Reminders never create WaterLogs.
 
 ## Architecture
@@ -74,7 +75,7 @@ Body: `{ enabled, startTime, endTime, intervalMinutes }`. JWT subject only; user
 
 ## Known limitations
 
-- Automated tests do not prove a physical Android/iOS device displayed a banner.
+- Automated tests do not prove a physical Android/iOS device displayed a banner. *2026-12-23:* device delivery has since been verified on the owner's phone (see the status lines above).
 - Expo Go may limit some notification behaviours; use a dev client / release build for full verification.
 - Mid-day glass completion cannot cancel already-scheduled OS notifications until the next app sync.
 - Web does not deliver local notifications.

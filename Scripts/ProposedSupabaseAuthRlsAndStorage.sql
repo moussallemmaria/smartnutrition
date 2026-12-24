@@ -462,6 +462,11 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO smartnutr
 ALTER DEFAULT PRIVILEGES IN SCHEMA public
     GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO smartnutrition_trusted;
 REVOKE ALL ON TABLE public."__EFMigrationsHistory" FROM PUBLIC, anon, authenticated, smartnutrition_trusted;
+-- NFR-004 (2026-12-23, owner-approved; applied to the isolated project): Supabase's default grants give the
+-- client roles TRUNCATE, which ignores row-level security. The grants above never include it; remove it
+-- from every existing table and from tables postgres creates later. The application never truncates.
+REVOKE TRUNCATE ON ALL TABLES IN SCHEMA public FROM anon, authenticated;
+ALTER DEFAULT PRIVILEGES FOR ROLE postgres IN SCHEMA public REVOKE TRUNCATE ON TABLES FROM anon, authenticated;
 
 -- ---------------------------------------------------------------------------
 -- Enable row-level security. Missing policies deny authenticated access.
@@ -1936,10 +1941,10 @@ BEGIN
         FOR UPDATE
     LOOP
         BEGIN
-            IF (NEW."ChangedAt" AT TIME ZONE (quota_row)."TimeZone")::date
-               = (quota_row)."SwapDate" THEN
-                swap_date := (quota_row)."SwapDate";
-                free_used := (quota_row)."FreeSwapsUsed";
+            IF (NEW."ChangedAt" AT TIME ZONE quota_row."TimeZone")::date
+               = quota_row."SwapDate" THEN
+                swap_date := quota_row."SwapDate";
+                free_used := quota_row."FreeSwapsUsed";
                 EXIT;
             END IF;
         EXCEPTION

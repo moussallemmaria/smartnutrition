@@ -12,6 +12,10 @@ Grocery lists for the authenticated user's **current Active meal plan**, built o
 
 No invented ingredient quantities, recipes, or food prices. When ingredient rows are missing for a selected meal, the response notes that transparently. When `FoodPrices` rows are missing, Optimized lists still generate without inventing a budget total.
 
+**Phone verification (owner-confirmed, isolated project, 2026-12-23):** the Free user received the basic grocery list and the Premium user received the optimized grocery list.
+
+**Owner-accepted limitation (2026-12-23):** Premium Optimized grocery lists cannot display item costs or a total until real `FoodPrices` data exists (the isolated project has 0 `FoodPrices` rows; costs stay null with an explanation, and the optimized ordering still applies). This is accepted under the existing FR-010 / FR-021 real-price exception (2026-12-23). No prices are invented or imported; the SRS wording is unchanged.
+
 ## Aggregation
 
 1. Load the caller's Active `MealPlan`.

@@ -3,6 +3,7 @@
 **SRS:** Desktop detailed tables — Confirmation (Must).  
 **AC:** An analyzed food is not added to the daily record until the user confirms it.  
 **Status:** Complete and verified (including concurrency + quantity hardening).  
+**Owner-accepted verification exception (2026-12-23):** `UX_FoodPhotoAnalyses_FoodLog` was applied and verified on the isolated project (unique, valid, predicate `"FoodLogID" IS NOT NULL`; 0 duplicates). Earlier concurrency evidence exists from the `FoodPhotoConfirmConcurrencyPostgresTests` run against the shared project. The isolated-project concurrency suite could **not** run: the isolated pooler connection was refused by the existing test safety guard (it cannot read the pooler username at connection time; the guard was intentionally left unchanged), and the direct host `db.oyfkgluxjnflnppkijyb.supabase.co` resolves only to IPv6 while this PC has no IPv6 internet route (one attempt, all 5 tests failed at connection; 0 test records created). **No isolated concurrency test is claimed as passed**, and no further attempts are authorized. The project owner accepts this verification limitation; the SRS wording and the CV status are unchanged.  
 **Related:** FR-040 analyze-only creates `PendingConfirmation` without a `FoodLog`. FR-042 correction edits pending items before confirm — see `food-photo-correct-fr042.md`.
 
 ## Behavior
@@ -63,6 +64,8 @@ Uses existing schema and checks:
 **`TargetMigration` unchanged:** `20261114105432_AddMealCatalogSeed` — `migrate-database` does not auto-apply this index; production receives the companion SQL under FR-041 approval.
 
 **Production (`punnhqbwgvprdjrvtwpf`):** duplicate `FoodLogID` check returned 0; companion SQL applied; `UX_FoodPhotoAnalyses_FoodLog` present (verified by `FoodPhotoConfirmConcurrencyPostgresTests.Production_project_has_no_foodlog_duplicates_and_unique_index`).
+
+*2026-12-23 (isolated project):* `Scripts/ApplyFoodPhotoAnalysisFoodLogUnique.sql` was applied once to the isolated project (`oyfkgluxjnflnppkijyb`) with owner approval, after a read-only check found 0 duplicate `FoodLogID` references (0 analyses). Verified afterwards: `UX_FoodPhotoAnalyses_FoodLog` exists, unique, valid and ready, with predicate `"FoodLogID" IS NOT NULL`. The PostgreSQL concurrency suite has **not** been run against the isolated project: it reads its connection from User Secrets (the shared project, refused by the test guard), so running it on the isolated project needs a test-code change that awaits separate approval.
 
 ## Concurrency model
 
