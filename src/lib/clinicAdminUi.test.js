@@ -154,9 +154,28 @@ test('Profile shows a clinic administrator account view instead of the Regular U
   assert.match(profile, /listManagedClinics\(session\.accessToken\)/);
   assert.match(profile, /status: 'clinicAdmin'/);
   assert.match(profile, /Clinic administrator account/);
-  assert.match(profile, /title="Clinic dashboard"/);
-  assert.match(profile, /title="Clinic information"/);
-  assert.match(profile, /title="Clinic clients"/);
+  // Clinic tools sheet: exactly these four entries, in this order.
+  const sheet = profile.slice(profile.indexOf("visible={sheet === 'clinicTools'}"), profile.indexOf('</BottomSheet>', profile.indexOf("visible={sheet === 'clinicTools'}")));
+  assert.deepEqual([...sheet.matchAll(/\btitle="([^"]+)"/g)].map((m) => m[1]).slice(1), [
+    'Clinic information',
+    'Clinic availability',
+    'Clinic statistics',
+    'Payments',
+  ]);
+  assert.match(sheet, /withClinic\('\/clinic\/edit'\)/);
+  assert.match(sheet, /withClinic\('\/clinic\/availability'\)/);
+  assert.match(sheet, /router\.push\('\/payments'\)/);
+  // The dashboard, clients, dietitians and appointments are reached from Home and the bottom navigation instead.
+  const home = read('src/components/ClinicAdminHome.js');
+  assert.match(home, /const QUICK_KEYS = \['dietitians', 'clients', 'appointments', 'statistics'\]/);
+  const nav = read('src/lib/bottomNav.js');
+  assert.match(nav, /key: 'clinicAppointments'[^\n]*href: '\/clinic\/appointments'/);
+  assert.match(nav, /key: 'clinicDietitians', href: '\/clinic\/dietitians'/);
+  // Profile keeps Sign out; the drawer pins Profile and Sign out at the bottom.
+  assert.match(profile, /if \(state\.status === 'clinicAdmin'\)[\s\S]*?right=\{signOutButton\}/);
+  assert.match(home, /key: 'profile', label: 'Profile'[^\n]*href: '\/profile'/);
+  assert.match(home, /key: 'signout'[\s\S]*?await signOutSession\(\);\s+router\.replace\('\/welcome'\)/);
+  assert.equal((home.match(/footer=\{MENU_FOOTER\}/g) || []).length, 2);
   assert.ok((profile.match(/router\.push\('\/payments'\)/g) || []).length >= 3);
   assert.ok(profile.indexOf('listDietitianClients(session.accessToken') < profile.indexOf('listManagedClinics(session.accessToken)'));
 });
@@ -284,8 +303,9 @@ test('FR-072 dietitians screen: session gate, states, confirmation before remova
   assert.match(screen, /addClinicDietitian\(token, clinicId, candidate\.dietitianId\)/);
   assert.match(screen, /disabled=\{Boolean\(busyId\)\}/);
   assert.equal(/Math\.random|placeholder/i.test(screen), false);
-  const profile = read('src/app/profile/index.js');
-  assert.match(profile, /title="Clinic dietitians"/);
+  // Opened from the Home quick actions and the Dietitians tab (no longer from the Profile's Clinic tools).
+  assert.match(read('src/components/ClinicAdminHome.js'), /QUICK_KEYS = \[[^\]]*'dietitians'/);
+  assert.match(read('src/lib/bottomNav.js'), /key: 'clinicDietitians', href: '\/clinic\/dietitians'/);
 });
 
 // ---- FR-073 Clinic Appointments and Availability ----
@@ -399,7 +419,9 @@ test('FR-073 screens: read-only appointments, notice, filters, states, and avail
   assert.match(editor, /modesForDietitian/);
 
   const profile = read('src/app/profile/index.js');
-  assert.match(profile, /title="Clinic appointments"/);
+  // Appointments open from the Appointments tab and the Home quick actions; availability stays in Clinic tools.
+  assert.match(read('src/lib/bottomNav.js'), /key: 'clinicAppointments'[^\n]*href: '\/clinic\/appointments'/);
+  assert.match(read('src/components/ClinicAdminHome.js'), /QUICK_KEYS = \[[^\]]*'appointments'/);
   assert.match(profile, /title="Clinic availability"/);
   assert.match(read('src/app/clinic/clients.js'), /unresolvedNotice/);
   assert.match(read('src/app/payments/index.js'), /role === 'ClinicAdmin' \? <Text style=\{styles\.lead\}>\{CLINIC_ADMIN_MESSAGES\.unresolvedNotice\}/);

@@ -183,6 +183,11 @@ public sealed class PrivacyAccessMatrixTests
     [
         "AdminAccountStatusController.Reactivate",
         "AdminAccountStatusController.Suspend",
+        // FR-083: platform administrators only, never on their own account, every change audited
+        // (AdminSubscriptionViewTests, SubscriptionOperationsTests.Non_admin_grant_is_refused_...).
+        "AdminSubscriptionController.Cancel",
+        "AdminSubscriptionController.Grant",
+        "AdminSubscriptionController.View",
         "DietitianClientController.CreateAssignment",
         "DietitianClientController.EndAssignment",
         "DietitianClientController.Get",

@@ -181,7 +181,22 @@ public class SimulatedPaymentProviderTests
             .Where(type => typeof(IPaymentProvider).IsAssignableFrom(type) && type is { IsInterface: false, IsAbstract: false })
             .ToList();
 
-        Assert.Equal([typeof(SimulatedPaymentProvider)], implementations);
+        // FR-083's SubscriptionOperations.NoProvider is a private stand-in for methods that never contact a provider:
+        // it supports no method and refuses every call, so the simulator is still the only provider that can pay.
+        var noProvider = typeof(SmartNutrition.Billing.SubscriptionOperations)
+            .GetNestedType("NoProvider", BindingFlags.NonPublic)!;
+        Assert.Equal(
+            new[] { typeof(SimulatedPaymentProvider), noProvider }.OrderBy(type => type.FullName, StringComparer.Ordinal),
+            implementations.OrderBy(type => type.FullName, StringComparer.Ordinal));
+        Assert.True(noProvider.IsNestedPrivate);
+        var stub = (IPaymentProvider)noProvider.GetField("Instance", BindingFlags.Public | BindingFlags.Static)!.GetValue(null)!;
+        Assert.True(stub.IsTest);
+        Assert.Empty(stub.SupportedMethods);
+        // The stub throws before returning a task, so the call itself fails.
+        Assert.Throws<InvalidOperationException>(() =>
+            { _ = stub.CreateCheckoutAsync(new ProviderCheckoutRequest(Guid.NewGuid(), 1m, "USD", "Card", Start), CancellationToken.None); });
+        Assert.Throws<InvalidOperationException>(() =>
+            { _ = stub.ReverseAsync(new ProviderReversalRequest("ref", 1m, "USD"), CancellationToken.None); });
         Assert.True(NewProvider(new AdjustableClock(Start)).IsTest);
     }
 

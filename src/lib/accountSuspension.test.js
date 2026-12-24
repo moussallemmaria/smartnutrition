@@ -167,7 +167,7 @@ test('requests report suspensions and still return the same result to every scre
 });
 
 test('the layout opens the screen, which reads only the own status and sends no user id', () => {
-  const layout = read('app/_layout.js');
+  const layout = read('app/_layout.js').replace(/\r\n/g, '\n'); // same check for CRLF and LF checkouts
   assert.match(layout, /onAccountSuspended\(\(\) => \{\n\s+if \(shouldOpenSuspendedScreen\(pathnameRef\.current\)\) router\.replace\(SUSPENDED_ROUTE\);/);
   const api = read('api/accountStatus.js');
   assert.match(api, /request\(ACCOUNT_STATUS_PATH, \{ token \}\)/);

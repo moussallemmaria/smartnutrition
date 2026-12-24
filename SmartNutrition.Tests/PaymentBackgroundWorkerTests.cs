@@ -322,8 +322,10 @@ public sealed class PaymentBackgroundWorkerTests
             .Select(type => type.Name)
             .OrderBy(name => name, StringComparer.Ordinal)
             .ToList();
-        // FR-070's confirmation email worker is the only other one (registered only when email is configured).
-        Assert.Equal(["AppointmentHoldSweeper", "DeletionProcessingWorker", "PaymentConfirmationEmailWorker"], hosted);
+        // FR-070's confirmation email worker (registered only when email is configured) and FR-083's subscription
+        // checkout sweeper, which only closes unpaid Premium checkouts, are the only other ones.
+        Assert.Equal(["AppointmentHoldSweeper", "DeletionProcessingWorker", "PaymentConfirmationEmailWorker", "SubscriptionCheckoutSweeper"], hosted);
+        Assert.Equal(TimeSpan.FromMinutes(1), SmartNutrition.Billing.SubscriptionCheckoutSweeper.Interval);
         Assert.False(typeof(IHostedService).IsAssignableFrom(typeof(PaymentBackgroundProcessor)));
         Assert.Equal(TimeSpan.FromMinutes(1), AppointmentHoldSweeper.Interval);
 
@@ -332,6 +334,8 @@ public sealed class PaymentBackgroundWorkerTests
         Assert.Equal(1, Count(program, "AddSingleton<SmartNutrition.Payments.PaymentBackgroundProcessor>()"));
         Assert.Equal(1, Count(program, "AddHostedService<SmartNutrition.Payments."));
         Assert.Equal(1, Count(program, "AddHostedService<SmartNutrition.Payments.PaymentConfirmationEmailWorker>()"));
+        Assert.Equal(1, Count(program, "AddHostedService<SmartNutrition.Billing.SubscriptionCheckoutSweeper>()"));
+        Assert.Equal(4, Count(program, "AddHostedService<"));
     }
 
     // ---------- 12: no overlapping runs ----------
