@@ -263,7 +263,7 @@ public sealed class SimulatedCheckoutEndpointTests
     public void The_page_script_reads_the_token_from_the_fragment_removes_it_and_returns_only_to_the_fixed_address()
     {
         var root = PaymentEndpointsTests.RepoRoot();
-        var script = File.ReadAllText(Path.Combine(root, "wwwroot", "js", "simulated-checkout.js"));
+        var script = File.ReadAllText(Path.Combine(root, "wwwroot", "js", "simulated-checkout.js")).ReplaceLineEndings("\n");
         var page = File.ReadAllText(Path.Combine(root, "Views", "SimulatedCheckout", "Index.cshtml"));
 
         Assert.Contains("window.location.hash", script, StringComparison.Ordinal);

@@ -176,9 +176,14 @@ test('clients API and screens are wired for FR-061', () => {
   assert.match(profile, /My clients/);
   assert.match(home, /listDietitianClients/);
   assert.match(home, /status: 'dietitian'/);
-  assert.match(home, /router\.push\('\/clients'\)/);
-  assert.match(home, /router\.push\('\/availability'\)/);
-  assert.match(home, /router\.push\('\/profile'\)/);
+  // 2026-12-23: the dietitian Home moved to components/DietitianHome.js, and My clients,
+  // My appointments, My availability and Profile became dietitian bottom-bar tabs (lib/bottomNav.js).
+  assert.match(home, /return <DietitianHome /);
+  const { DIETITIAN_NAV_TABS } = require('./bottomNav');
+  const hrefs = DIETITIAN_NAV_TABS.map((tab) => tab.href);
+  for (const href of ['/clients', '/availability', '/profile']) {
+    assert.ok(hrefs.includes(href), href);
+  }
   assert.equal(/router\.replace\(\s*['"]\/clients['"]\s*\)/.test(home), false);
   assert.match(sql, /list_care_relationship_client_public_names/);
   assert.match(sql, /SECURITY DEFINER/);

@@ -173,3 +173,22 @@ test('plan level chip', () => {
   assert.equal(adaptationChip({ isAdvanced: false }), 'Free · basic personalization');
   assert.equal(adaptationChip(null), null);
 });
+
+test('changing the meal pattern offers the profile meals-per-day range', () => {
+  const { mealsPerDayChoices } = require('./adaptivePlanUi');
+  const choices = mealsPerDayChoices({ minMealsPerDay: 2, maxMealsPerDay: 5 }, 3);
+  assert.deepEqual(choices.map((item) => item.value), [2, 3, 4, 5]);
+  assert.equal(choices.find((item) => item.current).value, 3);
+  assert.equal(choices[0].label, '2 meals a day');
+  assert.deepEqual(mealsPerDayChoices(null, null).map((item) => item.value), [2, 3, 4, 5, 6]);
+});
+
+test('Create my plan refreshes the assessment only when that is the sole blocker', () => {
+  const { canRefreshAssessment } = require('./adaptivePlanUi');
+  assert.equal(canRefreshAssessment(['AssessmentOutdated']), true);
+  assert.equal(canRefreshAssessment(['NoAssessment']), true);
+  assert.equal(canRefreshAssessment(['AssessmentOutdated', 'ProfileIncomplete']), false);
+  assert.equal(canRefreshAssessment(['DietitianReviewRequired']), false);
+  assert.equal(canRefreshAssessment([]), false);
+  assert.equal(canRefreshAssessment(undefined), false);
+});

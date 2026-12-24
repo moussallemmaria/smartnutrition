@@ -3,8 +3,9 @@ import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { getWeeklyReportLatest } from '../../api/weeklyReport';
 import { ScreenShell } from '../../components/ScreenShell';
-import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
-import { PREMIUM_UPGRADE_ACTION } from '../../lib/premiumSubscriptionUi';
+import { BottomSheet, CalmRow, Footnote, PhotoHero, SoftNote, StatGrid, StatTile, TopTitle, calmPageStyles as page } from '../../components/calmPage';
+import { PillButton, Ring, TextLink, TextLinks } from '../../components/modern';
+import { MessageBox } from '../../components/ui';
 import { startTimer } from '../../lib/perf';
 import {
   describeWeeklyReportState,
@@ -14,11 +15,27 @@ import {
   isArabicText,
 } from '../../lib/weeklyReportUi';
 import { clearSession, loadSession } from '../../session';
-import { calmColors as colors, calmRadius as radius } from '../../theme';
-import { calmSheet } from '../../components/calm';
+import { font, ui } from '../../theme';
+
+const HERO = require('../../../assets/images/meals/breakfast.jpg');
+
+function shortDate(iso) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso ?? ''));
+  if (!match) return null;
+  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+function weekDay(iso) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso ?? ''));
+  if (!match) return iso;
+  return new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
+const num = (value) => (value == null ? null : Number(value).toLocaleString('en-US'));
 
 export default function WeeklyNutritionReportScreen() {
   const [state, setState] = useState({ status: 'loading' });
+  const [details, setDetails] = useState(false);
   const hasReadyRef = useRef(false);
 
   const expired = useCallback(async () => {
@@ -85,10 +102,9 @@ export default function WeeklyNutritionReportScreen() {
 
   if (view === 'loading') {
     return (
-      <ScreenShell variant="modern" title="Weekly Nutrition Report" onBack={back}>
-        <View style={styles.center}>
-          <ActivityIndicator color={colors.buttonText} />
-          <Text style={styles.muted}>Loading weekly nutrition report…</Text>
+      <ScreenShell variant="modern" topTitle={<TopTitle>Weekly report</TopTitle>} onBack={back}>
+        <View style={page.center}>
+          <ActivityIndicator color={ui.ink} />
         </View>
       </ScreenShell>
     );
@@ -96,28 +112,26 @@ export default function WeeklyNutritionReportScreen() {
 
   if (view === 'error') {
     return (
-      <ScreenShell variant="modern" title="Weekly Nutrition Report" onBack={back}>
+      <ScreenShell variant="modern" topTitle={<TopTitle>Weekly report</TopTitle>} onBack={back}>
         <MessageBox {...(state.message || { title: 'Something went wrong.' })} />
-        <GhostButton title="Try again" onPress={() => load({ soft: false, force: true })} />
-        <GhostButton title="Back to home" onPress={() => router.replace('/home')} />
+        <PillButton title="Try again" onPress={() => load({ soft: false, force: true })} />
       </ScreenShell>
     );
   }
 
   if (view === 'premium') {
     return (
-      <ScreenShell variant="modern" title="Weekly Nutrition Report" onBack={back}>
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>Premium feature</Text>
-          <Text style={styles.muted}>
-            Weekly nutrition reports are included with Premium. They summarize nutrition intake, meal
-            adherence, water, activity, and progress for the completed week using your recorded data.
+      <ScreenShell variant="modern" topTitle={<TopTitle>Weekly report</TopTitle>} onBack={back}>
+        <PhotoHero source={HERO} title="Your week, summed up" subtitle="Included with Premium" height={150} />
+        <View style={page.card}>
+          <Text style={page.cardTitle}>A Premium feature</Text>
+          <Text style={page.muted}>
+            Each finished week: what you ate, meals on plan, water, activity and weight, from what you logged.
           </Text>
-          {state.message?.title ? <Text style={styles.missing}>{state.message.title}</Text> : null}
         </View>
-        {/* FR-083: opens the existing Premium screen; the report stays locked until the server reports Premium. */}
-        <PrimaryButton title={PREMIUM_UPGRADE_ACTION.title} onPress={() => router.push(PREMIUM_UPGRADE_ACTION.route)} showArrow={false} />
-        <GhostButton title="Back to home" onPress={() => router.replace('/home')} />
+        <TextLinks>
+          <TextLink title="Back to Home" onPress={() => router.replace('/home')} />
+        </TextLinks>
       </ScreenShell>
     );
   }
@@ -125,180 +139,114 @@ export default function WeeklyNutritionReportScreen() {
   const report = state.report;
   const nutrition = report.nutrition;
   const adherence = report.mealAdherence;
+  const start = shortDate(report.weekStartDate);
+  const end = shortDate(report.weekEndDate);
+  const range = start && end ? `${start} – ${end}` : null;
+  const totalSlots = adherence.completedSlots + adherence.skippedSlots + adherence.plannedSlots;
+  const avgWaterL = report.water.averageMlOnLoggedDays != null ? (report.water.averageMlOnLoggedDays / 1000).toFixed(1) : null;
 
   return (
-    <ScreenShell variant="modern" title="Weekly Nutrition Report" onBack={back}>
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Completed week</Text>
-        <Text style={styles.budgetLine}>
-          {report.weekStartDate} → {report.weekEndDate}
-        </Text>
-        <Text style={styles.muted}>
-          {report.timeZone}
-          {report.goalLabel ? ` · Goal: ${report.goalLabel}` : ''}
-        </Text>
-        {report.summary ? (
-          <Text style={[styles.muted, isArabicText(report.summary) ? styles.rtl : null]}>
-            {report.summary}
-          </Text>
-        ) : null}
-      </View>
+    <ScreenShell variant="modern" topTitle={<TopTitle>Weekly report</TopTitle>} onBack={back}>
+      <PhotoHero source={HERO} title="Your week" subtitle={range ?? report.weekStartDate} />
 
       {view === 'empty' ? (
-        <View style={styles.card}>
-          <Text style={styles.cardTitle}>No tracking data this week</Text>
-          <Text style={styles.muted}>
-            This completed week has no recorded food, water, activity, meal slots, or progress rows.
-            Missing days are not treated as zero intake.
-          </Text>
-          <PrimaryButton title="Open progress analytics" onPress={() => router.push('/progress')} showArrow={false} />
-        </View>
+        <SoftNote iconName="leaf-outline" tone="sand">
+          Nothing was logged this week. Days without logs don't count as zero.
+        </SoftNote>
       ) : null}
 
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Nutrition intake</Text>
-        <Text style={styles.muted}>
-          {nutrition.foodLogCount} food log(s) across {nutrition.daysWithFoodLogs} day(s)
-        </Text>
-        <Text style={styles.budgetLine}>
-          Total {nutrition.totalCalories ?? '—'} kcal · Avg/logged day {nutrition.averageCaloriesOnLoggedDays ?? '—'}{' '}
-          kcal
-        </Text>
-        <Text style={styles.muted}>
-          Avg macros: P {nutrition.averageProteinGOnLoggedDays ?? '—'}g · C{' '}
-          {nutrition.averageCarbsGOnLoggedDays ?? '—'}g · F {nutrition.averageFatGOnLoggedDays ?? '—'}g
-        </Text>
-        {nutrition.calorieTarget != null ? (
-          <Text style={styles.muted}>
-            Targets: {nutrition.calorieTarget} kcal · P {nutrition.proteinTargetG ?? '—'}g · C{' '}
-            {nutrition.carbTargetG ?? '—'}g · F {nutrition.fatTargetG ?? '—'}g
+      <View style={[page.card, page.cardRow]}>
+        <Ring
+          percent={adherence.completionRatePercent ?? 0}
+          size={84}
+          stroke={9}
+          label={adherence.completionRatePercent != null ? formatPercent(adherence.completionRatePercent) : '—'}
+        />
+        <View style={styles.grow}>
+          <Text style={page.cardTitle}>Meals on plan</Text>
+          <Text style={page.muted}>
+            {totalSlots ? `${adherence.completedSlots} of ${totalSlots} meals eaten` : 'No planned meals this week'}
+            {adherence.skippedSlots ? ` · ${adherence.skippedSlots} skipped` : ''}
           </Text>
-        ) : null}
+        </View>
+      </View>
+
+      <StatGrid>
+        <StatTile tone="sand" iconName="flame-outline" label="Avg calories" value={num(nutrition.averageCaloriesOnLoggedDays)} unit="kcal" />
+        <StatTile tone="sage" iconName="barbell-outline" label="Avg protein" value={nutrition.averageProteinGOnLoggedDays ?? null} unit="g" />
+        <StatTile tone="mist" iconName="water-outline" label="Avg water" value={avgWaterL} unit="L" />
+        <StatTile tone="lavender" iconName="footsteps-outline" label="Active days" value={report.activity.activityDayCount ?? null} unit="of 7" />
+      </StatGrid>
+
+      {report.summary ? (
+        <SoftNote>
+          <Text style={isArabicText(report.summary) ? styles.rtl : null}>{report.summary}</Text>
+        </SoftNote>
+      ) : null}
+
+      <TextLinks>
+        <TextLink title="See the full week" onPress={() => setDetails(true)} />
+      </TextLinks>
+
+      <BottomSheet visible={details} title={range ? `Week of ${range}` : 'Your week'} onClose={() => setDetails(false)}>
+        <CalmRow
+          iconName="restaurant-outline"
+          tone="sand"
+          title={`${num(nutrition.totalCalories) ?? '—'} kcal in total`}
+          subtitle={`${nutrition.foodLogCount} logs on ${nutrition.daysWithFoodLogs} days · avg P ${nutrition.averageProteinGOnLoggedDays ?? '—'} g · C ${nutrition.averageCarbsGOnLoggedDays ?? '—'} g · F ${nutrition.averageFatGOnLoggedDays ?? '—'} g${nutrition.calorieTarget != null ? ` · target ${num(nutrition.calorieTarget)} kcal` : ''}`}
+        />
+        <CalmRow
+          iconName="water-outline"
+          tone="mist"
+          title={`${formatMl(report.water.totalMl) || '0 ml'} of water`}
+          subtitle={`Target ${formatMl(report.water.waterTargetMl) || 'not set'}`}
+        />
+        <CalmRow
+          iconName="walk-outline"
+          tone="lavender"
+          title={`${num(report.activity.totalSteps) ?? 0} steps · ${report.activity.workoutCount} workouts`}
+          subtitle={`${report.activity.activityDayCount} active days`}
+        />
+        <CalmRow
+          iconName="trending-down-outline"
+          tone="blush"
+          title={
+            report.progress.weightChangeKg != null
+              ? `Weight ${formatKg(report.progress.weightChangeKg)}`
+              : 'No weight change recorded'
+          }
+          subtitle={
+            report.progress.interpretation ||
+            `${formatKg(report.progress.startWeightKg) || '—'} → ${formatKg(report.progress.endWeightKg) || '—'}`
+          }
+        />
         {nutrition.hasIncompleteNutritionData ? (
-          <Text style={styles.missing}>
-            Some nutrition fields are missing from logged meals. Totals use recorded values only.
-          </Text>
+          <Footnote>Some logged meals miss nutrition values; totals use what was recorded.</Footnote>
         ) : null}
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Meal adherence</Text>
-        <Text style={styles.budgetLine}>
-          {adherence.completedSlots} completed · {adherence.skippedSlots} skipped · {adherence.plannedSlots} planned
-          {adherence.completionRatePercent != null
-            ? ` (${formatPercent(adherence.completionRatePercent)} completed)`
-            : ''}
-        </Text>
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Water</Text>
-        <Text style={styles.budgetLine}>
-          Total {formatMl(report.water.totalMl) || '0 ml'} · Avg/logged day{' '}
-          {formatMl(report.water.averageMlOnLoggedDays) || '—'}
-        </Text>
-        <Text style={styles.muted}>Target {formatMl(report.water.waterTargetMl) || 'not set'}</Text>
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Activity</Text>
-        <Text style={styles.muted}>
-          {report.activity.activityDayCount} active day(s) · {report.activity.totalSteps} steps ·{' '}
-          {report.activity.workoutCount} workout(s)
-        </Text>
-        {report.activity.activities.slice(0, 6).map((item) => (
-          <Text key={`${item.activityDate}-${item.activityType}-${item.steps ?? 0}`} style={styles.muted}>
-            {item.activityDate}: {item.activityType}
-            {item.durationMinutes != null ? ` · ${item.durationMinutes} min` : ''}
-            {item.steps != null ? ` · ${item.steps} steps` : ''}
-          </Text>
-        ))}
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Progress</Text>
-        <Text style={styles.muted}>
-          Start {formatKg(report.progress.startWeightKg) || '—'} → End{' '}
-          {formatKg(report.progress.endWeightKg) || '—'}
-          {report.progress.weightChangeKg != null
-            ? ` · Change ${formatKg(report.progress.weightChangeKg)}`
-            : ''}
-        </Text>
-        {report.progress.interpretation ? (
-          <Text
-            style={[styles.muted, isArabicText(report.progress.interpretation) ? styles.rtl : null]}
-          >
-            {report.progress.interpretation}
-          </Text>
-        ) : null}
-      </View>
-
-      <View style={styles.card}>
-        <Text style={styles.cardTitle}>Daily breakdown</Text>
+        <Text style={[page.section, styles.dayTitle]}>Day by day</Text>
         {report.days.map((day) => (
-          <Text key={day.date} style={styles.muted}>
-            {day.date}:{' '}
-            {day.hasFoodLogs ? `${day.calories ?? '—'} kcal` : 'no food logs'}
-            {day.hasWaterLogs ? ` · ${formatMl(day.waterMl)}` : ''}
-            {day.hasActivity && day.steps != null ? ` · ${day.steps} steps` : ''}
-            {` · meals ${day.completedSlots}/${day.completedSlots + day.skippedSlots + day.plannedSlots}`}
-          </Text>
+          <View key={day.date} style={styles.day}>
+            <Text style={styles.dayName}>{weekDay(day.date)}</Text>
+            <Text style={styles.dayValue}>
+              {day.hasFoodLogs ? `${num(day.calories) ?? '—'} kcal` : '—'}
+              {day.hasWaterLogs ? ` · ${formatMl(day.waterMl)}` : ''}
+              {` · ${day.completedSlots}/${day.completedSlots + day.skippedSlots + day.plannedSlots} meals`}
+            </Text>
+          </View>
         ))}
-      </View>
-
-      {report.notes.map((note) => (
-        <Text key={note} style={[styles.footnote, isArabicText(note) ? styles.rtl : null]}>
-          {note}
-        </Text>
-      ))}
-
-      <GhostButton title="Refresh" onPress={() => load({ soft: false, force: true })} />
-      <GhostButton title="Open progress analytics" onPress={() => router.push('/progress')} />
+        {report.notes.map((note) => (
+          <Footnote key={note}>{note}</Footnote>
+        ))}
+      </BottomSheet>
     </ScreenShell>
   );
 }
 
-const styles = calmSheet({
-  center: {
-    paddingVertical: 80,
-    alignItems: 'center',
-    gap: 12,
-  },
-  card: {
-    backgroundColor: colors.white,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 14,
-    gap: 8,
-  },
-  cardTitle: {
-    fontSize: 17,
-    fontWeight: '800',
-    color: colors.text,
-  },
-  muted: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.muted,
-  },
-  budgetLine: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  missing: {
-    fontSize: 12,
-    lineHeight: 17,
-    color: colors.muted,
-  },
-  footnote: {
-    fontSize: 12,
-    lineHeight: 17,
-    color: colors.muted,
-  },
-  rtl: {
-    textAlign: 'right',
-    writingDirection: 'rtl',
-  },
+const styles = StyleSheet.create({
+  grow: { flex: 1, gap: 2 },
+  rtl: { textAlign: 'right', writingDirection: 'rtl' },
+  dayTitle: { marginTop: 6 },
+  day: { flexDirection: 'row', justifyContent: 'space-between', gap: 10, paddingVertical: 6, borderBottomWidth: 1, borderBottomColor: ui.line },
+  dayName: { fontFamily: font.medium, fontSize: 13, color: ui.ink },
+  dayValue: { flexShrink: 1, textAlign: 'right', fontFamily: font.regular, fontSize: 13, color: ui.inkSoft },
 });

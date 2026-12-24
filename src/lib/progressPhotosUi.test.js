@@ -106,6 +106,11 @@ test('the screen has the upload, gallery, compare, delete-confirm and state hand
   assert.doesNotMatch(screen, /analyzeFoodPhoto|analyzeBodyAssessment|estimate/);
 });
 
+test('iPhone library photos are requested in a compatible format, not HEIC', () => {
+  const screen = read('app/progress-photos/index.js');
+  assert.match(screen, /launchImageLibraryAsync\(\{[\s\S]*?preferredAssetRepresentationMode:\s*ImagePicker\.UIImagePickerPreferredAssetRepresentationMode\?\.Compatible/);
+});
+
 test('Progress links to the progress photos screen', () => {
   const progress = read('app/progress/index.js');
   assert.equal(ui.PROGRESS_PHOTOS_ROUTE, '/progress-photos');

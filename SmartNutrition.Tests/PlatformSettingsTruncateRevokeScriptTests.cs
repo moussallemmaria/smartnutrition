@@ -48,8 +48,10 @@ public sealed class PlatformSettingsTruncateRevokeScriptTests
     {
         static string Hash(string name)
         {
+            // Git stores LF; a Windows checkout has CRLF. Latin1 keeps every other byte as it is.
+            var lf = File.ReadAllText(Path.Combine(AdminAuditServiceTests.RepoRoot(), "Scripts", name), System.Text.Encoding.Latin1).Replace("\r\n", "\n");
             using var sha = System.Security.Cryptography.SHA256.Create();
-            return Convert.ToHexString(sha.ComputeHash(File.ReadAllBytes(Path.Combine(AdminAuditServiceTests.RepoRoot(), "Scripts", name)))).ToLowerInvariant();
+            return Convert.ToHexString(sha.ComputeHash(System.Text.Encoding.Latin1.GetBytes(lf))).ToLowerInvariant();
         }
 
         Assert.Equal("6eee8780e2ea7c087e768e1792b615744dbb0565dbb8bb0b2e8575940bfd7ea2", Hash("ApplyAiSettingsWriteProtection.sql"));

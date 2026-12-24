@@ -73,5 +73,16 @@ export async function generateNextAdaptivePlan(token) {
     invalidateUserData();
     return { ok: true, result: pickAdaptivePlan(body) };
   }
+  // FR-009 blockers: keep the codes so the screen can fix or explain each one.
+  if (status === 422 && Array.isArray(body?.planBlockers) && body.planBlockers.length) {
+    return {
+      ok: false,
+      kind: 'warning',
+      title: body.title || 'Your next plan could not be created yet.',
+      errors: body.planBlockers.map((item) => item?.message).filter(Boolean),
+      fieldErrors: {},
+      blockerCodes: body.planBlockers.map((item) => item?.code).filter(Boolean),
+    };
+  }
   return { ok: false, ...describeFailure(status, body, 'The next adaptive plan could not be generated.') };
 }

@@ -152,3 +152,7 @@ The running API must be restarted on the FR-080 build first, otherwise the route
 8. **No access for other roles:** a Dietitian, a Clinic Administrator or a System Administrator does not get the feature (403 message).
 9. **Body assessment unchanged:** the body-assessment photos and their retention choice behave as before, and Progress history is unchanged.
 10. **Optional, read-only database check:** the new rows have `MediaType = 'ProgressPhoto'`, a null `BodyView` and `BodyAssessmentID`, and a path under the owner's folder.
+
+## iPhone library photos (fixed 2026-12-24)
+
+Photos chosen from an iPhone library were uploaded as HEIC and refused with 400. The screen now passes `preferredAssetRepresentationMode: Compatible`, like the food-photo screen. Found and confirmed on an iPhone by Maria: refused before the fix; saved, viewed and deleted after it. A test in `progressPhotosUi.test.js` checks that the setting stays. The camera path is unchanged and was not retested. Status unchanged (CV).

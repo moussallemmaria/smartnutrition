@@ -12,12 +12,14 @@ import { schedulePlanPeriodReminder } from '../lib/planPeriodReminderScheduler';
 import { getNutritionAssessmentReadiness } from '../api/nutritionAssessment';
 import { getSync } from '../api/sync';
 import { ClinicAdminHome } from '../components/ClinicAdminHome';
+import { DietitianHome } from '../components/DietitianHome';
+import { forgetAccountKindUnless, setAccountKind } from '../lib/bottomNav';
 import { SystemAdminHome } from '../components/SystemAdminHome';
 import { getPlatformFeeSchedule } from '../api/platformFees';
 import { getDietitianApplicationStatus } from '../api/dietitianApplications';
 import { hasApplicationDraft } from '../lib/dietitianApplicationDraftStore';
 import { ScreenShell } from '../components/ScreenShell';
-import { PillButton, Ring, Tile, TileLabel, TONES } from '../components/modern';
+import { PillButton, Ring, TONES } from '../components/modern';
 import { dishPhotoFor, otherMealPhotoFor } from '../components/mealPhotos';
 import { SideMenu } from '../components/SideMenu';
 import { MessageBox } from '../components/ui';
@@ -27,7 +29,6 @@ import {
   describeRenewReminder,
   describeWaterReminder,
   displayFirstName,
-  formatToday,
   greetingFor,
   pickNextMeal,
   pickNextStep,
@@ -63,6 +64,7 @@ export default function Home() {
 
     // FR-003: warm cache for instant paint when possible, then one forced refresh.
     // http.js already retries once on connection failures — avoid stacking 3× timeouts.
+    forgetAccountKindUnless(session.user?.id ?? null);
     let syncResult = keepVisible
       ? await getSync(session.accessToken, { force: false })
       : { ok: false };
@@ -93,6 +95,7 @@ export default function Home() {
         return;
       }
       if (clientsResult.ok) {
+        setAccountKind('dietitian', session.user?.id ?? null);
         readyRef.current = true;
         setState({
           status: 'dietitian',
@@ -283,67 +286,7 @@ export default function Home() {
   }
 
   if (state.status === 'dietitian') {
-    const name =
-      state.session?.user?.fullName || state.session?.user?.FullName || null;
-    const firstName = displayFirstName(name);
-    return (
-      <ScreenShell variant="modern">
-        <View style={styles.dietitianHero}>
-          <Text style={styles.date}>{formatToday()}</Text>
-          <Text style={styles.title} accessibilityRole="header">
-            {firstName ? `Hi ${firstName}` : 'Welcome back'}
-          </Text>
-          <Text style={styles.subtitle}>
-            Dietitian workspace. Use Profile for account settings, or open clients and availability
-            below. Regular-user Today summaries are not shown on this account.
-          </Text>
-        </View>
-        <Tile tone="sage" style={styles.card}>
-          <TileLabel tone="sage">My clients</TileLabel>
-          <Text style={styles.cardBody}>
-            View assigned clients, assessments, plans, appointments, and progress
-            {typeof state.clientCount === 'number' ? ` · ${state.clientCount} active` : ''}.
-          </Text>
-          <PillButton title="Open My clients" onPress={() => router.push('/clients')} />
-        </Tile>
-        <Tile tone="lavender" style={styles.card}>
-          <TileLabel tone="lavender">My appointments</TileLabel>
-          <Text style={styles.cardBody}>
-            Open every booking for your dietitian account — Booked, PendingDeposit, and other
-            statuses — without opening a client first.
-          </Text>
-          <PillButton title="Open My appointments" onPress={() => router.push('/appointments')} />
-        </Tile>
-        <Tile tone="mist" style={styles.card}>
-          <TileLabel tone="mist">My availability</TileLabel>
-          <Text style={styles.cardBody}>
-            Create, update, and remove open appointment windows shown on your public profile.
-          </Text>
-          <PillButton title="Open My availability" onPress={() => router.push('/availability')} />
-        </Tile>
-        <Tile tone="sage" style={styles.card}>
-          <TileLabel tone="sage">Consultation price</TileLabel>
-          <Text style={styles.cardBody}>
-            Set, update, or clear the one price users pay for online and in-person consultations.
-          </Text>
-          <PillButton title="Open Consultation price" onPress={() => router.push('/consultation-price')} />
-        </Tile>
-        <Tile tone="mist" style={styles.card}>
-          <TileLabel tone="mist">Professional profile</TileLabel>
-          <Text style={styles.cardBody}>
-            Independent or clinic member, verification status, specialization, languages and visit modes.
-          </Text>
-          <PillButton title="Open Professional profile" onPress={() => router.push('/dietitian-profile')} />
-        </Tile>
-        <Tile tone="white" style={styles.card}>
-          <TileLabel tone="white">Profile</TileLabel>
-          <Text style={styles.cardBody}>
-            Account details and sign-in methods. You can also open Profile from the tab bar.
-          </Text>
-          <PillButton title="Open Profile" onPress={() => router.push('/profile')} />
-        </Tile>
-      </ScreenShell>
-    );
+    return <DietitianHome session={state.session} clientCount={state.clientCount} />;
   }
 
   const { sync, session, readiness, plan } = state;
@@ -656,12 +599,6 @@ function MacroChip({ tone, letter, grams }) {
 
 const styles = StyleSheet.create({
   center: { paddingVertical: 80, alignItems: 'center' },
-  dietitianHero: { gap: 6, paddingTop: 4, paddingBottom: 8 },
-  date: { fontFamily: font.medium, fontSize: 12, color: ui.muted },
-  title: { fontFamily: font.heavy, fontSize: 30, color: ui.ink, letterSpacing: -0.8, lineHeight: 36 },
-  subtitle: { fontFamily: font.regular, fontSize: 14, lineHeight: 20, color: ui.inkSoft },
-  card: { gap: 8, paddingVertical: 14, paddingHorizontal: 14, marginTop: 10 },
-  cardBody: { fontFamily: font.regular, fontSize: 13, lineHeight: 18, color: ui.inkSoft },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   greeting: { flex: 1, gap: 2 },
   hello: { fontFamily: font.bold, fontSize: 22, color: ui.ink, letterSpacing: -0.4 },

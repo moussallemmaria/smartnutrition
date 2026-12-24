@@ -1,80 +1,49 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { useCallback, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { compareBodyAssessments, listComparableBodyAssessments } from '../../api/comparison';
-import { Section } from '../../components/form';
 import { ScreenShell } from '../../components/ScreenShell';
-import { InfoNote, TextLink, TextLinks } from '../../components/modern';
-import { MessageBox, PrimaryButton } from '../../components/ui';
+import { PillButton, TONES } from '../../components/modern';
+import { MessageBox } from '../../components/ui';
 import { showDevTools } from '../../lib/devFlags';
 import { DEMO_SCENARIOS } from '../../lib/comparisonSample';
 import {
-  assessmentOptionLabel,
   buildSummaryComparisonRows,
   canShowComparisonResults,
   describeComparisonState,
   formatAssessmentDate,
   listComparableAssessments,
+  orderAssessmentPair,
   resolveComparisonState,
-  selectionSummary,
   toComparisonOption,
 } from '../../lib/comparisonUi';
 import { clearSession, loadSession } from '../../session';
-import { calmColors as colors, calmRadius as radius } from '../../theme';
-import { calmSheet } from '../../components/calm';
+import { font, ui } from '../../theme';
 
 // Developer-only sample scenarios: hidden unless EXPO_PUBLIC_SHOW_DEV_TOOLS=1.
 const SHOW_SAMPLE_PREVIEW = showDevTools();
 
-function AssessmentPicker({ title, tint, options, selectedId, onSelect, disabled }) {
+// FR-008. Redesigned 2026-12-20 (option A): pick an earlier and a newer scan from two
+// tiles (the list opens in a sheet), then read both saved results in one card.
+function PickTile({ tone, label, assessment, onPress, disabled }) {
   return (
-    <View style={[styles.picker, { backgroundColor: tint }]}>
-      <Text style={styles.pickerTitle}>{title}</Text>
-      {options.length === 0 ? (
-        <Text style={styles.pickerEmpty}>No completed assessments are available to select.</Text>
-      ) : (
-        options.map((assessment) => {
-          const selected = assessment.id === selectedId;
-          return (
-            <Pressable
-              key={assessment.id}
-              accessibilityRole="button"
-              accessibilityState={{ selected, disabled }}
-              disabled={disabled}
-              onPress={() => onSelect(assessment.id)}
-              style={({ pressed }) => [
-                styles.option,
-                selected && styles.optionSelected,
-                pressed && !disabled && { opacity: 0.85 },
-              ]}
-            >
-              <Text style={styles.optionTitle}>{assessment.title}</Text>
-              <Text style={styles.optionMeta}>{formatAssessmentDate(assessment.recordedOn)}</Text>
-              <Text style={styles.optionNote}>{assessment.note}</Text>
-            </Pressable>
-          );
-        })
-      )}
-    </View>
-  );
-}
-
-function ComparisonResultCard({ row, wide }) {
-  return (
-    <View style={styles.resultCard}>
-      <Text style={styles.resultLabel}>{row.label}</Text>
-      <View style={[styles.resultColumns, wide && styles.resultColumnsWide]}>
-        <View style={[styles.resultPane, { backgroundColor: colors.peach }]}>
-          <Text style={styles.paneEyebrow}>Earlier</Text>
-          <Text style={styles.paneBody}>{row.earlier}</Text>
-        </View>
-        <View style={[styles.resultPane, { backgroundColor: colors.green }]}>
-          <Text style={styles.paneEyebrow}>Newer</Text>
-          <Text style={styles.paneBody}>{row.newer}</Text>
-        </View>
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Change ${label.toLowerCase()} scan`}
+      onPress={onPress}
+      disabled={disabled}
+      style={({ pressed }) => [styles.pick, pressed && styles.pressed]}
+    >
+      <View style={styles.pickHead}>
+        <View style={[styles.dot, { backgroundColor: TONES[tone].ink }]} />
+        <Text style={styles.tiny}>{label}</Text>
       </View>
-      <Text style={styles.changeCaption}>{row.change}</Text>
-    </View>
+      <Text style={styles.pickDate} numberOfLines={1}>
+        {assessment ? formatAssessmentDate(assessment.recordedOn) || 'Scan' : 'Choose'}
+      </Text>
+      {!disabled ? <Text style={styles.change}>Change ▾</Text> : null}
+    </Pressable>
   );
 }
 
@@ -180,7 +149,6 @@ export default function ComparisonScreen() {
   });
   const emptyMessage = describeComparisonState(state, errorTitle);
   const showResults = canShowComparisonResults(state, earlierId, newerId);
-  const summary = selectionSummary(assessments, earlierId, newerId);
 
   const rows = useMemo(() => {
     if (!showResults) return [];
@@ -227,323 +195,199 @@ export default function ComparisonScreen() {
     setComparison(result);
   }, [comparable, earlierId, newerId, previewSampleId, signOut]);
 
+  // The server lists scans newest first; show the pair in date order so "Earlier" is
+  // always the older scan (the result rows are ordered the same way).
+  const { earlier, newer } = orderAssessmentPair(
+    comparable.find((item) => item.id === earlierId),
+    comparable.find((item) => item.id === newerId),
+  );
+  const [sheet, setSheet] = useState(null);
+  const canPick = comparable.length >= 2 && !loading;
+  const sameScan = Boolean(earlierId && newerId && earlierId === newerId);
+  const choose = (id) => {
+    if (sheet === 'earlier') {
+      setEarlierId(id);
+      setNewerId(newer?.id ?? newerId);
+    } else {
+      setEarlierId(earlier?.id ?? earlierId);
+      setNewerId(id);
+    }
+    setComparison(null);
+    setSheet(null);
+  };
+
   return (
-    <ScreenShell variant="modern"
+    <ScreenShell
+      variant="modern"
       title="Compare scans"
-      subtitle="Compare an earlier completed body assessment with a newer one using saved results."
       onBack={() => router.back()}
+      footer={
+        comparable.length >= 2 ? (
+          <PillButton
+            title={comparing ? 'Comparing…' : 'Compare'}
+            onPress={onCompare}
+            loading={comparing}
+            disabled={comparing || !earlierId || !newerId || sameScan}
+          />
+        ) : null
+      }
     >
-      <InfoNote
-        title="Summaries only"
-        details={[
-          'Comparison shows stored assessment result text side by side.',
-          'It does not invent numerical changes, and it never shows body photographs.',
-        ]}
-      />
+      <View style={styles.hero}>
+        <View style={styles.heroIcon}>
+          <Ionicons name="git-compare-outline" size={24} color={TONES.lavender.ink} />
+        </View>
+        <View style={styles.grow}>
+          <Text style={styles.heroTitle}>Compare two scans</Text>
+          <Text style={styles.meta}>Saved results side by side · no photos shown</Text>
+        </View>
+      </View>
 
       {SHOW_SAMPLE_PREVIEW ? (
-        <Section
-          icon="🎛️"
-          tint={colors.lavender}
-          title="Developer sample preview"
-          description="Temporary sample scenarios for layout testing. They are not your account assessments."
-        >
-          <View style={styles.scenarioRow}>
-            {Object.values(DEMO_SCENARIOS).map((item) => {
-              const selected = previewSampleId === item.id;
-              return (
-                <Pressable
-                  key={item.id}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  onPress={() => applySamplePreview(item.id)}
-                  style={[styles.scenarioChip, selected && styles.scenarioChipSelected]}
-                >
-                  <Text style={[styles.scenarioChipText, selected && styles.scenarioChipTextSelected]}>
-                    {item.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-            {previewSampleId ? (
-              <Pressable
-                accessibilityRole="button"
-                onPress={refresh}
-                style={styles.scenarioChip}
-              >
-                <Text style={styles.scenarioChipText}>Back to my assessments</Text>
-              </Pressable>
-            ) : null}
-          </View>
-        </Section>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.devRow} style={styles.devScroll}>
+          {Object.values(DEMO_SCENARIOS).map((item) => (
+            <Pressable
+              key={item.id}
+              accessibilityRole="button"
+              accessibilityState={{ selected: previewSampleId === item.id }}
+              onPress={() => applySamplePreview(item.id)}
+              style={[styles.devChip, previewSampleId === item.id && styles.devChipOn]}
+            >
+              <Text style={styles.devChipText}>Sample: {item.label}</Text>
+            </Pressable>
+          ))}
+          {previewSampleId ? (
+            <Pressable accessibilityRole="button" onPress={refresh} style={styles.devChip}>
+              <Text style={styles.devChipText}>Back to my scans</Text>
+            </Pressable>
+          ) : null}
+        </ScrollView>
       ) : null}
 
       {state === 'loading' ? (
-        <View style={styles.loadingBox}>
-          <ActivityIndicator color={colors.focus} />
-          <Text style={styles.loadingText}>Loading assessments…</Text>
+        <View style={styles.center}>
+          <ActivityIndicator color={ui.ink} />
         </View>
       ) : null}
 
-      <Section
-        icon="📋"
-        tint={colors.blue}
-        title="Choose assessments"
-        description="Select one earlier and one newer completed assessment. Photo deletion does not remove a saved assessment result."
-      >
-        <View style={[styles.pickers, wide && styles.pickersWide]}>
-          <AssessmentPicker
-            title="Earlier assessment"
-            tint={colors.peach}
-            options={comparable}
-            selectedId={earlierId}
-            onSelect={(id) => {
-              setEarlierId(id);
-              setComparison(null);
-            }}
-            disabled={comparable.length < 2 || loading}
-          />
-          <AssessmentPicker
-            title="Newer assessment"
-            tint={colors.green}
-            options={comparable}
-            selectedId={newerId}
-            onSelect={(id) => {
-              setNewerId(id);
-              setComparison(null);
-            }}
-            disabled={comparable.length < 2 || loading}
-          />
+      {comparable.length >= 2 ? (
+        <View style={styles.pickRow}>
+          <PickTile tone="blush" label="Earlier" assessment={earlier} onPress={() => setSheet('earlier')} disabled={!canPick} />
+          <View style={styles.arrow}>
+            <Ionicons name="arrow-forward" size={16} color={ui.inkSoft} />
+          </View>
+          <PickTile tone="sage" label="Newer" assessment={newer} onPress={() => setSheet('newer')} disabled={!canPick} />
         </View>
-        {earlierId && newerId && earlierId === newerId ? (
-          <Text style={styles.inlineHint}>Choose two different assessments to compare.</Text>
-        ) : null}
-        {comparable.length >= 2 ? (
-          <PrimaryButton
-            title={comparing ? 'Comparing…' : 'Compare selected assessments'}
-            onPress={onCompare}
-            loading={comparing}
-            disabled={comparing || !earlierId || !newerId || earlierId === newerId}
-            showArrow={false}
-          />
-        ) : null}
-      </Section>
+      ) : null}
+      {sameScan ? <Text style={styles.hint}>Choose two different scans to compare.</Text> : null}
 
-      {emptyMessage && !showResults ? (
-        <MessageBox
-          kind={emptyMessage.kind}
-          title={emptyMessage.title}
-          errors={emptyMessage.detail ? [emptyMessage.detail] : []}
-        />
+      {emptyMessage && !showResults && state !== 'loading' ? (
+        <MessageBox kind={emptyMessage.kind} title={emptyMessage.title} errors={emptyMessage.detail ? [emptyMessage.detail] : []} />
       ) : null}
 
-      {showResults ? (
-        <Section
-          icon="↔️"
-          tint={colors.yellow}
-          title="Comparison results"
-          description={summary}
-        >
-          <View style={styles.summaryBanner}>
-            <Text style={styles.summaryBannerText}>{summary}</Text>
-            <Text style={styles.summaryBannerMeta}>
-              Earlier: {assessmentOptionLabel(comparable.find((item) => item.id === earlierId))}
-            </Text>
-            <Text style={styles.summaryBannerMeta}>
-              Newer: {assessmentOptionLabel(comparable.find((item) => item.id === newerId))}
-            </Text>
+      {showResults
+        ? rows.map((row) => (
+            <View key={row.id} style={styles.card}>
+              <View style={styles.cardHead}>
+                <View style={[styles.icon, { backgroundColor: TONES.sage.bg }]}>
+                  <Ionicons name="sparkles-outline" size={15} color={TONES.sage.ink} />
+                </View>
+                <Text style={[styles.cardTitle, styles.grow]}>{row.label}</Text>
+              </View>
+              <View style={[styles.blocks, wide && styles.blocksWide]}>
+                <View style={[styles.block, { borderLeftColor: TONES.blush.ink }, wide && styles.grow]}>
+                  <Text style={styles.tiny}>{earlier ? formatAssessmentDate(earlier.recordedOn) : 'Earlier'}</Text>
+                  <Text style={styles.body}>{row.earlier}</Text>
+                </View>
+                <View style={[styles.block, { borderLeftColor: TONES.sage.ink }, wide && styles.grow]}>
+                  <Text style={styles.tiny}>{newer ? formatAssessmentDate(newer.recordedOn) : 'Newer'}</Text>
+                  <Text style={styles.body}>{row.newer}</Text>
+                </View>
+              </View>
+              <Text style={styles.tiny}>
+                {comparison?.limitationNotice || "Only text summaries are saved, so changes aren't measured in numbers."}
+              </Text>
+            </View>
+          ))
+        : null}
+
+      <Modal visible={Boolean(sheet)} transparent animationType="slide" onRequestClose={() => setSheet(null)}>
+        <View style={styles.sheetWrap}>
+          <Pressable style={styles.sheetBackdrop} onPress={() => setSheet(null)} accessibilityLabel="Close" />
+          <View style={styles.sheet} accessibilityViewIsModal>
+            <View style={styles.sheetHandle} />
+            <Text style={styles.sheetTitle}>{sheet === 'earlier' ? 'Earlier scan' : 'Newer scan'}</Text>
+            <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetContent}>
+              <View style={styles.group}>
+                {comparable.map((item, index) => {
+                  const on = item.id === (sheet === 'earlier' ? earlier?.id : newer?.id);
+                  return (
+                    <View key={item.id}>
+                      {index ? <View style={styles.divider} /> : null}
+                      <Pressable
+                        accessibilityRole="radio"
+                        accessibilityState={{ checked: on }}
+                        onPress={() => choose(item.id)}
+                        style={({ pressed }) => [styles.option, pressed && styles.pressed]}
+                      >
+                        <View style={[styles.icon, { backgroundColor: TONES.lavender.bg }]}>
+                          <Ionicons name="scan" size={15} color={TONES.lavender.ink} />
+                        </View>
+                        <View style={styles.grow}>
+                          <Text style={styles.cardTitle}>{formatAssessmentDate(item.recordedOn) || 'Scan'}</Text>
+                          <Text style={styles.tiny}>{item.note}</Text>
+                        </View>
+                        {on ? <Ionicons name="checkmark" size={18} color={TONES.sage.ink} /> : null}
+                      </Pressable>
+                    </View>
+                  );
+                })}
+              </View>
+            </ScrollView>
           </View>
-
-          {rows.map((row) => (
-            <ComparisonResultCard key={row.id} row={row} wide={wide} />
-          ))}
-
-          {(comparison?.limitationNotice || !previewSampleId) ? (
-            <InfoNote
-              title="What Comparison can show today"
-              details={[
-                comparison?.limitationNotice
-                  || 'Body assessments currently store a text estimate summary only. Numerical comparisons need structured measurement fields that are not in the database yet.',
-              ]}
-            />
-          ) : null}
-
-          <View style={styles.legend}>
-            <View style={[styles.legendSwatch, { backgroundColor: colors.peach }]} />
-            <Text style={styles.legendText}>Earlier assessment</Text>
-            <View style={[styles.legendSwatch, { backgroundColor: colors.green }]} />
-            <Text style={styles.legendText}>Newer assessment</Text>
-          </View>
-        </Section>
-      ) : null}
-
-      <TextLinks>
-        <TextLink title="Back to body scan" onPress={() => router.back()} />
-      </TextLinks>
+        </View>
+      </Modal>
     </ScreenShell>
   );
 }
 
-const styles = calmSheet({
-  scenarioRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  scenarioChip: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.white,
-    borderRadius: radius.pill,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-  },
-  scenarioChipSelected: {
-    backgroundColor: colors.lavender,
-    borderColor: colors.focus,
-  },
-  scenarioChipText: {
-    color: colors.text,
-    fontSize: 12,
-    fontWeight: '600',
-  },
-  scenarioChipTextSelected: {
-    color: colors.buttonText,
-  },
-  loadingBox: {
-    alignItems: 'center',
-    gap: 10,
-    paddingVertical: 16,
-  },
-  loadingText: {
-    color: colors.muted,
-    fontSize: 14,
-  },
-  pickers: {
-    gap: 12,
-  },
-  pickersWide: {
-    flexDirection: 'row',
-  },
-  picker: {
-    flex: 1,
-    borderRadius: radius.card,
-    padding: 12,
-    gap: 8,
-  },
-  pickerTitle: {
-    fontSize: 15,
-    fontWeight: '800',
-    color: colors.text,
-  },
-  pickerEmpty: {
-    color: colors.muted,
-    fontSize: 13,
-  },
-  option: {
-    backgroundColor: colors.white,
-    borderRadius: radius.tile,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 12,
-    gap: 2,
-  },
-  optionSelected: {
-    borderColor: colors.focus,
-    borderWidth: 2,
-  },
-  optionTitle: {
-    fontSize: 14,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  optionMeta: {
-    fontSize: 13,
-    color: colors.buttonText,
-    fontWeight: '600',
-  },
-  optionNote: {
-    fontSize: 12,
-    color: colors.muted,
-    marginTop: 2,
-  },
-  inlineHint: {
-    color: colors.warning,
-    fontSize: 13,
-    marginTop: 4,
-  },
-  summaryBanner: {
-    backgroundColor: colors.white,
-    borderRadius: radius.tile,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 14,
-    gap: 4,
-  },
-  summaryBannerText: {
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  summaryBannerMeta: {
-    fontSize: 12,
-    color: colors.muted,
-  },
-  resultCard: {
-    backgroundColor: colors.white,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 14,
-    gap: 10,
-  },
-  resultLabel: {
-    fontSize: 14,
-    fontWeight: '800',
-    color: colors.text,
-  },
-  resultColumns: {
-    gap: 8,
-  },
-  resultColumnsWide: {
-    flexDirection: 'row',
-  },
-  resultPane: {
-    flex: 1,
-    borderRadius: radius.tile,
-    padding: 12,
-    gap: 4,
-  },
-  paneEyebrow: {
-    fontSize: 11,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.4,
-    color: colors.muted,
-  },
-  paneBody: {
-    fontSize: 13,
-    color: colors.text,
-    lineHeight: 18,
-  },
-  changeCaption: {
-    fontSize: 12,
-    color: colors.muted,
-  },
-  legend: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  legendSwatch: {
-    width: 14,
-    height: 14,
-    borderRadius: 4,
-  },
-  legendText: {
-    fontSize: 12,
-    color: colors.muted,
-    marginRight: 8,
-  },
+const styles = StyleSheet.create({
+  center: { paddingVertical: 32, alignItems: 'center' },
+  pressed: { opacity: 0.8 },
+  grow: { flex: 1, gap: 2 },
+  hero: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: ui.lavender, borderRadius: 24, paddingHorizontal: 16, paddingVertical: 14 },
+  heroIcon: { width: 52, height: 52, borderRadius: 26, backgroundColor: ui.card, alignItems: 'center', justifyContent: 'center' },
+  heroTitle: { fontFamily: font.bold, fontSize: 18, color: ui.ink },
+  meta: { fontFamily: font.regular, fontSize: 12, color: ui.inkSoft },
+  tiny: { fontFamily: font.regular, fontSize: 11, lineHeight: 16, color: ui.muted },
+  hint: { fontFamily: font.medium, fontSize: 12, color: TONES.blush.ink },
+  pickRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  pick: { flex: 1, backgroundColor: ui.card, borderRadius: 20, borderWidth: 1, borderColor: ui.line, padding: 12, gap: 4 },
+  pickHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  pickDate: { fontFamily: font.bold, fontSize: 15, color: ui.ink },
+  change: { fontFamily: font.semibold, fontSize: 12, color: TONES.sage.ink },
+  arrow: { width: 30, height: 30, borderRadius: 15, backgroundColor: ui.card, borderWidth: 1, borderColor: ui.line, alignItems: 'center', justifyContent: 'center' },
+  card: { backgroundColor: ui.card, borderRadius: 20, borderWidth: 1, borderColor: ui.line, padding: 12, gap: 10 },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  icon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  cardTitle: { fontFamily: font.semibold, fontSize: 14, color: ui.ink },
+  blocks: { gap: 8 },
+  blocksWide: { flexDirection: 'row' },
+  block: { borderLeftWidth: 3, borderRadius: 4, backgroundColor: ui.page, paddingVertical: 8, paddingHorizontal: 10, gap: 2 },
+  body: { fontFamily: font.regular, fontSize: 13, lineHeight: 19, color: ui.inkSoft },
+  devScroll: { flexGrow: 0 },
+  devRow: { gap: 8 },
+  devChip: { borderRadius: 999, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card, paddingVertical: 6, paddingHorizontal: 12 },
+  devChipOn: { backgroundColor: ui.lavender, borderColor: ui.lavender },
+  devChipText: { fontFamily: font.medium, fontSize: 12, color: ui.inkSoft },
+  group: { backgroundColor: ui.card, borderRadius: 20, borderWidth: 1, borderColor: ui.line, paddingHorizontal: 12 },
+  divider: { height: 1, backgroundColor: ui.line },
+  option: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 },
+  sheetWrap: { flex: 1, justifyContent: 'flex-end' },
+  sheetBackdrop: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: 'rgba(27,31,29,0.3)' },
+  sheet: { gap: 12, backgroundColor: ui.page, borderTopLeftRadius: 24, borderTopRightRadius: 24, paddingHorizontal: 18, paddingTop: 10, paddingBottom: 24, maxHeight: '80%', width: '100%', maxWidth: 560, alignSelf: 'center' },
+  sheetHandle: { alignSelf: 'center', width: 36, height: 4, borderRadius: 2, backgroundColor: ui.lineStrong, marginBottom: 4 },
+  sheetTitle: { fontFamily: font.bold, fontSize: 20, color: ui.ink },
+  sheetScroll: { flexGrow: 0, flexShrink: 1 },
+  sheetContent: { paddingBottom: 8 },
 });
