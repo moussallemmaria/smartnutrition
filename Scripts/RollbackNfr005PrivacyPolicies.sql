@@ -1,7 +1,7 @@
 -- NFR-005 (2026-12-24): restore the policies changed by ProposedNfr005PrivacyPolicies.sql, as written in
 -- ProposedSupabaseAuthRlsAndStorage.sql. Compare with the live definitions printed by the verify script first.
--- STATUS: PROPOSAL. NOT RUN ON ANY DATABASE. Needs the owner's explicit approval. Isolated project only, through
--- the approved runner; never the shared project. Syntax has not been checked against PostgreSQL.
+-- Isolated project only, with the owner's explicit approval; never the shared project. Runs are recorded in
+-- Docs/implementation/privacy-nfr005.md.
 \set ON_ERROR_STOP 1
 BEGIN;
 SET LOCAL statement_timeout = '120s';
@@ -16,10 +16,6 @@ ALTER POLICY nutrition_photos_select ON storage.objects
         )
     );
 CREATE POLICY media_dietitian_read ON public."MediaFiles"
-    FOR SELECT TO authenticated USING (public.is_assigned_dietitian("UserID"));
-CREATE POLICY body_assessments_dietitian_read ON public."BodyAssessments"
-    FOR SELECT TO authenticated USING (public.is_assigned_dietitian("UserID"));
-CREATE POLICY medical_conditions_dietitian_read ON public."MedicalConditions"
     FOR SELECT TO authenticated USING (public.is_assigned_dietitian("UserID"));
 ALTER POLICY media_own ON public."MediaFiles"
     USING ("UserID" = auth.uid() OR public.is_admin())

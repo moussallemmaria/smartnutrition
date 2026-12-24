@@ -1,7 +1,7 @@
 -- NFR-005 (2026-12-24): who can read a client's photos, body assessments and medical conditions, before and after
 -- the proposed policy change. ROLLBACK-ONLY: the change and the fixtures are undone at the end; no COMMIT.
--- STATUS: PROPOSAL. NOT RUN ON ANY DATABASE. Needs the owner's explicit approval. Isolated project only, through
--- the approved runner; never the shared project. Syntax has not been checked against PostgreSQL.
+-- Isolated project only, with the owner's explicit approval; never the shared project. Runs are recorded in
+-- Docs/implementation/privacy-nfr005.md.
 -- Output: policy definitions, labels and counts only. "before" lines are INFO: they record today's live access.
 -- "after" lines are PASS or FAIL. INCONCLUSIVE = no such account or the client has no rows.
 -- Locks the three tables and the photo policy for the length of the run (seconds).
@@ -40,14 +40,14 @@ BEGIN
     RETURN CASE WHEN ok THEN 1 ELSE 0 END;
 END $f$;
 
--- Every policy outside the seven named below must stay identical.
+-- Every policy outside the five named below must stay identical.
 CREATE TEMP TABLE nfr005_before ON COMMIT DROP AS
 SELECT md5(string_agg(schemaname || '.' || tablename || ':' || policyname || ':' || cmd || ':' || roles::text || ':' || coalesce(qual, '') || ':' || coalesce(with_check, ''), ',' ORDER BY schemaname, tablename, policyname)) AS d
-  FROM pg_policies WHERE schemaname IN ('public', 'storage') AND policyname NOT IN ('nutrition_photos_select', 'media_dietitian_read', 'body_assessments_dietitian_read', 'medical_conditions_dietitian_read', 'media_own', 'body_assessments_own', 'medical_conditions_own');
+  FROM pg_policies WHERE schemaname IN ('public', 'storage') AND policyname NOT IN ('nutrition_photos_select', 'media_dietitian_read', 'media_own', 'body_assessments_own', 'medical_conditions_own');
 
 -- Live definitions, to compare with the rollback script.
 SELECT schemaname, tablename, policyname, cmd, qual, with_check FROM pg_policies
- WHERE policyname IN ('nutrition_photos_select', 'media_dietitian_read', 'body_assessments_dietitian_read', 'medical_conditions_dietitian_read', 'media_own', 'body_assessments_own', 'medical_conditions_own') ORDER BY 1, 2, 3;
+ WHERE policyname IN ('nutrition_photos_select', 'media_dietitian_read', 'media_own', 'body_assessments_own', 'medical_conditions_own') ORDER BY 1, 2, 3;
 
 CREATE TEMP TABLE nfr005_actors ON COMMIT DROP AS
 SELECT ca."UserID" AS client, ca."DietitianID" AS assigned,
@@ -89,11 +89,11 @@ DECLARE
 BEGIN
     SELECT ARRAY[client] INTO ids FROM nfr005_actors;
     FOR t IN SELECT * FROM (VALUES
-        ('MedicalConditions', 'SELECT count(*) FROM public."MedicalConditions" WHERE "UserID" = ANY($1)', true),
-        ('BodyAssessments', 'SELECT count(*) FROM public."BodyAssessments" WHERE "UserID" = ANY($1)', true),
-        ('MediaFiles', 'SELECT count(*) FROM public."MediaFiles" WHERE "UserID" = ANY($1)', true),
-        ('Photo objects', 'SELECT count(*) FROM storage.objects WHERE bucket_id = ''nutrition-photos'' AND split_part(name, ''/'', 1) = ANY($1::text[])', true),
-        ('UserProfiles (kept)', 'SELECT count(*) FROM public."UserProfiles" WHERE "UserID" = ANY($1)', false)) AS v(label, q, private)
+        ('MedicalConditions', 'SELECT count(*) FROM public."MedicalConditions" WHERE "UserID" = ANY($1)', false, true),
+        ('BodyAssessments', 'SELECT count(*) FROM public."BodyAssessments" WHERE "UserID" = ANY($1)', false, true),
+        ('MediaFiles', 'SELECT count(*) FROM public."MediaFiles" WHERE "UserID" = ANY($1)', true, true),
+        ('Photo objects', 'SELECT count(*) FROM storage.objects WHERE bucket_id = ''nutrition-photos'' AND split_part(name, ''/'', 1) = ANY($1::text[])', true, true),
+        ('UserProfiles (kept)', 'SELECT count(*) FROM public."UserProfiles" WHERE "UserID" = ANY($1)', false, false)) AS v(label, q, private, admin_hidden)
     LOOP
         EXECUTE t.q INTO own USING ids;
         FOR a IN SELECT x.who, x.id FROM nfr005_actors n CROSS JOIN LATERAL (VALUES
@@ -115,11 +115,8 @@ END $before$;
 ALTER POLICY nutrition_photos_select ON storage.objects
     USING (bucket_id = 'nutrition-photos' AND (storage.foldername(name))[1] = auth.uid()::text);
 DROP POLICY media_dietitian_read ON public."MediaFiles";
--- 2. Body assessments: same.
-DROP POLICY body_assessments_dietitian_read ON public."BodyAssessments";
--- 3. Medical conditions: same. Owner decision: leave this line out if dietitians are meant to see conditions.
-DROP POLICY medical_conditions_dietitian_read ON public."MedicalConditions";
--- 4. Administrators: owner only. The admin screens use the trusted backend login, not these policies.
+-- Kept on purpose: an assigned dietitian still reads medical conditions and body assessments (needed for care).
+-- 2. Administrators: no access to these three tables. The admin screens use the trusted backend login, not these policies.
 ALTER POLICY media_own ON public."MediaFiles"
     USING ("UserID" = auth.uid())
     WITH CHECK ("UserID" = auth.uid() AND "StoragePath" ~ ('^' || "UserID"::text || '/[A-Za-z0-9._-]{1,200}$'));
@@ -133,13 +130,15 @@ DO $guard$
 BEGIN
     IF (SELECT d FROM nfr005_before) IS DISTINCT FROM (
 SELECT md5(string_agg(schemaname || '.' || tablename || ':' || policyname || ':' || cmd || ':' || roles::text || ':' || coalesce(qual, '') || ':' || coalesce(with_check, ''), ',' ORDER BY schemaname, tablename, policyname)) AS d
-  FROM pg_policies WHERE schemaname IN ('public', 'storage') AND policyname NOT IN ('nutrition_photos_select', 'media_dietitian_read', 'body_assessments_dietitian_read', 'medical_conditions_dietitian_read', 'media_own', 'body_assessments_own', 'medical_conditions_own')) THEN
+  FROM pg_policies WHERE schemaname IN ('public', 'storage') AND policyname NOT IN ('nutrition_photos_select', 'media_dietitian_read', 'media_own', 'body_assessments_own', 'medical_conditions_own')) THEN
         RAISE EXCEPTION 'nfr005_unexpected_policy_change';
     END IF;
     IF EXISTS (SELECT 1 FROM pg_policies
                 WHERE ((schemaname = 'public' AND tablename IN ('MediaFiles', 'BodyAssessments', 'MedicalConditions'))
                        OR (schemaname = 'storage' AND policyname LIKE 'nutrition_photos_%'))
-                  AND (coalesce(qual, '') || coalesce(with_check, '')) ~ '(is_admin|is_assigned_dietitian)') THEN
+                  AND ((coalesce(qual, '') || coalesce(with_check, '')) ~ 'is_admin'
+                       OR (tablename IN ('MediaFiles', 'objects')
+                           AND (coalesce(qual, '') || coalesce(with_check, '')) ~ 'is_assigned_dietitian'))) THEN
         RAISE EXCEPTION 'nfr005_wider_access_remains';
     END IF;
 END $guard$;
@@ -150,11 +149,11 @@ DECLARE
 BEGIN
     SELECT ARRAY[client] INTO ids FROM nfr005_actors;
     FOR t IN SELECT * FROM (VALUES
-        ('MedicalConditions', 'SELECT count(*) FROM public."MedicalConditions" WHERE "UserID" = ANY($1)', true),
-        ('BodyAssessments', 'SELECT count(*) FROM public."BodyAssessments" WHERE "UserID" = ANY($1)', true),
-        ('MediaFiles', 'SELECT count(*) FROM public."MediaFiles" WHERE "UserID" = ANY($1)', true),
-        ('Photo objects', 'SELECT count(*) FROM storage.objects WHERE bucket_id = ''nutrition-photos'' AND split_part(name, ''/'', 1) = ANY($1::text[])', true),
-        ('UserProfiles (kept)', 'SELECT count(*) FROM public."UserProfiles" WHERE "UserID" = ANY($1)', false)) AS v(label, q, private)
+        ('MedicalConditions', 'SELECT count(*) FROM public."MedicalConditions" WHERE "UserID" = ANY($1)', false, true),
+        ('BodyAssessments', 'SELECT count(*) FROM public."BodyAssessments" WHERE "UserID" = ANY($1)', false, true),
+        ('MediaFiles', 'SELECT count(*) FROM public."MediaFiles" WHERE "UserID" = ANY($1)', true, true),
+        ('Photo objects', 'SELECT count(*) FROM storage.objects WHERE bucket_id = ''nutrition-photos'' AND split_part(name, ''/'', 1) = ANY($1::text[])', true, true),
+        ('UserProfiles (kept)', 'SELECT count(*) FROM public."UserProfiles" WHERE "UserID" = ANY($1)', false, false)) AS v(label, q, private, admin_hidden)
     LOOP
         EXECUTE t.q INTO own USING ids;
         FOR a IN SELECT x.who, x.id FROM nfr005_actors n CROSS JOIN LATERAL (VALUES
@@ -166,7 +165,7 @@ BEGIN
                 CONTINUE;
             END IF;
             seen := pg_temp.nfr_count(a.id, 'authenticated', t.q, ids);
-            IF NOT t.private AND a.who = 'administrator' THEN
+            IF NOT t.admin_hidden AND a.who = 'administrator' THEN
                 PERFORM pg_temp.nfr_note('INFO', 'after: ' || t.label || ' / ' || a.who, format('client owns %s | sees %s', own, seen));
                 CONTINUE;
             END IF;

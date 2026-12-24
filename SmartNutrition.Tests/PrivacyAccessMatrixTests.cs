@@ -283,7 +283,7 @@ public sealed class PrivacyAccessMatrixTests
         Assert.False(new DeletionProcessingOptions().PermanentProcessingEnabled);
     }
 
-    // The policy change awaiting owner approval: text checks only, no SQL is run.
+    // The policy change for the isolated project: text checks only, no SQL is run.
     [Fact]
     public void Proposed_policy_change_is_the_one_the_rollback_only_check_exercises()
     {
@@ -301,7 +301,7 @@ public sealed class PrivacyAccessMatrixTests
         Assert.EndsWith("ROLLBACK;", verify.TrimEnd(), StringComparison.Ordinal);
         foreach (var sql in new[] { proposed, verify, Read("RollbackNfr005PrivacyPolicies.sql") })
         {
-            Assert.Contains("NOT RUN ON ANY DATABASE", sql, StringComparison.Ordinal);
+            Assert.Contains("Isolated project only", sql, StringComparison.Ordinal);
             Assert.DoesNotMatch(@"(?im)^\s*(DELETE|TRUNCATE|DROP TABLE|UPDATE)\b", sql);
         }
     }
