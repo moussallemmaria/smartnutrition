@@ -183,3 +183,50 @@ PASS | after: UserProfiles (kept) / other user  | client owns 1 | sees 0
 INFO | after: UserProfiles (kept) / administrat | client owns 1 | sees 1
 SUMMARY | counted checks 24 | passed 24 | failed 0
 ```
+
+## 9. Revised change and second rolled-back check (2026-12-24)
+
+**Maria's decision:** an assigned dietitian should keep read access to medical conditions and body assessments, because they need them for care. The three scripts were revised, replacing the version described in sections 7 and 8.
+
+| Data in the database | Assigned dietitian | Administrator |
+|---|---|---|
+| Medical conditions, body assessments | Read (unchanged) | Access removed |
+| Photo rows | Access removed | Access removed |
+| Photo objects | Access removed | None (unchanged) |
+
+Script at commit `f50691f`, SHA-256 (LF) `8328f91b0ae1eab9823b4face2c45db9b4f5160ab1713a96c24de86b8a04f4c1`; same runner, project and port. Ran once and reached `ROLLBACK`.
+
+**Result: 24 counted checks, 24 passed, 0 failed.** Its "before" lines equal those in section 8, with one client row in each table again, so the first run left nothing behind.
+
+**Still not applied.** Applying the revised `ProposedNfr005PrivacyPolicies.sql` needs Sarah's approval, since her earlier approval came before this revision.
+
+**The app is unchanged:** no dietitian screen or API response shows medical conditions or body assessments. Showing them would be a separate feature.
+
+```
+PASS | after: MedicalConditions / owner         | client owns 1 | sees 1
+PASS | after: MedicalConditions / assigned diet | client owns 1 | sees 1
+PASS | after: MedicalConditions / other dietiti | client owns 1 | sees 0
+PASS | after: MedicalConditions / other user    | client owns 1 | sees 0
+PASS | after: MedicalConditions / administrator | client owns 1 | sees 0
+PASS | after: BodyAssessments / owner           | client owns 1 | sees 1
+PASS | after: BodyAssessments / assigned dietit | client owns 1 | sees 1
+PASS | after: BodyAssessments / other dietitian | client owns 1 | sees 0
+PASS | after: BodyAssessments / other user      | client owns 1 | sees 0
+PASS | after: BodyAssessments / administrator   | client owns 1 | sees 0
+PASS | after: MediaFiles / owner                | client owns 1 | sees 1
+PASS | after: MediaFiles / assigned dietitian   | client owns 1 | sees 0
+PASS | after: MediaFiles / other dietitian      | client owns 1 | sees 0
+PASS | after: MediaFiles / other user           | client owns 1 | sees 0
+PASS | after: MediaFiles / administrator        | client owns 1 | sees 0
+PASS | after: Photo objects / owner             | client owns 1 | sees 1
+PASS | after: Photo objects / assigned dietitia | client owns 1 | sees 0
+PASS | after: Photo objects / other dietitian   | client owns 1 | sees 0
+PASS | after: Photo objects / other user        | client owns 1 | sees 0
+PASS | after: Photo objects / administrator     | client owns 1 | sees 0
+PASS | after: UserProfiles (kept) / owner       | client owns 1 | sees 1
+PASS | after: UserProfiles (kept) / assigned di | client owns 1 | sees 1
+PASS | after: UserProfiles (kept) / other dieti | client owns 1 | sees 0
+PASS | after: UserProfiles (kept) / other user  | client owns 1 | sees 0
+INFO | after: UserProfiles (kept) / administrat | client owns 1 | sees 1
+SUMMARY | counted checks 24 | passed 24 | failed 0
+```
