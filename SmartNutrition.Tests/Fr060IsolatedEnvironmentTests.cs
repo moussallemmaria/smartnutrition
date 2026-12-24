@@ -316,7 +316,10 @@ public class Fr060IsolatedEnvironmentTests
         var json = File.ReadAllText(path);
         Assert.Contains("oyfkgluxjnflnppkijyb", json, StringComparison.Ordinal);
         Assert.DoesNotContain("punnhqbwgvprdjrvtwpf", json, StringComparison.Ordinal);
-        Assert.Contains("\"PermanentProcessingEnabled\": false", json, StringComparison.Ordinal);
+        // The value, not the spacing: it must be present and false.
+        var setting = new ConfigurationBuilder().AddJsonFile(path, optional: false).Build()["Deletion:PermanentProcessingEnabled"];
+        Assert.True(bool.TryParse(setting, out var enabled), "Deletion:PermanentProcessingEnabled must be set");
+        Assert.False(enabled);
     }
 
     private static Dictionary<string, string?> ValidLabValues() => new()

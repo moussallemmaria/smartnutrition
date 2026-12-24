@@ -22,11 +22,12 @@ public sealed class DietitianApplicationSchemaTests
         using var context = OfflineContext();
         var migrations = context.Database.GetMigrations().ToList();
 
-        Assert.Equal("20261220204530_AddCatalogRetirement", migrations[^1]); // FR-077 Part 9A
-        Assert.Equal("20261220160348_AddUserAccountSuspension", migrations[^2]); // FR-077 Part 5
-        Assert.Equal("20261220144501_AddAdminAuditLog", migrations[^3]); // FR-077
-        Assert.Equal(MigrationId, migrations[^4]);
-        Assert.Equal("20261216101325_AddPlatformClinicFees", migrations[^5]);
+        Assert.Equal("20261222131339_AddMealPlanExpiry", migrations[^1]); // FR-082
+        Assert.Equal("20261220204530_AddCatalogRetirement", migrations[^2]); // FR-077 Part 9A
+        Assert.Equal("20261220160348_AddUserAccountSuspension", migrations[^3]); // FR-077 Part 5
+        Assert.Equal("20261220144501_AddAdminAuditLog", migrations[^4]); // FR-077
+        Assert.Equal(MigrationId, migrations[^5]);
+        Assert.Equal("20261216101325_AddPlatformClinicFees", migrations[^6]);
         Assert.Equal("20261114105432_AddMealCatalogSeed", DatabaseMigrationRunner.TargetMigration);
         Assert.False(context.Database.HasPendingModelChanges(), "the model snapshot must match the model");
     }

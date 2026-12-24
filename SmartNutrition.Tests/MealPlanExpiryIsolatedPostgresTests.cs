@@ -148,7 +148,7 @@ public class MealPlanExpiryIsolatedPostgresTests
                     throw new UnsafeTestDatabaseTargetException($"{name} is not the isolated project.");
                 }
 
-                return NpgsqlDataSource.Create(builder);
+                return NpgsqlDataSourceGuard.Create(builder);
             }
 
             var trusted = Source("TrustedConnection");

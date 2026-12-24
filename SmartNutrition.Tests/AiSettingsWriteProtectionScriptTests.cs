@@ -124,8 +124,10 @@ public sealed class AiSettingsWriteProtectionScriptTests
     {
         static string Hash(string name)
         {
+            // Git stores LF; a Windows checkout has CRLF. Latin1 keeps every other byte as it is.
+            var lf = File.ReadAllText(Path.Combine(AdminAuditServiceTests.RepoRoot(), "Scripts", name), System.Text.Encoding.Latin1).Replace("\r\n", "\n");
             using var sha = System.Security.Cryptography.SHA256.Create();
-            return Convert.ToHexString(sha.ComputeHash(File.ReadAllBytes(Path.Combine(AdminAuditServiceTests.RepoRoot(), "Scripts", name)))).ToLowerInvariant();
+            return Convert.ToHexString(sha.ComputeHash(System.Text.Encoding.Latin1.GetBytes(lf))).ToLowerInvariant();
         }
 
         Assert.Equal("7d8b9f0842bddde030161c0261b8c86846efdce27757a9c8a81b55a4578c9b7a", Hash("ApplyAdminAuditLog.sql"));

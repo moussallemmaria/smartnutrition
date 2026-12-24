@@ -150,7 +150,7 @@ internal static class BillingModel
                 ("Purpose" = 'AppointmentDeposit' AND "AppointmentID" IS NOT NULL AND "SubscriptionID" IS NULL AND "ClinicID" IS NULL AND "ClinicPlatformFeeID" IS NULL)
                 OR ("Purpose" = 'Subscription' AND "SubscriptionID" IS NOT NULL AND "AppointmentID" IS NULL AND "ClinicID" IS NULL AND "ClinicPlatformFeeID" IS NULL)
                 OR ("Purpose" = 'ClinicPlatformFee' AND "ClinicID" IS NOT NULL AND "ClinicPlatformFeeID" IS NOT NULL AND "AppointmentID" IS NULL AND "SubscriptionID" IS NULL)
-                """));
+                """.ReplaceLineEndings("\n")));
             // FR-075 (Scripts/ApplyPlatformClinicFees.sql): at most one Pending attempt and one Succeeded
             // payment per fee.
             entity.HasIndex(payment => payment.ClinicPlatformFeeID, "UX_Payments_OnePendingFeeAttempt")
@@ -260,7 +260,7 @@ internal static class BillingModel
                 ("Status" = 'Due' AND "PaymentID" IS NULL AND "PaidAt" IS NULL AND "PaidByUserID" IS NULL AND "WaivedAt" IS NULL AND "WaivedByUserID" IS NULL AND "WaiverReason" IS NULL)
                 OR ("Status" = 'Paid' AND "PaymentID" IS NOT NULL AND "PaidAt" IS NOT NULL AND "PaidByUserID" IS NOT NULL AND "WaivedAt" IS NULL AND "WaivedByUserID" IS NULL AND "WaiverReason" IS NULL)
                 OR ("Status" = 'Waived' AND "PaymentID" IS NULL AND "PaidAt" IS NULL AND "PaidByUserID" IS NULL AND "WaivedAt" IS NOT NULL AND "WaivedByUserID" IS NOT NULL AND "WaiverReason" IS NOT NULL AND char_length(btrim("WaiverReason")) BETWEEN 3 AND 500)
-                """));
+                """.ReplaceLineEndings("\n")));
             // The pre-FR-075 foreign-key index stays next to the unique one.
             entity.HasIndex(fee => fee.PaymentID, "IX_ClinicPlatformFees_PaymentID");
             entity.HasIndex(fee => fee.PaymentID, "UX_ClinicPlatformFees_PaymentID")

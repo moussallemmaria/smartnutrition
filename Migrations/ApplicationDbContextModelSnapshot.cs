@@ -2242,7 +2242,7 @@ namespace SmartNutrition.Migrations
 
                     b.ToTable("FoodPhotoAnalyses", "public", t =>
                         {
-                            t.HasCheckConstraint("CK_FoodPhotoAnalyses_Confirmed", "(\"Status\" = 'Confirmed' AND \"FoodLogID\" IS NOT NULL)\r\nOR (\"Status\" <> 'Confirmed' AND \"FoodLogID\" IS NULL)");
+                            t.HasCheckConstraint("CK_FoodPhotoAnalyses_Confirmed", "(\"Status\" = 'Confirmed' AND \"FoodLogID\" IS NOT NULL)\nOR (\"Status\" <> 'Confirmed' AND \"FoodLogID\" IS NULL)");
 
                             t.HasCheckConstraint("CK_FoodPhotoAnalyses_Status", "\"Status\" IN ('PendingConfirmation', 'Confirmed', 'Discarded')");
                         });

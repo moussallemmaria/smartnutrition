@@ -300,3 +300,13 @@ With Sarah's agreement, relayed by Maria, `Scripts/ProposedSupabaseAuthRlsAndSto
 Tests that read SQL scripts: 275 run, 263 passed, 12 failed. All 12 are among the 15 known failures in section 2; none is new.
 
 `RollbackNfr005PrivacyPolicies.sql` restores the earlier policies in the database only. If it is ever used, this file must be reverted too.
+
+## 13. The 15 unrelated test failures are fixed (2026-12-24)
+
+Fixed at Maria's request, separately from this requirement. Full backend run without the database tests listed in section 2: **2,457 of 2,457 passed.** Causes:
+
+- **Eight migration-order tests** did not know `AddMealPlanExpiry`, which now follows `AddCatalogRetirement`.
+- **Three script fingerprints and the checkout page test** depended on LF line endings and failed on a Windows checkout. The SQL files match their recorded fingerprints and were never changed.
+- **Model snapshot:** six multi-line check rules took the line endings of the source file, and one snapshot entry had CRLF. Both are LF now. Only invisible characters changed: no migration and no database change.
+- **Data-source scan:** `MealPlanExpiryIsolatedPostgresTests` now uses the guarded factory. That test was not run.
+- **Local settings test** now reads the value and no longer depends on spacing.
