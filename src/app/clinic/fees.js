@@ -1,4 +1,5 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import * as WebBrowser from 'expo-web-browser';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -13,6 +14,7 @@ import {
 } from '../../api/platformFees';
 import { ScreenShell } from '../../components/ScreenShell';
 import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
+import { IconBadge, PillButton, TONES } from '../../components/modern';
 import { API_BASE_URL } from '../../config';
 import { chooseClinic, CLINIC_ADMIN_MESSAGES } from '../../lib/clinicAdminUi';
 import { openCheckoutUrl } from '../../lib/paymentCheckout';
@@ -28,7 +30,14 @@ import {
   statusTone,
 } from '../../lib/platformFeeUi';
 import { clearSession, loadSession } from '../../session';
-import { colors, radius } from '../../theme';
+import { colors, font, radius, ui } from '../../theme';
+
+const FEE_TONES = {
+  pending: { bg: ui.mist, ink: TONES.mist.ink, icon: 'time-outline' },
+  failed: { bg: ui.blush, ink: TONES.blush.ink, icon: 'alert-circle-outline' },
+  success: { bg: ui.sage, ink: TONES.sage.ink, icon: 'checkmark-circle-outline' },
+  neutral: { bg: ui.lavender, ink: TONES.lavender.ink, icon: 'receipt-outline' },
+};
 
 function confirmCancel() {
   if (Platform.OS === 'web') {
@@ -261,10 +270,11 @@ export default function ClinicFeesScreen() {
       </Text>
 
       <View style={styles.testNotice} accessible accessibilityRole="alert">
+        <Ionicons name="flask-outline" size={18} color={TONES.sand.ink} style={{ marginTop: 1 }} />
         <Text style={styles.testNoticeText}>{PLATFORM_FEE_MESSAGES.testWarning}</Text>
       </View>
 
-      {view.kind === 'loading' ? <ActivityIndicator color={colors.text} accessibilityLabel="Loading platform fees" /> : null}
+      {view.kind === 'loading' ? <ActivityIndicator color={ui.sageInk} style={{ marginTop: 12 }} accessibilityLabel="Loading platform fees" /> : null}
       {view.kind === 'error' ? (
         <>
           <MessageBox {...view.message} />
@@ -278,15 +288,28 @@ export default function ClinicFeesScreen() {
 
       {view.kind === 'ready' ? (
         <>
-          <Text style={styles.section}>This month</Text>
+          <SectionTitle icon="calendar-outline" title="This month" />
           {fees.current ? (
             <FeeCard item={fees.current} highlighted />
           ) : (
-            <Text style={styles.empty}>{fees.notice || PLATFORM_FEE_MESSAGES.noFees}</Text>
+            <View style={styles.monthEmpty}>
+              <IconBadge iconName="hourglass-outline" tone="white" size={40} />
+              <Text style={styles.monthEmptyText}>{fees.notice || PLATFORM_FEE_MESSAGES.noFees}</Text>
+            </View>
           )}
           <View style={styles.notice}>
-            <Text style={styles.noticeText}>{PLATFORM_FEE_MESSAGES.dueNote}</Text>
-            <Text style={styles.noticeText}>{PLATFORM_FEE_MESSAGES.operationsNote}</Text>
+            <View style={styles.ruleRow}>
+              <View style={[styles.ruleIcon, { backgroundColor: ui.sand }]}>
+                <Ionicons name="calendar-number-outline" size={14} color={TONES.sand.ink} />
+              </View>
+              <Text style={styles.noticeText}>{PLATFORM_FEE_MESSAGES.dueNote}</Text>
+            </View>
+            <View style={styles.ruleRow}>
+              <View style={[styles.ruleIcon, { backgroundColor: ui.sage }]}>
+                <Ionicons name="shield-checkmark-outline" size={14} color={TONES.sage.ink} />
+              </View>
+              <Text style={styles.noticeText}>{PLATFORM_FEE_MESSAGES.operationsNote}</Text>
+            </View>
           </View>
 
           {selected ? (
@@ -329,8 +352,13 @@ export default function ClinicFeesScreen() {
             </View>
           ) : null}
 
-          <Text style={styles.section}>Fee history</Text>
-          {view.empty ? <Text style={styles.empty}>{PLATFORM_FEE_MESSAGES.noFees}</Text> : null}
+          <SectionTitle icon="time-outline" title="Fee history" />
+          {view.empty ? (
+            <View style={styles.emptyCard}>
+              <IconBadge iconName="receipt-outline" tone="lavender" size={42} />
+              <Text style={styles.emptyText}>{PLATFORM_FEE_MESSAGES.noFees}</Text>
+            </View>
+          ) : null}
           {fees.fees.map((item) => (
             <FeeCard
               key={item.feeId}
@@ -340,8 +368,15 @@ export default function ClinicFeesScreen() {
             />
           ))}
 
-          <GhostButton title="Open payment records" onPress={() => router.push('/payments')} />
-          <Text style={styles.detail}>Fee payments and their confirmations are also listed in Payments.</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/payments')}
+            style={({ pressed }) => [styles.records, pressed && { opacity: 0.85 }]}
+          >
+            <Ionicons name="receipt-outline" size={17} color={TONES.lavender.ink} />
+            <Text style={styles.recordsText}>Open payment records</Text>
+          </Pressable>
+          <Text style={styles.footnote}>Fee payments and their confirmations are also listed in Payments.</Text>
         </>
       ) : null}
     </ScreenShell>
@@ -350,59 +385,85 @@ export default function ClinicFeesScreen() {
 
 function FeeCard({ item, highlighted = false, selected = false, onSelect = null }) {
   const tone = statusTone(item);
+  const look = FEE_TONES[tone] ?? FEE_TONES.neutral;
   return (
     <View
       style={[styles.card, highlighted ? styles.cardHighlighted : null, selected ? styles.cardSelected : null]}
       accessible={false}
     >
       <View style={styles.nameRow}>
-        <Text style={styles.name}>{item.periodLabel}</Text>
-        <Text style={[styles.tag, styles[`tag_${tone}`]]} accessibilityLabel={`Status: ${item.displayStatus}`}>
+        <View style={[styles.feeIcon, { backgroundColor: look.bg }]}>
+          <Ionicons name={look.icon} size={18} color={look.ink} />
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={styles.name}>{item.periodLabel}</Text>
+          <Text style={styles.summaryText}>{feeSummary(item)}</Text>
+        </View>
+        <Text style={[styles.tag, { backgroundColor: look.bg, color: look.ink }]} accessibilityLabel={`Status: ${item.displayStatus}`}>
           {item.displayStatus}
         </Text>
       </View>
-      <Text style={styles.detail}>{feeSummary(item)}</Text>
-      {feeRows(item).filter(([label]) => label !== 'Billing period' && label !== 'Status').map(([label, value]) => (
-        <View key={label} style={styles.line} accessible accessibilityLabel={`${label}: ${value}`}>
+      {feeRows(item).filter(([label]) => label !== 'Billing period' && label !== 'Status').map(([label, value], index) => (
+        <View key={label} style={[styles.line, index === 0 ? styles.lineFirst : null]} accessible accessibilityLabel={`${label}: ${value}`}>
           <Text style={styles.lineLabel}>{label}</Text>
           <Text style={styles.lineValue}>{value}</Text>
         </View>
       ))}
       {item.status === 'Waived' ? <Text style={styles.detail}>{PLATFORM_FEE_MESSAGES.waived}</Text> : null}
       {item.receiptAvailable ? (
-        <GhostButton title="View receipt" onPress={() => router.push(`/payments/${item.paymentId}`)} />
+        <PillButton title="View receipt" onPress={() => router.push(`/payments/${item.paymentId}`)} light />
       ) : null}
-      {onSelect ? <GhostButton title={`Pay ${item.periodLabel}`} onPress={onSelect} /> : null}
+      {onSelect ? <PillButton title={`Pay ${item.periodLabel}`} onPress={onSelect} /> : null}
+    </View>
+  );
+}
+
+function SectionTitle({ icon, title }) {
+  return (
+    <View style={styles.sectionRow}>
+      <Ionicons name={icon} size={15} color={ui.inkSoft} />
+      <Text style={styles.section} accessibilityRole="header">
+        {title}
+      </Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  lead: { fontSize: 14, lineHeight: 20, color: colors.muted, marginBottom: 8 },
-  testNotice: { borderRadius: radius.input, padding: 12, marginBottom: 8, backgroundColor: colors.yellow, borderWidth: 1, borderColor: colors.warning },
-  testNoticeText: { fontSize: 15, fontWeight: '800', color: colors.warning, textAlign: 'center' },
-  section: { fontSize: 16, fontWeight: '700', color: colors.text, marginTop: 16, marginBottom: 8 },
-  empty: { fontSize: 14, lineHeight: 20, color: colors.muted, marginVertical: 8 },
-  notice: { borderRadius: radius.input, padding: 10, marginVertical: 8, gap: 4, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border },
-  noticeText: { fontSize: 13, lineHeight: 18, color: colors.text },
-  card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.input, padding: 12, gap: 6, marginBottom: 8, backgroundColor: colors.white },
-  cardHighlighted: { borderColor: colors.focus },
-  cardSelected: { borderColor: colors.focus, borderWidth: 2 },
-  nameRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' },
-  name: { fontSize: 16, fontWeight: '700', color: colors.text },
-  amount: { fontSize: 24, fontWeight: '700', color: colors.text },
-  tag: { fontSize: 12, fontWeight: '700', color: colors.text, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden' },
-  tag_pending: { backgroundColor: colors.blue },
-  tag_failed: { backgroundColor: colors.yellow, color: colors.warning },
-  tag_success: { backgroundColor: colors.green },
-  tag_neutral: { backgroundColor: colors.lavender },
+  lead: { fontFamily: font.regular, fontSize: 13, lineHeight: 19, color: ui.muted },
+  testNotice: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, backgroundColor: '#FBF1D2', borderWidth: 1, borderColor: '#E7D49A' },
+  testNoticeText: { flex: 1, fontFamily: font.bold, fontSize: 13, lineHeight: 19, color: TONES.sand.ink },
+  sectionRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
+  section: { fontFamily: font.bold, fontSize: 15, color: ui.ink },
+  empty: { fontFamily: font.regular, fontSize: 13, lineHeight: 19, color: ui.muted },
+  monthEmpty: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 20, backgroundColor: ui.lavender },
+  monthEmptyText: { flex: 1, fontFamily: font.medium, fontSize: 13, lineHeight: 19, color: TONES.lavender.ink },
+  emptyCard: { alignItems: 'center', gap: 8, paddingVertical: 20, paddingHorizontal: 22, borderRadius: 22, backgroundColor: ui.card, borderWidth: 1, borderColor: ui.line },
+  emptyText: { fontFamily: font.regular, fontSize: 13, lineHeight: 19, color: ui.muted, textAlign: 'center' },
+  notice: { gap: 10, padding: 12, borderRadius: 18, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card },
+  ruleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  ruleIcon: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  noticeText: { flex: 1, fontFamily: font.regular, fontSize: 12, lineHeight: 17, color: ui.inkSoft, paddingTop: 4 },
+  card: { gap: 8, padding: 14, borderRadius: 22, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card },
+  cardHighlighted: { borderColor: TONES.sage.ink },
+  cardSelected: { borderColor: TONES.sage.ink, borderWidth: 2 },
+  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  feeIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
+  name: { fontFamily: font.bold, fontSize: 16, color: ui.ink, letterSpacing: -0.2 },
+  summaryText: { fontFamily: font.regular, fontSize: 12, color: ui.muted, marginTop: 1 },
+  amount: { fontFamily: font.bold, fontSize: 26, color: ui.ink, letterSpacing: -0.4 },
+  tag: { fontFamily: font.semibold, fontSize: 11, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3, overflow: 'hidden' },
   line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 },
-  lineLabel: { flexShrink: 1, fontSize: 14, color: colors.text },
-  lineValue: { fontSize: 14, fontWeight: '700', color: colors.text },
-  detail: { fontSize: 13, lineHeight: 18, color: colors.muted },
+  lineFirst: { paddingTop: 10, borderTopWidth: 1, borderTopColor: ui.line },
+  lineLabel: { flexShrink: 1, fontFamily: font.regular, fontSize: 13, color: ui.inkSoft },
+  lineValue: { fontFamily: font.bold, fontSize: 13, color: ui.ink },
+  detail: { fontFamily: font.regular, fontSize: 12, lineHeight: 17, color: ui.muted },
+  footnote: { fontFamily: font.regular, fontSize: 12, lineHeight: 17, color: ui.muted, textAlign: 'center' },
+  records: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, marginTop: 4, borderRadius: 999, backgroundColor: ui.lavender },
+  recordsText: { fontFamily: font.semibold, fontSize: 15, color: TONES.lavender.ink },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 4 },
-  chip: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: colors.white },
-  chipSelected: { borderColor: colors.focus, backgroundColor: colors.green },
-  chipText: { fontSize: 14, color: colors.text },
-  chipTextSelected: { fontWeight: '600' },
+  chip: { paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card },
+  chipSelected: { backgroundColor: ui.ink, borderColor: ui.ink },
+  chipText: { fontFamily: font.medium, fontSize: 13, color: ui.ink },
+  chipTextSelected: { color: ui.card },
 });

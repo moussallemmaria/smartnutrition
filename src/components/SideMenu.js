@@ -8,7 +8,9 @@ import { font, ui, uiRadius } from '../theme';
 import { TONES } from './modern';
 
 // Slide-in menu from the left with every feature, grouped. Opened from Home's ☰ button.
-export function SideMenu({ visible, onClose, name }) {
+// sections: optional role-specific groups in the same shape; defaults to the Regular User menu.
+// footer: optional actions pinned to the bottom of the drawer ({ key, label, iconName, tone, href | onPress }).
+export function SideMenu({ visible, onClose, name, sections = MENU_SECTIONS, footer = null }) {
   const { width } = useWindowDimensions();
   const panelWidth = Math.min(320, Math.round(width * 0.84));
   const slide = useRef(new Animated.Value(0)).current;
@@ -61,7 +63,7 @@ export function SideMenu({ visible, onClose, name }) {
           </View>
 
           <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
-            {MENU_SECTIONS.map((section) => (
+            {sections.map((section) => (
               <View key={section.key} style={styles.section}>
                 <Text style={styles.sectionTitle}>{section.title}</Text>
                 {section.links.map((link) => {
@@ -85,6 +87,36 @@ export function SideMenu({ visible, onClose, name }) {
               </View>
             ))}
           </ScrollView>
+
+          {footer?.length ? (
+            <View style={styles.footer}>
+              {footer.map((item) => {
+                const tone = TONES[item.tone] ?? TONES.white;
+                return (
+                  <Pressable
+                    key={item.key}
+                    accessibilityRole="button"
+                    accessibilityLabel={item.label}
+                    onPress={() => {
+                      if (item.href) {
+                        open(item.href);
+                        return;
+                      }
+                      onClose();
+                      item.onPress?.();
+                    }}
+                    style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}
+                  >
+                    <View style={[styles.itemIcon, { backgroundColor: tone.bg }]}>
+                      <Ionicons name={item.iconName} size={18} color={tone.ink} />
+                    </View>
+                    <Text style={styles.itemLabel}>{item.label}</Text>
+                    {item.href ? <Ionicons name="chevron-forward" size={16} color={ui.faint} /> : null}
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
         </SafeAreaView>
       </Animated.View>
     </Modal>
@@ -144,5 +176,6 @@ const styles = StyleSheet.create({
   },
   itemPressed: { backgroundColor: ui.line },
   itemIcon: { width: 34, height: 34, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
+  footer: { marginHorizontal: 12, paddingTop: 10, paddingBottom: 8, gap: 2, borderTopWidth: 1, borderTopColor: ui.line },
   itemLabel: { flex: 1, fontFamily: font.medium, fontSize: 15, color: ui.ink },
 });

@@ -1,9 +1,12 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { getClinicStatistics, listManagedClinics } from '../../api/clinicAdmin';
 import { ScreenShell } from '../../components/ScreenShell';
-import { Field, GhostButton, MessageBox } from '../../components/ui';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import DateTimePicker from '@react-native-community/datetimepicker';
+import { GhostButton, MessageBox } from '../../components/ui';
+import { TONES } from '../../components/modern';
 import {
   CLINIC_ADMIN_MESSAGES,
   appointmentStatusRows,
@@ -17,7 +20,22 @@ import {
   validateStatisticsRange,
 } from '../../lib/clinicAdminUi';
 import { clearSession, loadSession } from '../../session';
-import { colors, radius } from '../../theme';
+import { colors, font, ui } from '../../theme';
+
+// The picker only chooses a calendar day; it is kept as YYYY-MM-DD, exactly what the typed field produced,
+// so validation and the Beirut-calendar request are unchanged.
+const pad2 = (n) => String(n).padStart(2, '0');
+const dayString = (date) => `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+function dayDate(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value ?? '');
+  if (!match) return null;
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]), 12);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+function dayLabel(value) {
+  const date = dayDate(value);
+  return date ? date.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : 'Choose a date';
+}
 
 const PERIODS = [
   { key: 'month', label: 'Month' },
@@ -34,6 +52,7 @@ export default function ClinicStatisticsScreen() {
   // month: null asks the server for the current month in Asia/Beirut.
   const [selection, setSelection] = useState({ kind: 'month', month: null });
   const [rangeForm, setRangeForm] = useState({ from: '', to: '', error: null, open: false });
+  const [rangePicker, setRangePicker] = useState(null);
   const [currentMonth, setCurrentMonth] = useState(null);
   const [state, setState] = useState({ loading: true, statistics: null, error: null, noClinic: false });
   const generation = useRef(0);
@@ -132,7 +151,7 @@ export default function ClinicStatisticsScreen() {
         server for one clinic at a time and are read-only.
       </Text>
 
-      <View style={styles.chips} accessibilityRole="tablist">
+      <View style={styles.segment} accessibilityRole="tablist">
         {PERIODS.map((item) => {
           const selected = activeKey === item.key;
           return (
@@ -141,65 +160,119 @@ export default function ClinicStatisticsScreen() {
               accessibilityRole="tab"
               accessibilityState={{ selected }}
               onPress={() => choosePeriod(item.key)}
-              style={[styles.chip, selected ? styles.chipSelected : null]}
+              style={[styles.segmentItem, selected ? styles.segmentItemOn : null]}
             >
-              <Text style={[styles.chipText, selected ? styles.chipTextSelected : null]}>{item.label}</Text>
+              <Text style={[styles.segmentText, selected ? styles.segmentTextOn : null]}>{item.label}</Text>
             </Pressable>
           );
         })}
       </View>
 
-      {selection.kind === 'month' && !rangeForm.open ? (
-        <View style={styles.monthRow}>
-          <GhostButton
-            title={earlier ? `‹ ${monthTitle(earlier)}` : '‹ Earlier'}
-            onPress={() => earlier && setSelection({ kind: 'month', month: earlier })}
-            disabled={!earlier || loading}
-          />
-          {later ? (
-            <GhostButton
-              title={later === currentMonth ? 'This month ›' : `${monthTitle(later)} ›`}
-              onPress={() => setSelection({ kind: 'month', month: later === currentMonth ? null : later })}
-              disabled={loading}
-            />
-          ) : null}
-        </View>
-      ) : null}
-
       {rangeForm.open ? (
         <View style={styles.card}>
-          <Field
-            label="Start date (YYYY-MM-DD)"
-            value={rangeForm.from}
-            onChangeText={(value) => setRangeForm((form) => ({ ...form, from: value, error: null }))}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="numbers-and-punctuation"
-            placeholder="2026-12-01"
-          />
-          <Field
-            label="End date (YYYY-MM-DD)"
-            value={rangeForm.to}
-            onChangeText={(value) => setRangeForm((form) => ({ ...form, to: value, error: null }))}
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="numbers-and-punctuation"
-            placeholder="2026-12-31"
-            error={rangeForm.error}
-            hint="Both days are included. Days follow the Beirut calendar."
-          />
-          <GhostButton title="Show this range" onPress={applyRange} />
+          {[
+            { key: 'from', label: 'Start date' },
+            { key: 'to', label: 'End date' },
+          ].map((field) => {
+            const value = rangeForm[field.key];
+            const openNow = rangePicker === field.key;
+            const other = field.key === 'from' ? dayDate(rangeForm.to) : dayDate(rangeForm.from);
+            return (
+              <View key={field.key} style={{ gap: 6 }}>
+                <Text style={styles.dateLabel}>{field.label}</Text>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${field.label}: ${value ? dayLabel(value) : 'not chosen'}`}
+                  onPress={() => setRangePicker(openNow ? null : field.key)}
+                  style={({ pressed }) => [styles.dateField, openNow ? styles.dateFieldOpen : null, pressed && { opacity: 0.85 }]}
+                >
+                  <Ionicons name="calendar-outline" size={17} color={value ? TONES.sage.ink : ui.muted} />
+                  <Text style={[styles.dateValue, value ? null : styles.datePlaceholder]}>{dayLabel(value)}</Text>
+                  <Ionicons name={openNow ? 'chevron-up' : 'chevron-down'} size={16} color={ui.muted} />
+                </Pressable>
+                {openNow ? (
+                  <View style={Platform.OS === 'ios' ? styles.pickerBox : null}>
+                    <DateTimePicker
+                      value={dayDate(value) ?? other ?? new Date()}
+                      mode="date"
+                      display={Platform.OS === 'ios' ? 'inline' : 'default'}
+                      themeVariant="light"
+                      accentColor={TONES.sage.ink}
+                      minimumDate={field.key === 'to' ? other ?? undefined : undefined}
+                      maximumDate={field.key === 'from' ? other ?? undefined : undefined}
+                      onChange={(event, date) => {
+                        if (Platform.OS !== 'ios') setRangePicker(null);
+                        if (event?.type === 'dismissed' || !date) return;
+                        setRangeForm((form) => ({ ...form, [field.key]: dayString(date), error: null }));
+                      }}
+                    />
+                    {Platform.OS === 'ios' ? (
+                      <Pressable accessibilityRole="button" onPress={() => setRangePicker(null)} style={styles.pickerDone}>
+                        <Text style={styles.pickerDoneText}>Done</Text>
+                      </Pressable>
+                    ) : null}
+                  </View>
+                ) : null}
+              </View>
+            );
+          })}
+          {rangeForm.error ? (
+            <Text style={styles.dateError} accessibilityLiveRegion="polite">
+              {rangeForm.error}
+            </Text>
+          ) : null}
+          <Text style={styles.detail}>Both days are included. Days follow the Beirut calendar.</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={applyRange}
+            style={({ pressed }) => [styles.rangeButton, pressed && { opacity: 0.85 }]}
+          >
+            <Ionicons name="calendar-outline" size={15} color={TONES.sage.ink} />
+            <Text style={styles.rangeButtonText}>Show this range</Text>
+          </Pressable>
         </View>
       ) : null}
 
       {period ? (
-        <View style={styles.period} accessible accessibilityRole="header">
-          <Text style={styles.periodTitle}>{period.title}</Text>
-          <Text style={styles.detail}>{period.detail}</Text>
+        <View style={styles.periodCard}>
+          {selection.kind === 'month' && !rangeForm.open ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={earlier ? `Show ${monthTitle(earlier)}` : 'Earlier'}
+              onPress={() => earlier && setSelection({ kind: 'month', month: earlier })}
+              disabled={!earlier || loading}
+              hitSlop={6}
+              style={({ pressed }) => [styles.arrow, (!earlier || loading) && { opacity: 0.35 }, pressed && { opacity: 0.7 }]}
+            >
+              <Ionicons name="chevron-back" size={18} color={ui.ink} />
+            </Pressable>
+          ) : null}
+          <View style={styles.period} accessible accessibilityRole="header">
+            <Text style={styles.periodTitle}>{period.title}</Text>
+            <Text style={styles.periodDetail}>{period.detail}</Text>
+          </View>
+          {selection.kind === 'month' && !rangeForm.open ? (
+            later ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={later === currentMonth ? 'This month' : `Show ${monthTitle(later)}`}
+                onPress={() => setSelection({ kind: 'month', month: later === currentMonth ? null : later })}
+                disabled={loading}
+                hitSlop={6}
+                style={({ pressed }) => [styles.arrow, loading && { opacity: 0.35 }, pressed && { opacity: 0.7 }]}
+              >
+                <Ionicons name="chevron-forward" size={18} color={ui.ink} />
+              </Pressable>
+            ) : (
+              <View style={[styles.arrow, { opacity: 0.25 }]}>
+                <Ionicons name="chevron-forward" size={18} color={ui.ink} />
+              </View>
+            )
+          ) : null}
         </View>
       ) : null}
 
-      {view.kind === 'loading' ? <ActivityIndicator color={colors.text} accessibilityLabel="Loading clinic statistics" /> : null}
+      {view.kind === 'loading' ? <ActivityIndicator color={ui.sageInk} accessibilityLabel="Loading clinic statistics" style={{ marginTop: 12 }} /> : null}
       {view.kind === 'error' ? (
         <>
           <MessageBox {...view.message} />
@@ -214,36 +287,47 @@ export default function ClinicStatisticsScreen() {
         <>
           {ready.includesTestPayments ? (
             <View style={styles.testNotice} accessible accessibilityRole="alert">
+              <Ionicons name="flask-outline" size={18} color={TONES.blush.ink} />
               <Text style={styles.testNoticeText}>{ready.labels.testPayments}</Text>
             </View>
           ) : null}
           <View style={styles.notice} accessible accessibilityRole="text">
-            <Text style={styles.noticeText}>{ready.labels.dateBasis}</Text>
-            <Text style={styles.noticeText}>{CLINIC_ADMIN_MESSAGES.statisticsScope}</Text>
-          </View>
-          {view.empty ? <Text style={styles.empty}>{CLINIC_ADMIN_MESSAGES.statisticsEmpty}</Text> : null}
-
-          <Text style={styles.section}>Appointments</Text>
-          <View style={styles.tiles}>
-            <View style={styles.tile} accessible accessibilityLabel={`Total appointments: ${ready.appointments.total}`}>
-              <Text style={styles.tileValue}>{ready.appointments.total}</Text>
-              <Text style={styles.detail}>Total appointments</Text>
+            <Ionicons name="information-circle-outline" size={15} color={TONES.mist.ink} style={{ marginTop: 1 }} />
+            <View style={{ flex: 1, gap: 4 }}>
+              <Text style={styles.noticeText}>{ready.labels.dateBasis}</Text>
+              <Text style={styles.noticeText}>{CLINIC_ADMIN_MESSAGES.statisticsScope}</Text>
             </View>
-            <View style={styles.tile} accessible accessibilityLabel={`Distinct clients: ${ready.distinctClientCount}`}>
-              <Text style={styles.tileValue}>{ready.distinctClientCount}</Text>
-              <Text style={styles.detail}>Distinct clients</Text>
+          </View>
+          {view.empty ? (
+            <View style={styles.emptyCard}>
+              <Ionicons name="bar-chart-outline" size={22} color={TONES.lavender.ink} />
+              <Text style={styles.emptyText}>{CLINIC_ADMIN_MESSAGES.statisticsEmpty}</Text>
+            </View>
+          ) : null}
+
+          <SectionTitle icon="calendar-outline" title="Appointments" />
+          <View style={styles.tiles}>
+            <View style={[styles.tile, { backgroundColor: ui.sage }]} accessible accessibilityLabel={`Total appointments: ${ready.appointments.total}`}>
+              <Ionicons name="calendar" size={16} color={TONES.sage.ink} />
+              <Text style={[styles.tileValue, { color: TONES.sage.ink }]}>{ready.appointments.total}</Text>
+              <Text style={[styles.tileLabel, { color: TONES.sage.ink }]}>Total appointments</Text>
+            </View>
+            <View style={[styles.tile, { backgroundColor: ui.lavender }]} accessible accessibilityLabel={`Distinct clients: ${ready.distinctClientCount}`}>
+              <Ionicons name="people" size={16} color={TONES.lavender.ink} />
+              <Text style={[styles.tileValue, { color: TONES.lavender.ink }]}>{ready.distinctClientCount}</Text>
+              <Text style={[styles.tileLabel, { color: TONES.lavender.ink }]}>Distinct clients</Text>
             </View>
           </View>
           <View style={styles.card}>
-            {appointmentStatusRows(ready.appointments, ready.labels).map((row) => (
-              <View key={row.key} style={styles.line} accessible accessibilityLabel={`${row.label}: ${row.value}`}>
+            {appointmentStatusRows(ready.appointments, ready.labels).map((row, index) => (
+              <View key={row.key} style={[styles.line, index > 0 ? styles.lineDivided : null]} accessible accessibilityLabel={`${row.label}: ${row.value}`}>
                 <Text style={styles.lineLabel}>{row.label}</Text>
                 <Text style={styles.lineValue}>{row.value}</Text>
               </View>
             ))}
           </View>
 
-          <Text style={styles.section}>Dietitians</Text>
+          <SectionTitle icon="medkit-outline" title="Dietitians" />
           {ready.dietitians.length === 0 ? <Text style={styles.empty}>No dietitians to show for this period.</Text> : null}
           {ready.dietitians.map((item) => {
             const row = dietitianStatisticsRow(item, ready.labels);
@@ -255,16 +339,19 @@ export default function ClinicStatisticsScreen() {
                 accessibilityLabel={[row.title, row.tag, row.summary, row.breakdown].filter(Boolean).join('. ')}
               >
                 <View style={styles.nameRow}>
+                  <View style={styles.dot}>
+                    <Ionicons name="person" size={13} color={TONES.sage.ink} />
+                  </View>
                   <Text style={styles.name}>{row.title}</Text>
                   {row.tag ? <Text style={styles.tag}>{row.tag}</Text> : null}
                 </View>
-                <Text style={styles.lineLabel}>{row.summary}</Text>
+                <Text style={styles.summary}>{row.summary}</Text>
                 <Text style={styles.detail}>{row.breakdown}</Text>
               </View>
             );
           })}
 
-          <Text style={styles.section}>Deposits and consultation value</Text>
+          <SectionTitle icon="wallet-outline" title="Deposits and consultation value" />
           {ready.currencies.length === 0 ? <Text style={styles.empty}>No amounts recorded for this period.</Text> : null}
           {ready.currencies.map((totals) => {
             const card = currencyCard(totals, ready.labels);
@@ -273,9 +360,9 @@ export default function ClinicStatisticsScreen() {
                 <Text style={styles.currency}>{card.title}</Text>
                 {card.unexpectedNote ? <Text style={styles.warning}>{card.unexpectedNote}</Text> : null}
                 <View style={styles.consultation} accessible accessibilityLabel={`${card.consultation.label}: ${card.consultation.value}`}>
-                  <Text style={styles.lineLabel}>{card.consultation.label}</Text>
-                  <Text style={styles.lineValue}>{card.consultation.value}</Text>
-                  <Text style={styles.detail}>{card.consultation.detail}</Text>
+                  <Text style={styles.consultationLabel}>{card.consultation.label}</Text>
+                  <Text style={styles.consultationValue}>{card.consultation.value}</Text>
+                  <Text style={styles.consultationDetail}>{card.consultation.detail}</Text>
                 </View>
                 {card.rows.map((row) => (
                   <View key={row.key} style={styles.money} accessible accessibilityLabel={`${row.label}: ${row.value}. ${row.detail}`}>
@@ -298,83 +385,88 @@ export default function ClinicStatisticsScreen() {
             );
           })}
 
-          <GhostButton title="Open payment records" onPress={() => router.push('/payments')} />
-          <Text style={styles.detail}>Individual deposit records and receipts are in Payments.</Text>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push('/payments')}
+            style={({ pressed }) => [styles.payments, pressed && { opacity: 0.85 }]}
+          >
+            <Ionicons name="receipt-outline" size={17} color={TONES.mist.ink} />
+            <Text style={styles.paymentsText}>Open payment records</Text>
+          </Pressable>
+          <Text style={styles.footnote}>Individual deposit records and receipts are in Payments.</Text>
         </>
       ) : null}
     </ScreenShell>
   );
 }
 
+function SectionTitle({ icon, title }) {
+  return (
+    <View style={styles.sectionRow}>
+      <Ionicons name={icon} size={15} color={ui.inkSoft} />
+      <Text style={styles.section} accessibilityRole="header">
+        {title}
+      </Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  lead: { fontSize: 14, lineHeight: 20, color: colors.muted, marginBottom: 8 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginVertical: 8 },
-  chip: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.card,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    backgroundColor: colors.white,
-  },
-  chipSelected: { borderColor: colors.focus, backgroundColor: colors.green },
-  chipText: { fontSize: 14, color: colors.text },
-  chipTextSelected: { fontWeight: '600' },
-  monthRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
-  period: { marginVertical: 8, gap: 2 },
-  periodTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
-  notice: {
-    borderRadius: radius.input,
-    padding: 10,
-    marginBottom: 8,
-    gap: 4,
-    backgroundColor: colors.background,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  noticeText: { fontSize: 13, lineHeight: 18, color: colors.text },
-  testNotice: { borderRadius: radius.input, padding: 12, marginBottom: 8, backgroundColor: colors.yellow, borderWidth: 1, borderColor: colors.warning },
-  testNoticeText: { fontSize: 15, fontWeight: '800', color: colors.warning, textAlign: 'center' },
-  empty: { fontSize: 14, lineHeight: 20, color: colors.muted, marginVertical: 8 },
-  section: { fontSize: 16, fontWeight: '700', color: colors.text, marginTop: 16, marginBottom: 8 },
-  tiles: { flexDirection: 'row', gap: 8, marginBottom: 8 },
-  tile: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.input,
-    padding: 12,
-    backgroundColor: colors.white,
-  },
-  tileValue: { fontSize: 24, fontWeight: '700', color: colors.text },
-  card: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.input,
-    padding: 12,
-    gap: 6,
-    marginBottom: 8,
-    backgroundColor: colors.white,
-  },
+  lead: { fontFamily: font.regular, fontSize: 13, lineHeight: 19, color: ui.muted },
+  segment: { flexDirection: 'row', padding: 4, gap: 4, borderRadius: 999, backgroundColor: ui.sand },
+  segmentItem: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 36, paddingHorizontal: 6, borderRadius: 999 },
+  segmentItemOn: { backgroundColor: ui.card, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
+  segmentText: { fontFamily: font.medium, fontSize: 13, color: TONES.sand.ink },
+  segmentTextOn: { fontFamily: font.semibold, color: ui.ink },
+  dateLabel: { fontFamily: font.semibold, fontSize: 12, color: ui.ink },
+  dateField: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 46, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: ui.lineStrong, backgroundColor: ui.page },
+  dateFieldOpen: { borderColor: TONES.sage.ink },
+  dateValue: { flex: 1, fontFamily: font.medium, fontSize: 14, color: ui.ink },
+  datePlaceholder: { color: ui.muted, fontFamily: font.regular },
+  dateError: { fontFamily: font.medium, fontSize: 12, color: TONES.blush.ink },
+  pickerBox: { borderRadius: 16, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card, paddingHorizontal: 6, paddingBottom: 6 },
+  pickerDone: { alignSelf: 'flex-end', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, backgroundColor: ui.sage },
+  pickerDoneText: { fontFamily: font.semibold, fontSize: 13, color: TONES.sage.ink },
+  rangeButton: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minHeight: 44, borderRadius: 999, backgroundColor: ui.sage },
+  rangeButtonText: { fontFamily: font.semibold, fontSize: 14, color: TONES.sage.ink },
+  periodCard: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, paddingHorizontal: 10, borderRadius: 20, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card },
+  arrow: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: ui.page, borderWidth: 1, borderColor: ui.line },
+  period: { flex: 1, alignItems: 'center', gap: 2 },
+  periodTitle: { fontFamily: font.bold, fontSize: 17, color: ui.ink, letterSpacing: -0.2, textAlign: 'center' },
+  periodDetail: { fontFamily: font.regular, fontSize: 12, color: ui.muted, textAlign: 'center' },
+  testNotice: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, backgroundColor: ui.blush, borderWidth: 1, borderColor: TONES.blush.ink },
+  testNoticeText: { flexShrink: 1, fontFamily: font.bold, fontSize: 14, letterSpacing: 0.4, color: TONES.blush.ink, textAlign: 'center' },
+  notice: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 16, backgroundColor: ui.mist },
+  noticeText: { fontFamily: font.regular, fontSize: 12, lineHeight: 17, color: ui.ink },
+  emptyCard: { alignItems: 'center', gap: 8, paddingVertical: 20, paddingHorizontal: 22, borderRadius: 22, backgroundColor: ui.card, borderWidth: 1, borderColor: ui.line },
+  emptyText: { fontFamily: font.regular, fontSize: 13, lineHeight: 19, color: ui.muted, textAlign: 'center' },
+  empty: { fontFamily: font.regular, fontSize: 13, lineHeight: 19, color: ui.muted },
+  sectionRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
+  section: { fontFamily: font.bold, fontSize: 15, color: ui.ink },
+  tiles: { flexDirection: 'row', gap: 10 },
+  tile: { flex: 1, gap: 2, padding: 14, borderRadius: 20 },
+  tileValue: { fontFamily: font.bold, fontSize: 28, lineHeight: 34, marginTop: 4, letterSpacing: -0.5 },
+  tileLabel: { fontFamily: font.medium, fontSize: 12 },
+  card: { gap: 8, padding: 14, borderRadius: 22, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card },
   line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 },
-  lineLabel: { flexShrink: 1, fontSize: 14, color: colors.text },
-  lineValue: { fontSize: 14, fontWeight: '700', color: colors.text },
-  detail: { fontSize: 13, lineHeight: 18, color: colors.muted },
+  lineDivided: { paddingTop: 8, borderTopWidth: 1, borderTopColor: ui.line },
+  lineLabel: { flexShrink: 1, fontFamily: font.regular, fontSize: 13, color: ui.inkSoft },
+  lineValue: { fontFamily: font.bold, fontSize: 14, color: ui.ink },
+  detail: { fontFamily: font.regular, fontSize: 12, lineHeight: 17, color: ui.muted },
+  footnote: { fontFamily: font.regular, fontSize: 12, color: ui.muted, textAlign: 'center' },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
-  name: { fontSize: 16, fontWeight: '700', color: colors.text },
-  tag: {
-    fontSize: 12,
-    fontWeight: '700',
-    color: colors.text,
-    backgroundColor: colors.lavender,
-    borderRadius: radius.pill,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    overflow: 'hidden',
-  },
-  currency: { fontSize: 16, fontWeight: '800', color: colors.text },
-  warning: { fontSize: 13, color: colors.warning },
-  consultation: { borderRadius: radius.input, backgroundColor: colors.blue, padding: 10, gap: 2 },
-  money: { gap: 2 },
-  subhead: { fontSize: 13, fontWeight: '700', color: colors.muted, marginTop: 4 },
+  dot: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: ui.sage },
+  name: { fontFamily: font.bold, fontSize: 15, color: ui.ink },
+  summary: { fontFamily: font.semibold, fontSize: 13, color: ui.ink },
+  tag: { fontFamily: font.semibold, fontSize: 11, color: TONES.lavender.ink, backgroundColor: ui.lavender, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden' },
+  currency: { fontFamily: font.bold, fontSize: 16, color: ui.ink },
+  warning: { fontFamily: font.medium, fontSize: 12, color: colors.warning },
+  consultation: { borderRadius: 16, backgroundColor: ui.sand, padding: 12, gap: 2 },
+  consultationLabel: { fontFamily: font.medium, fontSize: 12, color: TONES.sand.ink },
+  consultationValue: { fontFamily: font.bold, fontSize: 24, lineHeight: 30, color: TONES.sand.ink, letterSpacing: -0.4 },
+  consultationDetail: { fontFamily: font.regular, fontSize: 11, lineHeight: 15, color: TONES.sand.ink },
+  money: { gap: 2, paddingTop: 8, borderTopWidth: 1, borderTopColor: ui.line },
+  subhead: { fontFamily: font.semibold, fontSize: 12, color: ui.muted, marginTop: 4 },
+  payments: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, marginTop: 4, borderRadius: 999, backgroundColor: ui.mist },
+  paymentsText: { fontFamily: font.semibold, fontSize: 15, color: TONES.mist.ink },
 });

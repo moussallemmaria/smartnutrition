@@ -113,6 +113,7 @@ export default function Home() {
         return;
       }
       if (clinicsResult.ok) {
+        setAccountKind('clinicAdmin', session.user?.id ?? null);
         readyRef.current = true;
         setState({ status: 'clinicAdmin', session, clinics: clinicsResult.clinics });
         timer.end({ sync: 'clinic-admin-hub' });

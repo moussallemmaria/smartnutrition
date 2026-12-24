@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { createClinicAvailability, listClinicAvailability, updateClinicAvailability } from '../../api/clinicAdmin';
 import { ScreenShell } from '../../components/ScreenShell';
 import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
@@ -24,7 +24,8 @@ import {
   withTime,
 } from '../../lib/dietitianAvailabilityUi';
 import { clearSession, loadSession } from '../../session';
-import { colors, radius } from '../../theme';
+import { font, ui } from '../../theme';
+import { TONES } from '../../components/modern';
 
 const single = (value) => (Array.isArray(value) ? value[0] || null : typeof value === 'string' && value ? value : null);
 
@@ -180,12 +181,14 @@ export default function ClinicAvailabilityEditScreen() {
         disabled={submitting || !editable}
         style={[styles.field, open ? styles.fieldOpen : null]}
       >
-        <Ionicons name={icon} size={18} color={colors.focus} />
+        <View style={styles.fieldIcon}>
+          <Ionicons name={icon} size={16} color={TONES.sage.ink} />
+        </View>
         <View style={{ flex: 1 }}>
           <Text style={styles.fieldLabel}>{label}</Text>
           <Text style={styles.fieldValue}>{value}</Text>
         </View>
-        <Ionicons name="chevron-down" size={16} color={colors.muted} />
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={ui.muted} />
       </Pressable>
     );
   };
@@ -209,7 +212,9 @@ export default function ClinicAvailabilityEditScreen() {
     return (
       <View style={styles.inlinePicker}>
         {element}
-        <GhostButton title="Done" onPress={() => setPicker(null)} />
+        <Pressable accessibilityRole="button" onPress={() => setPicker(null)} style={styles.pickerDone}>
+          <Text style={styles.pickerDoneText}>Done</Text>
+        </Pressable>
       </View>
     );
   };
@@ -219,7 +224,16 @@ export default function ClinicAvailabilityEditScreen() {
     const error = which === 'start' ? fieldErrors.startsAt : fieldErrors.endsAt;
     return (
       <View style={[styles.card, error ? styles.cardError : null]}>
-        <Text style={styles.cardTitle}>{title}</Text>
+        <View style={styles.cardHead}>
+          <View style={[styles.cardDot, { backgroundColor: which === 'start' ? ui.sage : ui.lavender }]}>
+            <Ionicons
+              name={which === 'start' ? 'play-outline' : 'stop-outline'}
+              size={13}
+              color={which === 'start' ? TONES.sage.ink : TONES.lavender.ink}
+            />
+          </View>
+          <Text style={styles.cardTitle}>{title}</Text>
+        </View>
         <View style={styles.fieldRow}>
           {field(which, 'date', 'calendar-outline', 'Date', formatDateLabel(parts))}
           {field(which, 'time', 'time-outline', 'Time', formatTimeLabel(parts))}
@@ -248,10 +262,11 @@ export default function ClinicAvailabilityEditScreen() {
       <Text style={styles.lead}>Choose when the dietitian is free. Open windows appear on their profile for clients to book.</Text>
 
       {message ? <MessageBox kind={message.kind} title={message.title} errors={message.errors} /> : null}
-      {loading ? <Text style={styles.muted}>Loading…</Text> : null}
+      {loading ? <ActivityIndicator color={ui.sageInk} accessibilityLabel="Loading…" style={{ marginTop: 12 }} /> : null}
 
       {!loading && (!isEdit || loaded) ? (
         <View style={styles.form}>
+          <View style={styles.group}>
           <Text style={styles.label}>Dietitian</Text>
           {dietitians.length === 0 ? <Text style={styles.muted}>{CLINIC_ADMIN_MESSAGES.noAvailabilityDietitians}</Text> : null}
           <View style={styles.chips}>
@@ -260,16 +275,21 @@ export default function ClinicAvailabilityEditScreen() {
             )}
           </View>
           {fieldErrors.dietitian ? <Text style={styles.error}>{fieldErrors.dietitian}</Text> : null}
+          </View>
 
           {section('start', 'Starts')}
           {section('end', 'Ends')}
           {summary ? (
-            <Text style={styles.summary}>
-              {formatTimeLabel(start)} – {formatTimeLabel(end)} · {summary}
-            </Text>
+            <View style={styles.summaryBox}>
+              <Ionicons name="hourglass-outline" size={15} color={TONES.sand.ink} />
+              <Text style={styles.summary}>
+                {formatTimeLabel(start)} – {formatTimeLabel(end)} · {summary}
+              </Text>
+            </View>
           ) : null}
           <Text style={styles.muted}>Times use this phone&apos;s time zone{timeZone ? ` (${timeZone})` : ''}.</Text>
 
+          <View style={styles.group}>
           <Text style={styles.label}>Appointment type</Text>
           {dietitian && modes.length === 0 ? (
             <Text style={styles.error}>This dietitian profile does not offer online or in-person appointments.</Text>
@@ -278,13 +298,29 @@ export default function ClinicAvailabilityEditScreen() {
             {modes.map((option) => chip(option.value, option.label, mode === option.value, () => setMode(option.value), submitting || !editable))}
           </View>
           {fieldErrors.mode ? <Text style={styles.error}>{fieldErrors.mode}</Text> : null}
+          </View>
 
-          <PrimaryButton
-            title={submitting ? 'Saving…' : isEdit ? 'Save changes' : 'Add availability'}
-            onPress={submit}
-            showArrow={false}
-            disabled={submitting || !editable || !dietitian || modes.length === 0}
-          />
+          {(() => {
+            const off = submitting || !editable || !dietitian || modes.length === 0;
+            return (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: off, busy: submitting }}
+                onPress={submit}
+                disabled={off}
+                style={({ pressed }) => [styles.save, off && styles.saveOff, pressed && { opacity: 0.85 }]}
+              >
+                {submitting ? (
+                  <ActivityIndicator size="small" color={TONES.sage.ink} />
+                ) : (
+                  <Ionicons name="checkmark-circle-outline" size={17} color={off ? ui.muted : TONES.sage.ink} />
+                )}
+                <Text style={[styles.saveText, off && styles.saveTextOff]}>
+                  {submitting ? 'Saving…' : isEdit ? 'Save changes' : 'Add availability'}
+                </Text>
+              </Pressable>
+            );
+          })()}
         </View>
       ) : null}
     </ScreenShell>
@@ -292,32 +328,21 @@ export default function ClinicAvailabilityEditScreen() {
 }
 
 const styles = StyleSheet.create({
-  lead: { fontSize: 14, lineHeight: 20, color: colors.muted, marginBottom: 12 },
-  muted: { fontSize: 14, color: colors.muted, marginTop: 8 },
-  form: { gap: 8, marginTop: 8 },
-  label: { fontSize: 14, fontWeight: '600', color: colors.text, marginTop: 8 },
+  lead: { fontFamily: font.regular, fontSize: 13, lineHeight: 19, color: ui.muted },
+  muted: { fontFamily: font.regular, fontSize: 12, lineHeight: 17, color: ui.muted },
+  form: { gap: 12 },
+  group: { gap: 8, padding: 14, borderRadius: 22, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card },
+  label: { fontFamily: font.bold, fontSize: 14, color: ui.ink },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.card,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    backgroundColor: colors.white,
-  },
-  chipSelected: { borderColor: colors.focus, backgroundColor: colors.green },
-  chipText: { fontSize: 14, color: colors.text },
-  chipTextSelected: { fontWeight: '600' },
-  card: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.white,
-    borderRadius: radius.card,
-    padding: 14,
-    gap: 10,
-  },
-  cardError: { borderColor: colors.danger },
-  cardTitle: { fontSize: 15, fontWeight: '700', color: colors.text },
+  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 999, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card },
+  chipSelected: { backgroundColor: ui.ink, borderColor: ui.ink },
+  chipText: { fontFamily: font.medium, fontSize: 13, color: ui.ink },
+  chipTextSelected: { color: ui.card },
+  card: { gap: 10, padding: 14, borderRadius: 22, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card },
+  cardError: { borderColor: TONES.blush.ink },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  cardDot: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  cardTitle: { fontFamily: font.bold, fontSize: 14, color: ui.ink },
   fieldRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   field: {
     flexGrow: 1,
@@ -325,17 +350,25 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 9,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radius.card,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    backgroundColor: colors.background,
+    borderColor: ui.lineStrong,
+    backgroundColor: ui.page,
   },
-  fieldOpen: { borderColor: colors.focus },
-  fieldLabel: { fontSize: 12, color: colors.muted },
-  fieldValue: { fontSize: 15, fontWeight: '600', color: colors.text },
-  inlinePicker: { alignItems: 'stretch', gap: 8 },
-  summary: { fontSize: 14, fontWeight: '600', color: colors.text, marginTop: 4 },
-  error: { fontSize: 13, lineHeight: 18, color: colors.danger },
+  fieldOpen: { borderColor: TONES.sage.ink },
+  fieldIcon: { width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: ui.sage },
+  fieldLabel: { fontFamily: font.regular, fontSize: 11, color: ui.muted },
+  fieldValue: { fontFamily: font.semibold, fontSize: 14, color: ui.ink },
+  inlinePicker: { alignItems: 'stretch', gap: 8, padding: 6, borderRadius: 16, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card },
+  pickerDone: { alignSelf: 'flex-end', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 999, backgroundColor: ui.sage },
+  pickerDoneText: { fontFamily: font.semibold, fontSize: 13, color: TONES.sage.ink },
+  summaryBox: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 14, backgroundColor: ui.sand },
+  summary: { flex: 1, fontFamily: font.semibold, fontSize: 13, color: TONES.sand.ink },
+  error: { fontFamily: font.medium, fontSize: 12, lineHeight: 17, color: TONES.blush.ink },
+  save: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 52, marginTop: 2, borderRadius: 999, backgroundColor: ui.sage },
+  saveOff: { backgroundColor: ui.page, borderWidth: 1, borderColor: ui.line },
+  saveText: { fontFamily: font.semibold, fontSize: 15, color: TONES.sage.ink },
+  saveTextOff: { color: ui.muted },
 });

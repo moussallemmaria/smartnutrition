@@ -6,6 +6,7 @@ import { ScreenShell } from '../../components/ScreenShell';
 import { BottomSheet, CalmRow, Footnote, PhotoHero, SoftNote, StatGrid, StatTile, TopTitle, calmPageStyles as page } from '../../components/calmPage';
 import { PillButton, Ring, TextLink, TextLinks } from '../../components/modern';
 import { MessageBox } from '../../components/ui';
+import { PREMIUM_UPGRADE_ACTION } from '../../lib/premiumSubscriptionUi';
 import { startTimer } from '../../lib/perf';
 import {
   describeWeeklyReportState,
@@ -128,6 +129,10 @@ export default function WeeklyNutritionReportScreen() {
           <Text style={page.muted}>
             Each finished week: what you ate, meals on plan, water, activity and weight, from what you logged.
           </Text>
+        </View>
+        {/* FR-083: Free users go to the existing Premium screen. */}
+        <View style={{ marginTop: 12 }}>
+          <PillButton title={PREMIUM_UPGRADE_ACTION.title} onPress={() => router.push(PREMIUM_UPGRADE_ACTION.route)} />
         </View>
         <TextLinks>
           <TextLink title="Back to Home" onPress={() => router.replace('/home')} />

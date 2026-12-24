@@ -1,4 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { getConsultationPrice } from '../../api/consultationPrice';
+import { listDietitianAppointments } from '../../api/appointments';
+import { listDietitianAvailability } from '../../api/dietitianAvailability';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -12,7 +15,7 @@ import { getSync } from '../../api/sync';
 import { ChipList, InfoRow, Section } from '../../components/form';
 import { ScreenShell } from '../../components/ScreenShell';
 import { BottomSheet, CalmRow, PhotoHero, SoftNote, StatGrid, StatTile } from '../../components/calmPage';
-import { FoldRow, IconBadge, InfoNote, RowGroup, TextLink, TextLinks } from '../../components/modern';
+import { FoldRow, IconBadge, InfoNote, RowGroup, TextLink, TextLinks, Tile, TileLabel } from '../../components/modern';
 
 import { Field, GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
 import {
@@ -286,6 +289,28 @@ export default function Profile() {
             status: 'dietitian',
             session,
             clientCount: Array.isArray(clientsResult.items) ? clientsResult.items.length : 0,
+          });
+          // Summary cards: existing dietitian requests, loaded once per visit; a failure shows "—".
+          Promise.all([
+            getConsultationPrice(session.accessToken).catch(() => null),
+            listDietitianAppointments(session.accessToken).catch(() => null),
+            listDietitianAvailability(session.accessToken).catch(() => null),
+          ]).then(([priceResult, appointmentsResult, availabilityResult]) => {
+            const now = Date.now();
+            const future = (item) => {
+              const at = new Date(item.startsAt).getTime();
+              return Number.isFinite(at) && at > now;
+            };
+            const summary = {
+              price: priceResult?.ok ? priceResult.pricing : null,
+              upcoming: appointmentsResult?.ok
+                ? appointmentsResult.items.filter((item) => item.status === 'Booked' && future(item)).length
+                : null,
+              openSlots: availabilityResult?.ok
+                ? availabilityResult.items.filter((item) => item.status === 'Open' && future(item)).length
+                : null,
+            };
+            setState((current) => (current.status === 'dietitian' ? { ...current, summary } : current));
           });
           return;
         }
@@ -621,18 +646,32 @@ export default function Profile() {
     const clinicNames = state.clinics.map((clinic) => clinic.name);
     const firstClinicId = state.clinics[0]?.clinicId ?? null;
     const withClinic = (pathname) => (firstClinicId ? { pathname, params: { clinicId: firstClinicId } } : pathname);
+    const openClinicTool = (go) => {
+      setSheet(null);
+      go();
+    };
     return (
-      <ScreenShell variant="modern" title="Your profile" right={signOutButton}>
-        <View style={styles.welcome}>
-          <Text style={styles.welcomeEmoji}>🏥</Text>
-          <Text style={styles.welcomeTitle} accessibilityRole="header">
+      <ScreenShell variant="modern" right={signOutButton}>
+        <PhotoHero source={BANNER} height={110} />
+        <View style={styles.head}>
+          <View style={styles.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Ionicons name="business" size={30} color={ui.sageInk} />
+          </View>
+          <Text style={styles.name} accessibilityRole="header" numberOfLines={1}>
             {firstName ? `${firstName}'s clinic administrator account` : 'Clinic administrator account'}
           </Text>
-          <Text style={styles.welcomeText}>
-            This Profile shows your clinic administrator account. Nutrition tracking is for user accounts, so it is
-            not shown here.
+          <Text style={styles.email} numberOfLines={1}>
+            {email || 'Signed in'}
           </Text>
+          <View style={styles.roleChip}>
+            <Ionicons name="business-outline" size={12} color={ui.sageInk} />
+            <Text style={styles.roleChipText}>{clinicNames.length ? clinicNames.join(', ') : 'Clinic administrator'}</Text>
+          </View>
         </View>
+        <SoftNote iconName="shield-checkmark-outline" tone="mist">
+          This Profile shows your clinic administrator account. Nutrition tracking is for user accounts, so it is
+          not shown here.
+        </SoftNote>
         <RowGroup label="Account">
           <FoldRow
             key="account"
@@ -648,37 +687,48 @@ export default function Profile() {
           </FoldRow>
         </RowGroup>
         <RowGroup label="Clinic">
-          <FoldRow
-            key="clinic-tools"
+          <CalmRow
             iconName="business-outline"
             tone="sage"
             title="Clinic tools"
-            summary="Dashboard, clinic information, clients, appointments, statistics and payments"
-          >
-            <TextLinks>
-              <TextLink title="Clinic dashboard" icon="grid-outline" onPress={() => router.push('/home')} />
-              {firstClinicId ? (
-                <TextLink title="Clinic information" icon="business-outline" onPress={() => router.push(withClinic('/clinic/edit'))} />
-              ) : null}
-              {firstClinicId ? (
-                <TextLink title="Clinic clients" icon="people-outline" onPress={() => router.push(withClinic('/clinic/clients'))} />
-              ) : null}
-              {firstClinicId ? (
-                <TextLink title="Clinic dietitians" icon="medkit-outline" onPress={() => router.push(withClinic('/clinic/dietitians'))} />
-              ) : null}
-              {firstClinicId ? (
-                <TextLink title="Clinic appointments" icon="calendar-outline" onPress={() => router.push(withClinic('/clinic/appointments'))} />
-              ) : null}
-              {firstClinicId ? (
-                <TextLink title="Clinic availability" icon="time-outline" onPress={() => router.push(withClinic('/clinic/availability'))} />
-              ) : null}
-              {firstClinicId ? (
-                <TextLink title="Clinic statistics" icon="stats-chart-outline" onPress={() => router.push(withClinic('/clinic/statistics'))} />
-              ) : null}
-              <TextLink title="Payments" icon="receipt-outline" onPress={() => router.push('/payments')} />
-            </TextLinks>
-          </FoldRow>
+            subtitle="Clinic information, availability, statistics and payments"
+            onPress={() => setSheet('clinicTools')}
+          />
         </RowGroup>
+        <BottomSheet visible={sheet === 'clinicTools'} title="Clinic tools" onClose={() => setSheet(null)}>
+          <View style={styles.accountCard}>
+            {firstClinicId ? (
+              <ToolRow
+                title="Clinic information"
+                subtitle="Name and address"
+                iconName="business-outline"
+                tone="lavender"
+                onPress={() => openClinicTool(() => router.push(withClinic('/clinic/edit')))}
+              />
+            ) : null}
+            {firstClinicId ? (
+              <ToolRow
+                divider
+                title="Clinic availability"
+                subtitle="Schedule"
+                iconName="time-outline"
+                tone="blush"
+                onPress={() => openClinicTool(() => router.push(withClinic('/clinic/availability')))}
+              />
+            ) : null}
+            {firstClinicId ? (
+              <ToolRow
+                divider
+                title="Clinic statistics"
+                subtitle="Insights"
+                iconName="stats-chart-outline"
+                tone="lavender"
+                onPress={() => openClinicTool(() => router.push(withClinic('/clinic/statistics')))}
+              />
+            ) : null}
+            <ToolRow divider title="Payments" subtitle="Receipts" iconName="receipt-outline" tone="sand" onPress={() => openClinicTool(() => router.push('/payments'))} />
+          </View>
+        </BottomSheet>
       </ScreenShell>
     );
   }
@@ -687,18 +737,81 @@ export default function Profile() {
     const name = state.session?.user?.fullName || state.session?.user?.FullName || null;
     const email = state.session?.user?.email || state.session?.user?.Email || null;
     const firstName = name?.split(/\s+/)[0] || null;
+    const openTool = (go) => {
+      setSheet(null);
+      go();
+    };
     return (
-      <ScreenShell variant="modern" title="Your profile" right={signOutButton}>
-        <View style={styles.welcome}>
-          <Text style={styles.welcomeEmoji}>🩺</Text>
-          <Text style={styles.welcomeTitle} accessibilityRole="header">
+      <ScreenShell variant="modern" right={signOutButton}>
+        <PhotoHero source={BANNER} height={110} />
+        <View style={styles.head}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Edit professional profile"
+            onPress={() => router.push('/dietitian-profile')}
+            style={({ pressed }) => [styles.avatar, pressed && { opacity: 0.85 }]}
+          >
+            <Text style={styles.avatarText}>{initialsOfName(name || '') || '🩺'}</Text>
+            <View style={styles.avatarEdit}>
+              <Ionicons name="pencil" size={12} color={ui.card} />
+            </View>
+          </Pressable>
+          <Text style={styles.name} accessibilityRole="header" numberOfLines={1}>
             {firstName ? `${firstName}'s dietitian account` : 'Dietitian account'}
           </Text>
-          <Text style={styles.welcomeText}>
-            This Profile shows your dietitian account and sign-in methods. Client nutrition data stays
-            under My clients — it is not loaded here.
+          <Text style={styles.email} numberOfLines={1}>
+            {email || 'Signed in'}
           </Text>
+          <View style={styles.roleChip}>
+            <Ionicons name="medkit-outline" size={12} color={ui.sageInk} />
+            <Text style={styles.roleChipText}>Dietitian</Text>
+          </View>
         </View>
+        <StatGrid>
+          <StatTile
+            tone="sage"
+            iconName="pricetag-outline"
+            label="Consultation price"
+            value={
+              state.summary?.price
+                ? state.summary.price.hasPrice
+                  ? Number(state.summary.price.consultationPrice).toLocaleString()
+                  : 'Not set'
+                : null
+            }
+            unit={state.summary?.price?.hasPrice ? state.summary.price.consultationCurrency : undefined}
+            onPress={() => router.push('/consultation-price')}
+          />
+          <StatTile
+            tone="lavender"
+            iconName="people-outline"
+            label="My clients"
+            value={typeof state.clientCount === 'number' ? String(state.clientCount) : null}
+            onPress={() => router.push('/clients')}
+          />
+          <StatTile
+            tone="sand"
+            iconName="calendar-outline"
+            label="Upcoming booked"
+            value={typeof state.summary?.upcoming === 'number' ? String(state.summary.upcoming) : null}
+            onPress={() => router.push('/appointments')}
+          />
+          <StatTile
+            tone="blush"
+            iconName="time-outline"
+            label="Open slots"
+            value={
+              typeof state.summary?.openSlots === 'number'
+                ? state.summary.openSlots > 0 ? String(state.summary.openSlots) : 'None'
+                : null
+            }
+            onPress={() => router.push('/availability')}
+          />
+        </StatGrid>
+        <SoftNote iconName="shield-checkmark-outline" tone="mist">
+          This Profile shows your dietitian account and sign-in methods. Client nutrition data stays
+          under My clients — it is not loaded here.
+        </SoftNote>
         <RowGroup label="Account">
           <FoldRow
             key="account"
@@ -767,44 +880,59 @@ export default function Profile() {
           </FoldRow>
         </RowGroup>
         <RowGroup label="Workspace">
-          <FoldRow
-            key="workspace"
+          <CalmRow
             iconName="briefcase-outline"
             tone="sage"
             title="Dietitian tools"
-            summary="Clients, appointments, availability, and price"
-          >
-            <TextLinks>
-              <TextLink
-                title="Professional profile"
-                icon="ribbon-outline"
-                onPress={() => router.push('/dietitian-profile')}
-              />
-              <TextLink title="My clients" icon="people-outline" onPress={() => router.push('/clients')} />
-              <TextLink
-                title="My appointments"
-                icon="calendar-outline"
-                onPress={() => router.push('/appointments')}
-              />
-              <TextLink title="Payments" icon="receipt-outline" onPress={() => router.push('/payments')} />
-              <TextLink
-                title="My availability"
-                icon="time-outline"
-                onPress={() => router.push('/availability')}
-              />
-              <TextLink
-                title="Consultation price"
-                icon="pricetag-outline"
-                onPress={() => router.push('/consultation-price')}
-              />
-              <TextLink
-                title="Appointment reminders"
-                icon="notifications-outline"
-                onPress={() => router.push('/appointment-reminders')}
-              />
-            </TextLinks>
-          </FoldRow>
+            subtitle="Clients, appointments, availability, and price"
+            onPress={() => setSheet('tools')}
+          />
         </RowGroup>
+        <BottomSheet visible={sheet === 'tools'} title="Dietitian tools" onClose={() => setSheet(null)}>
+          <View style={styles.accountCard}>
+            <ToolRow
+              title="Professional profile"
+              subtitle="Profile"
+              iconName="ribbon-outline"
+              tone="lavender"
+              onPress={() => openTool(() => router.push('/dietitian-profile'))}
+            />
+            <ToolRow divider title="My clients" subtitle="Clients" iconName="people-outline" tone="sage" onPress={() => openTool(() => router.push('/clients'))} />
+            <ToolRow
+              divider
+              title="My appointments"
+              subtitle="Visits"
+              iconName="calendar-outline"
+              tone="mist"
+              onPress={() => openTool(() => router.push('/appointments'))}
+            />
+            <ToolRow divider title="Payments" subtitle="Receipts" iconName="receipt-outline" tone="sand" onPress={() => openTool(() => router.push('/payments'))} />
+            <ToolRow
+              divider
+              title="My availability"
+              subtitle="Schedule"
+              iconName="time-outline"
+              tone="sage"
+              onPress={() => openTool(() => router.push('/availability'))}
+            />
+            <ToolRow
+              divider
+              title="Consultation price"
+              subtitle="Pricing"
+              iconName="pricetag-outline"
+              tone="blush"
+              onPress={() => openTool(() => router.push('/consultation-price'))}
+            />
+            <ToolRow
+              divider
+              title="Appointment reminders"
+              subtitle="Notifications"
+              iconName="notifications-outline"
+              tone="lavender"
+              onPress={() => openTool(() => router.push('/appointment-reminders'))}
+            />
+          </View>
+        </BottomSheet>
       </ScreenShell>
     );
   }
@@ -896,6 +1024,30 @@ export default function Profile() {
         </SoftNote>
       ) : null}
 
+      {subscription ? (
+        // FR-083: the plan card opens the existing Premium screen: Get Premium (Free) or Manage Premium (Premium).
+        <Tile
+          tone={subscription.isPremium ? 'lavender' : 'sage'}
+          style={styles.planCard}
+          accessibilityLabel={subscription.isPremium ? 'Premium plan. Manage Premium' : 'Free plan. Get Premium'}
+          onPress={() => router.push('/profile/subscription')}
+        >
+          <View style={styles.planRow}>
+            <IconBadge iconName={subscription.isPremium ? 'star' : 'leaf-outline'} tone="white" size={40} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <TileLabel tone={subscription.isPremium ? 'lavender' : 'sage'}>YOUR PLAN</TileLabel>
+              <Text style={styles.planValue} numberOfLines={1}>
+                {subscription.isPremium ? 'Premium' : 'Free · 1 meal change a day'}
+              </Text>
+            </View>
+            <View style={styles.planAction}>
+              <Text style={styles.planActionText}>{subscription.isPremium ? 'Manage' : 'Get Premium'}</Text>
+              <Ionicons name="chevron-forward" size={14} color={ui.ink} />
+            </View>
+          </View>
+        </Tile>
+      ) : null}
+
       <View style={styles.rowList}>
         <CalmRow
           iconName="nutrition-outline"
@@ -919,10 +1071,17 @@ export default function Profile() {
           onPress={() => setSheet('care')}
         />
         <CalmRow
+          iconName="nutrition-outline"
+          tone="sand"
+          title="Nutrition & meal planning"
+          subtitle="Meal & plan notifications"
+          onPress={() => setSheet('nutrition')}
+        />
+        <CalmRow
           iconName="settings-outline"
           tone="mist"
           title="Account"
-          subtitle={[subscription ? (subscription.isPremium ? 'Premium' : 'Free plan') : null, summarizeSignIn(identities)].filter(Boolean).join(' · ')}
+          subtitle={summarizeSignIn(identities)}
           onPress={() => setSheet('account')}
         />
       </View>
@@ -959,9 +1118,9 @@ export default function Profile() {
         </TextLinks>
       </BottomSheet>
 
-      <BottomSheet visible={sheet === 'care'} title="Dietitians and appointments" onClose={() => setSheet(null)}>
+      <BottomSheet visible={sheet === 'care' || sheet === 'nutrition'} title={sheet === 'nutrition' ? 'Nutrition & meal planning' : 'Dietitians and appointments'} onClose={() => setSheet(null)}>
         <View style={styles.accountCard}>
-          {CARE_LINKS.map((link, index) => (
+          {(sheet === 'nutrition' ? NUTRITION_LINKS : CARE_LINKS).map((link, index) => (
             <Pressable
               key={link.title}
               accessibilityRole="button"
@@ -981,15 +1140,6 @@ export default function Profile() {
         <View style={styles.accountCard}>
           <AccountRow iconName="mail-outline" tone="sage" label="Email" value={profile.email} />
           <AccountRow iconName="globe-outline" tone="mist" label="Time zone" value={profile.timeZone} divider />
-          {subscription ? (
-            <AccountRow
-              iconName={subscription.isPremium ? 'star' : 'leaf-outline'}
-              tone={subscription.isPremium ? 'lavender' : 'sand'}
-              label="Plan"
-              value={subscription.isPremium ? 'Premium' : 'Free · 1 meal change a day'}
-              divider
-            />
-          ) : null}
         </View>
 
         <Text style={styles.accountHeading}>Sign-in methods</Text>
@@ -1083,6 +1233,35 @@ const styles = calmSheet({
   accountText: { flex: 1, minWidth: 0, gap: 1 },
   accountLabel: { fontFamily: font.regular, fontSize: 12, color: ui.muted },
   accountValue: { fontFamily: font.semibold, fontSize: 14, color: ui.ink },
+  planCard: { marginTop: 12, padding: 14 },
+  toolList: { backgroundColor: ui.card, borderRadius: 20, borderWidth: 1, borderColor: ui.line, paddingHorizontal: 14 },
+  toolRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11 },
+  toolDivider: { borderTopWidth: 1, borderTopColor: ui.line },
+  toolTitle: { fontFamily: font.semibold, fontSize: 14, color: ui.ink },
+  toolSub: { fontFamily: font.regular, fontSize: 12, color: ui.muted },
+  roleChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    marginTop: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: ui.sage,
+  },
+  roleChipText: { fontFamily: font.semibold, fontSize: 12, color: ui.sageInk },
+  planRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  planValue: { fontFamily: font.semibold, fontSize: 15, color: ui.ink },
+  planAction: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    backgroundColor: ui.card,
+  },
+  planActionText: { fontFamily: font.semibold, fontSize: 12, color: ui.ink },
   accountHeading: { fontFamily: font.bold, fontSize: 15, color: ui.ink, marginTop: 6 },
   rowList: {
     gap: 8,
@@ -1352,8 +1531,32 @@ const CARE_LINKS = [
   { title: 'My appointments', hint: 'Visits', iconName: 'calendar-outline', tone: 'lavender', go: () => router.push('/appointments') },
   { title: 'Payments', hint: 'Receipts', iconName: 'receipt-outline', tone: 'sand', go: () => router.push('/payments') },
   { title: 'Appointment reminders', hint: 'Notifications', iconName: 'notifications-outline', tone: 'sage', go: () => router.push('/appointment-reminders') },
+];
+
+const NUTRITION_LINKS = [
   { title: 'Meal & plan notifications', hint: 'Notifications', iconName: 'alarm-outline', tone: 'sand', go: () => router.push('/notification-settings') },
 ];
+
+// Dietitian tools row: the same row as the Regular User navigation sheet (icon, small label, bold title, chevron).
+function ToolRow({ title, subtitle, iconName, tone, onPress, divider = false }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      onPress={onPress}
+      style={({ pressed }) => [pressed && { opacity: 0.7 }]}
+    >
+      <AccountRow
+        iconName={iconName}
+        tone={tone}
+        label={subtitle}
+        value={title}
+        divider={divider}
+        right={<Ionicons name="chevron-forward" size={16} color={ui.muted} />}
+      />
+    </Pressable>
+  );
+}
 
 // Account sheet row: colored icon, small label, value that wraps instead of running off the edge.
 function AccountRow({ iconName, tone, label, value, right = null, divider = false }) {

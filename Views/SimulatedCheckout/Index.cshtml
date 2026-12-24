@@ -17,7 +17,13 @@
 </head>
 <body>
     <main class="checkout">
-        <h1>SmartNutrition test checkout</h1>
+        <header class="brand">
+            <span class="brand-mark" aria-hidden="true">SN</span>
+            <div>
+                <p class="eyebrow">SmartNutrition</p>
+                <h1>SmartNutrition test checkout</h1>
+            </div>
+        </header>
         <p class="test-banner">Test payment – no money moved. Use only the test details shown on this page. Never enter a real card, wallet PIN or login.</p>
 
         <section id="loading">
@@ -29,12 +35,14 @@
         </section>
 
         <section id="details" hidden>
-            <dl>
-                <dt>Method</dt><dd id="method"></dd>
-                <dt>Amount</dt><dd id="amount"></dd>
-                <dt>Available until</dt><dd id="expires"></dd>
-            </dl>
-            <p id="label" class="test-banner"></p>
+            <div class="summary">
+                <dl>
+                    <dt>Method</dt><dd id="method"></dd>
+                    <dt>Amount</dt><dd id="amount" class="amount"></dd>
+                    <dt>Available until</dt><dd id="expires"></dd>
+                </dl>
+            </div>
+            <p id="label" class="test-note"></p>
             <p id="closed" hidden>This checkout no longer accepts a choice.</p>
 
             <div id="card-panel" class="panel" hidden>
@@ -106,7 +114,7 @@
             <p id="error" role="alert" hidden></p>
         </section>
 
-        <section id="return" hidden>
+        <section id="return" class="panel" hidden>
             <p id="return-message">Return to SmartNutrition to see your payment status. Payment is confirmed only after SmartNutrition checks it.</p>
             <p><a id="return-link" href="smartnutrition://payments/return">Open SmartNutrition</a></p>
             <p>If the app does not open, you can close this page and return to SmartNutrition.</p>

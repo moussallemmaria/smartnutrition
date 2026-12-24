@@ -1,5 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
 import {
   cancelAppointment,
@@ -10,6 +11,7 @@ import {
 import { getCurrentPaymentAttempt } from '../../api/payments';
 import { ScreenShell } from '../../components/ScreenShell';
 import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
+import { Chip, IconBadge, PillButton, TextLink, TextLinks, Tile, TileLabel } from '../../components/modern';
 import {
   appointmentActions,
   appointmentDetailRows,
@@ -23,7 +25,36 @@ import {
 import { syncAppointmentReminders } from '../../lib/appointmentReminderScheduler';
 import { describeAttempt, otherPaymentsNote } from '../../lib/paymentUi';
 import { clearSession, loadSession } from '../../session';
-import { colors, radius } from '../../theme';
+import { colors, font, radius, ui, uiRadius } from '../../theme';
+
+// Regular-user redesign. Display grouping only: every row from appointmentDetailRows() is still shown.
+const STATUS_TONES = Object.freeze({ Booked: 'sage', PendingDeposit: 'sand', Cancelled: 'blush' });
+const WHEN_LABELS = new Set(['Date', 'Time']);
+const FEE_LABELS = new Set(['Consultation', 'Deposit', 'Payment']);
+
+function DetailRow({ label, value, last }) {
+  return (
+    <View style={[styles.mRow, !last && styles.mRowLine]}>
+      <Text style={styles.mLabel}>{label}</Text>
+      <Text style={styles.mValue}>{value}</Text>
+    </View>
+  );
+}
+
+function DetailSection({ iconName, tone, title, rows }) {
+  if (!rows.length) return null;
+  return (
+    <View style={styles.mSection}>
+      <View style={styles.mSectionHead}>
+        <IconBadge iconName={iconName} tone={tone} size={30} />
+        <Text style={styles.mSectionTitle}>{title}</Text>
+      </View>
+      {rows.map((row, index) => (
+        <DetailRow key={row.label} label={row.label} value={row.value} last={index === rows.length - 1} />
+      ))}
+    </View>
+  );
+}
 
 export default function AppointmentConfirmationScreen() {
   const params = useLocalSearchParams();
@@ -157,75 +188,109 @@ export default function AppointmentConfirmationScreen() {
     if (route) router.push(route);
   };
 
-  return (
-    <ScreenShell title="Appointment" onBack={back}>
-      {loading ? <ActivityIndicator color={colors.focus} style={{ marginTop: 24 }} /> : null}
-      {message ? <MessageBox kind={message.kind} title={message.title} /> : null}
-      {justConfirmed && !message && booking?.status === 'Booked' ? (
-        <MessageBox kind="success" title={depositConfirmationMessage(booking)} />
-      ) : null}
-      {hold ? <MessageBox kind={hold.kind} title={hold.title} /> : null}
-      {paymentNotice ? <MessageBox kind={paymentNotice.kind} title={paymentNotice.title} /> : null}
-      {paymentNotice?.detail ? <Text style={styles.note}>{paymentNotice.detail}</Text> : null}
-      {othersNote ? <MessageBox kind="warning" title={othersNote} /> : null}
-      {booking ? (
-        <View style={styles.card}>
-          <Text style={styles.title}>
-            {booking.status === 'Booked' ? 'Appointment confirmed' : `Status: ${booking.statusLabel}`}
-          </Text>
-          <Text style={styles.type}>{booking.modeLabel}</Text>
-          {rows.map((row) => (
-            <View key={row.label} style={styles.row}>
-              <Text style={styles.label}>{row.label}</Text>
-              <Text style={styles.value}>{row.value}</Text>
-            </View>
-          ))}
-          {policyNote ? <Text style={styles.note}>{policyNote}</Text> : null}
-          {actions.canPay ? (
-            <PrimaryButton
-              title={paymentAttempt?.status === 'Pending' ? 'Continue payment' : 'Continue to deposit'}
-              onPress={() => router.push(`/appointments/pay?appointmentId=${booking.appointmentId}`)}
-              showArrow={false}
-            />
+  // Users and dietitians share this layout; dietitians also get Open client and never the payment notices.
+  {
+    const tone = STATUS_TONES[booking?.status] ?? 'mist';
+    const value = (label) => rows.find((row) => row.label === label)?.value;
+    const whenRows = rows.filter((row) => WHEN_LABELS.has(row.label));
+    const feeRows = rows.filter((row) => FEE_LABELS.has(row.label));
+    const otherRows = rows.filter((row) => !WHEN_LABELS.has(row.label) && !FEE_LABELS.has(row.label) && row.label !== 'Status');
+    return (
+      <ScreenShell title="Appointment" onBack={back}>
+        {loading ? <ActivityIndicator color={ui.sageInk} style={{ marginTop: 24 }} /> : null}
+        <View style={styles.mMessages}>
+          {message ? <MessageBox kind={message.kind} title={message.title} /> : null}
+          {justConfirmed && !message && booking?.status === 'Booked' ? (
+            <MessageBox kind="success" title={depositConfirmationMessage(booking)} />
           ) : null}
-          {actions.canReschedule ? (
-            <PrimaryButton
-              title="Reschedule"
-              onPress={startReschedule}
-              showArrow={false}
-              disabled={cancelling}
-            />
-          ) : null}
-          {actions.canCancel ? (
-            <GhostButton
-              title={cancelling ? 'Cancelling…' : 'Cancel appointment'}
-              onPress={confirmCancel}
-              disabled={cancelling}
-            />
-          ) : null}
-          {links.map((link) => (
-            <GhostButton
-              key={link.kind}
-              title={link.label}
-              onPress={() => router.push(`/appointments/${link.appointmentId}`)}
-            />
-          ))}
-          {isDietitian && booking.clientUserId ? (
-            <PrimaryButton
-              title="Open client"
-              onPress={() => router.push(`/clients/${booking.clientUserId}`)}
-              showArrow={false}
-            />
-          ) : null}
-          <PrimaryButton
-            title="My appointments"
-            onPress={() => router.replace('/appointments')}
-            showArrow={false}
-          />
+          {hold ? <MessageBox kind={hold.kind} title={hold.title} /> : null}
+          {paymentNotice ? <MessageBox kind={paymentNotice.kind} title={paymentNotice.title} /> : null}
+          {paymentNotice?.detail ? <Text style={styles.mNote}>{paymentNotice.detail}</Text> : null}
+          {othersNote ? <MessageBox kind="warning" title={othersNote} /> : null}
         </View>
-      ) : null}
-    </ScreenShell>
-  );
+        {booking ? (
+          <>
+            <Tile tone={tone} style={styles.mHero}>
+              <View style={styles.mHeroTop}>
+                <IconBadge iconName={booking.mode === 'InPerson' ? 'location-outline' : 'videocam-outline'} tone="white" size={44} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <TileLabel tone={tone}>{(booking.modeLabel || 'Appointment').toUpperCase()}</TileLabel>
+                  <Text style={styles.mHeroTitle}>
+                    {booking.status === 'Booked' ? 'Appointment confirmed' : `Status: ${booking.statusLabel}`}
+                  </Text>
+                </View>
+                <Chip label={booking.statusLabel} tone="white" />
+              </View>
+              {whenRows.length ? (
+                <View style={styles.mWhen}>
+                  {value('Date') ? (
+                    <View style={styles.mWhenItem}>
+                      <Ionicons name="calendar-outline" size={16} color={ui.ink} />
+                      <Text style={styles.mWhenText}>{value('Date')}</Text>
+                    </View>
+                  ) : null}
+                  {value('Time') ? (
+                    <View style={styles.mWhenItem}>
+                      <Ionicons name="time-outline" size={16} color={ui.ink} />
+                      <Text style={styles.mWhenText}>{value('Time')}</Text>
+                    </View>
+                  ) : null}
+                </View>
+              ) : null}
+            </Tile>
+
+            <DetailSection iconName="person-outline" tone="lavender" title="Appointment" rows={otherRows} />
+            <DetailSection iconName="card-outline" tone="sand" title="Price and payment" rows={feeRows} />
+
+            {policyNote ? (
+              <View style={styles.mPolicy}>
+                <View style={styles.mSectionHead}>
+                  <Ionicons name="shield-checkmark-outline" size={18} color={ui.mistInk} />
+                  <Text style={styles.mSectionTitle}>Cancellation policy</Text>
+                </View>
+                <Text style={styles.mPolicyText}>{policyNote}</Text>
+              </View>
+            ) : null}
+
+            <View style={styles.mActions}>
+              {actions.canPay ? (
+                <PillButton
+                  title={paymentAttempt?.status === 'Pending' ? 'Continue payment' : 'Continue to deposit'}
+                  onPress={() => router.push(`/appointments/pay?appointmentId=${booking.appointmentId}`)}
+                />
+              ) : null}
+              {actions.canReschedule ? (
+                <PillButton title="Reschedule" onPress={startReschedule} disabled={cancelling} />
+              ) : null}
+              {actions.canCancel ? (
+                <PillButton
+                  title={cancelling ? 'Cancelling…' : 'Cancel appointment'}
+                  onPress={confirmCancel}
+                  disabled={cancelling}
+                  light
+                />
+              ) : null}
+              {links.length ? (
+                <TextLinks>
+                  {links.map((link) => (
+                    <TextLink
+                      key={link.kind}
+                      title={link.label}
+                      onPress={() => router.push(`/appointments/${link.appointmentId}`)}
+                    />
+                  ))}
+                </TextLinks>
+              ) : null}
+              {isDietitian && booking.clientUserId ? (
+                <PillButton title="Open client" onPress={() => router.push(`/clients/${booking.clientUserId}`)} />
+              ) : null}
+              <PillButton title="My appointments" onPress={() => router.replace('/appointments')} light />
+            </View>
+          </>
+        ) : null}
+      </ScreenShell>
+    );
+  }
 }
 
 const styles = StyleSheet.create({
@@ -244,4 +309,39 @@ const styles = StyleSheet.create({
   label: { fontSize: 12, color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.4 },
   value: { fontSize: 14, color: colors.text },
   note: { fontSize: 13, lineHeight: 18, color: colors.muted },
+  // Regular-user redesign.
+  mMessages: { gap: 8 },
+  mNote: { fontFamily: font.regular, fontSize: 12, lineHeight: 17, color: ui.muted },
+  mHero: { marginTop: 8, padding: 16, gap: 12 },
+  mHeroTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  mHeroTitle: { fontFamily: font.bold, fontSize: 19, color: ui.ink, letterSpacing: -0.3 },
+  mWhen: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  mWhenItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: uiRadius.pill,
+    backgroundColor: ui.card,
+  },
+  mWhenText: { fontFamily: font.semibold, fontSize: 13, color: ui.ink },
+  mSection: {
+    marginTop: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: uiRadius.tile,
+    borderWidth: 1,
+    borderColor: ui.line,
+    backgroundColor: ui.card,
+  },
+  mSectionHead: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 4 },
+  mSectionTitle: { fontFamily: font.semibold, fontSize: 14, color: ui.ink },
+  mRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, paddingVertical: 9 },
+  mRowLine: { borderBottomWidth: 1, borderBottomColor: ui.line },
+  mLabel: { fontFamily: font.regular, fontSize: 12, color: ui.muted, flexShrink: 0, maxWidth: '42%' },
+  mValue: { fontFamily: font.medium, fontSize: 13, color: ui.ink, flexShrink: 1, textAlign: 'right' },
+  mPolicy: { marginTop: 12, padding: 14, borderRadius: uiRadius.tile, backgroundColor: ui.mist, gap: 4 },
+  mPolicyText: { fontFamily: font.regular, fontSize: 13, lineHeight: 19, color: ui.ink },
+  mActions: { marginTop: 16, gap: 10 },
 });

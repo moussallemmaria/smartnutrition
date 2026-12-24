@@ -20,6 +20,17 @@ const DIETITIAN_NAV_TABS = Object.freeze([
   BOTTOM_NAV_TABS[4],
 ]);
 
+// 2026-12-24: a clinic administrator gets Home, the clinic's Appointments, Dietitians and Profile.
+// Nutrition and Body scan need a Regular User profile (the body-assessment API returns AccountMissing
+// without one), so they are not shown. /clinic/appointments picks the first managed clinic itself.
+const CLINIC_ADMIN_NAV_TABS = Object.freeze([
+  BOTTOM_NAV_TABS[0],
+  { key: 'clinicAppointments', label: 'Appointments', href: '/clinic/appointments', icon: '📅', iconName: 'calendar-outline', iconNameActive: 'calendar', tint: '#E5F3DC' },
+  // The clinic's own dietitian management page, not the Regular User directory.
+  { ...BOTTOM_NAV_TABS[3], key: 'clinicDietitians', href: '/clinic/dietitians' },
+  BOTTOM_NAV_TABS[4],
+]);
+
 // Which kind of account is signed in. The app has no role in the saved session: Home finds
 // out from the server and calls setAccountKind. Remembered per user id, so the next account
 // signed in on this device starts with the Regular User tabs until Home knows.
@@ -27,7 +38,8 @@ let accountKind = { userId: null, kind: 'user' };
 const listeners = new Set();
 
 function setAccountKind(kind, userId = null) {
-  const next = kind === 'dietitian' ? 'dietitian' : 'user';
+  // 'clinicAdmin' keeps the Regular User tabs but never shows the AI assistant shortcut.
+  const next = kind === 'dietitian' || kind === 'clinicAdmin' ? kind : 'user';
   if (accountKind.kind === next && accountKind.userId === userId) return;
   accountKind = { userId, kind: next };
   listeners.forEach((listener) => listener());
@@ -48,7 +60,9 @@ function subscribeAccountKind(listener) {
 }
 
 function navTabsFor(kind = getAccountKind()) {
-  return kind === 'dietitian' ? DIETITIAN_NAV_TABS : BOTTOM_NAV_TABS;
+  if (kind === 'dietitian') return DIETITIAN_NAV_TABS;
+  if (kind === 'clinicAdmin') return CLINIC_ADMIN_NAV_TABS;
+  return BOTTOM_NAV_TABS;
 }
 
 // The bar shows only on the five tab screens themselves. Sign-in, sign-up,
@@ -70,12 +84,14 @@ const ASSISTANT_SHORTCUT = Object.freeze({
 });
 
 function showAssistantShortcut(pathname, kind = getAccountKind()) {
-  return kind !== 'dietitian' && activeTabFor(pathname, kind) !== null;
+  // FR-058: the assistant is for Regular User accounts only.
+  return kind === 'user' && activeTabFor(pathname, kind) !== null;
 }
 
 module.exports = {
   BOTTOM_NAV_TABS,
   DIETITIAN_NAV_TABS,
+  CLINIC_ADMIN_NAV_TABS,
   ASSISTANT_SHORTCUT,
   activeTabFor,
   showAssistantShortcut,

@@ -12,7 +12,7 @@ import {
 } from '../../api/assistant';
 import { ScreenShell } from '../../components/ScreenShell';
 import { Footnote, SoftNote, TopTitle, calmPageStyles as page } from '../../components/calmPage';
-import { IconBadge, PillButton } from '../../components/modern';
+import { IconBadge, PillButton, TileLabel } from '../../components/modern';
 import { MessageBox } from '../../components/ui';
 import {
   canSend,
@@ -24,6 +24,13 @@ import { clearSession, loadSession } from '../../session';
 import { font, ui } from '../../theme';
 
 const SUGGESTIONS = ['A high-protein snack?', 'Am I drinking enough water?', 'Swap for tonight\'s dinner', 'Is my plan balanced?'];
+// Display only: an icon and tone for each suggested question, in the same order.
+const SUGGESTION_LOOK = [
+  { iconName: 'barbell-outline', tone: 'sage' },
+  { iconName: 'water-outline', tone: 'mist' },
+  { iconName: 'swap-horizontal-outline', tone: 'sand' },
+  { iconName: 'pie-chart-outline', tone: 'lavender' },
+];
 
 function firstName(session) {
   const name = String(session?.user?.fullName ?? '').trim().split(/\s+/)[0] ?? '';
@@ -205,11 +212,14 @@ export default function AssistantScreen() {
     <ScreenShell variant="modern" topTitle={<TopTitle>Ask SmartNutrition</TopTitle>} onBack={back} disableContentScroll>
       <View style={styles.chatRoot}>
         {empty ? (
-          <View style={[page.card, page.cardRow, styles.hello]}>
-            <IconBadge iconName="sparkles-outline" tone="white" size={48} />
+          <View style={styles.hello}>
+            <View style={styles.helloMark}>
+              <Ionicons name="sparkles" size={26} color={ui.sageInk} />
+            </View>
             <View style={styles.grow}>
-              <Text style={page.cardTitle}>{name ? `Hi ${name}` : 'Hi there'}</Text>
-              <Text style={page.muted}>Ask me about meals, swaps, water or your targets.</Text>
+              <TileLabel tone="lavender">AI NUTRITION ASSISTANT</TileLabel>
+              <Text style={styles.helloTitle}>{name ? `Hi ${name}` : 'Hi there'}</Text>
+              <Text style={styles.helloText}>Ask me about meals, swaps, water or your targets.</Text>
             </View>
           </View>
         ) : null}
@@ -241,9 +251,9 @@ export default function AssistantScreen() {
           ListEmptyComponent={
             allowed ? (
               <View style={styles.suggest}>
-                <Text style={page.section}>Try asking</Text>
+                <Text style={styles.suggestTitle}>Try asking</Text>
                 <View style={styles.suggestions}>
-                  {SUGGESTIONS.map((text) => (
+                  {SUGGESTIONS.map((text, index) => (
                     <Pressable
                       key={text}
                       accessibilityRole="button"
@@ -251,7 +261,9 @@ export default function AssistantScreen() {
                       onPress={() => send(text)}
                       style={({ pressed }) => [styles.suggestion, pressed && page.pressed]}
                     >
+                      <IconBadge iconName={SUGGESTION_LOOK[index]?.iconName ?? 'chatbubble-outline'} tone={SUGGESTION_LOOK[index]?.tone ?? 'sage'} size={32} />
                       <Text style={styles.suggestionText}>{text}</Text>
+                      <Ionicons name="arrow-forward" size={14} color={ui.muted} style={styles.suggestionArrow} />
                     </Pressable>
                   ))}
                 </View>
@@ -260,7 +272,7 @@ export default function AssistantScreen() {
           }
           renderItem={({ item }) => {
             const mine = item.sender === 'User';
-            return (
+            const bubble = (
               <View
                 style={[
                   styles.bubble,
@@ -271,11 +283,26 @@ export default function AssistantScreen() {
                 <Text style={[styles.bubbleText, mine && styles.userText]}>{item.body}</Text>
               </View>
             );
+            if (mine) return bubble;
+            return (
+              <View style={styles.aiRow}>
+                <View style={styles.avatar}>
+                  <Ionicons name="sparkles" size={13} color={ui.sageInk} />
+                </View>
+                {bubble}
+              </View>
+            );
           }}
           ListFooterComponent={
             busy ? (
-              <View style={[styles.bubble, styles.assistantBubble]}>
-                <ActivityIndicator size="small" color={ui.ink} />
+              <View style={styles.aiRow} accessibilityLabel="SmartNutrition is answering">
+                <View style={styles.avatar}>
+                  <Ionicons name="sparkles" size={13} color={ui.sageInk} />
+                </View>
+                <View style={[styles.bubble, styles.assistantBubble, styles.typing]}>
+                  <ActivityIndicator size="small" color={ui.sageInk} />
+                  <Text style={styles.typingText}>Thinking…</Text>
+                </View>
               </View>
             ) : null
           }
@@ -300,7 +327,7 @@ export default function AssistantScreen() {
             onPress={() => send()}
             style={({ pressed }) => [styles.send, (busy || !allowed || !draft.trim()) && styles.sendOff, pressed && page.pressed]}
           >
-            <Ionicons name="arrow-up" size={20} color={ui.card} />
+            <Ionicons name="send" size={17} color={ui.card} />
           </Pressable>
         </View>
         <Footnote>
@@ -314,21 +341,78 @@ export default function AssistantScreen() {
 const styles = StyleSheet.create({
   chatRoot: { flex: 1, gap: 10 },
   chatList: { flex: 1 },
-  grow: { flex: 1 },
-  hello: { backgroundColor: ui.lavender, borderWidth: 0 },
-  list: { gap: 10, paddingVertical: 4, flexGrow: 1 },
-  suggest: { gap: 10, paddingTop: 6 },
-  suggestions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  suggestion: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: 999, backgroundColor: ui.card, borderWidth: 1, borderColor: ui.line },
-  suggestionText: { fontFamily: font.medium, fontSize: 13, color: ui.ink },
-  bubble: { borderRadius: 18, paddingHorizontal: 14, paddingVertical: 11, maxWidth: '85%' },
-  userBubble: { alignSelf: 'flex-end', backgroundColor: ui.ink, borderBottomRightRadius: 4 },
-  assistantBubble: { alignSelf: 'flex-start', backgroundColor: ui.card, borderWidth: 1, borderColor: ui.line, borderBottomLeftRadius: 4 },
+  grow: { flex: 1, minWidth: 0 },
+  hello: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    padding: 16,
+    borderRadius: 24,
+    backgroundColor: ui.lavender,
+  },
+  helloMark: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: ui.sage,
+    borderWidth: 3,
+    borderColor: ui.card,
+  },
+  helloTitle: { fontFamily: font.bold, fontSize: 20, color: ui.ink, letterSpacing: -0.3, marginTop: 2 },
+  helloText: { fontFamily: font.regular, fontSize: 13, lineHeight: 19, color: ui.ink, opacity: 0.8 },
+  list: { gap: 12, paddingVertical: 6, flexGrow: 1 },
+  suggest: { gap: 10, paddingTop: 4 },
+  suggestTitle: { fontFamily: font.semibold, fontSize: 14, color: ui.ink },
+  suggestions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 10 },
+  suggestion: {
+    width: '48.5%',
+    minHeight: 104,
+    padding: 12,
+    gap: 8,
+    borderRadius: 20,
+    backgroundColor: ui.card,
+    borderWidth: 1,
+    borderColor: ui.line,
+  },
+  suggestionText: { fontFamily: font.medium, fontSize: 13, lineHeight: 18, color: ui.ink, flex: 1 },
+  suggestionArrow: { alignSelf: 'flex-end' },
+  aiRow: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, maxWidth: '92%' },
+  avatar: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: ui.sage,
+    marginBottom: 2,
+  },
+  bubble: { borderRadius: 20, paddingHorizontal: 14, paddingVertical: 11, maxWidth: '85%' },
+  userBubble: { alignSelf: 'flex-end', backgroundColor: ui.sageInk, borderBottomRightRadius: 6 },
+  assistantBubble: { flexShrink: 1, maxWidth: '100%', backgroundColor: ui.card, borderWidth: 1, borderColor: ui.line, borderBottomLeftRadius: 6 },
   refusedBubble: { backgroundColor: ui.blush, borderColor: ui.blush },
   bubbleText: { fontFamily: font.regular, fontSize: 14, lineHeight: 21, color: ui.ink },
   userText: { fontFamily: font.medium, color: ui.card },
-  composer: { flexDirection: 'row', alignItems: 'flex-end', gap: 10, backgroundColor: ui.card, borderRadius: 26, borderWidth: 1, borderColor: ui.line, paddingLeft: 18, padding: 6 },
+  typing: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  typingText: { fontFamily: font.medium, fontSize: 13, color: ui.muted },
+  composer: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: 10,
+    backgroundColor: ui.card,
+    borderRadius: 26,
+    borderWidth: 1,
+    borderColor: ui.line,
+    paddingLeft: 18,
+    padding: 6,
+    shadowColor: '#000',
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 2,
+  },
   input: { flex: 1, minHeight: 40, maxHeight: 110, fontFamily: font.regular, fontSize: 15, color: ui.ink, paddingVertical: 9 },
-  send: { width: 40, height: 40, borderRadius: 20, backgroundColor: ui.ink, alignItems: 'center', justifyContent: 'center' },
+  send: { width: 42, height: 42, borderRadius: 21, backgroundColor: ui.sageInk, alignItems: 'center', justifyContent: 'center' },
   sendOff: { opacity: 0.35 },
 });

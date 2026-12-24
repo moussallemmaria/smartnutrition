@@ -1,9 +1,11 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { getClinicDashboard, listManagedClinics, updateClinic } from '../../api/clinicAdmin';
 import { ScreenShell } from '../../components/ScreenShell';
-import { Field, GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
+import { GhostButton, MessageBox } from '../../components/ui';
+import { IconBadge, TONES } from '../../components/modern';
 import {
   CLINIC_ADDRESS_MAX,
   CLINIC_ADMIN_MESSAGES,
@@ -13,7 +15,7 @@ import {
   validateClinicForm,
 } from '../../lib/clinicAdminUi';
 import { clearSession, loadSession } from '../../session';
-import { colors } from '../../theme';
+import { font, ui } from '../../theme';
 
 // FR-071 clinic information: the clinic administrator views and edits the clinic name and address.
 // The server checks the role, the clinic's manager and every value again.
@@ -120,12 +122,15 @@ export default function ClinicInformationScreen() {
 
   return (
     <ScreenShell title="Clinic information" onBack={back}>
-      <Text style={styles.lead}>
-        The clinic name and address shown to your team. Only the clinic&apos;s administrator can change them.
-      </Text>
+      <View style={styles.intro}>
+        <IconBadge iconName="business-outline" tone="white" size={38} />
+        <Text style={styles.introText}>
+          The clinic name and address shown to your team. Only the clinic&apos;s administrator can change them.
+        </Text>
+      </View>
 
       {message ? <MessageBox kind={message.kind} title={message.title} errors={message.errors} /> : null}
-      {view === 'loading' ? <ActivityIndicator color={colors.text} accessibilityLabel="Loading clinic information" /> : null}
+      {view === 'loading' ? <ActivityIndicator color={ui.sageInk} accessibilityLabel="Loading clinic information" style={{ marginTop: 12 }} /> : null}
       {view === 'error' ? <GhostButton title="Try again" onPress={load} /> : null}
       {view === 'noClinic' ? (
         <MessageBox kind="warning" title={CLINIC_ADMIN_MESSAGES.noClinicTitle} errors={[CLINIC_ADMIN_MESSAGES.noClinicBody]} />
@@ -133,7 +138,8 @@ export default function ClinicInformationScreen() {
 
       {view === 'ready' ? (
         <View style={styles.form}>
-          <Field
+          <IconField
+            icon="business-outline"
             label="Clinic name"
             value={form.name}
             onChangeText={update('name')}
@@ -143,7 +149,8 @@ export default function ClinicInformationScreen() {
             hint="2 to 160 characters."
             editable={!busy}
           />
-          <Field
+          <IconField
+            icon="location-outline"
             label="Address (optional)"
             value={form.address}
             onChangeText={update('address')}
@@ -152,14 +159,55 @@ export default function ClinicInformationScreen() {
             hint="Up to 300 characters. Leave empty to remove the address."
             editable={!busy}
           />
-          <PrimaryButton title={busy ? 'Saving…' : 'Save changes'} onPress={save} showArrow={false} disabled={busy || !changed} />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: busy || !changed }}
+            onPress={save}
+            disabled={busy || !changed}
+            style={({ pressed }) => [styles.save, (busy || !changed) && styles.saveOff, pressed && { opacity: 0.85 }]}
+          >
+            {busy ? <ActivityIndicator color={TONES.sage.ink} size="small" /> : <Ionicons name="checkmark-circle-outline" size={17} color={busy || !changed ? ui.muted : TONES.sage.ink} />}
+            <Text style={[styles.saveText, (busy || !changed) && styles.saveTextOff]}>{busy ? 'Saving…' : 'Save changes'}</Text>
+          </Pressable>
         </View>
       ) : null}
     </ScreenShell>
   );
 }
 
+// Same label, hint and error behaviour as the shared Field, with a leading icon.
+function IconField({ icon, label, error, hint, editable, ...inputProps }) {
+  return (
+    <View style={styles.field}>
+      <Text style={styles.label}>{label}</Text>
+      <View style={[styles.inputBox, error ? styles.inputBoxError : null, editable === false ? { opacity: 0.6 } : null]}>
+        <Ionicons name={icon} size={17} color={error ? TONES.blush.ink : ui.muted} />
+        <TextInput accessibilityLabel={label} style={styles.input} placeholderTextColor={ui.muted} editable={editable} {...inputProps} />
+      </View>
+      {error ? (
+        <Text style={styles.error} accessibilityLiveRegion="polite">
+          {error}
+        </Text>
+      ) : hint ? (
+        <Text style={styles.hint}>{hint}</Text>
+      ) : null}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  lead: { fontSize: 14, lineHeight: 20, color: colors.muted, marginBottom: 12 },
-  form: { gap: 8, marginTop: 8 },
+  intro: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 20, backgroundColor: ui.lavender },
+  introText: { flex: 1, fontFamily: font.regular, fontSize: 13, lineHeight: 19, color: ui.ink },
+  form: { gap: 14, padding: 14, borderRadius: 22, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card },
+  field: { gap: 6 },
+  label: { fontFamily: font.semibold, fontSize: 12, color: ui.ink },
+  inputBox: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48, paddingHorizontal: 14, borderRadius: 14, borderWidth: 1, borderColor: ui.lineStrong, backgroundColor: ui.page },
+  inputBoxError: { borderColor: TONES.blush.ink },
+  input: { flex: 1, fontFamily: font.regular, fontSize: 15, color: ui.ink, paddingVertical: 10 },
+  hint: { fontFamily: font.regular, fontSize: 11, lineHeight: 15, color: ui.muted },
+  error: { fontFamily: font.medium, fontSize: 12, color: TONES.blush.ink },
+  save: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, marginTop: 2, borderRadius: 999, backgroundColor: ui.sage },
+  saveOff: { backgroundColor: ui.page, borderWidth: 1, borderColor: ui.line },
+  saveText: { fontFamily: font.semibold, fontSize: 15, color: TONES.sage.ink },
+  saveTextOff: { color: ui.muted },
 });

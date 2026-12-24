@@ -12,7 +12,10 @@ import {
   StyleSheet,
   Text,
   View,
+  useWindowDimensions,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useBottomNavVisible } from '../../components/BottomNav';
 import {
   analyzeFoodPhoto,
   confirmFoodPhotoAnalysis,
@@ -22,7 +25,7 @@ import {
   listFoodPhotoAnalyses,
 } from '../../api/foodPhoto';
 import { ScreenShell } from '../../components/ScreenShell';
-import { Chip, InfoNote, PillButton, TextLink, TextLinks } from '../../components/modern';
+import { Chip, IconBadge, InfoNote, PillButton, TextLink, TextLinks, TileLabel } from '../../components/modern';
 import { Field, MessageBox } from '../../components/ui';
 import {
   IMAGE_SOURCES,
@@ -67,6 +70,14 @@ function diagAnalyze(message, detail) {
 
 export default function FoodPhotoScreen() {
   const [state, setState] = useState({ status: 'loading' });
+  // Display only: the visible height under the top bar, so the start view can fill the screen.
+  const { height: windowHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const bottomNavVisible = useBottomNavVisible();
+  const startMinHeight = Math.max(
+    0,
+    windowHeight - insets.top - (bottomNavVisible ? 80 + 64 : insets.bottom + 32) - 16 - 58 - 14,
+  );
   const [busy, setBusy] = useState(false);
   const [confirmBusy, setConfirmBusy] = useState(false);
   const [correctBusy, setCorrectBusy] = useState(false);
@@ -452,7 +463,7 @@ export default function FoodPhotoScreen() {
 
   if (state.status === 'loading') {
     return (
-      <ScreenShell variant="modern" title="Food photo" onBack={back}>
+      <ScreenShell variant="modern" title="Food Log" onBack={back}>
         <View style={styles.center}>
           <ActivityIndicator color={ui.ink} />
         </View>
@@ -462,7 +473,7 @@ export default function FoodPhotoScreen() {
 
   if (state.status === 'error') {
     return (
-      <ScreenShell variant="modern" title="Food photo" onBack={back}>
+      <ScreenShell variant="modern" title="Food Log" onBack={back}>
         <MessageBox {...state.message} />
         <PillButton light title="Try again" onPress={load} />
       </ScreenShell>
@@ -475,7 +486,8 @@ export default function FoodPhotoScreen() {
   const anyBusy = busy || confirmBusy || correctBusy;
   const analysis = state.analysis;
   const showEstimate = !startView && analysis && !busy;
-  const headerTitle = <Text style={styles.headerTitle}>Food photo</Text>;
+  const startScreen = !busy && !showEstimate;
+  const headerTitle = <Text style={styles.headerTitle}>Food Log</Text>;
   const headerRight = showEstimate ? (
     <Pressable
       accessibilityRole="button"
@@ -493,16 +505,18 @@ export default function FoodPhotoScreen() {
 
   return (
     <ScreenShell variant="modern" onBack={back} topTitle={headerTitle} right={headerRight}>
+      {/* Start view fills the visible screen so Recent sits at the bottom instead of leaving it empty. */}
+      <View style={[styles.page, startScreen && { minHeight: startMinHeight }]}>
       {!state.access.providerConfigured ? (
-        <MessageBox
-          kind="warning"
-          title="Live food photo analysis isn't available right now."
-          errors={
-            showDevTools()
-              ? ['Developer: configure NutritionAssistant or FoodPhotoAnalysis credentials on the server.']
-              : []
-          }
-        />
+        <View style={styles.offBanner} accessibilityRole="alert">
+          <IconBadge iconName="cloud-offline-outline" tone="white" size={28} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.offTitle}>Live food photo analysis isn't available right now.</Text>
+            {showDevTools() ? (
+              <Text style={styles.offBody}>Developer: configure NutritionAssistant or FoodPhotoAnalysis credentials on the server.</Text>
+            ) : null}
+          </View>
+        </View>
       ) : null}
       {notice ? (
         <MessageBox
@@ -531,6 +545,7 @@ export default function FoodPhotoScreen() {
       ) : (
         renderStart()
       )}
+      </View>
     </ScreenShell>
   );
 
@@ -547,25 +562,42 @@ export default function FoodPhotoScreen() {
             </TextLinks>
           </>
         ) : null}
+        <View style={[styles.mealCard, lockedOut && { opacity: 0.6 }]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={choosePhotoButtonTitle(Boolean(picked))}
           onPress={pickPhoto}
           disabled={anyBusy || lockedOut}
-          style={({ pressed }) => [styles.dropZone, pressed && { opacity: 0.85 }, lockedOut && { opacity: 0.6 }]}
+          style={({ pressed }) => [styles.dropZone, pressed && { opacity: 0.85 }]}
         >
-          <View style={styles.dropIcon}>
-            <Ionicons name="camera-outline" size={28} color={ui.blushInk} />
+          <View style={styles.dropHead}>
+            <View style={styles.dropArt}>
+              <View style={styles.dropIcon}>
+                <Ionicons name="restaurant-outline" size={20} color={ui.sageInk} />
+              </View>
+              <View style={styles.dropCamera}>
+                <Ionicons name="camera" size={10} color={ui.card} />
+              </View>
+            </View>
+            <TileLabel tone="sage">MEAL PHOTO</TileLabel>
           </View>
-          <Text style={styles.dropTitle}>Snap your meal</Text>
+          <Text style={styles.dropTitle}>Log your meal</Text>
           <Text style={styles.dropBody}>We'll estimate the foods and nutrition. Nothing is logged until you confirm.</Text>
+          <View style={styles.dropSteps}>
+            {['Photo', 'Check', 'Confirm'].map((step, index) => (
+              <View key={step} style={styles.dropStep}>
+                <Text style={styles.dropStepNum}>{index + 1}</Text>
+                <Text style={styles.dropStepText}>{step}</Text>
+              </View>
+            ))}
+          </View>
         </Pressable>
         <View style={styles.sourceRow}>
           <Pressable
             accessibilityRole="button"
             onPress={() => captureOrSelectPhoto(IMAGE_SOURCES.camera)}
             disabled={anyBusy || lockedOut}
-            style={({ pressed }) => [styles.sourceButton, styles.sourceDark, (pressed || lockedOut) && { opacity: 0.7 }]}
+            style={({ pressed }) => [styles.sourceButton, styles.sourceDark, pressed && { opacity: 0.7 }]}
           >
             <Ionicons name="camera-outline" size={17} color={ui.card} />
             <Text style={[styles.sourceText, styles.sourceTextLight]}>Take photo</Text>
@@ -574,11 +606,12 @@ export default function FoodPhotoScreen() {
             accessibilityRole="button"
             onPress={() => captureOrSelectPhoto(IMAGE_SOURCES.gallery)}
             disabled={anyBusy || lockedOut}
-            style={({ pressed }) => [styles.sourceButton, styles.sourceLight, (pressed || lockedOut) && { opacity: 0.7 }]}
+            style={({ pressed }) => [styles.sourceButton, styles.sourceLight, pressed && { opacity: 0.7 }]}
           >
-            <Ionicons name="images-outline" size={17} color={ui.ink} />
+            <Ionicons name="images-outline" size={17} color={ui.sageInk} />
             <Text style={styles.sourceText}>Library</Text>
           </Pressable>
+        </View>
         </View>
         {picked ? (
           // A photo was chosen but its analysis did not finish: try again.
@@ -590,10 +623,14 @@ export default function FoodPhotoScreen() {
           />
         ) : null}
 
+        <View style={styles.recentCard}>
+          <View style={styles.recentHead}>
+            <Text style={styles.recentTitle}>Recent</Text>
+            {state.history?.length ? <Text style={styles.recentCount}>{Math.min(state.history.length, 6)} shown</Text> : null}
+          </View>
         {state.history?.length ? (
           <>
-            <Text style={styles.sectionTitle}>Recent</Text>
-            <View style={styles.list}>
+            <View>
               {state.history.slice(0, 6).map((item, index) => {
                 const status = historyStatusChip(item.status);
                 return (
@@ -621,7 +658,16 @@ export default function FoodPhotoScreen() {
               })}
             </View>
           </>
-        ) : null}
+        ) : (
+          <View style={styles.recentEmpty}>
+            <View style={styles.recentEmptyIcon}>
+              <Ionicons name="images-outline" size={22} color={ui.sageInk} />
+            </View>
+            <Text style={styles.recentEmptyTitle}>No photo analyses yet</Text>
+            <Text style={styles.recentEmptyText}>Your analysed meal photos will appear here, so you can open them again.</Text>
+          </View>
+        )}
+        </View>
       </>
     );
   }
@@ -829,40 +875,104 @@ const styles = StyleSheet.create({
   sectionTitle: { fontFamily: font.bold, fontSize: 16, color: ui.ink, marginTop: 4 },
 
   // Start
-  dropZone: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    minHeight: 230,
-    paddingHorizontal: 24,
+  page: { gap: 14 },
+  mealCard: { borderRadius: uiRadius.tile, backgroundColor: ui.sage, paddingBottom: 14, gap: 4 },
+  recentCard: {
+    flexGrow: 1,
+    minHeight: 180,
     borderRadius: uiRadius.tile,
-    borderWidth: 1.5,
-    borderStyle: 'dashed',
-    borderColor: ui.lineStrong,
+    borderWidth: 1,
+    borderColor: ui.line,
     backgroundColor: ui.card,
+    overflow: 'hidden',
   },
+  recentHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 14, paddingTop: 14, paddingBottom: 6 },
+  recentTitle: { fontFamily: font.bold, fontSize: 16, color: ui.ink },
+  recentCount: { fontFamily: font.medium, fontSize: 12, color: ui.muted },
+  recentEmpty: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 28, paddingVertical: 20 },
+  recentEmptyIcon: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center', backgroundColor: ui.lavender, marginBottom: 4 },
+  recentEmptyTitle: { fontFamily: font.semibold, fontSize: 14, color: ui.ink },
+  recentEmptyText: { fontFamily: font.regular, fontSize: 12, lineHeight: 17, color: ui.muted, textAlign: 'center' },
+  offBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 9,
+    paddingHorizontal: 12,
+    borderRadius: uiRadius.row,
+    backgroundColor: ui.lavender,
+  },
+  offTitle: { fontFamily: font.medium, fontSize: 12, lineHeight: 17, color: ui.ink },
+  offBody: { fontFamily: font.regular, fontSize: 11, lineHeight: 15, color: ui.ink, opacity: 0.8 },
+  dropZone: {
+    alignItems: 'flex-start',
+    gap: 4,
+    paddingVertical: 16,
+    paddingHorizontal: 16,
+    borderRadius: uiRadius.tile,
+    backgroundColor: ui.sage,
+  },
+  dropHead: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 6 },
+  dropArt: { width: 40, height: 40 },
   dropIcon: {
-    width: 60,
-    height: 60,
-    borderRadius: 30,
-    backgroundColor: ui.blush,
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: ui.card,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dropTitle: { fontFamily: font.bold, fontSize: 17, color: ui.ink },
-  dropBody: { fontFamily: font.regular, fontSize: 13, lineHeight: 19, color: ui.muted, textAlign: 'center' },
-  sourceRow: { flexDirection: 'row', gap: 10 },
+  dropCamera: {
+    position: 'absolute',
+    right: -3,
+    bottom: -3,
+    width: 18,
+    height: 18,
+    borderRadius: 9,
+    borderWidth: 1.5,
+    borderColor: ui.card,
+    backgroundColor: ui.sageInk,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dropTitle: { fontFamily: font.bold, fontSize: 19, color: ui.ink, letterSpacing: -0.3 },
+  dropBody: { fontFamily: font.regular, fontSize: 13, lineHeight: 19, color: ui.ink, opacity: 0.75 },
+  dropSteps: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 },
+  dropStep: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingVertical: 3,
+    paddingLeft: 3,
+    paddingRight: 8,
+    borderRadius: uiRadius.pill,
+    backgroundColor: 'rgba(255,255,255,0.65)',
+  },
+  dropStepNum: {
+    width: 15,
+    height: 15,
+    borderRadius: 7.5,
+    overflow: 'hidden',
+    textAlign: 'center',
+    lineHeight: 15,
+    fontFamily: font.semibold,
+    fontSize: 9,
+    color: ui.card,
+    backgroundColor: ui.sageInk,
+  },
+  dropStepText: { fontFamily: font.medium, fontSize: 11, color: ui.ink, opacity: 0.85 },
+  sourceRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 14 },
   sourceButton: {
     flex: 1,
-    minHeight: 48,
+    minHeight: 46,
     borderRadius: uiRadius.pill,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 8,
   },
-  sourceDark: { backgroundColor: ui.ink },
-  sourceLight: { backgroundColor: ui.card, borderWidth: 1, borderColor: ui.line },
+  sourceDark: { backgroundColor: ui.sageInk },
+  sourceLight: { backgroundColor: ui.card, borderWidth: 1, borderColor: ui.lineStrong },
   sourceText: { fontFamily: font.semibold, fontSize: 14, color: ui.ink },
   sourceTextLight: { color: ui.card },
 

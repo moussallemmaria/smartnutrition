@@ -75,12 +75,13 @@ test('AI assistant screen: refused questions are not sent or added, and the link
   assert.match(send, /if \(!canSend\(state\.access\)\) \{\s*setNotice\(\{ kind: 'warning', \.\.\.subscriptionPrompt\(state\.access\) \}\);\s*return;/);
   // A 402 is shown with the link and returns before any message is added.
   const failure = send.slice(send.indexOf('if (!result.ok)'), send.indexOf("setDraft('')"));
-  assert.match(failure, /setNotice\(result\.subscriptionRequired \? limitReachedNotice\(result\) : result\);/);
+  assert.match(failure, /setNotice\(\s*result\.subscriptionRequired\s*\?\s*limitReachedNotice\(result\)\s*:\s*result\s*\);/);
   assert.match(failure, /canAsk: false, remaining: 0/);
   assert.match(failure, /return;\s*\}\s*$/);
   assert.doesNotMatch(failure, /messages:/);
-  assert.match(screen, /setNotice\(conversationResult\.subscriptionRequired \? limitReachedNotice\(conversationResult\) : conversationResult\);/);
-  assert.match(screen, /router\.push\(\(notice\?\.premiumAction \?\? prompt\.premiumAction\)\.route\)/);
+  assert.match(screen, /setNotice\(\s*conversationResult\.subscriptionRequired\s*\?\s*limitReachedNotice\(conversationResult\)\s*:\s*conversationResult\s*\);/);
+  assert.match(screen, /const premiumAction = notice\?\.premiumAction \?\? \(prompt && state\.blocked \? prompt\.premiumAction : null\);/);
+  assert.match(screen, /onPress=\{\(\) => router\.push\(premiumAction\.route\)\}/);
   assert.doesNotMatch(screen, /premiumSubscription'|startPremiumCheckout|confirmPremiumCheckout/);
 });
 
@@ -102,7 +103,7 @@ test('weekly report: the Premium card offers Get Premium to the Premium screen, 
   const screen = read('weekly-report/index.js');
   const card = screen.slice(screen.indexOf("if (view === 'premium')"));
   const premiumCard = card.slice(0, card.indexOf('</ScreenShell>'));
-  assert.match(premiumCard, /<PrimaryButton title=\{PREMIUM_UPGRADE_ACTION\.title\} onPress=\{\(\) => router\.push\(PREMIUM_UPGRADE_ACTION\.route\)\}/);
+  assert.match(premiumCard, /<(?:PrimaryButton|PillButton) title=\{PREMIUM_UPGRADE_ACTION\.title\} onPress=\{\(\) => router\.push\(PREMIUM_UPGRADE_ACTION\.route\)\}/);
   assert.doesNotMatch(premiumCard, /View plan|router\.push\('\/profile'\)/);
   // Still locked: a 402 sets the Premium view and returns without a report.
   assert.match(screen, /if \(result\.premiumRequired\) \{\s*hasReadyRef\.current = true;\s*setState\(\{ status: 'premium', message: result \}\);\s*return;/);

@@ -37,15 +37,20 @@
 
 ## Executive summary
 
-### Status totals (82 FRs) — updated 2026-12-23 (FR-010, FR-012, FR-021, FR-061 and FR-062 IT → CV; FR-052 and FR-054 P → CV)
+### Status totals (82 FRs) — updated 2026-12-23 (FR-010, FR-012, FR-021, FR-061 and FR-062 IT → CV; FR-052 and FR-054 P → CV; later FR-003 IT → CV)
 
 | Status | Count | FRs |
 |---|---:|---|
-| **CV** | 77 | FR-001, FR-002, FR-004, FR-005, FR-007–FR-022, FR-025–FR-057, FR-059, FR-060–FR-082 |
-| **IT** | 4 | FR-003, FR-023, FR-024, FR-058 |
+| **CV** | 78 | FR-001–FR-005, FR-007–FR-022, FR-025–FR-057, FR-059, FR-060–FR-082 |
+| **IT** | 3 | FR-023, FR-024, FR-058 |
 | **P** | 1 | FR-006 |
 | **M** | 0 | — |
-| **Total** | **82** | 77 + 4 + 1 + 0 = 82; each FR appears exactly once |
+| **Total** | **82** | 78 + 3 + 1 + 0 = 82; each FR appears exactly once |
+
+*2026-12-24 (FR-083 added as an addendum requirement, IT):*
+- **FR-083 Subscription Management → IT** (implemented; device acceptance pending). It is outside the 82-FR SRS v0.2 baseline, so it is tracked separately (see "Addendum requirements" below) and the 82-FR totals above are unchanged.
+- **Evidence so far:** related backend tests 551/551; frontend 913/913; isolated PostgreSQL verifier all checks PASS (2026-12-23); owner iPhone checks for email onboarding, Card purchase, purchase terms, meal-change and weekly-report upgrade prompts.
+- **Not CV:** remaining device checks and environment-blocked items are listed in [`fr083-acceptance-test-matrix.md`](fr083-acceptance-test-matrix.md). Final acceptance remains pending the owner's decision.
 
 *2026-12-23 (FR-010 IT → CV, with an owner-accepted verification exception):*
 - **FR-010 → CV.** The SRS wording is unchanged: user-level "The user shall be able to generate a personalized nutrition and meal plan based on their needs."; system-level "The system shall generate a plan using the user's nutritional assessment, goals, allergies, preferences, dislikes, medical-condition requirements, activity information, budget, meal frequency, and other applicable profile information."; acceptance criterion "The system produces a personalized plan consistent with the user's recorded nutritional requirements and restrictions."
@@ -383,13 +388,13 @@ All other 79 FRs keep their baseline category. The only code changed since the b
 
 **Why this document's earlier totals differed.** Before this audit the table here still showed CV 45 · IT 5 · P 14 · M 18 because the FR-051–FR-066 and FR-076–FR-079 rows had not been updated after the 2026-12-14 audit (for example FR-060, FR-064–FR-066 were listed as Missing though implemented and verified, and FR-058/FR-059/FR-082 as Partial). Those rows are corrected below to the audited categories; they are corrections of this document, not changes to the requirements.
 
-### Complete and verified (77)
+### Complete and verified (78)
 
-FR-001 (isolated prototype scope), FR-002 (isolated prototype scope; home-plan budget ranking excluded by the approved scope decision), FR-004 (isolated prototype scope; permanent processing implemented but disabled and not live-verified, approved exception), FR-005, FR-007, FR-008, FR-009, FR-010 (real-price budget ranking unverified: `FoodPrices` empty, owner-accepted exception 2026-12-23; budget is a soft preference, not a spending cap), FR-011, FR-012 (phone-verified 2026-12-23), FR-013 (default three / BR-007), FR-014, FR-015, FR-016 (app), FR-017–FR-020, FR-021 (isolated prototype scope; phone-verified 2026-12-23; real-price budget ranking unverified, accepted exception), FR-022, FR-025–FR-050, FR-051, FR-052 (owner-accepted deviation 2026-12-23; owner-approved behaviour phone-verified 2026-12-23; SRS automatic-review criterion not implemented), FR-053, FR-054 (owner-accepted deviation 2026-12-23; owner-approved behaviour phone-verified 2026-12-23; SRS full access lock not implemented), FR-055, FR-056, FR-057, FR-059, FR-060, FR-061 (isolated prototype scope; phone-verified 2026-12-23), FR-062 (isolated prototype scope; owner phone-verified), FR-063, FR-064, FR-065, FR-066, FR-067, FR-068, FR-069 (simulated prototype scope), FR-070 (isolated prototype scope), FR-071 (isolated prototype scope), FR-072 (isolated prototype scope), FR-073 (isolated prototype scope), FR-074 (isolated prototype scope), FR-075 (owner-accepted; January 2027 live billing verification deferred), FR-076 (isolated prototype scope), FR-077 (isolated prototype scope; owner-accepted verification exceptions), FR-078 (isolated prototype scope), FR-079 (isolated prototype scope; weekly progress notice verified live 2026-12-22, earlier exception resolved), FR-080 (isolated prototype scope; owner-accepted exception: body-assessment preservation check not verifiable), FR-081 (isolated prototype scope), FR-082 (isolated prototype scope).
+FR-001 (isolated prototype scope), FR-002 (isolated prototype scope; home-plan budget ranking excluded by the approved scope decision), FR-003 (two-device live verification 2026-12-23, regular user; restaurant picks device-local by design), FR-004 (isolated prototype scope; permanent processing implemented but disabled and not live-verified, approved exception), FR-005, FR-007, FR-008, FR-009, FR-010 (real-price budget ranking unverified: `FoodPrices` empty, owner-accepted exception 2026-12-23; budget is a soft preference, not a spending cap), FR-011, FR-012 (phone-verified 2026-12-23), FR-013 (default three / BR-007), FR-014, FR-015, FR-016 (app), FR-017–FR-020, FR-021 (isolated prototype scope; phone-verified 2026-12-23; real-price budget ranking unverified, accepted exception), FR-022, FR-025–FR-050, FR-051, FR-052 (owner-accepted deviation 2026-12-23; owner-approved behaviour phone-verified 2026-12-23; SRS automatic-review criterion not implemented), FR-053, FR-054 (owner-accepted deviation 2026-12-23; owner-approved behaviour phone-verified 2026-12-23; SRS full access lock not implemented), FR-055, FR-056, FR-057, FR-059, FR-060, FR-061 (isolated prototype scope; phone-verified 2026-12-23), FR-062 (isolated prototype scope; owner phone-verified), FR-063, FR-064, FR-065, FR-066, FR-067, FR-068, FR-069 (simulated prototype scope), FR-070 (isolated prototype scope), FR-071 (isolated prototype scope), FR-072 (isolated prototype scope), FR-073 (isolated prototype scope), FR-074 (isolated prototype scope), FR-075 (owner-accepted; January 2027 live billing verification deferred), FR-076 (isolated prototype scope), FR-077 (isolated prototype scope; owner-accepted verification exceptions), FR-078 (isolated prototype scope), FR-079 (isolated prototype scope; weekly progress notice verified live 2026-12-22, earlier exception resolved), FR-080 (isolated prototype scope; owner-accepted exception: body-assessment preservation check not verifiable), FR-081 (isolated prototype scope), FR-082 (isolated prototype scope).
 
-### Implemented but insufficiently tested (4)
+### Implemented but insufficiently tested (3)
 
-FR-003, FR-023, FR-024, FR-058.
+FR-023, FR-024, FR-058.
 
 ### Partial (1)
 
@@ -421,7 +426,7 @@ None. FR-080 moved M → IT on 2026-12-22.
 - FR-010 home-plan budget ranking: implemented 2026-12-22, unverified with real data until real `FoodPrices` exist (accepted exception; FR-010 is CV). FR-021 budget-aware swaps also unverified with real prices (accepted exception; FR-021 is CV).  
 - FR-016 durable swap trigger (shared/production only; applied, enabled and fixed on the isolated project 2026-12-23); FR-023/024 UsageLimit SQL on hosts; UserConnection / SeedProfileLookups (resolved on the isolated project 2026-12-22; shared/production only).  
 - FR-073 schema (`Scripts/ApplyAppointmentClinicOwnership.sql`) on the shared and production projects (applied to the isolated project only; the FR-073 API build needs it).
-- In-app Premium purchase unspecified.
+- In-app Premium purchase unspecified. *(2026-12-24: now specified by the FR-083 addendum and implemented on the isolated prototype; FR-083 is IT.)*
 
 ### Out of Scope (not a live FR id)
 
@@ -439,8 +444,8 @@ See [`fr-verification-fr001-fr040.md`](fr-verification-fr001-fr040.md) for AC te
 ### FR-002 — Profile — **CV**
 Profile APIs/UI + plan restriction re-apply. Gap: UserConnection/SeedProfileLookups; weak Profile API integration tests. *2026-12-22:* P → CV. Setup gaps resolved for the isolated scope; `ProfileServiceFr002Tests` and `ProfileApiFr002Tests` added (21/21); Android phone checks passed ([`profile-fr002.md`](profile-fr002.md)). Home-plan budget ranking belongs to FR-010.
 
-### FR-003 — Data — **IT**
-`GET /api/sync` + force refresh (`56d591d`). Gap: no automated two-device proof.
+### FR-003 — Data — **CV**
+`GET /api/sync` + force refresh (`56d591d`). ~~Gap: no automated two-device proof.~~ *2026-12-23 (two-device live test, wording corrected the same day):* on an Android phone and an iPhone signed into the same Premium account, 7 owner-observed synchronization tests passed, demonstrating synchronization in both directions across the tested data categories: 6 direct scenarios (water, meal completion, undo of meal completion, profile, workout, steps) and the notification-preference test. 2 supplementary checks also passed: nutrition assessment compared on both devices (existing data only, no update or recalculation) and independent sessions (signing out on Android did not sign out the iPhone). Restaurant dish selections stay device-local by design (FR-034). Not every data type was tested; only a regular user. Report: `fr003-two-device-live-test.md`. **IT → CV** on owner approval (2026-12-23).
 
 ### FR-004 — Deletion — **CV** *(approved exception: permanent processing)*
 Request/cancel + 30-day wait; permanent processing off by default. *2026-12-22:* P → CV. Google-only re-confirmation added (existing Google OAuth PKCE flow); frontend 73/73, backend 114/114, `DeletionJwtPipelineTests` 8/8; iPhone request, pending, cancel and restart checks passed for email/password and Google accounts. **Exception:** permanent processing is implemented but disabled outside the dedicated deletion lab and has **not** been executed or verified against PostgreSQL, Storage or Auth; no permanent deletion has been performed ([`deletion-fr004.md`](deletion-fr004.md)).
@@ -626,6 +631,12 @@ Not counted in the 82 FR totals. No NFR is CV: none has been measured or tested 
 | In-app Premium purchase | Blocked / unspecified | |
 
 ---
+
+## Addendum requirements (outside the 82-FR SRS v0.2 baseline)
+
+| ID | Title | Status | Evidence | Remaining / limitations |
+|---|---|---|---|---|
+| FR-083 | Subscription Management (Free and Premium) | **IT** (final acceptance pending) | Rules D1–D15, M1–M7, C1–C8 approved 2026-12-23; [`../requirements/srs-addendum-fr083.md`](../requirements/srs-addendum-fr083.md); [`subscription-management-fr083.md`](subscription-management-fr083.md). Backend related tests 551/551; frontend 913/913; isolated PostgreSQL verifier PASS (2026-12-23, `oyfkgluxjnflnppkijyb` only); owner iPhone: email onboarding → plan choice → profile → Premium, Card purchase confirmed by the server, purchase terms, meal-change and weekly-report upgrade prompts. Simulated payments only. | Not device-tested: Whish/OMT, decline/cancel, cancel and undo renewal, subscription and payment history, 201 registration path, Google path, admin audit view. Blocked: renewal window and Home reminder (no account in its window), AI and food-photo prompts (no AI provider), email delivery, suspension (gates off). Excluded: A2 payment-history detail, Google plan choice (Option B), promotions and trials. See [`fr083-acceptance-test-matrix.md`](fr083-acceptance-test-matrix.md). |
 
 ## Product decisions still required
 

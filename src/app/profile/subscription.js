@@ -11,7 +11,9 @@ import {
   undoPremiumCancellation,
 } from '../../api/premiumSubscription';
 import { ScreenShell } from '../../components/ScreenShell';
-import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { MessageBox, PrimaryButton } from '../../components/ui';
+import { Chip, IconBadge, PillButton, Tile, TileLabel } from '../../components/modern';
 import { API_BASE_URL } from '../../config';
 import { openCheckoutUrl } from '../../lib/paymentCheckout';
 import { checkoutUrl } from '../../lib/paymentUi';
@@ -26,7 +28,10 @@ import {
 } from '../../lib/premiumSubscriptionUi';
 import { PLAN_CHOICE_ROUTES, isOnboardingVisit } from '../../lib/planChoiceUi';
 import { clearSession, loadSession } from '../../session';
-import { colors, radius } from '../../theme';
+import { font, ui, uiRadius } from '../../theme';
+
+// Display only: an icon per simulated payment method.
+const METHOD_ICONS = Object.freeze({ Card: 'card-outline', Whish: 'phone-portrait-outline', OMT: 'cash-outline' });
 
 /**
  * FR-083 (proposed) Phase 1. The regular user's Premium plan: status, dates, renewal, price, Paid/Granted history,
@@ -184,9 +189,12 @@ export default function PremiumSubscriptionScreen() {
   const canPay = methods?.available === true && Boolean(method);
   const wantsPayment = view.kind === 'ready' && (view.actions.includes('upgrade') || view.actions.includes('renew'));
 
+  const premium = view.kind === 'ready' && view.planLabel === 'Premium';
+  const heroTone = premium ? 'lavender' : 'sand';
+
   return (
     <ScreenShell title="Premium" onBack={back}>
-      {view.kind === 'loading' ? <ActivityIndicator color={colors.focus} style={{ marginTop: 24 }} /> : null}
+      {view.kind === 'loading' ? <ActivityIndicator color={ui.sageInk} style={{ marginTop: 24 }} /> : null}
       {view.kind === 'error' ? (
         <View style={{ gap: 12, marginTop: 12 }}>
           <MessageBox kind="error" title={view.title} />
@@ -196,22 +204,33 @@ export default function PremiumSubscriptionScreen() {
 
       {view.kind === 'ready' ? (
         <View style={{ gap: 12 }}>
-          <View style={styles.card}>
-            <Text style={styles.plan}>{view.planLabel} plan</Text>
-            <Text style={styles.status}>Status: {view.statusLabel}</Text>
-            {view.startDate ? <Text style={styles.meta}>Current period started {view.startDate}</Text> : null}
-            {view.endDate ? <Text style={styles.meta}>Premium until {view.endDate}</Text> : null}
-            {view.renewalCancelled ? <Text style={styles.meta}>Renewal: cancelled</Text> : null}
-            {view.planLabel === 'Premium' ? (
-              <Text style={styles.meta}>Renewal available now: {view.canRenew ? 'Yes' : 'No'}</Text>
-            ) : null}
-            <Text style={styles.price}>{view.priceLabel}</Text>
+          <Tile tone={heroTone} style={styles.hero}>
+            <View style={styles.heroTop}>
+              <IconBadge iconName={premium ? 'star' : 'leaf-outline'} tone="white" size={46} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <TileLabel tone={heroTone}>YOUR PLAN</TileLabel>
+                <Text style={styles.plan}>{view.planLabel} plan</Text>
+              </View>
+              <Chip label={view.statusLabel} tone="white" />
+            </View>
+            <View style={styles.facts}>
+              {view.startDate ? <Fact iconName="play-circle-outline" text={`Current period started ${view.startDate}`} /> : null}
+              {view.endDate ? <Fact iconName="calendar-outline" text={`Premium until ${view.endDate}`} /> : null}
+              {view.renewalCancelled ? <Fact iconName="pause-circle-outline" text="Renewal: cancelled" /> : null}
+              {view.planLabel === 'Premium' ? (
+                <Fact iconName="refresh-outline" text={`Renewal available now: ${view.canRenew ? 'Yes' : 'No'}`} />
+              ) : null}
+            </View>
+            <View style={styles.priceBox}>
+              <Text style={styles.priceCaption}>PREMIUM</Text>
+              <Text style={styles.price}>{view.priceLabel}</Text>
+            </View>
             {view.notes.map((note) => (
-              <Text key={note} style={styles.note}>
+              <Text key={note} style={styles.heroNote}>
                 {note}
               </Text>
             ))}
-          </View>
+          </Tile>
 
           {message ? <MessageBox kind={message.kind} title={message.title} /> : null}
           {message?.action ? (
@@ -219,15 +238,21 @@ export default function PremiumSubscriptionScreen() {
           ) : null}
 
           {wantsPayment ? (
-            <View style={{ gap: 8 }}>
+            <View style={styles.card}>
+              <View style={styles.cardHead}>
+                <IconBadge iconName="wallet-outline" tone="sage" size={30} />
+                <Text style={styles.cardTitle}>{view.actions.includes('renew') ? 'Renew Premium' : 'Get Premium'}</Text>
+              </View>
               {/* FR-083 M6: price, manual renewal, cancellation and refund terms, shown before checkout. */}
-              <View accessibilityLabel="Premium terms">
+              <View accessibilityLabel="Premium terms" style={styles.terms}>
                 {purchaseDisclosures(state.overview).map((line) => (
-                  <Text key={line} style={styles.note}>
-                    {line}
-                  </Text>
+                  <View key={line} style={styles.termRow}>
+                    <Ionicons name="checkmark-circle-outline" size={15} color={ui.mistInk} />
+                    <Text style={styles.termText}>{line}</Text>
+                  </View>
                 ))}
               </View>
+              <Text style={styles.label}>Payment method</Text>
               {methods?.available ? (
                 <View style={styles.methods} accessibilityRole="radiogroup">
                   {methods.methods.map((item) => (
@@ -236,9 +261,14 @@ export default function PremiumSubscriptionScreen() {
                       accessibilityRole="radio"
                       accessibilityState={{ selected: method === item.method }}
                       onPress={() => setMethod(item.method)}
-                      style={[styles.method, method === item.method && styles.methodSelected]}
+                      style={({ pressed }) => [styles.method, method === item.method && styles.methodSelected, pressed && { opacity: 0.85 }]}
                     >
-                      <Text style={styles.methodText}>{item.label}</Text>
+                      <Ionicons
+                        name={method === item.method ? 'checkmark-circle' : METHOD_ICONS[item.method] || 'card-outline'}
+                        size={16}
+                        color={method === item.method ? ui.sageInk : ui.muted}
+                      />
+                      <Text style={[styles.methodText, method === item.method && styles.methodTextSelected]}>{item.label}</Text>
                     </Pressable>
                   ))}
                 </View>
@@ -251,45 +281,92 @@ export default function PremiumSubscriptionScreen() {
               {view.actions.includes('renew') ? (
                 <PrimaryButton title="Renew Premium" onPress={() => startCheckout(true)} loading={busy} disabled={!canPay} />
               ) : null}
-              <Text style={styles.note}>{PREMIUM_MESSAGES.simulated}</Text>
+              <View style={styles.simulated}>
+                <Ionicons name="flask-outline" size={13} color={ui.sandInk} />
+                <Text style={styles.simulatedText}>{PREMIUM_MESSAGES.simulated}</Text>
+              </View>
             </View>
           ) : null}
 
-          {pending.current ? <GhostButton title="Check payment" onPress={check} disabled={busy} /> : null}
+          {pending.current ? <PillButton title="Check payment" onPress={check} disabled={busy} light /> : null}
           {view.actions.includes('cancel') ? (
-            <GhostButton title="Cancel renewal" onPress={() => changeRenewal(true)} disabled={busy} />
+            <PillButton title="Cancel renewal" onPress={() => changeRenewal(true)} disabled={busy} light />
           ) : null}
           {view.actions.includes('undo') ? (
-            <GhostButton title="Undo cancellation" onPress={() => changeRenewal(false)} disabled={busy} />
+            <PillButton title="Undo cancellation" onPress={() => changeRenewal(false)} disabled={busy} light />
           ) : null}
 
-          <Text style={styles.section}>History</Text>
-          {view.historyEmpty ? <Text style={styles.note}>{view.historyEmpty}</Text> : null}
-          {view.history.map((row) => (
-            <View key={row.key} style={styles.row}>
-              <Text style={styles.meta}>{row.range}</Text>
-              <Text style={[styles.badge, row.source === 'Granted' && styles.badgeGranted]}>{row.sourceLabel}</Text>
+          <View style={styles.card}>
+            <View style={styles.cardHead}>
+              <IconBadge iconName="time-outline" tone="lavender" size={30} />
+              <Text style={styles.cardTitle}>Subscription history</Text>
             </View>
-          ))}
+            {view.historyEmpty ? (
+              <View style={styles.empty}>
+                <Ionicons name="sparkles-outline" size={20} color={ui.muted} />
+                <Text style={styles.note}>{view.historyEmpty}</Text>
+              </View>
+            ) : null}
+            {view.history.map((row, index) => (
+              <View key={row.key} style={[styles.row, index > 0 && styles.rowLine]}>
+                <Text style={styles.meta}>{row.range}</Text>
+                <Chip label={row.sourceLabel} tone={row.source === 'Granted' ? 'lavender' : 'sage'} />
+              </View>
+            ))}
+          </View>
         </View>
       ) : null}
     </ScreenShell>
   );
 }
 
+function Fact({ iconName, text }) {
+  return (
+    <View style={styles.fact}>
+      <Ionicons name={iconName} size={14} color={ui.ink} />
+      <Text style={styles.factText}>{text}</Text>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.white, borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, padding: 16, gap: 6 },
-  plan: { fontSize: 20, fontWeight: '700', color: colors.text },
-  status: { fontSize: 15, color: colors.text },
-  meta: { fontSize: 14, color: colors.muted },
-  price: { fontSize: 16, fontWeight: '600', color: colors.text, marginTop: 4 },
-  note: { fontSize: 13, lineHeight: 18, color: colors.muted },
+  hero: { padding: 16, gap: 12 },
+  heroTop: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  plan: { fontFamily: font.bold, fontSize: 22, color: ui.ink, letterSpacing: -0.4 },
+  facts: { gap: 6 },
+  fact: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  factText: { fontFamily: font.medium, fontSize: 13, color: ui.ink, flexShrink: 1 },
+  priceBox: { alignSelf: 'flex-start', paddingHorizontal: 14, paddingVertical: 8, borderRadius: uiRadius.row, backgroundColor: ui.card },
+  priceCaption: { fontFamily: font.medium, fontSize: 10, letterSpacing: 0.6, color: ui.muted },
+  price: { fontFamily: font.bold, fontSize: 20, color: ui.ink, letterSpacing: -0.3 },
+  heroNote: { fontFamily: font.regular, fontSize: 12, lineHeight: 17, color: ui.ink },
+  card: { padding: 14, gap: 12, borderRadius: uiRadius.tile, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  cardTitle: { fontFamily: font.semibold, fontSize: 15, color: ui.ink },
+  terms: { gap: 8, padding: 12, borderRadius: uiRadius.row, backgroundColor: ui.mist },
+  termRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  termText: { flex: 1, fontFamily: font.regular, fontSize: 12, lineHeight: 17, color: ui.ink },
+  label: { fontFamily: font.semibold, fontSize: 12, color: ui.muted },
   methods: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  method: { paddingVertical: 8, paddingHorizontal: 14, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.inputBorder },
-  methodSelected: { borderColor: colors.focus, borderWidth: 2 },
-  methodText: { fontSize: 14, color: colors.text },
-  section: { fontSize: 16, fontWeight: '600', color: colors.text, marginTop: 8 },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 6 },
-  badge: { fontSize: 12, color: colors.muted },
-  badgeGranted: { color: colors.focus },
+  method: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    borderRadius: uiRadius.pill,
+    borderWidth: 1,
+    borderColor: ui.line,
+    backgroundColor: ui.card,
+  },
+  methodSelected: { borderColor: ui.sageInk, backgroundColor: ui.sage },
+  methodText: { fontFamily: font.medium, fontSize: 13, color: ui.ink },
+  methodTextSelected: { fontFamily: font.semibold, color: ui.sageInk },
+  simulated: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'center' },
+  simulatedText: { fontFamily: font.medium, fontSize: 11, color: ui.sandInk },
+  note: { fontFamily: font.regular, fontSize: 12, lineHeight: 17, color: ui.muted },
+  empty: { alignItems: 'center', gap: 6, paddingVertical: 6 },
+  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingVertical: 10 },
+  rowLine: { borderTopWidth: 1, borderTopColor: ui.line },
+  meta: { fontFamily: font.medium, fontSize: 13, color: ui.ink, flexShrink: 1 },
 });

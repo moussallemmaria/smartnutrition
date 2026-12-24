@@ -7,7 +7,7 @@ import {
   getNutritionAssessmentReadiness,
 } from '../../api/nutritionAssessment';
 import { ScreenShell } from '../../components/ScreenShell';
-import { CalmRow, PhotoHero, StatGrid, StatTile, TopTitle } from '../../components/calmPage';
+import { PhotoHero, StatGrid, StatTile, TopTitle } from '../../components/calmPage';
 import { InfoNote, PillButton, Ring, TextLink, TextLinks, TONES } from '../../components/modern';
 import { MessageBox } from '../../components/ui';
 import {
@@ -117,6 +117,8 @@ export default function NutritionAssessmentScreen() {
   const [loading, setLoading] = useState(true);
   const [calculating, setCalculating] = useState(false);
   const [recalculating, setRecalculating] = useState(false);
+  // Display only: the Body & Nutrition Stats section starts collapsed.
+  const [statsOpen, setStatsOpen] = useState(false);
   // FR-082. Set only by a successful recalculation that expired the previous plan.
   const [expiredPlan, setExpiredPlan] = useState(null);
   const [readiness, setReadiness] = useState(null);
@@ -281,8 +283,9 @@ export default function NutritionAssessmentScreen() {
     >
       {showingResult ? (
         // Results fit one screen; the longer parts open in a sheet.
+        <ScrollView contentContainerStyle={styles.pageScroll} showsVerticalScrollIndicator={false}>
         <View style={[styles.page, compact && styles.pageCompact]}>
-          <PhotoHero source={HERO} style={styles.heroPhoto}>
+          <PhotoHero source={HERO} style={[styles.heroPhoto, statsOpen && styles.heroOpen]}>
             <View style={styles.targetCard}>
               <Text style={styles.targetKicker}>Your daily target</Text>
               <Text style={[styles.big, compact && styles.bigCompact]}>
@@ -321,27 +324,49 @@ export default function NutritionAssessmentScreen() {
             </Pressable>
           ) : null}
 
-          <StatGrid>
-            <StatTile compact={compact}
-              tone="lavender"
-              iconName="body-outline"
-              label={assessment.bmiCategory ? `BMI · ${assessment.bmiCategory}` : 'BMI'}
-              value={formatNumber(assessment.estimatedBmi, 1)}
-            />
-            <StatTile compact={compact}
-              tone="mist"
-              iconName="water-outline"
-              label="Water"
-              value={assessment.waterTargetMl != null ? formatNumber(assessment.waterTargetMl / 1000, 1) : null}
-              unit="L"
-            />
-            <StatTile compact={compact} tone="sand" iconName="bed-outline" label="Resting (BMR)" value={formatNumber(assessment.estimatedBmr, 0)} unit="kcal" />
-            <StatTile compact={compact} tone="sage" iconName="flash-outline" label="Daily (TDEE)" value={formatNumber(assessment.estimatedTdee, 0)} unit="kcal" />
-          </StatGrid>
+          <View style={styles.statsBox}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: statsOpen }}
+              accessibilityLabel="Body & Nutrition Stats"
+              onPress={() => setStatsOpen((open) => !open)}
+              style={({ pressed }) => [styles.statsHead, pressed && { opacity: 0.7 }]}
+            >
+              <View style={[styles.navIcon, { backgroundColor: TONES.lavender.bg }]}>
+                <Ionicons name="stats-chart-outline" size={15} color={TONES.lavender.ink} />
+              </View>
+              <View style={styles.rowText}>
+                <Text style={styles.navTitle}>Body & Nutrition Stats</Text>
+                {statsOpen ? null : <Text style={styles.navSub} numberOfLines={1}>BMI, water, resting and daily energy</Text>}
+              </View>
+              <Ionicons name={statsOpen ? 'chevron-up' : 'chevron-down'} size={18} color={ui.muted} />
+            </Pressable>
+            {statsOpen ? (
+              <View style={styles.statsBody}>
+                <StatGrid>
+                  <StatTile compact={compact}
+                    tone="lavender"
+                    iconName="body-outline"
+                    label={assessment.bmiCategory ? `BMI · ${assessment.bmiCategory}` : 'BMI'}
+                    value={formatNumber(assessment.estimatedBmi, 1)}
+                  />
+                  <StatTile compact={compact}
+                    tone="mist"
+                    iconName="water-outline"
+                    label="Water"
+                    value={assessment.waterTargetMl != null ? formatNumber(assessment.waterTargetMl / 1000, 1) : null}
+                    unit="L"
+                  />
+                  <StatTile compact={compact} tone="sand" iconName="bed-outline" label="Resting (BMR)" value={formatNumber(assessment.estimatedBmr, 0)} unit="kcal" />
+                  <StatTile compact={compact} tone="sage" iconName="flash-outline" label="Daily (TDEE)" value={formatNumber(assessment.estimatedTdee, 0)} unit="kcal" />
+                </StatGrid>
+              </View>
+            ) : null}
+          </View>
 
           <View style={styles.rows}>
             {shortDirection ? (
-              <CalmRow
+              <NavRow
                 iconName="sparkles-outline"
                 tone="sage"
                 title="Your direction"
@@ -350,7 +375,8 @@ export default function NutritionAssessmentScreen() {
               />
             ) : null}
             {planChecklist ? (
-              <CalmRow
+              <NavRow
+                divider={Boolean(shortDirection)}
                 iconName={readiness?.canGeneratePlan ? 'checkmark' : 'list-outline'}
                 tone={readiness?.canGeneratePlan ? 'sage' : 'sand'}
                 title={readiness?.canGeneratePlan ? 'Ready for your plan' : 'Before your plan'}
@@ -358,7 +384,8 @@ export default function NutritionAssessmentScreen() {
                 onPress={() => setSheet('plan')}
               />
             ) : (
-              <CalmRow
+              <NavRow
+                divider={Boolean(shortDirection)}
                 iconName="person-outline"
                 tone="blush"
                 title="From your profile"
@@ -372,9 +399,10 @@ export default function NutritionAssessmentScreen() {
           <View style={styles.pushDown} />
           {/* Room on the right for the floating assistant button. */}
           <View style={styles.recalc}>
-            <PillButton title="Recalculate" loading={recalculating} disabled={recalculating} onPress={recalculate} />
+            <SagePillButton title="Recalculate" loading={recalculating} disabled={recalculating} onPress={recalculate} />
           </View>
         </View>
+        </ScrollView>
       ) : (
         // The other states (loading, missing details, ready, errors) can scroll.
         <ScrollView contentContainerStyle={styles.scrollContent}>
@@ -531,10 +559,46 @@ export default function NutritionAssessmentScreen() {
 const HOW_CALCULATED =
   'SmartNutrition estimates BMI, BMR, TDEE, calorie and macronutrient targets, and water needs from the adult profile information you already saved. Values are planning estimates, not medical measurements.';
 
+// Same size, shape, text and states as the shared PillButton, in deep sage for this screen.
+function SagePillButton({ title, onPress, loading = false, disabled = false }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled: disabled || loading, busy: loading }}
+      onPress={onPress}
+      disabled={disabled || loading}
+      style={({ pressed }) => [styles.sagePill, (disabled || loading) && { opacity: 0.5 }, pressed && { opacity: 0.85 }]}
+    >
+      {loading ? <ActivityIndicator color={ui.blushInk} /> : <Text style={styles.sagePillText}>{title}</Text>}
+    </Pressable>
+  );
+}
+
+// Compact navigation row for the results page: small tinted icon, one-line subtitle, chevron.
+function NavRow({ iconName, tone, title, subtitle, onPress, divider = false }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={subtitle ? `${title}. ${subtitle}` : title}
+      onPress={onPress}
+      style={({ pressed }) => [styles.navRow, divider && styles.hLine, pressed && { opacity: 0.7 }]}
+    >
+      <View style={[styles.navIcon, { backgroundColor: TONES[tone].bg }]}>
+        <Ionicons name={iconName} size={15} color={TONES[tone].ink} />
+      </View>
+      <View style={styles.rowText}>
+        <Text style={styles.navTitle} numberOfLines={1}>{title}</Text>
+        {subtitle ? <Text style={styles.navSub} numberOfLines={1}>{subtitle}</Text> : null}
+      </View>
+      <Ionicons name="chevron-forward" size={16} color={ui.muted} />
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
   // ScreenShell keeps 64 px free under every bottom-bar page for the floating chat button; here
   // Recalculate leaves room beside that button instead, so most of that space is taken back.
-  page: { flex: 1, gap: 10, paddingBottom: 8, marginBottom: -50 },
+  page: { flex: 1, gap: 10, paddingBottom: 8 },
   targetCard: { position: 'absolute', left: 12, bottom: 12, backgroundColor: ui.card, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 8 },
   targetKicker: { fontFamily: font.medium, fontSize: 12, color: ui.sageInk },
   bigCompact: { fontSize: 24 },
@@ -546,8 +610,20 @@ const styles = StyleSheet.create({
   macroCompact: { paddingVertical: 7 },
   macroValue: { fontFamily: font.bold, fontSize: 16, color: ui.ink },
   macroLabel: { fontFamily: font.medium, fontSize: 12 },
-  rows: { gap: 8 },
-  recalc: { marginRight: 66 },
+  hLine: { borderTopWidth: 1, borderTopColor: ui.line },
+  pageScroll: { flexGrow: 1 },
+  heroOpen: { minHeight: 170 },
+  statsBox: { borderRadius: 18, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card, overflow: 'hidden' },
+  statsHead: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: 14 },
+  statsBody: { paddingHorizontal: 10, paddingBottom: 10 },
+  rows: { borderRadius: 18, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card, overflow: 'hidden' },
+  navRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: 14 },
+  navIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  navTitle: { fontFamily: font.semibold, fontSize: 14, color: ui.ink },
+  navSub: { fontFamily: font.regular, fontSize: 12, color: ui.muted },
+  recalc: { marginHorizontal: 33 },
+  sagePill: { minHeight: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 22, backgroundColor: ui.blush },
+  sagePillText: { fontFamily: font.semibold, fontSize: 15, color: ui.blushInk },
   editButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: ui.ink, alignItems: 'center', justifyContent: 'center' },
   scrollContent: { gap: 10, paddingBottom: 16 },
   pageCompact: { gap: 7 },
