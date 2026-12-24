@@ -609,7 +609,7 @@ Not counted in the 82 FR totals. No NFR is CV: none has been measured or tested 
 | NFR-009 | Usability | IT | Labelled primary actions; status labels and receipts in plain language | No usability study |
 | NFR-010 | Accessibility | IT | `accessibilityRole` and labels across interactive screens, including the new payment screens; font scaling not disabled | No contrast check or screen-reader test |
 | NFR-011 | Scalability | IT | Stateless API; indexes; paged queries | Per-instance rate limits; no load test |
-| NFR-012 | Data Backup and Recovery | M | Nothing in the project | Recovery policy and a restore test |
+| NFR-012 | Data Backup and Recovery | M | *2026-12-24:* proposed recovery policy, backup and recovery procedure and restore-test plan written (`backup-recovery-nfr012.md`), with a read-only comparison script prepared and not run (`Scripts/VerifyNfr012RestoreInventory.sql`). **No backup has been made and no restore tested** | Owner approval of the policy (frequency, retention, RPO, RTO, photo files); a first backup; the controlled restore test, which needs separate approvals. Photo files are not in database backups. The Supabase plan, and so whether automatic backups exist, is not confirmed |
 
 ---
 
