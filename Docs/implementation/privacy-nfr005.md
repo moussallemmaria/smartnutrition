@@ -110,8 +110,76 @@ Maria agrees with the proposals in section 6. Sarah's explicit approval is still
 | `Scripts/ProposedNfr005PrivacyPolicies.sql` | The change itself: photos, body assessments and medical conditions become owner-only in the database |
 | `Scripts/RollbackNfr005PrivacyPolicies.sql` | Restores the policies as written in the base script |
 
-- **None was run on any database, and their syntax has not been checked against PostgreSQL.** One offline test confirms that the change and the check contain the same statements and that the check never commits.
+- *Superseded for the check script by section 8.* **None was run on any database, and their syntax has not been checked against PostgreSQL.** One offline test confirms that the change and the check contain the same statements and that the check never commits.
 - Code search found nothing in the app that relies on the wider access: admin services use the trusted login, and no dietitian service reads these tables.
 - **Medical conditions need a deliberate choice.** The SRS sends users with a condition to a dietitian, so read access may be wanted later. That line can be left out of the change (the check script and the guards then need the same edit).
 - **Not covered:** an assigned dietitian and an administrator can still read the whole `UserProfiles` row, birth date and budget included. Hiding single columns needs a separate design.
 - If the change is approved and applied, add it to `ProposedSupabaseAuthRlsAndStorage.sql` too, so that running the base script again does not undo it.
+
+## 8. Rolled-back check on the isolated project (2026-12-24)
+
+Sarah's approval was relayed by Maria. Script: `Scripts/VerifyNfr005PrivacyPoliciesIsolated.sql` at commit `8a8e441`, SHA-256 (LF) `2e070c28e0608eb8cb10c9720fb13966eac39d108d8c74d078e02fd0c657fb52`. A one-off runner accepted only that hash, the isolated project's pooler and port 6543 (not 5432). A first attempt was refused at login (28P01) and ran nothing; the second ran once and reached `ROLLBACK`.
+
+**Result: 24 counted checks, 24 passed, 0 failed.** No fixture was refused.
+
+- **The finding in section 4 is confirmed live.** Today an assigned dietitian reads the client's medical condition, body assessment, media row and photo object. An administrator reads the first three, but not the photo object.
+- **With the proposed change,** only the owner reads them. The assigned dietitian keeps the profile. Unassigned dietitians and other users see nothing before or after.
+- The seven live policies match what `RollbackNfr005PrivacyPolicies.sql` restores.
+
+**The change is not applied:** the live access is still the "before" state. No separate query was made afterwards; that nothing was kept rests on the single transaction ending in `ROLLBACK`. The test rows were temporary, so this shows access rules and not the real photo flow. Reads were tested, not writes. The shared project was not contacted.
+
+Raw output (labels are cut at 40 characters by the script; the policy listing is left out):
+
+```
+INFO | before: MedicalConditions / owner        | client owns 1 | sees 1
+INFO | before: MedicalConditions / assigned die | client owns 1 | sees 1
+INFO | before: MedicalConditions / other dietit | client owns 1 | sees 0
+INFO | before: MedicalConditions / other user   | client owns 1 | sees 0
+INFO | before: MedicalConditions / administrato | client owns 1 | sees 1
+INFO | before: BodyAssessments / owner          | client owns 1 | sees 1
+INFO | before: BodyAssessments / assigned dieti | client owns 1 | sees 1
+INFO | before: BodyAssessments / other dietitia | client owns 1 | sees 0
+INFO | before: BodyAssessments / other user     | client owns 1 | sees 0
+INFO | before: BodyAssessments / administrator  | client owns 1 | sees 1
+INFO | before: MediaFiles / owner               | client owns 1 | sees 1
+INFO | before: MediaFiles / assigned dietitian  | client owns 1 | sees 1
+INFO | before: MediaFiles / other dietitian     | client owns 1 | sees 0
+INFO | before: MediaFiles / other user          | client owns 1 | sees 0
+INFO | before: MediaFiles / administrator       | client owns 1 | sees 1
+INFO | before: Photo objects / owner            | client owns 1 | sees 1
+INFO | before: Photo objects / assigned dietiti | client owns 1 | sees 1
+INFO | before: Photo objects / other dietitian  | client owns 1 | sees 0
+INFO | before: Photo objects / other user       | client owns 1 | sees 0
+INFO | before: Photo objects / administrator    | client owns 1 | sees 0
+INFO | before: UserProfiles (kept) / owner      | client owns 1 | sees 1
+INFO | before: UserProfiles (kept) / assigned d | client owns 1 | sees 1
+INFO | before: UserProfiles (kept) / other diet | client owns 1 | sees 0
+INFO | before: UserProfiles (kept) / other user | client owns 1 | sees 0
+INFO | before: UserProfiles (kept) / administra | client owns 1 | sees 1
+PASS | after: MedicalConditions / owner         | client owns 1 | sees 1
+PASS | after: MedicalConditions / assigned diet | client owns 1 | sees 0
+PASS | after: MedicalConditions / other dietiti | client owns 1 | sees 0
+PASS | after: MedicalConditions / other user    | client owns 1 | sees 0
+PASS | after: MedicalConditions / administrator | client owns 1 | sees 0
+PASS | after: BodyAssessments / owner           | client owns 1 | sees 1
+PASS | after: BodyAssessments / assigned dietit | client owns 1 | sees 0
+PASS | after: BodyAssessments / other dietitian | client owns 1 | sees 0
+PASS | after: BodyAssessments / other user      | client owns 1 | sees 0
+PASS | after: BodyAssessments / administrator   | client owns 1 | sees 0
+PASS | after: MediaFiles / owner                | client owns 1 | sees 1
+PASS | after: MediaFiles / assigned dietitian   | client owns 1 | sees 0
+PASS | after: MediaFiles / other dietitian      | client owns 1 | sees 0
+PASS | after: MediaFiles / other user           | client owns 1 | sees 0
+PASS | after: MediaFiles / administrator        | client owns 1 | sees 0
+PASS | after: Photo objects / owner             | client owns 1 | sees 1
+PASS | after: Photo objects / assigned dietitia | client owns 1 | sees 0
+PASS | after: Photo objects / other dietitian   | client owns 1 | sees 0
+PASS | after: Photo objects / other user        | client owns 1 | sees 0
+PASS | after: Photo objects / administrator     | client owns 1 | sees 0
+PASS | after: UserProfiles (kept) / owner       | client owns 1 | sees 1
+PASS | after: UserProfiles (kept) / assigned di | client owns 1 | sees 1
+PASS | after: UserProfiles (kept) / other dieti | client owns 1 | sees 0
+PASS | after: UserProfiles (kept) / other user  | client owns 1 | sees 0
+INFO | after: UserProfiles (kept) / administrat | client owns 1 | sees 1
+SUMMARY | counted checks 24 | passed 24 | failed 0
+```
