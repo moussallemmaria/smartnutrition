@@ -30,7 +30,7 @@ This table describes the API. What the database itself permits is wider in three
 
 ## 2. Tests
 
-New: `SmartNutrition.Tests/PrivacyAccessMatrixTests.cs`, **26/26 passed**. One owner has marked data in every category and each role asks for it through the services the API uses.
+New: `SmartNutrition.Tests/PrivacyAccessMatrixTests.cs`, **26/26 passed** (27 with the later script-text check in section 7). One owner has marked data in every category and each role asks for it through the services the API uses.
 
 | Area | What is shown |
 |---|---|
@@ -99,3 +99,19 @@ The app has no screen for any of this, but someone with that role could reach it
 2. **Direct database access (section 4).** Either accept it as intended, or approve a separate change that narrows the policies.
 3. **Isolated check.** Whether to approve one rollback-only check of the tables in section 5, or to accept the gap.
 4. **Status.** Whether to move NFR-005 from P to IT. CV should wait for points 1 to 3.
+
+## 7. Prepared for approval (2026-12-24, nothing run)
+
+Maria agrees with the proposals in section 6. Sarah's explicit approval is still needed before any of this runs or the status changes.
+
+| File | Purpose |
+|---|---|
+| `Scripts/VerifyNfr005PrivacyPoliciesIsolated.sql` | Run first. Shows who can read the data today, applies the change, checks again, then rolls everything back |
+| `Scripts/ProposedNfr005PrivacyPolicies.sql` | The change itself: photos, body assessments and medical conditions become owner-only in the database |
+| `Scripts/RollbackNfr005PrivacyPolicies.sql` | Restores the policies as written in the base script |
+
+- **None was run on any database, and their syntax has not been checked against PostgreSQL.** One offline test confirms that the change and the check contain the same statements and that the check never commits.
+- Code search found nothing in the app that relies on the wider access: admin services use the trusted login, and no dietitian service reads these tables.
+- **Medical conditions need a deliberate choice.** The SRS sends users with a condition to a dietitian, so read access may be wanted later. That line can be left out of the change (the check script and the guards then need the same edit).
+- **Not covered:** an assigned dietitian and an administrator can still read the whole `UserProfiles` row, birth date and budget included. Hiding single columns needs a separate design.
+- If the change is approved and applied, add it to `ProposedSupabaseAuthRlsAndStorage.sql` too, so that running the base script again does not undo it.

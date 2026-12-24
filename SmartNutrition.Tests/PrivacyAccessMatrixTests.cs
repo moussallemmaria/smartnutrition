@@ -283,6 +283,29 @@ public sealed class PrivacyAccessMatrixTests
         Assert.False(new DeletionProcessingOptions().PermanentProcessingEnabled);
     }
 
+    // The policy change awaiting owner approval: text checks only, no SQL is run.
+    [Fact]
+    public void Proposed_policy_change_is_the_one_the_rollback_only_check_exercises()
+    {
+        static string Read(string name) =>
+            File.ReadAllText(Path.Combine(AdminAuditServiceTests.RepoRoot(), "Scripts", name)).ReplaceLineEndings("\n");
+        static string Change(string sql) => sql[sql.IndexOf("-- BEGIN PROPOSED CHANGE", StringComparison.Ordinal)..sql.IndexOf("-- END PROPOSED CHANGE", StringComparison.Ordinal)];
+
+        var proposed = Read("ProposedNfr005PrivacyPolicies.sql");
+        var verify = Read("VerifyNfr005PrivacyPoliciesIsolated.sql");
+        Assert.Equal(Change(proposed), Change(verify));
+        Assert.DoesNotContain("is_admin", Change(proposed), StringComparison.Ordinal);
+        Assert.DoesNotContain("is_assigned_dietitian", Change(proposed), StringComparison.Ordinal);
+
+        Assert.DoesNotMatch(@"(?m)^\s*COMMIT\s*;", verify);
+        Assert.EndsWith("ROLLBACK;", verify.TrimEnd(), StringComparison.Ordinal);
+        foreach (var sql in new[] { proposed, verify, Read("RollbackNfr005PrivacyPolicies.sql") })
+        {
+            Assert.Contains("NOT RUN ON ANY DATABASE", sql, StringComparison.Ordinal);
+            Assert.DoesNotMatch(@"(?im)^\s*(DELETE|TRUNCATE|DROP TABLE|UPDATE)\b", sql);
+        }
+    }
+
     // ---- helpers ---------------------------------------------------------------------------------------------------
 
     private static void AssertNoOwnerData(World world, object? value)
