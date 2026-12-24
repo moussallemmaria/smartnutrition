@@ -25,6 +25,9 @@ const webStore = {
 
 const store = Platform.OS === 'web' ? webStore : SecureStore;
 
+/** The same device storage as the session (FR-083 new-registration marker, src/lib/newRegistration.js). */
+export const deviceSecureStore = store;
+
 /** In-memory mirror so every screen does not wait on SecureStore / sessionStorage. */
 let memorySession = null;
 let refreshInFlight = null;

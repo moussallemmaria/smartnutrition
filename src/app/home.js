@@ -6,6 +6,8 @@ import { getPlanningReviewStatus } from '../api/adaptivePlan';
 import { listManagedClinics } from '../api/clinicAdmin';
 import { listDietitianClients } from '../api/dietitianClients';
 import { getCurrentMealPlan, setWaterIntakeStatus } from '../api/mealPlan';
+import { getPremiumOverview } from '../api/premiumSubscription';
+import { describeRenewalReminder } from '../lib/premiumSubscriptionUi';
 import { schedulePlanPeriodReminder } from '../lib/planPeriodReminderScheduler';
 import { getNutritionAssessmentReadiness } from '../api/nutritionAssessment';
 import { getSync } from '../api/sync';
@@ -177,10 +179,12 @@ export default function Home() {
       });
     }
 
-    const [readinessResult, planResult, reviewResult] = await Promise.all([
+    const [readinessResult, planResult, reviewResult, premiumResult] = await Promise.all([
       getNutritionAssessmentReadiness(session.accessToken),
       getCurrentMealPlan(session.accessToken),
       getPlanningReviewStatus(session.accessToken),
+      // FR-083 M5: best effort. A failure only hides the Premium renewal reminder.
+      getPremiumOverview(session.accessToken).catch(() => null),
     ]);
     if (
       readinessResult.unauthorized
@@ -203,6 +207,7 @@ export default function Home() {
       readiness: readinessResult.ok ? readinessResult.readiness : null,
       plan: currentPlan,
       review: reviewResult.ok ? reviewResult.review : null,
+      premium: premiumResult?.ok ? premiumResult.value : null,
       refreshing: false,
     });
     // FR-052. Remind the user when this planning period ends.
@@ -346,6 +351,8 @@ export default function Home() {
   const hasProfile = Boolean(sync.profile);
   const assessment = readiness?.latestAssessment ?? null;
   const renew = describeRenewReminder(state.review);
+  // FR-083 M5: only while the server says renewal is open; gone after renewing or cancelling renewal.
+  const premiumRenewal = describeRenewalReminder(state.premium);
   // While a renewal is due, the reminder replaces the usual next step (which would say "create a plan").
   const nextStep = renew ? null : pickNextStep({ hasProfile, readiness, hasPlan: Boolean(plan) });
   const dayIndex = plan ? todayIndex(plan) : -1;
@@ -395,6 +402,16 @@ export default function Home() {
           body={renew.body}
           actionLabel={renew.actionLabel}
           onAction={() => router.push(renew.href)}
+        />
+      ) : null}
+
+      {premiumRenewal ? (
+        <ReminderRow
+          iconName="star-outline"
+          title={premiumRenewal.title}
+          body={premiumRenewal.body}
+          actionLabel={premiumRenewal.actionLabel}
+          onAction={() => router.push(premiumRenewal.href)}
         />
       ) : null}
 

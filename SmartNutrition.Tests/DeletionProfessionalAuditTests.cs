@@ -23,8 +23,10 @@ public sealed class DeletionProfessionalAuditTests
         Assert.Contains(ClinicHistoryCount, DeletionSql.BlockingReferenceCounts);
         Assert.Contains(AvailabilityHistoryCount, DeletionSql.BlockingReferenceCounts);
         // The existing checks are kept, in their order, ahead of the new ones (FR-075 appends three after FR-073's,
-        // FR-076 one after FR-075's, FR-077's two after FR-076's).
-        Assert.Equal(16, DeletionSql.BlockingReferenceCounts.Count);
+        // FR-076 one after FR-075's, FR-077's two after FR-076's, FR-083's GrantedByUserID check between FR-077's two).
+        Assert.Equal(17, DeletionSql.BlockingReferenceCounts.Count);
+        Assert.Contains("SELECT COUNT(*) FROM public.\"SubscriptionPeriods\" WHERE \"GrantedByUserID\" = @userId",
+            DeletionSql.BlockingReferenceCounts);
         Assert.Equal("SELECT COUNT(*) FROM public.\"Clinics\" WHERE \"ManagerUserID\" = @userId", DeletionSql.BlockingReferenceCounts[6]);
         Assert.Equal("SELECT COUNT(*) FROM public.\"Dietitians\" WHERE \"DietitianID\" = @userId", DeletionSql.BlockingReferenceCounts[7]);
 
@@ -51,8 +53,9 @@ public sealed class DeletionProfessionalAuditTests
         Assert.Contains("case \"Finalize\":\n                    await RequireNoBlockingReferenceAsync(item.UserId.Value, cancellationToken);\n                    await ExecuteAsync(DeletionSql.DeleteUser,", source[finalize..], StringComparison.Ordinal);
         // RetainedRecords also ends with the check, so a blocked account never reaches the Auth step.
         var retention = source[source.IndexOf("private async Task ApplyRetentionAsync(", StringComparison.Ordinal)..];
-        retention = retention[..retention.IndexOf("private async Task ApplyOneAsync(", StringComparison.Ordinal)];
-        Assert.EndsWith("await RequireNoBlockingReferenceAsync(userId, cancellationToken);\n    }\n\n    ", retention, StringComparison.Ordinal);
+        retention = retention[..retention.IndexOf("private static async Task ApplyOneAsync(", StringComparison.Ordinal)];
+        // FR-004 fix: the step runs on the trusted retained-records session, so the check uses that session.
+        Assert.EndsWith("await RequireNoBlockingReferenceAsync(session, userId, cancellationToken);\n    }\n\n    ", retention, StringComparison.Ordinal);
         Assert.Contains("foreach (var statement in DeletionSql.BlockingReferenceCounts)", source, StringComparison.Ordinal);
         Assert.Contains("throw new DeletionStepException(\"blocking_retention_reference\");", source, StringComparison.Ordinal);
     }

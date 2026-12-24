@@ -47,3 +47,19 @@ test('unrelated profile steps remain addressable without overwriting defaults', 
   assert.equal(resolveProfileStep('1', { hasExistingProfile: true }), 0);
   assert.equal(resolveProfileStep('health', { hasExistingProfile: true }), 10);
 });
+
+test('FR-083: premium return opens the Premium screen directly after saving', () => {
+  const { resolveReturnRoute: resolve, opensReturnRouteDirectly, RETURN_ROUTES: routes, DEFAULT_ROUTE: fallback } = require('./profileReturn');
+  assert.equal(resolve('premium'), '/profile/subscription');
+  assert.equal(resolve(['premium']), '/profile/subscription');
+  assert.equal(opensReturnRouteDirectly(resolve('premium')), true);
+  // Existing return targets keep going back to the screen that opened the editor.
+  assert.equal(opensReturnRouteDirectly(routes.budget), false);
+  assert.equal(opensReturnRouteDirectly(routes['nutrition-assessment']), false);
+  assert.equal(opensReturnRouteDirectly(fallback), false);
+  for (const value of ['Premium', '/profile/subscription', 'premium?x=1', 'https://example.test']) {
+    assert.equal(resolve(value), fallback, value);
+  }
+  const edit = require('node:fs').readFileSync(require('node:path').join(__dirname, '../app/profile/edit.js'), 'utf8');
+  assert.match(edit, /if \(returnRoute !== DEFAULT_ROUTE && !opensReturnRouteDirectly\(returnRoute\) && router\.canGoBack\(\)\) router\.back\(\);\s*else router\.replace\(returnRoute\);/);
+});

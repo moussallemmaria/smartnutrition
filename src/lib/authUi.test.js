@@ -197,7 +197,11 @@ test('auth layout module and screens exist without breaking Welcome redesign', (
   assert.match(signInSource, /AuthLayout/);
   assert.match(signUpSource, /from '\.\.\/api\/auth'/);
   assert.match(signInSource, /from '\.\.\/api\/auth'/);
-  assert.match(signUpSource, /router\.replace\(AUTH_ROUTES\.profileEdit\)/);
+  // FR-083 (proposed) C5: a new account with a session goes to the optional plan choice first; its
+  // "Continue with Free" leads to profile setup (src/lib/planChoiceUi.test.js).
+  assert.match(signUpSource, /const offer = planOfferAfterSignUp\(completed\);/);
+  assert.match(signUpSource, /router\.replace\(offer\.primary\.route\)/);
+  assert.equal(require('./planChoiceUi').PLAN_CHOICE_ROUTES.free, AUTH_ROUTES.profileEdit);
   assert.match(signInSource, /router\.replace\(AUTH_ROUTES\.home\)/);
   assert.match(signInSource, /AUTH_ROUTES\.signUp/);
 

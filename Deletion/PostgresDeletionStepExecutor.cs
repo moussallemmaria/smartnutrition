@@ -11,6 +11,7 @@ public sealed class PostgresDeletionStepExecutor : IDeletionStepExecutor
     private readonly RetentionPolicy _policy;
     private readonly IUserStorageCleanup _storage;
     private readonly IUserAuthCleanup _auth;
+    private readonly IRetainedRecordsDatabase _retained;
     private readonly ILogger<PostgresDeletionStepExecutor> _logger;
 
     public PostgresDeletionStepExecutor(
@@ -18,12 +19,14 @@ public sealed class PostgresDeletionStepExecutor : IDeletionStepExecutor
         RetentionPolicy policy,
         IUserStorageCleanup storage,
         IUserAuthCleanup auth,
+        IRetainedRecordsDatabase retained,
         ILogger<PostgresDeletionStepExecutor> logger)
     {
         _database = database;
         _policy = policy;
         _storage = storage;
         _auth = auth;
+        _retained = retained;
         _logger = logger;
     }
 
@@ -85,6 +88,9 @@ public sealed class PostgresDeletionStepExecutor : IDeletionStepExecutor
         }
     }
 
+    // FR-004 / FR-069: payment and appointment rows can only be changed by the trusted backend, so this
+    // step runs on the trusted session (see TrustedRetainedRecordsDatabase). The unresolved-payment check and
+    // the writes share its transaction; if anything fails nothing is committed and the request is retried.
     private async Task ApplyRetentionAsync(Guid userId, CancellationToken cancellationToken)
     {
         var medical = _policy.For("Medical conditions");
@@ -97,12 +103,13 @@ public sealed class PostgresDeletionStepExecutor : IDeletionStepExecutor
             throw new DeletionStepException("retention_approval_required");
         }
 
+        await using var session = await _retained.BeginAsync(cancellationToken);
         if (medical == RetentionDisposition.Delete
             && billing == RetentionDisposition.Delete
             && clinic == RetentionDisposition.Delete)
         {
-            await RequireNoUnresolvedDepositAsync(userId, cancellationToken);
-            await ExecuteAllAsync(DeletionSql.DeleteHeldStatements, userId, cancellationToken);
+            await RequireNoUnresolvedDepositAsync(session, userId, cancellationToken);
+            await ExecuteAllAsync(session, DeletionSql.DeleteHeldStatements, userId, cancellationToken);
         }
         else if (medical == RetentionDisposition.Anonymize
             && billing == RetentionDisposition.Anonymize
@@ -113,8 +120,8 @@ public sealed class PostgresDeletionStepExecutor : IDeletionStepExecutor
                 throw new DeletionStepException("retention_schema_unapproved");
             }
 
-            await RequireNoUnresolvedDepositAsync(userId, cancellationToken);
-            await ExecuteAllAsync(DeletionSql.AnonymizeStatements, userId, cancellationToken);
+            await RequireNoUnresolvedDepositAsync(session, userId, cancellationToken);
+            await ExecuteAllAsync(session, DeletionSql.AnonymizeStatements, userId, cancellationToken);
         }
         else
         {
@@ -129,18 +136,21 @@ public sealed class PostgresDeletionStepExecutor : IDeletionStepExecutor
 
             if (billing is RetentionDisposition.Anonymize or RetentionDisposition.Delete)
             {
-                await RequireNoUnresolvedDepositAsync(userId, cancellationToken);
+                await RequireNoUnresolvedDepositAsync(session, userId, cancellationToken);
             }
 
-            await ApplyOneAsync("Medical conditions", userId, medical, cancellationToken);
-            await ApplyOneAsync("Billing", userId, billing, cancellationToken);
-            await ApplyOneAsync("Care relationships", userId, clinic, cancellationToken);
+            await ApplyOneAsync(session, "Medical conditions", userId, medical, cancellationToken);
+            await ApplyOneAsync(session, "Billing", userId, billing, cancellationToken);
+            await ApplyOneAsync(session, "Care relationships", userId, clinic, cancellationToken);
         }
 
-        await RequireNoBlockingReferenceAsync(userId, cancellationToken);
+        // Nothing above is kept unless every statement succeeded; the check runs on the committed state.
+        await session.CommitAsync(cancellationToken);
+        await RequireNoBlockingReferenceAsync(session, userId, cancellationToken);
     }
 
-    private async Task ApplyOneAsync(
+    private static async Task ApplyOneAsync(
+        IDeletionSqlSession session,
         string category,
         Guid userId,
         RetentionDisposition disposition,
@@ -153,13 +163,13 @@ public sealed class PostgresDeletionStepExecutor : IDeletionStepExecutor
 
         if (disposition == RetentionDisposition.Delete)
         {
-            await ExecuteAllAsync(StatementsFor(category, delete: true), userId, cancellationToken);
+            await ExecuteAllAsync(session, StatementsFor(category, delete: true), userId, cancellationToken);
             return;
         }
 
         if (disposition == RetentionDisposition.Anonymize)
         {
-            await ExecuteAllAsync(StatementsFor(category, delete: false), userId, cancellationToken);
+            await ExecuteAllAsync(session, StatementsFor(category, delete: false), userId, cancellationToken);
         }
     }
 
@@ -184,11 +194,40 @@ public sealed class PostgresDeletionStepExecutor : IDeletionStepExecutor
     // is marked Failed with this code and the queue picks it up again on a later run.
     // The database refuses the same change (payment_reference_required_until_resolved and
     // payment_unresolved_cannot_be_deleted), so a payment started after this check is also protected.
-    private async Task RequireNoUnresolvedDepositAsync(Guid userId, CancellationToken cancellationToken)
+    private static async Task RequireNoUnresolvedDepositAsync(
+        IDeletionSqlSession session,
+        Guid userId,
+        CancellationToken cancellationToken)
     {
-        if (await CountAsync(DeletionSql.UnresolvedDepositCount, userId, cancellationToken) > 0)
+        if (await session.CountAsync(DeletionSql.UnresolvedDepositCount, userId, cancellationToken) > 0)
         {
             throw new DeletionStepException("payment_reversal_pending");
+        }
+    }
+
+    private static async Task RequireNoBlockingReferenceAsync(
+        IDeletionSqlSession session,
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        foreach (var statement in DeletionSql.BlockingReferenceCounts)
+        {
+            if (await session.CountAsync(statement, userId, cancellationToken) > 0)
+            {
+                throw new DeletionStepException("blocking_retention_reference");
+            }
+        }
+    }
+
+    private static async Task ExecuteAllAsync(
+        IDeletionSqlSession session,
+        IReadOnlyList<string> statements,
+        Guid userId,
+        CancellationToken cancellationToken)
+    {
+        foreach (var statement in statements)
+        {
+            await session.ExecuteAsync(statement, userId, cancellationToken);
         }
     }
 

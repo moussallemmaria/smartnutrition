@@ -146,7 +146,8 @@ test('swap status and prompts follow the daily allowance', () => {
   const blocked = describeNewOptionsPrompt(used, 'Lunch');
   assert.equal(blocked.allowed, false);
   assert.match(blocked.body, /Premium/);
-  assert.match(blocked.body, /can't be bought/i);
+  assert.match(blocked.body, /Profile → Premium/);
+  assert.doesNotMatch(blocked.body, /can't be bought/i);
   assert.match(blocked.body, /lunch/);
 
   const selection = pickSelection({ slot: { slotId: 's1', options: [] }, swapStatus: { freeSwapAvailable: false } });
@@ -171,7 +172,8 @@ test('other plan days need Premium and past days are recognised', () => {
   assert.equal(blocked.allowed, false);
   assert.match(blocked.body, /Premium/);
   assert.match(blocked.body, /dinner/);
-  assert.match(blocked.body, /can't be bought/i);
+  assert.match(blocked.body, /Profile → Premium/);
+  assert.doesNotMatch(blocked.body, /can't be bought/i);
   assert.equal(describeNewOptionsPrompt(free, 'Dinner', 'today').allowed, true);
   assert.equal(describeNewOptionsPrompt(premium, 'Dinner', 'future').allowed, true);
 });
@@ -281,4 +283,47 @@ test('Home with an empty plan shell offers "Create my plan" instead of the plan 
   assert.equal(step.key, 'readyForPlan');
   assert.equal(step.actionLabel, 'Create my plan');
   assert.equal(step.href, '/plan');
+});
+
+// FR-083 (iPhone 2026-12-24): the second meal change of the day showed the server's outdated
+// "Premium can't be bought in the app yet." The app now words the notice and offers the Premium screen.
+test('FR-083: the used-free-change notice offers Premium without the outdated sentence', () => {
+  const ui = require('./mealPlanUi');
+  const notice = ui.describeMealChangeLimit('Drink');
+  assert.equal(notice.kind, 'warning');
+  assert.equal(notice.subscriptionRequired, true);
+  assert.match(notice.title, /^You've used today's free meal change\. New options for your drink today need Premium\./);
+  assert.match(notice.title, /You can get new options for free tomorrow\./);
+  assert.doesNotMatch(notice.title, /can't be bought|cannot be bought/);
+  assert.deepEqual(notice.premiumAction, { title: 'Get Premium', route: '/profile/subscription' });
+  assert.equal(ui.MEAL_CHANGE_PREMIUM_ROUTE, '/profile/subscription');
+  assert.match(ui.describeMealChangeLimit(undefined).title, /New options for your this meal today/);
+});
+
+test('FR-083: the plan screen keeps the change refused and links to the existing Premium screen', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const plan = fs.readFileSync(path.join(__dirname, '../app/plan.js'), 'utf8');
+  const confirm = plan.slice(plan.indexOf('const confirmNewOptions'), plan.indexOf('const loadDishes'));
+  // On 402 the notice is replaced, the free change is marked used, and nothing is applied.
+  assert.match(confirm, /if \(!result\.ok\) \{\s*\/\/[^\n]*\n\s*setNotice\(result\.subscriptionRequired \? describeMealChangeLimit\(slot\.slotType\) : result\);/);
+  assert.match(confirm, /freeSwapAvailable: false/);
+  const failure = confirm.slice(confirm.indexOf('if (!result.ok)'), confirm.indexOf('setPendingBySlotId'));
+  assert.match(failure, /return;\s*\}\s*$/);
+  assert.doesNotMatch(failure, /applySlot/);
+  // The link uses the existing route only; no checkout or subscription calls on this screen.
+  assert.equal((plan.match(/router\.push\(notice\.premiumAction\.route\)/g) || []).length, 2);
+  assert.match(plan, /router\.push\(MEAL_CHANGE_PREMIUM_ROUTE\)/);
+  assert.doesNotMatch(plan, /startPremiumCheckout|confirmPremiumCheckout|api\/premiumSubscription/);
+  // The blocked dialog offers Get Premium only when the change is not allowed.
+  assert.match(plan, /\{prompt && !prompt\.allowed \? \(\s*<PillButton\s*title="Get Premium"/);
+});
+
+test('FR-083: Free daily meal-change rule is unchanged', () => {
+  const ui = require('./mealPlanUi');
+  const blocked = ui.describeNewOptionsPrompt({ freeSwapAvailable: false, hasUnlimitedSwaps: false }, 'Lunch');
+  assert.equal(blocked.allowed, false);
+  assert.equal(blocked.title, 'Free change already used');
+  const allowed = ui.describeNewOptionsPrompt({ freeSwapAvailable: true, hasUnlimitedSwaps: false }, 'Lunch');
+  assert.equal(allowed.allowed, true);
 });

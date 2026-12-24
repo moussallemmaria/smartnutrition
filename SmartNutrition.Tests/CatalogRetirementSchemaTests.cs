@@ -35,8 +35,10 @@ public sealed class CatalogRetirementSchemaTests
         using var context = OfflineContext();
         var migrations = context.Database.GetMigrations().ToList();
 
-        Assert.Equal(MigrationId, migrations[^1]);
-        Assert.Equal("20261220160348_AddUserAccountSuspension", migrations[^2]);
+        Assert.Equal("20261223184551_AddSubscriptionManagement", migrations[^1]); // FR-083 (proposed, not applied)
+        Assert.Equal("20261222131339_AddMealPlanExpiry", migrations[^2]); // FR-082
+        Assert.Equal(MigrationId, migrations[^3]);
+        Assert.Equal("20261220160348_AddUserAccountSuspension", migrations[^4]);
         Assert.Equal("20261114105432_AddMealCatalogSeed", DatabaseMigrationRunner.TargetMigration);
         Assert.False(context.Database.HasPendingModelChanges(), "the model snapshot must match the model");
     }

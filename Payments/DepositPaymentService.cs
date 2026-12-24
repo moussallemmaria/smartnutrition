@@ -50,6 +50,7 @@ public sealed class DepositPaymentService
     private readonly TimeProvider _clock;
     private readonly ILogger<DepositPaymentService> _logger;
     private readonly SmartNutrition.PlatformFees.ClinicFeePaymentService? _fees;
+    private readonly SmartNutrition.Billing.SubscriptionOperations? _subscriptions;
 
     /// <param name="fees">FR-075: verified provider callbacks for clinic platform fee payments are passed to it. Without
     /// it (tests, builds without FR-075) such callbacks are recorded as PaymentNotFound, as before.</param>
@@ -59,7 +60,8 @@ public sealed class DepositPaymentService
         PaymentMethodCatalog catalog,
         TimeProvider clock,
         ILogger<DepositPaymentService>? logger = null,
-        SmartNutrition.PlatformFees.ClinicFeePaymentService? fees = null)
+        SmartNutrition.PlatformFees.ClinicFeePaymentService? fees = null,
+        SmartNutrition.Billing.SubscriptionOperations? subscriptions = null)
     {
         _database = database;
         _trusted = trusted;
@@ -67,6 +69,7 @@ public sealed class DepositPaymentService
         _clock = clock;
         _logger = logger ?? NullLogger<DepositPaymentService>.Instance;
         _fees = fees;
+        _subscriptions = subscriptions;
     }
 
     /// <summary>BR-055: only the methods enabled here; empty when online payment is unavailable.</summary>
@@ -379,6 +382,7 @@ public sealed class DepositPaymentService
         var hint = read.Hint;
         Guid? paymentId;
         var isFee = false;
+        var isSubscription = false;
         await using (var scope = await _trusted.BeginAsync(cancellationToken))
         {
             var seen = await scope.Db.PaymentCallbackEvents.AsNoTracking()
@@ -389,11 +393,15 @@ public sealed class DepositPaymentService
                 : await scope.Db.Payments.AsNoTracking()
                     .Where(item => item.Provider == provider.Name
                         && item.ProviderReference == hint.ProviderReference
-                        && (item.Purpose == Deposit || (_fees != null && item.Purpose == FeePurpose)))
+                        && (item.Purpose == Deposit
+                            || (_fees != null && item.Purpose == FeePurpose)
+                            || (_subscriptions != null && item.Purpose == DomainRules.PaymentPurposes.Subscription)))
                     .Select(item => new { item.PaymentID, item.Purpose })
                     .FirstOrDefaultAsync(cancellationToken);
             paymentId = match?.PaymentID;
             isFee = match?.Purpose == FeePurpose;
+            // FR-083 (proposed): a subscription payment is checked by SubscriptionOperations after the same checks.
+            isSubscription = match?.Purpose == DomainRules.PaymentPurposes.Subscription;
             await scope.CommitAsync(cancellationToken);
             if (seen)
             {
@@ -409,7 +417,9 @@ public sealed class DepositPaymentService
                 var status = await provider.GetStatusAsync(hint.ProviderReference, cancellationToken);
                 var changed = isFee
                     ? await _fees!.ApplyProviderStatusAsync(id, provider, status, cancellationToken)
-                    : await ApplyAndReverseAsync(id, provider, status, closingReason: null, cancellationToken);
+                    : isSubscription
+                        ? await _subscriptions!.ApplyProviderCheckAsync(id, provider, cancellationToken)
+                        : await ApplyAndReverseAsync(id, provider, status, closingReason: null, cancellationToken);
                 outcome = changed
                     ? DepositCallbackOutcome.Applied
                     : string.Equals(status.State.ToString(), hint.ClaimedState, StringComparison.Ordinal)

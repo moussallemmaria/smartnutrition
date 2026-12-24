@@ -80,6 +80,7 @@ namespace SmartNutrition.Data
         public DbSet<PlanEntitlement> PlanEntitlements => Set<PlanEntitlement>();
         public DbSet<FeatureUsageEvent> FeatureUsageEvents => Set<FeatureUsageEvent>();
         public DbSet<Subscription> Subscriptions => Set<Subscription>();
+        public DbSet<SubscriptionPeriod> SubscriptionPeriods => Set<SubscriptionPeriod>();
         public DbSet<Payment> Payments => Set<Payment>();
         public DbSet<PaymentCallbackEvent> PaymentCallbackEvents => Set<PaymentCallbackEvent>();
         public DbSet<PaymentConfirmationEmail> PaymentConfirmationEmails => Set<PaymentConfirmationEmail>();

@@ -139,7 +139,7 @@ function mapAnalyzeResponse(status, parsed) {
       kind: 'warning',
       title:
         parsed?.title ||
-        "You've used the Free plan's food photo analysis allowance. More analyses need Premium. Premium can't be bought in the app yet.",
+        "You've used the Free plan's food photo analysis allowance. More analyses need Premium.",
       fieldErrors: {},
       errors: [],
     };

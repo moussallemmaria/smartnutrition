@@ -1,5 +1,7 @@
 # FR-003 — Data synchronization (server-truth refresh)
 
+**Status (2026-12-23): CV.** Verified live on two devices (Android and iPhone, same Premium account): 7 synchronization tests passed, in both directions across the tested data categories, plus 2 supplementary checks (nutrition assessment comparison without recalculation; independent device sessions). See `fr003-two-device-live-test.md`.
+
 ## SRS
 
 | Field | Requirement |

@@ -9,7 +9,7 @@ import { StepShell } from '../../components/StepShell';
 import { Field, GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
 import { invalidateUserData } from '../../lib/apiCache';
 import { BUDGET_KEYBOARD_ACCESSORY_ID, selectBudgetCurrency } from '../../lib/keyboardUi';
-import { DEFAULT_ROUTE, resolveProfileStep, resolveReturnRoute } from '../../lib/profileReturn';
+import { DEFAULT_ROUTE, opensReturnRouteDirectly, resolveProfileStep, resolveReturnRoute } from '../../lib/profileReturn';
 import { PART_TITLES, PROFILE_SECTIONS, resolveProfileSection } from '../../lib/profileSections';
 import { emptyForm, formFromProfile, LIMITS, requestFromForm, validateProfile } from '../../profileForm';
 import { clearSession, loadSession } from '../../session';
@@ -224,7 +224,7 @@ export default function EditProfile() {
       if (result.ok) {
         invalidateUserData();
         // FR-009 / FR-028: return to the screen that opened the editor when known.
-        if (returnRoute !== DEFAULT_ROUTE && router.canGoBack()) router.back();
+        if (returnRoute !== DEFAULT_ROUTE && !opensReturnRouteDirectly(returnRoute) && router.canGoBack()) router.back();
         else router.replace(returnRoute);
         return;
       }

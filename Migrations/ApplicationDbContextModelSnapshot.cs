@@ -8907,6 +8907,10 @@ namespace SmartNutrition.Migrations
                         .IsUnique()
                         .HasFilter("\"Purpose\" = 'ClinicPlatformFee' AND \"Status\" = 'Pending'");
 
+                    b.HasIndex(new[] { "UserID" }, "UX_Payments_OnePendingSubscriptionAttempt")
+                        .IsUnique()
+                        .HasFilter("\"Purpose\" = 'Subscription' AND \"Status\" = 'Pending'");
+
                     b.HasIndex(new[] { "ClinicPlatformFeeID" }, "UX_Payments_OneSucceededFeePayment")
                         .IsUnique()
                         .HasFilter("\"Purpose\" = 'ClinicPlatformFee' AND \"Status\" = 'Succeeded'");
@@ -9645,6 +9649,9 @@ namespace SmartNutrition.Migrations
                     b.Property<Guid>("SubscriptionID")
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("AdminCancelledAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<DateOnly>("EndDate")
                         .HasColumnType("date");
 
@@ -9658,6 +9665,9 @@ namespace SmartNutrition.Migrations
 
                     b.Property<Guid>("SubscriptionPlanID")
                         .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("UserCancelledAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid?>("UserID")
                         .HasColumnType("uuid");
@@ -9675,7 +9685,59 @@ namespace SmartNutrition.Migrations
                         {
                             t.HasCheckConstraint("CK_Subscriptions_Dates", "\"StartDate\" <= \"EndDate\"");
 
-                            t.HasCheckConstraint("CK_Subscriptions_Status", "\"Status\" IN ('Active', 'Expired', 'Cancelled')");
+                            t.HasCheckConstraint("CK_Subscriptions_Status", "\"Status\" IN ('Active', 'Expired', 'Cancelled', 'Pending')");
+                        });
+                });
+
+            modelBuilder.Entity("SmartNutrition.Data.SubscriptionPeriod", b =>
+                {
+                    b.Property<Guid>("SubscriptionPeriodID")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("EndDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid?>("GrantedByUserID")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("PaymentID")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Reason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("SubscriptionID")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("SubscriptionPeriodID");
+
+                    b.HasIndex("GrantedByUserID");
+
+                    b.HasIndex("PaymentID")
+                        .IsUnique()
+                        .HasFilter("\"PaymentID\" IS NOT NULL");
+
+                    b.HasIndex("SubscriptionID", "StartDate");
+
+                    b.ToTable("SubscriptionPeriods", "public", t =>
+                        {
+                            t.HasCheckConstraint("CK_SubscriptionPeriods_Dates", "\"StartDate\" <= \"EndDate\"");
+
+                            t.HasCheckConstraint("CK_SubscriptionPeriods_Provenance", "(\"Source\" = 'Paid' AND \"PaymentID\" IS NOT NULL AND \"GrantedByUserID\" IS NULL) OR (\"Source\" = 'Granted' AND \"PaymentID\" IS NULL AND \"Reason\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_SubscriptionPeriods_Source", "\"Source\" IN ('Paid', 'Granted')");
                         });
                 });
 
@@ -10760,6 +10822,25 @@ namespace SmartNutrition.Migrations
                         .WithMany()
                         .HasForeignKey("UserID")
                         .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("SmartNutrition.Data.SubscriptionPeriod", b =>
+                {
+                    b.HasOne("SmartNutrition.Data.User", null)
+                        .WithMany()
+                        .HasForeignKey("GrantedByUserID")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SmartNutrition.Data.Payment", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentID")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SmartNutrition.Data.Subscription", null)
+                        .WithMany()
+                        .HasForeignKey("SubscriptionID")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("SmartNutrition.Data.User", b =>

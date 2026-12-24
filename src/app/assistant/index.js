@@ -21,6 +21,7 @@ import {
   canSend,
   chooseConversationToOpen,
   describeAccess,
+  limitReachedNotice,
   subscriptionPrompt,
 } from '../../lib/assistantUi';
 import { clearSession, loadSession } from '../../session';
@@ -96,7 +97,7 @@ export default function AssistantScreen() {
         messages: [],
         blocked: conversationResult.subscriptionRequired === true,
       });
-      setNotice(conversationResult);
+      setNotice(conversationResult.subscriptionRequired ? limitReachedNotice(conversationResult) : conversationResult);
       return;
     }
 
@@ -141,7 +142,8 @@ export default function AssistantScreen() {
       return;
     }
     if (!result.ok) {
-      setNotice(result);
+      // FR-083: a refused question stays refused; the notice offers the Premium screen.
+      setNotice(result.subscriptionRequired ? limitReachedNotice(result) : result);
       if (result.subscriptionRequired) {
         setState((current) => ({
           ...current,
@@ -218,6 +220,13 @@ export default function AssistantScreen() {
             kind={notice.kind}
             title={notice.title}
             errors={notice.errors || (notice.body ? [notice.body] : [])}
+          />
+        ) : null}
+        {/* FR-083: one Get Premium link for the blocked banner or a limit notice; it only opens Premium. */}
+        {(prompt && state.blocked) || notice?.premiumAction ? (
+          <GhostButton
+            title={(notice?.premiumAction ?? prompt.premiumAction).title}
+            onPress={() => router.push((notice?.premiumAction ?? prompt.premiumAction).route)}
           />
         ) : null}
 

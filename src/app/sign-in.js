@@ -11,7 +11,9 @@ import {
 import { AuthOAuthButtons, AuthOAuthUnavailableNote } from '../components/AuthOAuthButtons';
 import { AUTH_COPY, AUTH_ROUTES } from '../lib/authUi';
 import { getOAuthReadiness, refreshOAuthReadiness, runOAuthProvider } from '../lib/oauthClient';
-import { saveSession } from '../session';
+import { createNewRegistrationMarker } from '../lib/newRegistration';
+import { PLAN_CHOICE_ROUTES } from '../lib/planChoiceUi';
+import { deviceSecureStore, saveSession } from '../session';
 import { normalizeAuthEmail, validateSignIn } from '../validation';
 
 export default function SignIn() {
@@ -53,7 +55,9 @@ export default function SignIn() {
       setPassword('');
       if (result.ok) {
         await saveSession(result.session);
-        router.replace(AUTH_ROUTES.home);
+        // FR-083: the first sign-in after a sign-up that had no session opens the plan choice once.
+        const firstSignIn = await createNewRegistrationMarker(deviceSecureStore).consumeFor(values.email);
+        router.replace(firstSignIn ? PLAN_CHOICE_ROUTES.screen : AUTH_ROUTES.home);
       } else {
         setFieldErrors(result.fieldErrors);
         setMessage({ kind: result.kind, title: result.title, errors: result.errors });

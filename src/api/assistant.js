@@ -82,7 +82,7 @@ export async function askAssistant(token, { conversationId, body: text }) {
       kind: 'warning',
       title:
         body?.title ||
-        "You've used the Free plan's AI nutrition assistant allowance. More questions need Premium. Premium can't be bought in the app yet.",
+        "You've used the Free plan's AI nutrition assistant allowance. More questions need Premium.",
       fieldErrors: {},
       errors: [],
     };

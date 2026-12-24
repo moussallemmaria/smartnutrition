@@ -124,6 +124,7 @@ namespace SmartNutrition
             builder.Services.AddSingleton<IDeletionProcessingGate, ConfigurationDeletionProcessingGate>();
             builder.Services.AddSingleton(DeletionRetention.Production);
             builder.Services.AddScoped<IDeletionWorkQueue, PostgresDeletionWorkQueue>();
+            builder.Services.AddScoped<IRetainedRecordsDatabase, TrustedRetainedRecordsDatabase>();
             builder.Services.AddScoped<IDeletionStepExecutor, PostgresDeletionStepExecutor>();
             builder.Services.AddSingleton<IUserAuthCleanup>(CreateAuthCleanup);
             builder.Services.AddSingleton<IUserStorageCleanup>(CreateStorageCleanup);
@@ -243,6 +244,15 @@ namespace SmartNutrition
                 && !OAuthLabEnvironment.IsActive(builder.Environment))
             {
                 builder.Services.AddHostedService<SmartNutrition.Professional.AppointmentHoldSweeper>();
+            }
+            // FR-083 (proposed): Premium checkout, activation after provider confirmation, renewal, cancellation,
+            // admin grants; simulated payments only. The sweeper closes unpaid checkouts after 15 minutes.
+            builder.Services.AddScoped<SmartNutrition.Billing.ISubscriptionProviderSource, SmartNutrition.Billing.CatalogSubscriptionProviderSource>();
+            builder.Services.AddScoped<SmartNutrition.Billing.SubscriptionOperations>();
+            if (!RestaurantCatalogCli.IsRequested(args)
+                && !OAuthLabEnvironment.IsActive(builder.Environment))
+            {
+                builder.Services.AddHostedService<SmartNutrition.Billing.SubscriptionCheckoutSweeper>();
             }
             // Maria's FR-060 directory (names via public.dietitian_public_names).
             // Routed at api/account/dietitian-directory to avoid clashing with browse.

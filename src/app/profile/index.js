@@ -1009,7 +1009,8 @@ export default function Profile() {
               <Text style={styles.muted}>
                 You can change meals on any day of your plan, as often as you like, plus every other Premium feature.
               </Text>
-            ) : (
+            ) : null}
+            {subscription.isPremium ? null : (
               <>
                 <Text style={styles.muted}>
                   Your nutrition assessment and personal meal plan are included, with one free meal change a day.
@@ -1020,9 +1021,15 @@ export default function Profile() {
                     • {label}
                   </Text>
                 ))}
-                <Text style={styles.muted}>Premium can't be bought in the app yet.</Text>
               </>
             )}
+            <TextLinks>
+              <TextLink
+                title={subscription.isPremium ? 'Manage Premium' : 'Get Premium'}
+                icon="star-outline"
+                onPress={() => router.push('/profile/subscription')}
+              />
+            </TextLinks>
           </FoldRow>
         ) : null}
         <FoldRow key="signin" iconName="lock-closed-outline" tone="lavender" title="Sign-in methods" summary={summarizeSignIn(identities)}>

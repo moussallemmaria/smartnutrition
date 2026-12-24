@@ -12,7 +12,9 @@ import {
 import { AuthOAuthButtons, AuthOAuthUnavailableNote } from '../components/AuthOAuthButtons';
 import { AUTH_COLORS, AUTH_COPY, AUTH_FONTS, AUTH_ROUTES } from '../lib/authUi';
 import { getOAuthReadiness, refreshOAuthReadiness, runOAuthProvider } from '../lib/oauthClient';
-import { saveSession } from '../session';
+import { createNewRegistrationMarker } from '../lib/newRegistration';
+import { planOfferAfterSignUp } from '../lib/planChoiceUi';
+import { deviceSecureStore, saveSession } from '../session';
 import { normalizeAuthEmail, validateSignUp } from '../validation';
 
 export default function SignUp() {
@@ -81,6 +83,9 @@ export default function SignUp() {
       setConfirmPassword('');
       if (result.ok) {
         if (result.session) await saveSession(result.session);
+        // FR-083: no session yet (202, email confirmation). Remember the new registration so the first
+        // sign-in with this email offers the plan choice. With a session the completion screen offers it now.
+        else await createNewRegistrationMarker(deviceSecureStore).remember(values.email);
         setCompleted(result);
         setMessage({ kind: 'success', title: result.title, errors: [] });
       } else {
@@ -93,6 +98,7 @@ export default function SignUp() {
   };
 
   if (completed) {
+    const offer = planOfferAfterSignUp(completed);
     return (
       <AuthLayout
         title={
@@ -106,12 +112,11 @@ export default function SignUp() {
         {completed.requiresEmailConfirmation ? (
           <Text style={styles.confirmBody}>{AUTH_COPY.success.confirmEmailBody}</Text>
         ) : null}
+        {/* FR-083 (proposed) D11 / C5: the optional Premium offer after the account is created. */}
+        {offer.kind === 'info' ? <Text style={styles.confirmBody}>{offer.note}</Text> : null}
         <View style={styles.after}>
-          {completed.session ? (
-            <AuthPrimaryButton
-              title={AUTH_COPY.success.setupProfile}
-              onPress={() => router.replace(AUTH_ROUTES.profileEdit)}
-            />
+          {offer.kind === 'choose' ? (
+            <AuthPrimaryButton title={offer.primary.title} onPress={() => router.replace(offer.primary.route)} />
           ) : (
             <AuthPrimaryButton
               title={AUTH_COPY.success.goSignIn}

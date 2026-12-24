@@ -49,6 +49,7 @@ import {
   formatMacro,
   historyStatusChip,
   portionPresets,
+  limitReachedNotice,
   stepGrams,
   subscriptionPrompt,
   validateCorrectionDrafts,
@@ -287,7 +288,8 @@ export default function FoodPhotoScreen() {
       return;
     }
     if (!result.ok) {
-      setNotice(result);
+      // FR-083: a refused analysis stays refused; the notice offers the Premium screen.
+      setNotice(result.subscriptionRequired ? limitReachedNotice(result) : result);
       if (result.subscriptionRequired) {
         setState((current) => ({
           ...current,
@@ -509,6 +511,11 @@ export default function FoodPhotoScreen() {
           errors={notice.errors || (notice.body ? [notice.body] : [])}
         />
       ) : null}
+      {notice?.premiumAction && !(prompt && lockedOut && !busy && !showEstimate) ? (
+        <TextLinks>
+          <TextLink title={notice.premiumAction.title} onPress={() => router.push(notice.premiumAction.route)} />
+        </TextLinks>
+      ) : null}
 
       {busy ? (
         // Analyzing: the chosen photo with a spinner.
@@ -532,7 +539,13 @@ export default function FoodPhotoScreen() {
     return (
       <>
         {prompt && lockedOut ? (
-          <MessageBox kind="warning" title={prompt.title} errors={prompt.body ? [prompt.body] : []} />
+          <>
+            <MessageBox kind="warning" title={prompt.title} errors={prompt.body ? [prompt.body] : []} />
+            {/* FR-083: opens the existing Premium screen only; the photo picker stays disabled. */}
+            <TextLinks>
+              <TextLink title={prompt.premiumAction.title} onPress={() => router.push(prompt.premiumAction.route)} />
+            </TextLinks>
+          </>
         ) : null}
         <Pressable
           accessibilityRole="button"

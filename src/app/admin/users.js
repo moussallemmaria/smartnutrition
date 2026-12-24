@@ -5,6 +5,7 @@ import { changeAccountStatus, listAdminUsers } from '../../api/admin';
 import { ScreenShell } from '../../components/ScreenShell';
 import { Field, GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
 import { availableAction, createAccountActionRunner } from '../../lib/adminAccountActions';
+import { canManageSubscription } from '../../lib/adminSubscriptionUi';
 import {
   ADMIN_MESSAGES,
   LIMITS,
@@ -170,6 +171,18 @@ export default function AdminUsersScreen() {
             loading={busyId === user.userId}
             disabled={Boolean(busyId) || data.loading}
           />
+          {canManageSubscription(user, currentUserId) ? (
+            <GhostButton
+              title="Subscription"
+              onPress={() =>
+                router.push({
+                  pathname: '/admin/user-subscription',
+                  params: { userId: user.userId, name: user.displayName },
+                })
+              }
+              disabled={Boolean(busyId) || data.loading}
+            />
+          ) : null}
         </View>
       ))}
 

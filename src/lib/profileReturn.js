@@ -3,6 +3,8 @@
 const RETURN_ROUTES = Object.freeze({
   'nutrition-assessment': '/nutrition-assessment',
   budget: '/budget',
+  // FR-083: Premium checkout needs the account record that the first profile save creates.
+  premium: '/profile/subscription',
 });
 
 const DEFAULT_ROUTE = '/profile';
@@ -61,6 +63,12 @@ function resolveProfileStep(stepParam, { hasExistingProfile = false } = {}) {
   return null;
 }
 
+// FR-083: the editor is opened with router.replace on the way to Premium (plan choice, or the Premium
+// screen's "Set up profile"), so going back would leave Premium. After saving it always opens Premium.
+function opensReturnRouteDirectly(returnRoute) {
+  return returnRoute === RETURN_ROUTES.premium;
+}
+
 function budgetEditPath() {
   return `/profile/edit?step=planning&returnTo=budget`;
 }
@@ -68,6 +76,7 @@ function budgetEditPath() {
 module.exports = {
   DEFAULT_ROUTE,
   RETURN_ROUTES,
+  opensReturnRouteDirectly,
   PLANNING_STEP_INDEX,
   PLANNING_STEP_NUMBER,
   PROFILE_STEP_KEYS,

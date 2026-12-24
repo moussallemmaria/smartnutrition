@@ -42,6 +42,8 @@ import {
   todayIndex,
   usablePlan,
   withSlot,
+  describeMealChangeLimit,
+  MEAL_CHANGE_PREMIUM_ROUTE,
 } from '../lib/mealPlanUi';
 import {
   clearPendingSlot,
@@ -364,7 +366,8 @@ export default function PlanScreen() {
       return;
     }
     if (!result.ok) {
-      setNotice(result);
+      // FR-083: today's free change is used. The change stays refused; the notice offers the Premium screen.
+      setNotice(result.subscriptionRequired ? describeMealChangeLimit(slot.slotType) : result);
       if (result.subscriptionRequired) {
         setState((current) => ({
           ...current,
@@ -716,6 +719,11 @@ export default function PlanScreen() {
         </TextLinks>
       ) : null}
       {notice ? <MessageBox {...notice} /> : null}
+      {notice?.premiumAction ? (
+        <TextLinks>
+          <TextLink title={notice.premiumAction.title} onPress={() => router.push(notice.premiumAction.route)} />
+        </TextLinks>
+      ) : null}
 
       <View style={styles.summaryRow}>
         <Pressable
@@ -885,6 +893,18 @@ export default function PlanScreen() {
                 <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetScrollContent} showsVerticalScrollIndicator={false}>
                   {sheetSlot ? renderMealPanel(sheetSlot) : null}
                   {notice ? <MessageBox {...notice} /> : null}
+                  {notice?.premiumAction ? (
+                    <TextLinks>
+                      <TextLink
+                        title={notice.premiumAction.title}
+                        onPress={() => {
+                          // Close the options sheet first so the Premium screen is not covered by it.
+                          setSheetSlotId(null);
+                          router.push(notice.premiumAction.route);
+                        }}
+                      />
+                    </TextLinks>
+                  ) : null}
                 </ScrollView>
               </View>
             </View>
@@ -951,6 +971,16 @@ export default function PlanScreen() {
             </Text>
             <Text style={styles.muted}>{prompt?.body}</Text>
             {prompt?.allowed ? <PillButton title="Show new options" onPress={confirmNewOptions} /> : null}
+            {prompt && !prompt.allowed ? (
+              <PillButton
+                title="Get Premium"
+                onPress={() => {
+                  setPendingSlot(null);
+                  setSheetSlotId(null);
+                  router.push(MEAL_CHANGE_PREMIUM_ROUTE);
+                }}
+              />
+            ) : null}
             <PillButton light title={prompt?.allowed ? 'Keep these options' : 'OK'} onPress={() => setPendingSlot(null)} />
           </View>
         </View>

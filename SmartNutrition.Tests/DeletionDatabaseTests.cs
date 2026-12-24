@@ -62,7 +62,8 @@ public class DeletionDatabaseTests
         var unresolved = DeletionSql.UnresolvedDepositCount;
         Assert.StartsWith("SELECT COUNT(*) FROM public.\"Payments\"", unresolved, StringComparison.Ordinal);
         Assert.Contains("\"UserID\" = @userId", unresolved, StringComparison.Ordinal);
-        Assert.Contains("\"Purpose\" = 'AppointmentDeposit'", unresolved, StringComparison.Ordinal);
+        // FR-083: Pending or RefundPending subscription payments block it too.
+        Assert.Contains("\"Purpose\" IN ('AppointmentDeposit', 'Subscription')", unresolved, StringComparison.Ordinal);
         Assert.Contains("\"Status\" IN ('Pending', 'RefundPending')", unresolved, StringComparison.Ordinal);
         Assert.DoesNotContain("UPDATE", unresolved, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("DELETE", unresolved, StringComparison.OrdinalIgnoreCase);

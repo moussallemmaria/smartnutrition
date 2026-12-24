@@ -103,6 +103,29 @@ internal static class BillingModel
                 .HasForeignKey(subscription => subscription.SubscriptionPlanID);
         });
 
+        // FR-083 (Scripts/ProposedFr083SubscriptionManagement.sql, not applied).
+        modelBuilder.Entity<SubscriptionPeriod>(entity =>
+        {
+            entity.ToTable("SubscriptionPeriods", "public");
+            entity.HasKey(period => period.SubscriptionPeriodID);
+            entity.Property(period => period.SubscriptionPeriodID).ValueGeneratedNever();
+            entity.Property(period => period.Source).HasMaxLength(10).IsRequired();
+            entity.Property(period => period.Reason).HasMaxLength(500);
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_SubscriptionPeriods_Source",
+                CheckSql.In("Source", DomainRules.SubscriptionPeriodSources.All)));
+            entity.ToTable(table => table.HasCheckConstraint("CK_SubscriptionPeriods_Dates", "\"StartDate\" <= \"EndDate\""));
+            entity.ToTable(table => table.HasCheckConstraint(
+                "CK_SubscriptionPeriods_Provenance",
+                "(\"Source\" = 'Paid' AND \"PaymentID\" IS NOT NULL AND \"GrantedByUserID\" IS NULL)"
+                + " OR (\"Source\" = 'Granted' AND \"PaymentID\" IS NULL AND \"Reason\" IS NOT NULL)"));
+            entity.HasIndex(period => period.PaymentID).IsUnique().HasFilter("\"PaymentID\" IS NOT NULL");
+            entity.HasIndex(period => new { period.SubscriptionID, period.StartDate });
+            entity.HasOne<Subscription>().WithMany().HasForeignKey(period => period.SubscriptionID);
+            entity.HasOne<Payment>().WithMany().HasForeignKey(period => period.PaymentID);
+            entity.HasOne<User>().WithMany().HasForeignKey(period => period.GrantedByUserID);
+        });
+
         modelBuilder.Entity<Payment>(entity =>
         {
             entity.ToTable("Payments", "public");
@@ -159,6 +182,10 @@ internal static class BillingModel
             entity.HasIndex(payment => payment.ClinicPlatformFeeID, "UX_Payments_OneSucceededFeePayment")
                 .IsUnique()
                 .HasFilter("\"Purpose\" = 'ClinicPlatformFee' AND \"Status\" = 'Succeeded'");
+            // FR-083 (proposed, M4): at most one open subscription checkout per user.
+            entity.HasIndex(payment => payment.UserID, "UX_Payments_OnePendingSubscriptionAttempt")
+                .IsUnique()
+                .HasFilter("\"Purpose\" = 'Subscription' AND \"Status\" = 'Pending'");
             entity.HasIndex(payment => new { payment.UserID, payment.CreatedAt });
             entity.HasIndex(payment => payment.AppointmentID)
                 .HasDatabaseName("IX_Payments_AppointmentID");

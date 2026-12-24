@@ -38,6 +38,32 @@ public class Subscription
     public DateOnly StartDate { get; set; }
     public DateOnly EndDate { get; set; }
     public string Status { get; set; } = "Active";
+
+    /// <summary>FR-083: when the user cancelled renewal. Premium stays until EndDate; null = not cancelled.</summary>
+    public DateTime? UserCancelledAt { get; set; }
+
+    /// <summary>
+    /// FR-083: when a platform administrator ended Premium early (UTC; set once with Status Cancelled, never
+    /// changed). EndDate and the periods keep their original scheduled ends; history shows the effective end.
+    /// </summary>
+    public DateTime? AdminCancelledAt { get; set; }
+}
+
+/// <summary>
+/// FR-083: one month added to a subscription, with its own source. A Paid period links its payment;
+/// a Granted period records the administrator and reason (the audit log holds the full entry).
+/// </summary>
+public class SubscriptionPeriod
+{
+    public Guid SubscriptionPeriodID { get; set; }
+    public Guid SubscriptionID { get; set; }
+    public DateOnly StartDate { get; set; }
+    public DateOnly EndDate { get; set; }
+    public string Source { get; set; } = "Paid";
+    public Guid? PaymentID { get; set; }
+    public Guid? GrantedByUserID { get; set; }
+    public string? Reason { get; set; }
+    public DateTime CreatedAt { get; set; }
 }
 
 // A recorded payment. No card, Whish, or OMT integration is included.

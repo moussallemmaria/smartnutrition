@@ -4,6 +4,7 @@ import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { getWeeklyReportLatest } from '../../api/weeklyReport';
 import { ScreenShell } from '../../components/ScreenShell';
 import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
+import { PREMIUM_UPGRADE_ACTION } from '../../lib/premiumSubscriptionUi';
 import { startTimer } from '../../lib/perf';
 import {
   describeWeeklyReportState,
@@ -114,7 +115,8 @@ export default function WeeklyNutritionReportScreen() {
           </Text>
           {state.message?.title ? <Text style={styles.missing}>{state.message.title}</Text> : null}
         </View>
-        <PrimaryButton title="View plan" onPress={() => router.push('/profile')} showArrow={false} />
+        {/* FR-083: opens the existing Premium screen; the report stays locked until the server reports Premium. */}
+        <PrimaryButton title={PREMIUM_UPGRADE_ACTION.title} onPress={() => router.push(PREMIUM_UPGRADE_ACTION.route)} showArrow={false} />
         <GhostButton title="Back to home" onPress={() => router.replace('/home')} />
       </ScreenShell>
     );

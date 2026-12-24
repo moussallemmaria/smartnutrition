@@ -68,6 +68,8 @@ public static class DeletionSql
     public static IReadOnlyList<string> DeleteHeldStatements { get; } =
     [
         """DELETE FROM public."MedicalConditions" WHERE "UserID" = @userId""",
+        // FR-083: periods reference payments and subscriptions, so they go first.
+        """DELETE FROM public."SubscriptionPeriods" WHERE "SubscriptionID" IN (SELECT "SubscriptionID" FROM public."Subscriptions" WHERE "UserID" = @userId)""",
         """DELETE FROM public."Payments" WHERE "UserID" = @userId""",
         """DELETE FROM public."Subscriptions" WHERE "UserID" = @userId""",
         """DELETE FROM public."FeatureUsageEvents" WHERE "UserID" = @userId""",
@@ -104,6 +106,8 @@ public static class DeletionSql
         // FR-077 (BR-114): the administrator named in the permanent audit log is kept (ON DELETE RESTRICT).
         // Needs Scripts/ApplyAdminAuditLog.sql (required by this API build anyway).
         """SELECT COUNT(*) FROM public."AdminAuditLog" WHERE "ActorUserID" = @userId""",
+        // FR-083: an administrator who granted Premium stays recorded on the period, like the audit log actor.
+        """SELECT COUNT(*) FROM public."SubscriptionPeriods" WHERE "GrantedByUserID" = @userId""",
         // FR-077: the administrator named on a suspended account is kept (ON DELETE RESTRICT).
         // Needs Scripts/ApplyUserAccountSuspension.sql (required by this API build anyway).
         """SELECT COUNT(*) FROM public."Users" WHERE "SuspendedByUserID" = @userId"""
@@ -119,7 +123,7 @@ public static class DeletionSql
     public const string UnresolvedDepositCount = """
         SELECT COUNT(*) FROM public."Payments"
         WHERE "UserID" = @userId
-          AND "Purpose" = 'AppointmentDeposit'
+          AND "Purpose" IN ('AppointmentDeposit', 'Subscription')
           AND "Status" IN ('Pending', 'RefundPending')
         """;
 

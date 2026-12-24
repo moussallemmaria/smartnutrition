@@ -99,6 +99,20 @@ function describeSwapStatus(status) {
   return "Today's free meal change is used";
 }
 
+// FR-017 / FR-083. The server refused new options because today's free change is used (HTTP 402). The server's
+// own message still says Premium can't be bought in the app, so the app words it and offers the Premium screen.
+// Only wording and a link: the change itself stays refused until the server reports Premium.
+const MEAL_CHANGE_PREMIUM_ROUTE = '/profile/subscription';
+function describeMealChangeLimit(slotType) {
+  const meal = (SLOT_LABELS[slotType] ?? slotType ?? 'this meal').toLowerCase();
+  return {
+    kind: 'warning',
+    title: `You've used today's free meal change. New options for your ${meal} today need Premium. You can get new options for free tomorrow.`,
+    subscriptionRequired: true,
+    premiumAction: { title: 'Get Premium', route: MEAL_CHANGE_PREMIUM_ROUTE },
+  };
+}
+
 // FR-015 / FR-017. What the dialog says before a meal's options are replaced.
 // Choosing among the current options is always free and never asks.
 function describeNewOptionsPrompt(status, slotType, relation = 'today') {
@@ -108,14 +122,14 @@ function describeNewOptionsPrompt(status, slotType, relation = 'today') {
     return {
       allowed: false,
       title: 'Premium feature',
-      body: `Changing your ${meal} on another day of your plan needs Premium. You can still use today's free meal change for today's meals. Premium can't be bought in the app yet.`,
+      body: `Changing your ${meal} on another day of your plan needs Premium. You can still use today's free meal change for today's meals. You can get Premium in Profile → Premium.`,
     };
   }
   if (!canSwap(status)) {
     return {
       allowed: false,
       title: 'Free change already used',
-      body: `You've used today's free meal change. New options for your ${meal} today need a Premium subscription. You can get new options for free tomorrow. Premium can't be bought in the app yet.`,
+      body: `You've used today's free meal change. New options for your ${meal} today need a Premium subscription. You can get new options for free tomorrow. You can get Premium in Profile → Premium.`,
     };
   }
   const replaced = `Your current ${meal} options will be replaced with new ones that still fit your restrictions, and you'll choose again.`;
@@ -310,6 +324,8 @@ function usablePlan(plan) {
 
 module.exports = {
   usablePlan,
+  describeMealChangeLimit,
+  MEAL_CHANGE_PREMIUM_ROUTE,
   describeDayModification,
   dietitianNotice,
   PREPARATION_MODES,

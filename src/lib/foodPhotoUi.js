@@ -1,3 +1,5 @@
+const { PREMIUM_UPGRADE_ACTION, withCurrentPremiumWording } = require('./premiumSubscriptionUi');
+
 // FR-024 / FR-040 / FR-041. Pure shaping for food photo analysis and confirmation screens.
 
 function pickAccess(raw) {
@@ -217,8 +219,18 @@ function subscriptionPrompt(access) {
   return {
     title: 'Premium feature',
     body:
-      access?.message ||
-      "You've used this month's Free food photo analysis allowance. More analyses need Premium. Premium can't be bought in the app yet.",
+      withCurrentPremiumWording(access?.message) ||
+      "You've used this month's Free food photo analysis allowance. More analyses need Premium.",
+    premiumAction: PREMIUM_UPGRADE_ACTION,
+  };
+}
+
+/** FR-083: a 402 from the server, worded for today and with the Get Premium link. Still a refusal. */
+function limitReachedNotice(result) {
+  return {
+    ...result,
+    title: withCurrentPremiumWording(result?.title) || "You've used this month's Free food photo analysis allowance. More analyses need Premium.",
+    premiumAction: PREMIUM_UPGRADE_ACTION,
   };
 }
 
@@ -280,6 +292,7 @@ function historyStatusChip(status) {
 }
 
 module.exports = {
+  limitReachedNotice,
   allowanceChip,
   analysisTotals,
   portionPresets,

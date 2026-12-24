@@ -303,7 +303,31 @@ internal static class DomainRules
 
     public static class SubscriptionStatuses
     {
-        public static readonly string[] All = ["Active", "Expired", "Cancelled"];
+        // FR-083 (proposed): Pending = checkout opened, not paid; never grants Premium.
+        public const string Pending = "Pending";
+        public const string Active = "Active";
+        public const string Expired = "Expired";
+        public const string Cancelled = "Cancelled";
+
+        public static readonly string[] All = [Active, Expired, Cancelled, Pending];
+    }
+
+    // FR-083 (proposed, owner-approved business rules 2026-12-23): one Premium option, one calendar
+    // month, USD 25, simulated providers only, 7-day manual renewal window, 15-minute checkout.
+    public static class SubscriptionPricing
+    {
+        public const decimal PremiumMonthlyAmount = 25.00m;
+        public const string Currency = "USD";
+        public const int RenewalWindowDays = 7;
+        public static readonly TimeSpan CheckoutLifetime = TimeSpan.FromMinutes(15);
+    }
+
+    public static class SubscriptionPeriodSources
+    {
+        public const string Paid = "Paid";
+        public const string Granted = "Granted";
+
+        public static readonly string[] All = [Paid, Granted];
     }
 
     public static class PaymentMethods

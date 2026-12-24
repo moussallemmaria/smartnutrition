@@ -23,9 +23,11 @@ public sealed class UserAccountSuspensionSchemaTests
         using var context = OfflineContext();
         var migrations = context.Database.GetMigrations().ToList();
 
-        Assert.Equal("20261220204530_AddCatalogRetirement", migrations[^1]); // FR-077 Part 9A
-        Assert.Equal(MigrationId, migrations[^2]);
-        Assert.Equal("20261220144501_AddAdminAuditLog", migrations[^3]);
+        Assert.Equal("20261223184551_AddSubscriptionManagement", migrations[^1]); // FR-083 (proposed, not applied)
+        Assert.Equal("20261222131339_AddMealPlanExpiry", migrations[^2]); // FR-082
+        Assert.Equal("20261220204530_AddCatalogRetirement", migrations[^3]); // FR-077 Part 9A
+        Assert.Equal(MigrationId, migrations[^4]);
+        Assert.Equal("20261220144501_AddAdminAuditLog", migrations[^5]);
         Assert.Equal("20261114105432_AddMealCatalogSeed", DatabaseMigrationRunner.TargetMigration);
         Assert.False(context.Database.HasPendingModelChanges(), "the model snapshot must match the model");
     }
@@ -195,7 +197,10 @@ public sealed class UserAccountSuspensionSchemaTests
             DeletionSql.BlockingReferenceCounts[^1]);
         Assert.Equal(
             "SELECT COUNT(*) FROM public.\"AdminAuditLog\" WHERE \"ActorUserID\" = @userId",
-            DeletionSql.BlockingReferenceCounts[^2]);
+            DeletionSql.BlockingReferenceCounts[^3]);
+        Assert.Equal(
+            "SELECT COUNT(*) FROM public.\"SubscriptionPeriods\" WHERE \"GrantedByUserID\" = @userId",
+            DeletionSql.BlockingReferenceCounts[^2]); // FR-083 granting administrator
     }
 
     private static string ApplyScript() => File.ReadAllText(FindFile("Scripts", "ApplyUserAccountSuspension.sql"));
