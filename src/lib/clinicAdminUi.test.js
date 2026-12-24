@@ -144,7 +144,9 @@ test('Home routes clinic administrators to the clinic dashboard, after the dieti
   // Regular User and Dietitian paths are unchanged.
   assert.match(home, /getSync\(session\.accessToken,\s*\{\s*force:\s*true\s*\}\)/);
   assert.match(home, /status: 'dietitian'/);
-  assert.match(home, /Open My clients/);
+  // 2026-12-23: the dietitian Home moved to components/DietitianHome.js, and My clients,
+  // My appointments, My availability and Profile became dietitian bottom-bar tabs (lib/bottomNav.js).
+  assert.match(home, /return <DietitianHome /);
 });
 
 test('Profile shows a clinic administrator account view instead of the Regular User error', () => {

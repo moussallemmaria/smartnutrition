@@ -69,7 +69,7 @@ internal static class PlanningModel
                 """
                 ("Status" = 'Planned' AND "CompletedAt" IS NULL)
                 OR ("Status" = 'Completed' AND "CompletedAt" IS NOT NULL)
-                """));
+                """.ReplaceLineEndings("\n")));
             entity.ToTable(table => table.HasCheckConstraint(
                 "CK_ScheduledWaterIntakes_Log",
                 "\"WaterLogID\" IS NULL OR \"Status\" = 'Completed'"));
@@ -100,7 +100,7 @@ internal static class PlanningModel
                 """
                 ("PreparationMode" = 'Home' AND "SelectedDishID" IS NULL)
                 OR ("PreparationMode" = 'Restaurant' AND "SelectedMealID" IS NULL)
-                """));
+                """.ReplaceLineEndings("\n")));
             entity.HasIndex(slot => slot.PlanDayID);
             entity.HasOne<PlanDay>().WithMany().HasForeignKey(slot => slot.PlanDayID);
             entity.HasOne<Meal>().WithMany().HasForeignKey(slot => slot.SelectedMealID);
@@ -128,7 +128,7 @@ internal static class PlanningModel
                 (("PreviousMealID" IS NOT NULL AND "PreviousDishID" IS NULL) OR ("PreviousMealID" IS NULL AND "PreviousDishID" IS NOT NULL))
                 AND (("NewMealID" IS NOT NULL AND "NewDishID" IS NULL) OR ("NewMealID" IS NULL AND "NewDishID" IS NOT NULL))
                 AND ("PreviousMealID" IS DISTINCT FROM "NewMealID" OR "PreviousDishID" IS DISTINCT FROM "NewDishID")
-                """));
+                """.ReplaceLineEndings("\n")));
             entity.HasIndex(change => new { change.UserID, change.ChangedAt });
             entity.HasOne<MealSlot>().WithMany().HasForeignKey(change => change.SlotID);
             entity.HasOne<User>().WithMany().HasForeignKey(change => change.UserID);

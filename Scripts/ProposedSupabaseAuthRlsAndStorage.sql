@@ -547,7 +547,7 @@ DROP POLICY IF EXISTS users_own ON public."Users";
 DROP POLICY IF EXISTS users_select ON public."Users";
 CREATE POLICY users_select ON public."Users"
     FOR SELECT TO authenticated
-    USING ("UserID" = auth.uid() OR public.is_admin());
+    USING ("UserID" = auth.uid());
 
 DROP POLICY IF EXISTS users_insert ON public."Users";
 CREATE POLICY users_insert ON public."Users"
@@ -560,16 +560,14 @@ CREATE POLICY users_update ON public."Users"
     USING ("UserID" = auth.uid())
     WITH CHECK ("UserID" = auth.uid());
 
+-- NFR-005: owner only. The API sends an assigned dietitian six care fields through the trusted login.
 DROP POLICY IF EXISTS user_profiles_own ON public."UserProfiles";
 CREATE POLICY user_profiles_own ON public."UserProfiles"
     FOR ALL TO authenticated
-    USING ("UserID" = auth.uid() OR public.is_admin())
-    WITH CHECK ("UserID" = auth.uid() OR public.is_admin());
+    USING ("UserID" = auth.uid())
+    WITH CHECK ("UserID" = auth.uid());
 
 DROP POLICY IF EXISTS user_profiles_dietitian_read ON public."UserProfiles";
-CREATE POLICY user_profiles_dietitian_read ON public."UserProfiles"
-    FOR SELECT TO authenticated
-    USING (public.is_assigned_dietitian("UserID"));
 
 DROP POLICY IF EXISTS user_allergies_own ON public."UserAllergies";
 CREATE POLICY user_allergies_own ON public."UserAllergies"
@@ -618,8 +616,8 @@ CREATE POLICY user_dislikes_dietitian_read ON public."UserFoodDislikes"
 DROP POLICY IF EXISTS medical_conditions_own ON public."MedicalConditions";
 CREATE POLICY medical_conditions_own ON public."MedicalConditions"
     FOR ALL TO authenticated
-    USING ("UserID" = auth.uid() OR public.is_admin())
-    WITH CHECK ("UserID" = auth.uid() OR public.is_admin());
+    USING ("UserID" = auth.uid())
+    WITH CHECK ("UserID" = auth.uid());
 
 DROP POLICY IF EXISTS medical_conditions_dietitian_read ON public."MedicalConditions";
 CREATE POLICY medical_conditions_dietitian_read ON public."MedicalConditions"
@@ -677,8 +675,8 @@ CREATE POLICY assessments_dietitian_read ON public."NutritionAssessments"
 DROP POLICY IF EXISTS body_assessments_own ON public."BodyAssessments";
 CREATE POLICY body_assessments_own ON public."BodyAssessments"
     FOR ALL TO authenticated
-    USING ("UserID" = auth.uid() OR public.is_admin())
-    WITH CHECK ("UserID" = auth.uid() OR public.is_admin());
+    USING ("UserID" = auth.uid())
+    WITH CHECK ("UserID" = auth.uid());
 
 DROP POLICY IF EXISTS body_assessments_dietitian_read ON public."BodyAssessments";
 CREATE POLICY body_assessments_dietitian_read ON public."BodyAssessments"
@@ -688,16 +686,15 @@ CREATE POLICY body_assessments_dietitian_read ON public."BodyAssessments"
 DROP POLICY IF EXISTS media_own ON public."MediaFiles";
 CREATE POLICY media_own ON public."MediaFiles"
     FOR ALL TO authenticated
-    USING ("UserID" = auth.uid() OR public.is_admin())
+    USING ("UserID" = auth.uid())
     WITH CHECK (
-        ("UserID" = auth.uid() OR public.is_admin())
+        "UserID" = auth.uid()
         AND "StoragePath" ~ ('^' || "UserID"::text || '/[A-Za-z0-9._-]{1,200}$')
     );
 
+-- NFR-005 (2026-12-24): photos are owner-only, so there is no dietitian read policy. Administrators have no access
+-- to photo rows, body assessments or medical conditions here; admin screens use the trusted backend login.
 DROP POLICY IF EXISTS media_dietitian_read ON public."MediaFiles";
-CREATE POLICY media_dietitian_read ON public."MediaFiles"
-    FOR SELECT TO authenticated
-    USING (public.is_assigned_dietitian("UserID"));
 
 -- FR-006 pending Storage cleanup rows. Owner (or admin) only; dietitians do not manage cleanup.
 ALTER TABLE IF EXISTS public."BodyPhotoStorageCleanups" ENABLE ROW LEVEL SECURITY;
@@ -1478,14 +1475,11 @@ CREATE POLICY nutrition_photos_select ON storage.objects
     FOR SELECT TO authenticated
     USING (
         bucket_id = 'nutrition-photos'
-        AND (
-            (storage.foldername(name))[1] = auth.uid()::text
-            OR public.is_assigned_dietitian(public.storage_folder_owner(name))
-        )
+        AND (storage.foldername(name))[1] = auth.uid()::text
     );
 
--- Dietitians can read an assigned client's object. They cannot upload,
--- rename, or delete it. The bucket remains private. The SRS does not grant
+-- NFR-005 (2026-12-24): only the owner can read an object; dietitians cannot.
+-- The bucket remains private. The SRS does not grant
 -- administrators access to private photo bytes, so no admin policy is added.
 
 DROP POLICY IF EXISTS nutrition_photos_insert ON storage.objects;

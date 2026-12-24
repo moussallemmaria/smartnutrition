@@ -7,12 +7,12 @@ import {
   getNutritionAssessmentReadiness,
 } from '../../api/nutritionAssessment';
 import { ScreenShell } from '../../components/ScreenShell';
+import { CalmRow, PhotoHero, StatGrid, StatTile, TopTitle } from '../../components/calmPage';
 import { InfoNote, PillButton, Ring, TextLink, TextLinks, TONES } from '../../components/modern';
 import { MessageBox } from '../../components/ui';
 import {
   NUTRITION_ASSESSMENT_STATES,
   buildPlanChecklist,
-  describeMedicalNotice,
   describeOutdatedNotice,
   formatAssessmentWhen,
   formatNumber,
@@ -26,10 +26,12 @@ import { font, ui } from '../../theme';
 
 // Protein, carbs and fat: grams and the calories each gives (4, 4 and 9 kcal per gram).
 const MACROS = [
-  { key: 'proteinTargetG', short: 'P', perGram: 4, tone: 'sage' },
-  { key: 'carbTargetG', short: 'C', perGram: 4, tone: 'sand' },
-  { key: 'fatTargetG', short: 'F', perGram: 9, tone: 'blush' },
+  { key: 'proteinTargetG', short: 'P', label: 'Protein', perGram: 4, tone: 'sage' },
+  { key: 'carbTargetG', short: 'C', label: 'Carbs', perGram: 4, tone: 'sand' },
+  { key: 'fatTargetG', short: 'F', label: 'Fat', perGram: 9, tone: 'blush' },
 ];
+
+const HERO = require('../../../assets/images/meals/dishes/salmon-quinoa-bowl.jpg');
 
 const SHEET_TITLES = {
   direction: 'Your direction',
@@ -228,7 +230,8 @@ export default function NutritionAssessmentScreen() {
     errorTitle,
   });
 
-  const medicalNotice = describeMedicalNotice(assessment || readiness);
+  // The dietitian-consultation banner is not shown here (2026-12-18); the plan checklist still
+  // lists the pending dietitian review, and automatic planning stays paused (BR-004).
   const outdatedNotice = describeOutdatedNotice(assessment);
   const expiredNotice = expiredPlan || readiness?.expiredPlan || null;
   const planChecklist = readiness && !readiness.missingFields?.length ? buildPlanChecklist(readiness) : null;
@@ -246,7 +249,8 @@ export default function NutritionAssessmentScreen() {
   const recalculate = () => runCalculation({ isRecalculation: true });
 
   const { height } = useWindowDimensions();
-  const compact = height < 720;
+  // Phone-sized screens (most phones are under 900 points tall) use the tighter tiles.
+  const compact = height < 900;
   const macroGrams = MACROS.map((macro) => ({ ...macro, grams: Number(assessment?.[macro.key]) || 0 }));
   const macroKcal = macroGrams.map((macro) => macro.grams * macro.perGram);
   const chips = profileChips(assessment);
@@ -257,42 +261,43 @@ export default function NutritionAssessmentScreen() {
     || 'These values are estimates for general wellness planning, not medical or laboratory measurements.';
 
   return (
-    <ScreenShell variant="modern" title="Nutrition" onBack={() => router.back()} disableContentScroll>
+    <ScreenShell
+      variant="modern"
+      topTitle={<TopTitle>Nutrition</TopTitle>}
+      disableContentScroll
+      right={
+        showingResult ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Edit profile"
+            onPress={editProfile}
+            hitSlop={6}
+            style={({ pressed }) => [styles.editButton, pressed && { opacity: 0.8 }]}
+          >
+            <Ionicons name="pencil" size={16} color={ui.card} />
+          </Pressable>
+        ) : null
+      }
+    >
       {showingResult ? (
         // Results fit one screen; the longer parts open in a sheet.
         <View style={[styles.page, compact && styles.pageCompact]}>
-          {medicalNotice ? (
-            <MessageBox kind={medicalNotice.kind} title={medicalNotice.title} errors={[medicalNotice.body]} />
-          ) : null}
-
-          <View style={[styles.hero, compact && styles.heroCompact]}>
-            <View style={styles.ringWrap}>
-              <Ring percent={100} size={64} stroke={8} color={TONES.sage.ink} track={ui.card} />
-              <View style={styles.ringIcon} pointerEvents="none">
-                <Ionicons name="flame-outline" size={22} color={TONES.sage.ink} />
-              </View>
-            </View>
-            <View style={styles.heroText}>
-              <Text style={styles.kicker}>Your daily target</Text>
-              <Text style={styles.big}>
+          <PhotoHero source={HERO} style={styles.heroPhoto}>
+            <View style={styles.targetCard}>
+              <Text style={styles.targetKicker}>Your daily target</Text>
+              <Text style={[styles.big, compact && styles.bigCompact]}>
                 {formatNumber(assessment.calorieTarget, 0)} <Text style={styles.unit}>kcal</Text>
               </Text>
-              <View style={styles.stack} accessibilityLabel="Share of calories from protein, carbs and fat">
-                {macroGrams.map((macro, index) => (
-                  <View key={macro.key} style={{ flex: macroKcal[index] || 0.0001, backgroundColor: TONES[macro.tone].ink }} />
-                ))}
-              </View>
-              <Text style={styles.meta}>
-                {macroGrams.map((macro) => `${macro.short} ${formatNumber(macro.grams, 0)} g`).join(' · ')}
-              </Text>
-              {shortDirection ? (
-                <Pressable accessibilityRole="button" accessibilityLabel="Read your full direction" onPress={() => setSheet('direction')} hitSlop={6}>
-                  <Text style={styles.direction} numberOfLines={2}>
-                    {shortDirection} <Text style={styles.more}>More</Text>
-                  </Text>
-                </Pressable>
-              ) : null}
             </View>
+          </PhotoHero>
+
+          <View style={styles.macros} accessibilityLabel="Daily protein, carbs and fat">
+            {macroGrams.map((macro) => (
+              <View key={macro.key} style={[styles.macro, compact && styles.macroCompact, { backgroundColor: TONES[macro.tone].bg }]}>
+                <Text style={styles.macroValue}>{formatNumber(macro.grams, 0)} g</Text>
+                <Text style={[styles.macroLabel, { color: TONES[macro.tone].ink }]}>{macro.label}</Text>
+              </View>
+            ))}
           </View>
 
           {expiredNotice ? (
@@ -316,69 +321,63 @@ export default function NutritionAssessmentScreen() {
             </Pressable>
           ) : null}
 
-          <View style={styles.grid}>
-            <BodyTile compact={compact} label="BMI" value={formatNumber(assessment.estimatedBmi, 1)} hint={assessment.bmiCategory} icon="body-outline" tone="lavender" />
-            <BodyTile compact={compact} label="Resting (BMR)" value={formatNumber(assessment.estimatedBmr, 0)} unit="kcal" hint={assessment.bmrEquation || 'Energy at rest'} icon="bed-outline" tone="mist" />
-            <BodyTile
-              compact={compact}
-              label="Daily (TDEE)"
-              value={formatNumber(assessment.estimatedTdee, 0)}
-              unit="kcal"
-              hint={assessment.activityFactor ? `Activity ×${formatNumber(assessment.activityFactor, 3)}` : 'Energy in a day'}
-              icon="flash-outline"
-              tone="sand"
+          <StatGrid>
+            <StatTile compact={compact}
+              tone="lavender"
+              iconName="body-outline"
+              label={assessment.bmiCategory ? `BMI · ${assessment.bmiCategory}` : 'BMI'}
+              value={formatNumber(assessment.estimatedBmi, 1)}
             />
-            <BodyTile
-              compact={compact}
-              label="Water"
-              value={assessment.waterTargetMl != null ? formatNumber(assessment.waterTargetMl / 1000, 1) : '—'}
-              unit={assessment.waterTargetMl != null ? 'L' : ''}
-              hint="From your weight"
-              icon="water-outline"
+            <StatTile compact={compact}
               tone="mist"
+              iconName="water-outline"
+              label="Water"
+              value={assessment.waterTargetMl != null ? formatNumber(assessment.waterTargetMl / 1000, 1) : null}
+              unit="L"
             />
-          </View>
+            <StatTile compact={compact} tone="sand" iconName="bed-outline" label="Resting (BMR)" value={formatNumber(assessment.estimatedBmr, 0)} unit="kcal" />
+            <StatTile compact={compact} tone="sage" iconName="flash-outline" label="Daily (TDEE)" value={formatNumber(assessment.estimatedTdee, 0)} unit="kcal" />
+          </StatGrid>
 
-          <View style={styles.group}>
-            <SheetRow icon="person-outline" tone="blush" title="From your profile" meta={chips.length ? `${chips.length} item${chips.length === 1 ? '' : 's'}` : 'None saved'} onPress={() => setSheet('profile')} />
-            {planChecklist ? (
-              <>
-                <View style={styles.divider} />
-                <SheetRow
-                  icon={readiness?.canGeneratePlan ? 'checkmark' : 'list-outline'}
-                  tone={readiness?.canGeneratePlan ? 'sage' : 'sand'}
-                  title={readiness?.canGeneratePlan ? 'Ready for your plan' : 'Before your plan'}
-                  meta={`${progress.done} of ${progress.total}`}
-                  onPress={() => setSheet('plan')}
-                />
-              </>
+          <View style={styles.rows}>
+            {shortDirection ? (
+              <CalmRow
+                iconName="sparkles-outline"
+                tone="sage"
+                title="Your direction"
+                subtitle={shortDirection}
+                onPress={() => setSheet('direction')}
+              />
             ) : null}
+            {planChecklist ? (
+              <CalmRow
+                iconName={readiness?.canGeneratePlan ? 'checkmark' : 'list-outline'}
+                tone={readiness?.canGeneratePlan ? 'sage' : 'sand'}
+                title={readiness?.canGeneratePlan ? 'Ready for your plan' : 'Before your plan'}
+                subtitle={`${progress.done} of ${progress.total} done${chips.length ? ` · from your profile: ${chips.length} item${chips.length === 1 ? '' : 's'}` : ''}`}
+                onPress={() => setSheet('plan')}
+              />
+            ) : (
+              <CalmRow
+                iconName="person-outline"
+                tone="blush"
+                title="From your profile"
+                subtitle={chips.length ? `${chips.length} item${chips.length === 1 ? '' : 's'}` : 'None saved'}
+                onPress={() => setSheet('profile')}
+              />
+            )}
           </View>
 
-          <View style={styles.spacer} />
-          <View style={styles.bottomRow}>
-            <Pressable accessibilityRole="button" onPress={editProfile} style={({ pressed }) => [styles.ghost, compact && styles.ghostCompact, pressed && { opacity: 0.7 }]}>
-              <Ionicons name="create-outline" size={16} color={ui.ink} />
-              <Text style={styles.ghostText}>Edit profile</Text>
-            </Pressable>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityState={{ disabled: recalculating }}
-              disabled={recalculating}
-              onPress={recalculate}
-              style={({ pressed }) => [styles.ghost, styles.ghostDark, compact && styles.ghostCompact, pressed && { opacity: 0.8 }]}
-            >
-              {recalculating ? <ActivityIndicator size="small" color={ui.card} /> : <Ionicons name="refresh" size={16} color={ui.card} />}
-              <Text style={[styles.ghostText, styles.ghostTextDark]}>Recalculate</Text>
-            </Pressable>
+          {/* Any room the photo can't use goes here, so Recalculate sits just above the bottom bar. */}
+          <View style={styles.pushDown} />
+          {/* Room on the right for the floating assistant button. */}
+          <View style={styles.recalc}>
+            <PillButton title="Recalculate" loading={recalculating} disabled={recalculating} onPress={recalculate} />
           </View>
         </View>
       ) : (
         // The other states (loading, missing details, ready, errors) can scroll.
         <ScrollView contentContainerStyle={styles.scrollContent}>
-          {medicalNotice ? (
-            <MessageBox kind={medicalNotice.kind} title={medicalNotice.title} errors={[medicalNotice.body]} />
-          ) : null}
 
           {state === NUTRITION_ASSESSMENT_STATES.LOADING ? (
             <View style={styles.center}>
@@ -533,7 +532,23 @@ const HOW_CALCULATED =
   'SmartNutrition estimates BMI, BMR, TDEE, calorie and macronutrient targets, and water needs from the adult profile information you already saved. Values are planning estimates, not medical measurements.';
 
 const styles = StyleSheet.create({
-  page: { flex: 1, gap: 10, paddingBottom: 8 },
+  // ScreenShell keeps 64 px free under every bottom-bar page for the floating chat button; here
+  // Recalculate leaves room beside that button instead, so most of that space is taken back.
+  page: { flex: 1, gap: 10, paddingBottom: 8, marginBottom: -50 },
+  targetCard: { position: 'absolute', left: 12, bottom: 12, backgroundColor: ui.card, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 8 },
+  targetKicker: { fontFamily: font.medium, fontSize: 12, color: ui.sageInk },
+  bigCompact: { fontSize: 24 },
+  // The photo takes the room left after the tiles, so Recalculate always sits above the bottom bar.
+  heroPhoto: { flexGrow: 1, flexBasis: 84, minHeight: 84, maxHeight: 280 },
+  pushDown: { flexGrow: 0.001 },
+  macros: { flexDirection: 'row', gap: 8 },
+  macro: { flex: 1, borderRadius: 16, paddingVertical: 10, alignItems: 'center' },
+  macroCompact: { paddingVertical: 7 },
+  macroValue: { fontFamily: font.bold, fontSize: 16, color: ui.ink },
+  macroLabel: { fontFamily: font.medium, fontSize: 12 },
+  rows: { gap: 8 },
+  recalc: { marginRight: 66 },
+  editButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: ui.ink, alignItems: 'center', justifyContent: 'center' },
   scrollContent: { gap: 10, paddingBottom: 16 },
   pageCompact: { gap: 7 },
   center: { alignItems: 'center', gap: 12, paddingVertical: 40 },
@@ -546,7 +561,7 @@ const styles = StyleSheet.create({
   ringWrap: { width: 64, height: 64 },
   ringIcon: { ...StyleSheet.absoluteFillObject, alignItems: 'center', justifyContent: 'center' },
   kicker: { fontFamily: font.medium, fontSize: 12, color: ui.inkSoft },
-  big: { fontFamily: font.bold, fontSize: 26, color: ui.ink, letterSpacing: -0.5 },
+  big: { fontFamily: font.heavy, fontSize: 28, lineHeight: 34, color: ui.ink, letterSpacing: -0.5 },
   unit: { fontFamily: font.regular, fontSize: 14, color: ui.inkSoft, letterSpacing: 0 },
   unitSmall: { fontFamily: font.regular, fontSize: 12, color: ui.inkSoft },
   meta: { fontFamily: font.regular, fontSize: 12, color: ui.inkSoft },

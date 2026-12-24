@@ -90,8 +90,10 @@ public sealed class AdminSuspensionSafeguardsScriptTests
     {
         static string Hash(string name)
         {
+            // Git stores LF; a Windows checkout has CRLF. Latin1 keeps every other byte as it is.
+            var lf = File.ReadAllText(Path.Combine(AdminAuditServiceTests.RepoRoot(), "Scripts", name), System.Text.Encoding.Latin1).Replace("\r\n", "\n");
             using var sha = System.Security.Cryptography.SHA256.Create();
-            return Convert.ToHexString(sha.ComputeHash(File.ReadAllBytes(Path.Combine(AdminAuditServiceTests.RepoRoot(), "Scripts", name)))).ToLowerInvariant();
+            return Convert.ToHexString(sha.ComputeHash(System.Text.Encoding.Latin1.GetBytes(lf))).ToLowerInvariant();
         }
 
         Assert.Equal("dcd131204bc5296aae36bd1b9a8b015087a288b68a6a4bc6981d23fc4ee32ba1", Hash("ApplyUserAccountSuspension.sql"));

@@ -40,15 +40,16 @@ public class PaymentRecordLossTests
         var migrations = context.Database.GetMigrations().ToList();
 
         // FR-069's last migration; FR-070, FR-073, FR-075, FR-076 and FR-077 (two) follow it.
-        Assert.Equal("20261220204530_AddCatalogRetirement", migrations[^1]); // FR-077 Part 9A
-        Assert.Equal("20261220160348_AddUserAccountSuspension", migrations[^2]); // FR-077 Part 5
-        Assert.Equal("20261220144501_AddAdminAuditLog", migrations[^3]); // FR-077
-        Assert.Equal("20261216180351_AddDietitianApplications", migrations[^4]); // FR-076
-        Assert.Equal(MigrationId, migrations[^8]);
-        Assert.Equal("20261213180000_AddPaymentAttempts", migrations[^9]);
-        Assert.Equal("20261214120000_AddPaymentConfirmationEmails", migrations[^7]);
-        Assert.Equal("20261215122420_AddAppointmentClinicOwnership", migrations[^6]);
-        Assert.Equal("20261216101325_AddPlatformClinicFees", migrations[^5]);
+        Assert.Equal("20261222131339_AddMealPlanExpiry", migrations[^1]); // FR-082
+        Assert.Equal("20261220204530_AddCatalogRetirement", migrations[^2]); // FR-077 Part 9A
+        Assert.Equal("20261220160348_AddUserAccountSuspension", migrations[^3]); // FR-077 Part 5
+        Assert.Equal("20261220144501_AddAdminAuditLog", migrations[^4]); // FR-077
+        Assert.Equal("20261216180351_AddDietitianApplications", migrations[^5]); // FR-076
+        Assert.Equal(MigrationId, migrations[^9]);
+        Assert.Equal("20261213180000_AddPaymentAttempts", migrations[^10]);
+        Assert.Equal("20261214120000_AddPaymentConfirmationEmails", migrations[^8]);
+        Assert.Equal("20261215122420_AddAppointmentClinicOwnership", migrations[^7]);
+        Assert.Equal("20261216101325_AddPlatformClinicFees", migrations[^6]);
         Assert.Equal("20261114105432_AddMealCatalogSeed", DatabaseMigrationRunner.TargetMigration);
     }
 

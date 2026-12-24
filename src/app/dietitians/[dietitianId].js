@@ -1,17 +1,37 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { getDietitian } from '../../api/dietitians';
 import { ScreenShell } from '../../components/ScreenShell';
-import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
+import { SoftNote } from '../../components/calmPage';
+import { PillButton, TONES } from '../../components/modern';
+import { formatSlot, formatSlotMode } from '../../lib/dietitianUi';
 import {
   clearSelectedDietitian,
   getSelectedDietitian,
   setSelectedDietitian,
 } from '../../lib/dietitianSelection';
 import { clearSession, loadSession } from '../../session';
-import { colors, radius } from '../../theme';
+import { font, ui } from '../../theme';
 
+const HERO = require('../../../assets/images/dietitians/desk.jpg');
+
+function initialsOf(text) {
+  const parts = String(text || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return 'D';
+  return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+}
+
+function visitsLabel(profile) {
+  if (profile.offersOnline && profile.offersInPerson) return 'Online or in person';
+  if (profile.offersOnline) return 'Online';
+  if (profile.offersInPerson) return 'In person';
+  return '—';
+}
+
+// FR-060 to FR-063, FR-076. One verified dietitian: info tiles, open times, then
+// Book an appointment. Selecting is temporary for this browsing session only.
 export default function DietitianProfileScreen() {
   const { dietitianId } = useLocalSearchParams();
   const id = Array.isArray(dietitianId) ? dietitianId[0] : dietitianId;
@@ -32,10 +52,7 @@ export default function DietitianProfileScreen() {
         return;
       }
       if (!id) {
-        setState({
-          status: 'error',
-          message: { kind: 'error', title: 'No dietitian was selected.' },
-        });
+        setState({ status: 'error', message: { kind: 'error', title: 'No dietitian was selected.' } });
         return;
       }
       const result = await getDietitian(session.accessToken, id, { force });
@@ -50,13 +67,7 @@ export default function DietitianProfileScreen() {
       setState({ status: 'ready', profile: result.profile });
       setSelectedId(getSelectedDietitian()?.dietitianId ?? null);
     } catch (error) {
-      setState({
-        status: 'error',
-        message: {
-          kind: 'error',
-          title: error?.message || 'That dietitian profile could not be loaded.',
-        },
-      });
+      setState({ status: 'error', message: { kind: 'error', title: error?.message || 'That dietitian profile could not be loaded.' } });
     }
   }, [expired, id]);
 
@@ -66,10 +77,27 @@ export default function DietitianProfileScreen() {
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/dietitians'));
   const profile = state.profile;
-  const isSelected = selectedId && profile && selectedId === profile.dietitianId;
+  const isSelected = Boolean(selectedId && profile && selectedId === profile.dietitianId);
+
+  if (state.status === 'loading') {
+    return (
+      <ScreenShell variant="modern" title="Dietitian" onBack={back}>
+        <View style={styles.center}>
+          <ActivityIndicator color={ui.ink} />
+        </View>
+      </ScreenShell>
+    );
+  }
+
+  if (state.status === 'error' || !profile) {
+    return (
+      <ScreenShell variant="modern" title="Dietitian" onBack={back} footer={<PillButton title="Try again" onPress={() => load({ force: true })} />}>
+        <SoftNote iconName="alert-circle-outline" tone="blush">{state.message?.title || 'Profile unavailable'}</SoftNote>
+      </ScreenShell>
+    );
+  }
 
   const onSelect = () => {
-    if (!profile) return;
     setSelectedDietitian(profile);
     setSelectedId(profile.dietitianId);
   };
@@ -79,173 +107,135 @@ export default function DietitianProfileScreen() {
     setSelectedId(null);
   };
 
+  const book = () =>
+    router.push(
+      `/appointments/book?dietitianId=${profile.dietitianId}` +
+        `&offersOnline=${profile.offersOnline === true ? '1' : '0'}` +
+        `&offersInPerson=${profile.offersInPerson === true ? '1' : '0'}`,
+    );
+
+  const tiles = [
+    { label: 'Price', value: profile.priceLabel ?? '—', icon: 'pricetag-outline', tone: 'sand' },
+    { label: 'Visits', value: visitsLabel(profile), icon: 'videocam-outline', tone: 'lavender' },
+    { label: 'Languages', value: profile.languagesLabel ?? '—', icon: 'chatbubbles-outline', tone: 'mist' },
+  ];
+  const windows = profile.upcomingAvailability ?? [];
+
   return (
-    <ScreenShell title="Dietitian profile" onBack={back}>
-      {state.status === 'loading' ? <ActivityIndicator color={colors.focus} style={{ marginTop: 24 }} /> : null}
-
-      {state.status === 'error' ? (
-        <View style={{ gap: 12, marginTop: 12 }}>
-          <MessageBox kind="error" title={state.message?.title || 'Profile unavailable'} />
-          <PrimaryButton title="Retry" onPress={() => load({ force: true })} showArrow={false} />
-        </View>
-      ) : null}
-
-      {state.status === 'ready' && profile ? (
-        <View style={styles.stack}>
-          <View style={styles.hero}>
-            <Text style={styles.name}>{profile.displayName}</Text>
-            {profile.specialization ? <Text style={styles.muted}>{profile.specialization}</Text> : null}
-            <Text style={styles.badge}>Verified</Text>
-          </View>
-
-          <Info label="Languages" value={profile.languagesLabel} />
-          <Info label="Modes" value={profile.modesLabel} />
-          <Info label="Clinic" value={profile.clinicName || 'Independent dietitian'} />
-          <Info label="Clinic address" value={profile.clinicAddress} />
-          <Info label="Consultation price" value={profile.priceLabel} />
-
-          <Text style={styles.section}>Upcoming open availability</Text>
-          {profile.upcomingAvailability?.length ? (
-            profile.upcomingAvailability.map((window) => (
-              <View key={`${window.startsAt}-${window.endsAt}`} style={styles.window}>
-                <Text style={styles.meta}>{window.mode}</Text>
-                <Text style={styles.muted}>
-                  {formatWindow(window.startsAt)} → {formatWindow(window.endsAt)}
-                </Text>
-              </View>
-            ))
-          ) : (
-            <Text style={styles.muted}>
-              No genuinely free upcoming availability is listed. Open windows that overlap a pending
-              or booked appointment stay hidden.
-            </Text>
-          )}
-
-          <PrimaryButton
-            title="Book an appointment"
-            onPress={() =>
-              router.push(
-                `/appointments/book?dietitianId=${profile.dietitianId}` +
-                  `&offersOnline=${profile.offersOnline === true ? '1' : '0'}` +
-                  `&offersInPerson=${profile.offersInPerson === true ? '1' : '0'}`,
-              )
-            }
-            showArrow={false}
-          />
-
-          <Text style={styles.notice}>
-            Booking uses open availability and requires the deposit step. Temporary selection below is
-            still browsing-only and does not create a client relationship.
-          </Text>
-
+    <ScreenShell
+      variant="modern"
+      title="Dietitian"
+      onBack={back}
+      footer={
+        <View style={styles.footer}>
+          <PillButton title="Book an appointment" onPress={book} />
           {isSelected ? (
-            <>
-              <MessageBox kind="success" title="Temporarily selected for this browsing session." />
-              <GhostButton title="Clear temporary selection" onPress={onClear} />
-              <PrimaryButton
-                title="Choose a different dietitian"
-                onPress={() => router.replace('/dietitians')}
-                showArrow={false}
-              />
-            </>
+            <Pressable accessibilityRole="button" onPress={onClear} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
+              <Text style={styles.linkText}>Clear temporary selection</Text>
+            </Pressable>
           ) : (
-            <PrimaryButton title="Select this dietitian" onPress={onSelect} showArrow={false} />
+            <Pressable accessibilityRole="button" onPress={onSelect} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
+              <Text style={styles.linkText}>Select this dietitian</Text>
+            </Pressable>
           )}
         </View>
+      }
+    >
+      <View style={styles.hero}>
+        <Image source={HERO} style={styles.heroImage} resizeMode="cover" accessibilityIgnoresInvertColors />
+        <View style={styles.heroCard}>
+          <View style={styles.avatar}>
+            <Text style={styles.avatarText}>{initialsOf(profile.displayName)}</Text>
+          </View>
+          <View style={styles.grow}>
+            <View style={styles.yours}>
+              <Ionicons name={isSelected ? 'checkmark-circle' : 'shield-checkmark-outline'} size={13} color={TONES.sage.ink} />
+              <Text style={styles.yoursText}>{isSelected ? 'Temporarily selected' : 'Verified'}</Text>
+            </View>
+            <Text style={styles.name} numberOfLines={1}>{profile.displayName}</Text>
+            <Text style={styles.meta} numberOfLines={1}>
+              {[profile.fullName ? profile.specialization : null, profile.clinicName || 'Independent dietitian'].filter(Boolean).join(' · ')}
+            </Text>
+          </View>
+        </View>
+      </View>
+
+      <View style={styles.tiles}>
+        {tiles.map((tile) => (
+          <View key={tile.label} style={styles.tile}>
+            <View style={[styles.icon, { backgroundColor: TONES[tile.tone].bg }]}>
+              <Ionicons name={tile.icon} size={15} color={TONES[tile.tone].ink} />
+            </View>
+            <Text style={styles.tiny}>{tile.label}</Text>
+            <Text style={styles.tileValue} numberOfLines={2}>{tile.value}</Text>
+          </View>
+        ))}
+      </View>
+
+      {profile.clinicAddress ? (
+        <View style={styles.addressRow}>
+          <View style={[styles.icon, { backgroundColor: TONES.sage.bg }]}>
+            <Ionicons name="location-outline" size={15} color={TONES.sage.ink} />
+          </View>
+          <Text style={[styles.meta, styles.grow]} numberOfLines={2}>{profile.clinicAddress}</Text>
+        </View>
       ) : null}
+
+      <View style={styles.card}>
+        <View style={styles.cardHead}>
+          <View style={[styles.icon, { backgroundColor: TONES.blush.bg }]}>
+            <Ionicons name="calendar-outline" size={15} color={TONES.blush.ink} />
+          </View>
+          <Text style={[styles.cardTitle, styles.grow]}>Open times</Text>
+        </View>
+        {windows.length === 0 ? (
+          <Text style={styles.meta}>No free times listed right now. Times that overlap a booked visit stay hidden.</Text>
+        ) : (
+          <View style={styles.slots}>
+            {windows.slice(0, 6).map((window) => (
+              <View key={`${window.startsAt}-${window.endsAt}`} style={styles.slot}>
+                <Text style={styles.slotText}>{formatSlot(window.startsAt) ?? '—'}</Text>
+                <Text style={styles.tiny}>{formatSlotMode(window.mode)}</Text>
+              </View>
+            ))}
+          </View>
+        )}
+      </View>
+
+      <Text style={styles.footnote}>
+        Booking needs a deposit. Selecting is temporary for this session and does not make you a client.
+      </Text>
     </ScreenShell>
   );
 }
 
-function Info({ label, value }) {
-  if (value == null || value === '') return null;
-  return (
-    <View style={styles.info}>
-      <Text style={styles.infoLabel}>{label}</Text>
-      <Text style={styles.infoValue}>{value}</Text>
-    </View>
-  );
-}
-
-function formatWindow(value) {
-  try {
-    return new Date(value).toLocaleString();
-  } catch {
-    return String(value);
-  }
-}
-
 const styles = StyleSheet.create({
-  stack: {
-    gap: 12,
-    marginTop: 8,
-  },
-  hero: {
-    backgroundColor: colors.lavender,
-    borderRadius: radius.card,
-    padding: 16,
-    gap: 4,
-  },
-  name: {
-    fontSize: 22,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  muted: {
-    color: colors.muted,
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  badge: {
-    marginTop: 8,
-    alignSelf: 'flex-start',
-    backgroundColor: colors.white,
-    borderRadius: radius.pill,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    fontSize: 12,
-    fontWeight: '600',
-    color: colors.success,
-  },
-  section: {
-    marginTop: 8,
-    fontSize: 15,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  window: {
-    backgroundColor: colors.white,
-    borderRadius: radius.tile,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 12,
-    gap: 2,
-  },
-  meta: {
-    color: colors.text,
-    fontWeight: '600',
-    fontSize: 14,
-  },
-  info: {
-    backgroundColor: colors.white,
-    borderRadius: radius.tile,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 12,
-  },
-  infoLabel: {
-    fontSize: 12,
-    color: colors.muted,
-  },
-  infoValue: {
-    marginTop: 2,
-    fontSize: 15,
-    color: colors.text,
-    fontWeight: '600',
-  },
-  notice: {
-    fontSize: 13,
-    lineHeight: 18,
-    color: colors.muted,
-  },
+  center: { paddingVertical: 60, alignItems: 'center' },
+  pressed: { opacity: 0.8 },
+  grow: { flex: 1, gap: 2 },
+  hero: { height: 170, borderRadius: 24, overflow: 'hidden', backgroundColor: ui.sage, justifyContent: 'flex-end', padding: 10 },
+  heroImage: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
+  heroCard: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: ui.card, borderRadius: 18, padding: 10 },
+  avatar: { width: 46, height: 46, borderRadius: 23, backgroundColor: ui.sage, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { fontFamily: font.bold, fontSize: 16, color: ui.sageInk },
+  yours: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  yoursText: { fontFamily: font.semibold, fontSize: 11, color: TONES.sage.ink },
+  name: { fontFamily: font.bold, fontSize: 17, color: ui.ink },
+  meta: { fontFamily: font.regular, fontSize: 12, color: ui.inkSoft },
+  tiny: { fontFamily: font.regular, fontSize: 11, color: ui.muted },
+  tiles: { flexDirection: 'row', gap: 8 },
+  tile: { flex: 1, backgroundColor: ui.card, borderRadius: 18, borderWidth: 1, borderColor: ui.line, padding: 10, gap: 4 },
+  icon: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  tileValue: { fontFamily: font.bold, fontSize: 13, color: ui.ink },
+  addressRow: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: ui.card, borderRadius: 18, borderWidth: 1, borderColor: ui.line, padding: 10 },
+  card: { backgroundColor: ui.card, borderRadius: 20, borderWidth: 1, borderColor: ui.line, padding: 12, gap: 10 },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  cardTitle: { fontFamily: font.semibold, fontSize: 14, color: ui.ink },
+  slots: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  slot: { borderRadius: 14, borderWidth: 1, borderColor: ui.line, paddingVertical: 6, paddingHorizontal: 10, gap: 1 },
+  slotText: { fontFamily: font.semibold, fontSize: 12, color: ui.ink },
+  footer: { gap: 4 },
+  link: { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 16 },
+  linkText: { fontFamily: font.semibold, fontSize: 14, color: ui.sageInk },
+  footnote: { fontFamily: font.regular, fontSize: 11, color: ui.muted, textAlign: 'center' },
 });

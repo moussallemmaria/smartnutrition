@@ -10,7 +10,7 @@ import * as Notifications from 'expo-notifications';
 import { Stack, router, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef } from 'react';
-import { AppState, View } from 'react-native';
+import { AppState, Platform, View } from 'react-native';
 import { BottomNav, BottomNavContext } from '../components/BottomNav';
 import { activeTabFor } from '../lib/bottomNav';
 import { SUSPENDED_ROUTE, onAccountSuspended, shouldOpenSuspendedScreen } from '../lib/accountSuspension';
@@ -25,6 +25,12 @@ import { cancelPlanNotifications, syncPlanNotificationsForSession } from '../lib
 import { routeFromNotificationResponse as planNotificationRoute } from '../lib/planNotifications';
 import { loadSession } from '../session';
 import { colors } from '../theme';
+
+// expo-notifications has no last-response API on web and throws there, so the web
+// build uses a stand-in that never reports a tap. Chosen once per platform, so the
+// hook order stays the same on every render.
+const useLastNotificationResponse =
+  Platform.OS === 'web' ? () => null : Notifications.useLastNotificationResponse;
 
 export default function RootLayout() {
   // Modern UI typography, loaded once for every screen (see theme.js font).
@@ -128,7 +134,7 @@ export default function RootLayout() {
 
   // FR-066. Tapping an appointment reminder opens that appointment (also from a cold start).
   // Other notifications, and missing or malformed appointment ids, are ignored.
-  const lastResponse = Notifications.useLastNotificationResponse();
+  const lastResponse = useLastNotificationResponse();
   const handledResponseRef = useRef(null);
   const navigatorReady = fontsLoaded || Boolean(fontError);
   useEffect(() => {

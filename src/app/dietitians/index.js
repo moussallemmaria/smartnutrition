@@ -1,20 +1,22 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { listDietitians } from '../../api/dietitians';
 import { ScreenShell } from '../../components/ScreenShell';
-import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
-import {
-  describeDietitianBrowseState,
-  selectionLabel,
-} from '../../lib/dietitianBrowseUi';
+import { BottomSheet, SoftNote } from '../../components/calmPage';
+import { PillButton, PillToggle, TONES } from '../../components/modern';
+import { describeDietitianBrowseState, selectionLabel } from '../../lib/dietitianBrowseUi';
 import {
   clearSelectedDietitian,
   getSelectedDietitian,
   subscribeSelectedDietitian,
 } from '../../lib/dietitianSelection';
 import { clearSession, loadSession } from '../../session';
-import { colors, radius } from '../../theme';
+import { font, ui } from '../../theme';
+
+const HERO = require('../../../assets/images/dietitians/notebook.jpg');
+const AVATAR_TONES = ['sage', 'lavender', 'blush', 'mist', 'sand'];
 
 const EMPTY_FILTERS = {
   q: '',
@@ -26,9 +28,38 @@ const EMPTY_FILTERS = {
   hasOpenAvailability: null,
 };
 
+const MODE_OPTIONS = [
+  { value: 'Any', label: 'Any' },
+  { value: 'Online', label: 'Online' },
+  { value: 'InPerson', label: 'In person' },
+];
+
+const TEXT_FILTERS = [
+  { key: 'q', placeholder: 'Search name, specialty, clinic', iconName: 'search-outline' },
+  { key: 'specialty', placeholder: 'Specialty', iconName: 'ribbon-outline' },
+  { key: 'language', placeholder: 'Language', iconName: 'chatbubbles-outline' },
+  { key: 'clinic', placeholder: 'Clinic', iconName: 'business-outline' },
+];
+
+function modeOf(filters) {
+  if (filters.offersOnline === true) return 'Online';
+  if (filters.offersInPerson === true) return 'InPerson';
+  return 'Any';
+}
+
+function initialsOf(text) {
+  const parts = String(text || '').trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return 'D';
+  return (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase();
+}
+
+// FR-060. Browse verified dietitians and filter by name, specialty, language, clinic,
+// visit type and open slots. Choosing one is temporary and does not start a consultation.
+// Calm layout: photo header, your pick on top, one visit-type switch, the rest in a sheet.
 export default function DietitiansBrowseScreen() {
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [draft, setDraft] = useState(EMPTY_FILTERS);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [state, setState] = useState({ status: 'loading' });
   const [selected, setSelected] = useState(() => getSelectedDietitian());
   const hasReadyRef = useRef(false);
@@ -58,20 +89,9 @@ export default function DietitiansBrowseScreen() {
         return;
       }
       hasReadyRef.current = true;
-      setState({
-        status: 'ready',
-        session,
-        items: result.items,
-        totalVerified: result.totalVerified,
-      });
+      setState({ status: 'ready', session, items: result.items, totalVerified: result.totalVerified });
     } catch (error) {
-      setState({
-        status: 'error',
-        message: {
-          kind: 'error',
-          title: error?.message || 'Dietitians could not be loaded.',
-        },
-      });
+      setState({ status: 'error', message: { kind: 'error', title: error?.message || 'Dietitians could not be loaded.' } });
     }
   }, [expired, filters]);
 
@@ -84,15 +104,22 @@ export default function DietitiansBrowseScreen() {
     }, [load]),
   );
 
+  // Switch and button filters apply right away; text filters apply from the sheet.
+  const applyNow = (next) => {
+    setFilters(next);
+    setDraft(next);
+    load({ force: true, nextFilters: next });
+  };
+
   const applyFilters = () => {
     setFilters(draft);
+    setSheetOpen(false);
     load({ force: true, nextFilters: draft });
   };
 
   const clearFilters = () => {
-    setDraft(EMPTY_FILTERS);
-    setFilters(EMPTY_FILTERS);
-    load({ force: true, nextFilters: EMPTY_FILTERS });
+    setSheetOpen(false);
+    applyNow(EMPTY_FILTERS);
   };
 
   const view = describeDietitianBrowseState({
@@ -104,263 +131,225 @@ export default function DietitiansBrowseScreen() {
   });
 
   const selectedText = useMemo(() => selectionLabel(selected), [selected]);
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/profile'));
+  const textCount = TEXT_FILTERS.filter(({ key }) => String(filters[key] || '').trim()).length;
 
   return (
-    <ScreenShell
-      title="Find a dietitian"
-      onBack={back}
-      right={
-        selected ? (
-          <GhostButton title="Clear" onPress={() => clearSelectedDietitian()} />
-        ) : null
-      }
-    >
-      <Text style={styles.lead}>
-        Browse verified dietitians. Choosing one here is temporary for this session and does not start a
-        consultation.
-      </Text>
-
-      {selectedText ? (
-        <View style={styles.selectedBanner}>
-          <Text style={styles.selectedLabel}>Temporarily selected</Text>
-          <Text style={styles.selectedValue}>{selectedText}</Text>
-        </View>
-      ) : null}
-
-      <View style={styles.filters}>
-        <TextInput
-          value={draft.q}
-          onChangeText={(q) => setDraft((current) => ({ ...current, q }))}
-          placeholder="Search name, specialty, clinic"
-          placeholderTextColor={colors.muted}
-          style={styles.input}
-        />
-        <TextInput
-          value={draft.specialty}
-          onChangeText={(specialty) => setDraft((current) => ({ ...current, specialty }))}
-          placeholder="Specialty"
-          placeholderTextColor={colors.muted}
-          style={styles.input}
-        />
-        <TextInput
-          value={draft.language}
-          onChangeText={(language) => setDraft((current) => ({ ...current, language }))}
-          placeholder="Language"
-          placeholderTextColor={colors.muted}
-          style={styles.input}
-        />
-        <TextInput
-          value={draft.clinic}
-          onChangeText={(clinic) => setDraft((current) => ({ ...current, clinic }))}
-          placeholder="Clinic"
-          placeholderTextColor={colors.muted}
-          style={styles.input}
-        />
-        <View style={styles.chipRow}>
-          <FilterChip
-            label="Online"
-            active={draft.offersOnline === true}
-            onPress={() =>
-              setDraft((current) => ({
-                ...current,
-                offersOnline: current.offersOnline === true ? null : true,
-              }))
-            }
-          />
-          <FilterChip
-            label="In person"
-            active={draft.offersInPerson === true}
-            onPress={() =>
-              setDraft((current) => ({
-                ...current,
-                offersInPerson: current.offersInPerson === true ? null : true,
-              }))
-            }
-          />
-          <FilterChip
-            label="Open slots"
-            active={draft.hasOpenAvailability === true}
-            onPress={() =>
-              setDraft((current) => ({
-                ...current,
-                hasOpenAvailability: current.hasOpenAvailability === true ? null : true,
-              }))
-            }
-          />
-        </View>
-        <View style={styles.actions}>
-          <PrimaryButton title="Apply filters" onPress={applyFilters} showArrow={false} />
-          <GhostButton title="Clear filters" onPress={clearFilters} />
+    <ScreenShell variant="modern" title="Dietitians">
+      <View style={styles.hero}>
+        <Image source={HERO} style={styles.heroImage} resizeMode="cover" accessibilityIgnoresInvertColors />
+        <View style={styles.heroLabel}>
+          <Text style={styles.heroTitle}>Find a dietitian</Text>
+          <Text style={styles.meta}>
+            {state.status === 'ready' && state.totalVerified != null
+              ? `${state.totalVerified} verified dietitian${Number(state.totalVerified) === 1 ? '' : 's'}`
+              : 'Verified dietitians'}
+          </Text>
         </View>
       </View>
 
+      {selectedText ? (
+        <View style={styles.selected}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Open ${selectedText}`}
+            onPress={() => router.push(`/dietitians/${selected.dietitianId}`)}
+            style={({ pressed }) => [styles.selectedMain, pressed && styles.pressed]}
+          >
+            <Avatar text={initialsOf(selectedText)} tone="white" size={44} />
+            <View style={styles.grow}>
+              <Text style={styles.kicker}>Temporarily selected</Text>
+              <Text style={styles.selectedName} numberOfLines={1}>{selectedText}</Text>
+            </View>
+          </Pressable>
+          <Pressable accessibilityRole="button" onPress={() => clearSelectedDietitian()} hitSlop={8} style={styles.clearPick}>
+            <Text style={styles.clearText}>Clear</Text>
+          </Pressable>
+        </View>
+      ) : null}
+
+      <PillToggle
+        options={MODE_OPTIONS}
+        value={modeOf(filters)}
+        onChange={(value) =>
+          applyNow({ ...filters, offersOnline: value === 'Online' ? true : null, offersInPerson: value === 'InPerson' ? true : null })
+        }
+        disabled={state.status === 'loading'}
+      />
+      <View style={styles.filterRow}>
+        <FilterButton
+          iconName="calendar-outline"
+          label="Open slots"
+          on={filters.hasOpenAvailability === true}
+          onPress={() => applyNow({ ...filters, hasOpenAvailability: filters.hasOpenAvailability === true ? null : true })}
+        />
+        <FilterButton
+          iconName="options-outline"
+          label={textCount ? `Filters · ${textCount}` : 'More filters'}
+          on={textCount > 0}
+          onPress={() => {
+            setDraft(filters);
+            setSheetOpen(true);
+          }}
+        />
+      </View>
+
       {view.kind === 'loading' ? (
-        <ActivityIndicator color={colors.focus} style={{ marginTop: 24 }} />
+        <View style={styles.center}>
+          <ActivityIndicator color={ui.ink} />
+        </View>
       ) : null}
 
       {view.kind === 'error' ? (
-        <View style={{ gap: 12, marginTop: 12 }}>
-          <MessageBox kind="error" title={view.title} />
-          <PrimaryButton title="Retry" onPress={() => load({ force: true })} showArrow={false} />
-        </View>
+        <>
+          <SoftNote iconName="alert-circle-outline" tone="blush">{view.title}</SoftNote>
+          <PillButton title="Try again" onPress={() => load({ force: true })} />
+        </>
       ) : null}
 
       {view.kind === 'empty' ? (
         <View style={styles.empty}>
-          <Text style={styles.emptyTitle}>{view.title}</Text>
-          {view.hint ? <Text style={styles.muted}>{view.hint}</Text> : null}
+          <Ionicons name="search-outline" size={22} color={ui.muted} />
+          <Text style={styles.name}>{view.title}</Text>
+          {view.hint ? <Text style={[styles.meta, styles.centerText]}>{view.hint}</Text> : null}
         </View>
       ) : null}
 
-      {view.kind === 'ready'
-        ? view.items.map((item) => {
+      {view.kind === 'ready' ? (
+        <View style={styles.group}>
+          {view.items.map((item, index) => {
             const isSelected = selected?.dietitianId === item.dietitianId;
             return (
-              <Pressable
-                key={item.dietitianId}
-                accessibilityRole="button"
-                accessibilityLabel={`Open ${item.displayName}`}
-                onPress={() => router.push(`/dietitians/${item.dietitianId}`)}
-                style={[styles.card, isSelected && styles.cardSelected]}
-              >
-                <Text style={styles.cardTitle}>{item.displayName}</Text>
-                {item.specialization ? <Text style={styles.muted}>{item.specialization}</Text> : null}
-                {item.languagesLabel ? <Text style={styles.meta}>Languages: {item.languagesLabel}</Text> : null}
-                <Text style={styles.meta}>{item.affiliationLabel}</Text>
-                {item.modesLabel ? <Text style={styles.meta}>{item.modesLabel}</Text> : null}
-                {item.priceLabel ? <Text style={styles.meta}>Consultation {item.priceLabel}</Text> : null}
-                <Text style={styles.meta}>
-                  {item.hasOpenAvailability ? 'Has upcoming open availability' : 'No upcoming open slots listed'}
-                </Text>
-                {isSelected ? <Text style={styles.selectedMark}>Temporarily selected</Text> : null}
-              </Pressable>
+              <View key={item.dietitianId}>
+                {index ? <View style={styles.divider} /> : null}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Open ${item.displayName}`}
+                  onPress={() => router.push(`/dietitians/${item.dietitianId}`)}
+                  style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+                >
+                  <Avatar text={initialsOf(item.displayName)} tone={AVATAR_TONES[index % AVATAR_TONES.length]} />
+                  <View style={styles.grow}>
+                    <Text style={styles.name} numberOfLines={1}>
+                      {item.displayName}
+                      {isSelected ? <Text style={styles.pickedMark}>  · Selected</Text> : null}
+                    </Text>
+                    <Text style={styles.meta} numberOfLines={1}>
+                      {[item.fullName ? item.specialization : null, item.affiliationLabel].filter(Boolean).join(' · ')}
+                    </Text>
+                    <Text style={styles.tiny} numberOfLines={1}>
+                      {item.priceLabel ? <>Consultation {item.priceLabel}</> : 'Price not published'}
+                    </Text>
+                  </View>
+                  <View style={styles.rowEnd}>
+                    <Text style={[styles.next, !item.hasOpenAvailability && styles.nextNone]}>
+                      {item.hasOpenAvailability ? 'Open slots' : 'No slots'}
+                    </Text>
+                    {item.modesLabel ? <Text style={styles.tiny}>{item.modesLabel}</Text> : null}
+                  </View>
+                </Pressable>
+              </View>
             );
-          })
-        : null}
+          })}
+        </View>
+      ) : null}
+
+      <BottomSheet visible={sheetOpen} title="More filters" onClose={() => setSheetOpen(false)}>
+        <View style={styles.group}>
+          {TEXT_FILTERS.map(({ key, placeholder, iconName }, index) => (
+            <View key={key}>
+              {index ? <View style={styles.divider} /> : null}
+              <View style={styles.inputRow}>
+                <Ionicons name={iconName} size={16} color={ui.muted} />
+                <TextInput
+                  value={draft[key]}
+                  onChangeText={(value) => setDraft((current) => ({ ...current, [key]: value }))}
+                  placeholder={placeholder}
+                  placeholderTextColor={ui.muted}
+                  onSubmitEditing={applyFilters}
+                  returnKeyType="search"
+                  style={styles.input}
+                />
+              </View>
+            </View>
+          ))}
+        </View>
+        <PillButton title="Apply filters" onPress={applyFilters} />
+        <Pressable accessibilityRole="button" onPress={clearFilters} style={({ pressed }) => [styles.clear, pressed && styles.pressed]}>
+          <Text style={styles.clearText}>Clear all filters</Text>
+        </Pressable>
+      </BottomSheet>
     </ScreenShell>
   );
 }
 
-function FilterChip({ label, active, onPress }) {
+function Avatar({ text, tone = 'sage', size = 42 }) {
+  const colors = TONES[tone] ?? TONES.sage;
+  return (
+    <View style={[styles.avatar, { width: size, height: size, borderRadius: size / 2, backgroundColor: colors.bg }]}>
+      <Text style={[styles.avatarText, { color: tone === 'white' ? TONES.sage.ink : colors.ink, fontSize: size * 0.36 }]}>{text}</Text>
+    </View>
+  );
+}
+
+function FilterButton({ iconName, label, on, onPress }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityState={{ selected: active }}
+      accessibilityState={{ selected: on }}
       onPress={onPress}
-      style={[styles.chip, active && styles.chipActive]}
+      style={({ pressed }) => [styles.filterButton, on && styles.filterButtonOn, pressed && styles.pressed]}
     >
-      <Text style={[styles.chipText, active && styles.chipTextActive]}>{label}</Text>
+      <Ionicons name={on && iconName === 'calendar-outline' ? 'checkmark' : iconName} size={16} color={on ? TONES.sage.ink : ui.ink} />
+      <Text style={[styles.filterText, on && styles.filterTextOn]} numberOfLines={1}>{label}</Text>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  lead: {
-    fontSize: 14,
-    lineHeight: 20,
-    color: colors.muted,
-    marginBottom: 12,
-  },
-  selectedBanner: {
-    backgroundColor: colors.green,
-    borderRadius: radius.card,
-    padding: 14,
-    marginBottom: 12,
-  },
-  selectedLabel: {
-    fontSize: 12,
-    color: colors.muted,
-  },
-  selectedValue: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.text,
-    marginTop: 2,
-  },
-  filters: {
-    gap: 8,
-    marginBottom: 16,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: colors.inputBorder,
-    borderRadius: radius.input,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    backgroundColor: colors.white,
-    color: colors.text,
-  },
-  chipRow: {
+  center: { paddingVertical: 40, alignItems: 'center' },
+  centerText: { textAlign: 'center' },
+  pressed: { opacity: 0.8 },
+  grow: { flex: 1, gap: 2 },
+  hero: { height: 140, borderRadius: 24, overflow: 'hidden', backgroundColor: ui.sage },
+  heroImage: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
+  heroLabel: { position: 'absolute', left: 12, bottom: 12, backgroundColor: ui.card, borderRadius: 16, paddingVertical: 8, paddingHorizontal: 12, gap: 1 },
+  heroTitle: { fontFamily: font.bold, fontSize: 16, color: ui.ink },
+  selected: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: ui.sage, borderRadius: 22, paddingVertical: 12, paddingLeft: 12, paddingRight: 8 },
+  selectedMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
+  kicker: { fontFamily: font.medium, fontSize: 12, color: ui.inkSoft },
+  selectedName: { fontFamily: font.bold, fontSize: 16, color: ui.ink },
+  clearPick: { paddingHorizontal: 10, paddingVertical: 8 },
+  filterRow: { flexDirection: 'row', gap: 8 },
+  filterButton: {
+    flex: 1,
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  chip: {
-    borderRadius: radius.pill,
-    borderWidth: 1,
-    borderColor: colors.inputBorder,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    backgroundColor: colors.white,
-  },
-  chipActive: {
-    backgroundColor: colors.lavender,
-    borderColor: colors.focus,
-  },
-  chipText: {
-    color: colors.muted,
-    fontSize: 13,
-  },
-  chipTextActive: {
-    color: colors.text,
-    fontWeight: '600',
-  },
-  actions: {
-    gap: 8,
-    marginTop: 4,
-  },
-  card: {
-    backgroundColor: colors.white,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 16,
-    marginBottom: 12,
-    gap: 4,
-  },
-  cardSelected: {
-    borderColor: colors.focus,
-    backgroundColor: colors.yellow,
-  },
-  cardTitle: {
-    fontSize: 17,
-    fontWeight: '700',
-    color: colors.text,
-  },
-  muted: {
-    color: colors.muted,
-    fontSize: 13,
-    lineHeight: 18,
-  },
-  meta: {
-    color: colors.text,
-    fontSize: 13,
-    marginTop: 2,
-  },
-  selectedMark: {
-    marginTop: 8,
-    color: colors.success,
-    fontWeight: '600',
-    fontSize: 13,
-  },
-  empty: {
-    paddingVertical: 28,
+    alignItems: 'center',
+    justifyContent: 'center',
     gap: 6,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: ui.line,
+    backgroundColor: ui.card,
+    paddingVertical: 10,
   },
-  emptyTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.text,
-  },
+  filterButtonOn: { backgroundColor: ui.sage, borderColor: ui.sageTrack },
+  filterText: { fontFamily: font.semibold, fontSize: 13, color: ui.ink },
+  filterTextOn: { color: TONES.sage.ink },
+  clear: { alignSelf: 'center', paddingVertical: 10 },
+  clearText: { fontFamily: font.semibold, fontSize: 14, color: ui.sageInk },
+  group: { backgroundColor: ui.card, borderRadius: 20, borderWidth: 1, borderColor: ui.line, paddingHorizontal: 12 },
+  divider: { height: 1, backgroundColor: ui.line },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 12 },
+  rowEnd: { alignItems: 'flex-end', gap: 2, maxWidth: 110 },
+  avatar: { alignItems: 'center', justifyContent: 'center' },
+  avatarText: { fontFamily: font.bold },
+  name: { fontFamily: font.semibold, fontSize: 14, color: ui.ink },
+  pickedMark: { fontFamily: font.semibold, fontSize: 12, color: TONES.sage.ink },
+  meta: { fontFamily: font.regular, fontSize: 12, color: ui.inkSoft },
+  tiny: { fontFamily: font.regular, fontSize: 11, color: ui.muted },
+  next: { fontFamily: font.semibold, fontSize: 12, color: TONES.sage.ink },
+  nextNone: { color: ui.muted, fontFamily: font.regular },
+  empty: { alignItems: 'center', gap: 6, paddingVertical: 28, paddingHorizontal: 12 },
+  inputRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  input: { flex: 1, paddingVertical: 13, fontFamily: font.regular, fontSize: 14, color: ui.ink },
 });

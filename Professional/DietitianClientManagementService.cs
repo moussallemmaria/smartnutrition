@@ -11,6 +11,8 @@ namespace SmartNutrition.Professional;
 /// Every client read is gated by an Active ClientAssignment for that dietitian.
 /// Nested nutrition/plan/appointment/progress rows are additionally filtered to the
 /// authorized client (and appointments also to this dietitian). Never returns email.
+/// NFR-005: profile details come from the trusted login, limited to the six fields shown to the dietitian; under
+/// RLS a dietitian cannot read UserProfiles directly.
 /// Assignment create requires an existing Booked/Completed appointment (domain/RLS rule).
 /// </summary>
 public sealed class DietitianClientManagementService
@@ -19,11 +21,13 @@ public sealed class DietitianClientManagementService
     private static int _publicNameProjectionState;
 
     private readonly IUserDatabase _database;
+    private readonly ITrustedDatabase _trusted;
     private readonly TimeProvider _clock;
 
-    public DietitianClientManagementService(IUserDatabase database, TimeProvider clock)
+    public DietitianClientManagementService(IUserDatabase database, ITrustedDatabase trusted, TimeProvider clock)
     {
         _database = database;
+        _trusted = trusted;
         _clock = clock;
     }
 
@@ -50,7 +54,7 @@ public sealed class DietitianClientManagementService
             .ToListAsync(cancellationToken);
 
         var clientIds = assignments.Select(item => item.UserID).ToList();
-        var profiles = await LoadProfilesAsync(db, clientIds, cancellationToken);
+        var profiles = await LoadProfilesAsync(db, dietitianId, clientIds, cancellationToken);
         var names = await LoadDisplayNamesAsync(db, clientIds, cancellationToken);
 
         var search = NormalizeSearch(query.Q);
@@ -104,7 +108,7 @@ public sealed class DietitianClientManagementService
                 "That client is not assigned to you.");
         }
 
-        var profiles = await LoadProfilesAsync(db, [clientId], cancellationToken);
+        var profiles = await LoadProfilesAsync(db, dietitianId, [clientId], cancellationToken);
         profiles.TryGetValue(clientId, out var profile);
         var names = await LoadDisplayNamesAsync(db, [clientId], cancellationToken);
         var allergies = await LoadAllergyNamesAsync(db, clientId, cancellationToken);
@@ -463,18 +467,66 @@ public sealed class DietitianClientManagementService
                 cancellationToken);
     }
 
-    private static async Task<Dictionary<Guid, UserProfile>> LoadProfilesAsync(
-        ApplicationDbContext db,
+    // The only profile fields a dietitian is shown. Birth date, budget and planning notes are never read here.
+    private sealed record ClientCareProfile(
+        Guid UserID,
+        string? Goal,
+        string? ActivityLevel,
+        string? Gender,
+        decimal? HeightCm,
+        decimal? WeightKg,
+        short? PreferredMealsPerDay);
+
+    private async Task<Dictionary<Guid, ClientCareProfile>> LoadProfilesAsync(
+        ApplicationDbContext userDb,
+        Guid dietitianId,
         IReadOnlyList<Guid> clientIds,
         CancellationToken cancellationToken)
     {
         if (clientIds.Count == 0)
         {
-            return new Dictionary<Guid, UserProfile>();
+            return new Dictionary<Guid, ClientCareProfile>();
         }
 
+        if (!_trusted.IsConfigured)
+        {
+            return await QueryCareProfilesAsync(userDb, dietitianId, clientIds, cancellationToken);
+        }
+
+        try
+        {
+            await using var scope = await _trusted.BeginAsync(cancellationToken);
+            var profiles = await QueryCareProfilesAsync(scope.Db, dietitianId, clientIds, cancellationToken);
+            await scope.CommitAsync(cancellationToken);
+            return profiles;
+        }
+        catch (NpgsqlException exception)
+        {
+            throw new UserDatabaseUnavailableException("Client profile details could not be read.", exception);
+        }
+    }
+
+    // The trusted login is not limited by RLS, so the Active assignment is checked again in the query itself.
+    private static async Task<Dictionary<Guid, ClientCareProfile>> QueryCareProfilesAsync(
+        ApplicationDbContext db,
+        Guid dietitianId,
+        IReadOnlyList<Guid> clientIds,
+        CancellationToken cancellationToken)
+    {
+        var active = ActiveStatus();
         return await db.UserProfiles.AsNoTracking()
-            .Where(item => clientIds.Contains(item.UserID))
+            .Where(item => clientIds.Contains(item.UserID)
+                && db.ClientAssignments.Any(assignment => assignment.UserID == item.UserID
+                    && assignment.DietitianID == dietitianId
+                    && assignment.Status == active))
+            .Select(item => new ClientCareProfile(
+                item.UserID,
+                item.Goal,
+                item.ActivityLevel,
+                item.Gender,
+                item.HeightCm,
+                item.WeightKg,
+                item.PreferredMealsPerDay))
             .ToDictionaryAsync(item => item.UserID, cancellationToken);
     }
 
@@ -595,7 +647,7 @@ public sealed class DietitianClientManagementService
         return null;
     }
 
-    private static bool MatchesSearch(string search, string? displayName, UserProfile? profile)
+    private static bool MatchesSearch(string search, string? displayName, ClientCareProfile? profile)
     {
         if (displayName is not null
             && displayName.Contains(search, StringComparison.OrdinalIgnoreCase))

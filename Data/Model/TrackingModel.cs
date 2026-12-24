@@ -230,7 +230,7 @@ internal static class TrackingModel
                 """
                 ("Status" = 'Confirmed' AND "FoodLogID" IS NOT NULL)
                 OR ("Status" <> 'Confirmed' AND "FoodLogID" IS NULL)
-                """));
+                """.ReplaceLineEndings("\n")));
             entity.HasIndex(analysis => new { analysis.UserID, analysis.CreatedAt });
             // FR-041. At most one analysis may claim a given FoodLog (confirmed rows only).
             entity.HasIndex(analysis => analysis.FoodLogID)

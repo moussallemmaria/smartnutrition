@@ -128,10 +128,12 @@ test('side menu links are unique, point at app screens, and keep every old short
     '/weekly-report',
     '/dietitians',
     '/appointments',
-    '/clients',
-    '/availability',
   ]) {
     assert.ok(links.some((link) => link.href === href), href);
+  }
+  // Dietitian-only screens stay out of the Regular User menu (2026-12-23).
+  for (const href of ['/clients', '/availability']) {
+    assert.equal(links.some((link) => link.href === href), false, href);
   }
 });
 

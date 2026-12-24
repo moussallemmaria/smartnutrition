@@ -73,6 +73,67 @@ public sealed class DietitianClientManagementServiceTests
         Assert.DoesNotContain("@example", JsonSerializer.Serialize(detail));
     }
 
+    // NFR-005: with name-only database rules the restricted login sees no profile row, so the details must come from
+    // the trusted login, and only while the assignment is Active there too.
+    [Theory]
+    [InlineData("Active", true)]
+    [InlineData("Ended", false)]
+    [InlineData(null, false)]
+    public async Task Profile_details_come_from_the_trusted_login_for_active_assignments_only(string? trustedStatus, bool visible)
+    {
+        var db = await Fixture.CreateDietitianAsync();
+        var clientId = await db.SeedAssignedClientAsync("Name Only Client", goal: "Restricted goal");
+        var trusted = await Fixture.CreateDietitianAsync();
+        await using (var context = trusted.CreateContext())
+        {
+            context.UserProfiles.Add(new UserProfile
+            {
+                UserID = clientId,
+                Goal = "Trusted goal",
+                ActivityLevel = "Light",
+                Gender = "Female",
+                HeightCm = 161m,
+                WeightKg = 61m,
+                PreferredMealsPerDay = 4,
+                DateOfBirth = new DateOnly(1991, 3, 7),
+                DailyBudget = 98765m,
+                BudgetCurrency = "USD",
+                PlanningPreferences = "private planning note",
+            });
+            if (trustedStatus is not null)
+            {
+                context.ClientAssignments.Add(new ClientAssignment
+                {
+                    DietitianID = db.DietitianId,
+                    UserID = clientId,
+                    AssignedAt = Now.UtcDateTime,
+                    Status = trustedStatus,
+                });
+            }
+
+            await context.SaveChangesAsync();
+        }
+
+        var service = db.CreateService(trusted);
+        var detail = (await service.GetAsync(db.DietitianId, clientId, CancellationToken.None)).Value!;
+        var item = Assert.Single((await service.ListAsync(db.DietitianId, null, CancellationToken.None)).Value!.Items);
+
+        Assert.Equal("Name Only Client", detail.Overview.DisplayName);
+        Assert.Equal("Name Only Client", item.DisplayName);
+        Assert.Equal(visible ? "Trusted goal" : null, detail.Overview.Goal);
+        Assert.Equal(visible ? "Trusted goal" : null, item.Goal);
+        Assert.Equal(visible ? "Light" : null, detail.Overview.ActivityLevel);
+        Assert.Equal(visible ? "Female" : null, detail.Overview.Gender);
+        Assert.Equal(visible ? 161m : null, detail.Overview.HeightCm);
+        Assert.Equal(visible ? 61m : null, detail.Overview.WeightKg);
+        Assert.Equal(visible ? (short)4 : null, detail.Overview.PreferredMealsPerDay);
+        var json = JsonSerializer.Serialize(detail) + JsonSerializer.Serialize(item);
+        foreach (var hidden in new[] { "1991", "98765", "private planning note" })
+        {
+            Assert.DoesNotContain(hidden, json, StringComparison.Ordinal);
+        }
+    }
+
     [Fact]
     public async Task Empty_nested_sections_are_empty_lists_not_null()
     {
@@ -480,7 +541,7 @@ public sealed class DietitianClientManagementServiceTests
         value.GetType().GetProperty("Email")?.GetValue(value)
         ?? value.GetType().GetProperty("email")?.GetValue(value);
 
-    private sealed class Fixture : IUserDatabase
+    private sealed class Fixture : IUserDatabase, ITrustedDatabase
     {
         private readonly string _name = Guid.NewGuid().ToString("N");
 
@@ -539,7 +600,13 @@ public sealed class DietitianClientManagementServiceTests
         }
 
         public DietitianClientManagementService CreateService() =>
-            new(this, new FixedTimeProvider(Now));
+            CreateService(this);
+
+        public DietitianClientManagementService CreateService(ITrustedDatabase trusted) =>
+            new(this, trusted, new FixedTimeProvider(Now));
+
+        public Task<UserDatabaseScope> BeginAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(UserDatabaseScope.ForTests(CreateContext()));
 
         public Task<UserDatabaseScope> BeginAsync(Guid userId, CancellationToken cancellationToken) =>
             Task.FromResult(UserDatabaseScope.ForTests(CreateContext()));

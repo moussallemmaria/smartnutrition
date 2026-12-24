@@ -1,25 +1,29 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { ActivityIndicator, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { listFavorites, removeFavorite } from '../../api/favorites';
 import { ScreenShell } from '../../components/ScreenShell';
-import { GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
+import { FilterChips, PhotoHero, TopTitle, calmPageStyles as page } from '../../components/calmPage';
+import { dishPhotoFor } from '../../components/mealPhotos';
+import { PillButton } from '../../components/modern';
+import { MessageBox } from '../../components/ui';
 import {
   describeFavoritesState,
-  favoriteHeartGlyph,
   isArabicText,
-  mealTypeIcon,
-  nutritionLine,
 } from '../../lib/favoritesUi';
 import { startTimer } from '../../lib/perf';
 import { clearSession, loadSession } from '../../session';
-import { calmColors as colors, calmRadius as radius } from '../../theme';
-import { calmSheet } from '../../components/calm';
+import { font, ui } from '../../theme';
+
+const EMPTY_PHOTO = require('../../../assets/images/food/harvest-vegetable-flatlay.jpg');
+const TYPE_ORDER = ['Breakfast', 'Lunch', 'Dinner', 'Snack', 'Drink'];
 
 export default function FavoritesScreen() {
   const [state, setState] = useState({ status: 'loading' });
   const [busyMealId, setBusyMealId] = useState(null);
   const [notice, setNotice] = useState(null);
+  const [type, setType] = useState('all');
   const hasReadyRef = useRef(false);
 
   const expired = useCallback(async () => {
@@ -103,10 +107,9 @@ export default function FavoritesScreen() {
 
   if (view === 'loading') {
     return (
-      <ScreenShell variant="modern" title="Favorites" onBack={back}>
-        <View style={styles.center}>
-          <ActivityIndicator color={colors.buttonText} />
-          <Text style={styles.muted}>Loading your favorite meals…</Text>
+      <ScreenShell variant="modern" topTitle={<TopTitle>Favorites</TopTitle>} onBack={back}>
+        <View style={page.center}>
+          <ActivityIndicator color={ui.ink} />
         </View>
       </ScreenShell>
     );
@@ -114,129 +117,94 @@ export default function FavoritesScreen() {
 
   if (view === 'error') {
     return (
-      <ScreenShell variant="modern" title="Favorites" onBack={back}>
+      <ScreenShell variant="modern" topTitle={<TopTitle>Favorites</TopTitle>} onBack={back}>
         <MessageBox {...(state.message || { title: 'Something went wrong.' })} />
-        <GhostButton title="Try again" onPress={() => load({ soft: false, force: true })} />
-        <GhostButton title="Back to home" onPress={() => router.replace('/home')} />
+        <PillButton title="Try again" onPress={() => load({ soft: false, force: true })} />
       </ScreenShell>
     );
   }
 
   if (view === 'empty') {
     return (
-      <ScreenShell variant="modern" title="Favorites" onBack={back}>
-        <View style={styles.emptyCard}>
-          <Text style={styles.emptyIcon}>♡</Text>
-          <Text style={styles.emptyTitle}>No favorites yet</Text>
-          <Text style={styles.muted}>
-            Save meals you love from your plan. They stay here so you can find them later, and future plans can prefer
-            them when they still fit your nutrition and restrictions.
-          </Text>
-          <PrimaryButton title="Open my plan" onPress={() => router.push('/plan')} showArrow />
-          <GhostButton title="Back to home" onPress={() => router.replace('/home')} />
-        </View>
+      <ScreenShell variant="modern" topTitle={<TopTitle>Favorites</TopTitle>} onBack={back}>
+        <PhotoHero source={EMPTY_PHOTO} title="No favorites yet" subtitle="Tap ♡ on a meal in your plan" height={170} />
+        <Text style={[page.muted, styles.centerText]}>
+          Saved meals show up here, and future plans can pick them when they still fit you.
+        </Text>
+        <PillButton title="Open my plan" onPress={() => router.push('/plan')} />
       </ScreenShell>
     );
   }
 
+  const types = TYPE_ORDER.filter((name) => state.items.some((item) => item.mealType === name));
+  const shown = type === 'all' ? state.items : state.items.filter((item) => item.mealType === type);
+
   return (
-    <ScreenShell variant="modern" title="Favorites" onBack={back}>
-      <Text style={styles.lead}>
-        Meals you saved for later. Future plans may prefer these when they still match your calories, allergies, and
-        preferences.
-      </Text>
+    <ScreenShell variant="modern" topTitle={<TopTitle>Favorites</TopTitle>} onBack={back}>
+      {types.length > 1 ? (
+        <FilterChips
+          options={[{ value: 'all', label: 'All' }, ...types.map((name) => ({ value: name, label: name }))]}
+          value={type}
+          onChange={setType}
+        />
+      ) : null}
       {notice ? <MessageBox {...notice} /> : null}
 
-      {state.items.map((item) => {
-        const removing = busyMealId === item.mealId;
-        const arabic = isArabicText(item.name);
-        return (
-          <View key={item.mealId} style={[styles.card, !item.isAvailable && styles.cardMuted]}>
-            <View style={styles.cardHeader}>
-              <View style={[styles.typeIcon, { backgroundColor: colors.pink }]}>
-                <Text style={styles.typeIconText}>{mealTypeIcon(item.mealType)}</Text>
-              </View>
-              <View style={styles.cardText}>
-                <Text style={[styles.cardTitle, arabic && styles.rtl]} accessibilityRole="header">
+      <View style={styles.grid}>
+        {shown.map((item) => {
+          const removing = busyMealId === item.mealId;
+          const arabic = isArabicText(item.name);
+          const sub = [item.mealType, item.calories != null ? `${Math.round(item.calories)} kcal` : null]
+            .filter(Boolean)
+            .join(' · ');
+          return (
+            <View key={item.mealId} style={[styles.card, !item.isAvailable && styles.cardMuted]}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${item.name}, open recipe`}
+                disabled={!item.isAvailable}
+                onPress={() => router.push(`/recipe/${encodeURIComponent(item.mealId)}`)}
+                style={({ pressed }) => [styles.cardBody, pressed && page.pressed]}
+              >
+                <Image source={dishPhotoFor(item.name, item.mealType)} style={styles.photo} accessibilityIgnoresInvertColors />
+                <Text style={[styles.name, arabic && styles.rtl]} numberOfLines={1}>
                   {item.name}
                 </Text>
-                <Text style={styles.meta}>
-                  {[item.mealType, item.servingSize, ...(item.cuisines || [])].filter(Boolean).join(' · ') || 'Saved meal'}
+                <Text style={styles.sub} numberOfLines={1}>
+                  {item.isAvailable ? sub || 'Saved meal' : 'No longer available'}
                 </Text>
-                {nutritionLine(item) ? <Text style={styles.nutrition}>{nutritionLine(item)}</Text> : null}
-                {!item.isAvailable ? (
-                  <Text style={styles.unavailable}>This meal is no longer in the catalog.</Text>
-                ) : null}
-              </View>
+              </Pressable>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={`Remove ${item.name} from favorites`}
-                disabled={removing || busyMealId != null}
+                disabled={busyMealId != null}
                 onPress={() => onRemove(item)}
                 hitSlop={8}
-                style={({ pressed }) => [styles.heartButton, pressed && { opacity: 0.7 }]}
+                style={({ pressed }) => [styles.heart, pressed && page.pressed]}
               >
                 {removing ? (
-                  <ActivityIndicator color={colors.danger} />
+                  <ActivityIndicator size="small" color={ui.blushInk} />
                 ) : (
-                  <Text style={styles.heartFilled}>{favoriteHeartGlyph(true)}</Text>
+                  <Ionicons name="heart" size={15} color={ui.blushInk} />
                 )}
               </Pressable>
             </View>
-            {item.isAvailable ? (
-              <GhostButton title="Open my plan" onPress={() => router.push('/plan')} />
-            ) : null}
-          </View>
-        );
-      })}
+          );
+        })}
+      </View>
     </ScreenShell>
   );
 }
 
-const styles = calmSheet({
-  center: { alignItems: 'center', gap: 12, paddingVertical: 40 },
-  lead: { color: colors.muted, fontSize: 15, lineHeight: 22, marginBottom: 8 },
-  muted: { color: colors.muted, fontSize: 14, lineHeight: 21 },
-  emptyCard: {
-    backgroundColor: colors.pink,
-    borderRadius: radius.card,
-    padding: 22,
-    gap: 12,
-  },
-  emptyIcon: { fontSize: 36, color: colors.danger },
-  emptyTitle: { fontSize: 22, fontWeight: '700', color: colors.text },
-  card: {
-    backgroundColor: colors.white,
-    borderRadius: radius.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 16,
-    marginBottom: 12,
-    gap: 10,
-  },
-  cardMuted: { opacity: 0.85, backgroundColor: colors.yellow },
-  cardHeader: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
-  typeIcon: {
-    width: 44,
-    height: 44,
-    borderRadius: 14,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  typeIconText: { fontSize: 20 },
-  cardText: { flex: 1, gap: 4 },
-  cardTitle: { fontSize: 17, fontWeight: '700', color: colors.text },
-  meta: { color: colors.muted, fontSize: 13 },
-  nutrition: { color: colors.text, fontSize: 13, marginTop: 2 },
-  unavailable: { color: colors.warning, fontSize: 13, marginTop: 4 },
-  heartButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.pink,
-  },
-  heartFilled: { fontSize: 22, color: colors.danger },
+const styles = StyleSheet.create({
+  centerText: { textAlign: 'center' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  card: { flexBasis: '47%', flexGrow: 1, maxWidth: '50%', backgroundColor: ui.card, borderRadius: 20, borderWidth: 1, borderColor: ui.line, padding: 8 },
+  cardBody: { gap: 2 },
+  cardMuted: { opacity: 0.6 },
+  photo: { width: '100%', height: 120, borderRadius: 14, backgroundColor: ui.sage },
+  heart: { position: 'absolute', right: 14, top: 14, width: 28, height: 28, borderRadius: 14, backgroundColor: ui.card, alignItems: 'center', justifyContent: 'center' },
+  name: { fontFamily: font.semibold, fontSize: 14, color: ui.ink, marginTop: 4 },
+  sub: { fontFamily: font.regular, fontSize: 12, color: ui.inkSoft },
   rtl: { writingDirection: 'rtl', textAlign: 'right' },
 });

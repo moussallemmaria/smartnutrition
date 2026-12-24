@@ -44,11 +44,13 @@ export function FieldError({ message }) {
   );
 }
 
-export function Chip({ label, selected = false, onPress, onRemove, tint, disabled = false }) {
+// soft: a chosen option is soft green with a tick (the one-section profile editor, 2026-12-18).
+export function Chip({ label, selected = false, onPress, onRemove, tint, disabled = false, soft = false }) {
   const calm = useCalm();
   const fill = tint ?? (calm ? ui.sage : colors.green);
   // Calm look: a chosen option is dark, like the pill toggles.
-  const calmSelected = calm && selected && !onRemove;
+  const softSelected = soft && selected && !onRemove;
+  const calmSelected = calm && selected && !onRemove && !soft;
   const content = (
     <>
       <Text
@@ -58,8 +60,10 @@ export function Chip({ label, selected = false, onPress, onRemove, tint, disable
           selected && styles.chipTextSelected,
           selected && calm && c.chipTextSelected,
           calmSelected && c.chipTextOn,
+          softSelected && c.chipTextSoft,
         ]}
       >
+        {softSelected ? '✓  ' : ''}
         {label}
       </Text>
       {onRemove ? <Text style={[styles.chipRemove, calm && c.chipRemove]}>×</Text> : null}
@@ -83,6 +87,7 @@ export function Chip({ label, selected = false, onPress, onRemove, tint, disable
         calm && c.chip,
         (selected || onRemove) && { backgroundColor: fill, borderColor: fill },
         calmSelected && c.chipOn,
+        softSelected && c.chipSoft,
         pressed && styles.pressed,
       ]}
     >
@@ -101,6 +106,7 @@ export function ChoiceChips({
   tint,
   disabled,
   dismissKeyboardOnPress = true,
+  soft = false,
 }) {
   const isSelected = (option) => (multiple ? value.includes(option.value) : value === option.value);
   const toggle = (option) => {
@@ -124,6 +130,7 @@ export function ChoiceChips({
           onPress={() => toggle(option)}
           tint={tint}
           disabled={disabled}
+          soft={soft}
         />
       ))}
     </View>
@@ -490,6 +497,8 @@ const c = calmSheet({
   chipText: { fontSize: 13, fontWeight: '500', color: ui.ink },
   chipTextSelected: { fontSize: 13, fontWeight: '600', color: ui.ink },
   chipTextOn: { color: ui.card },
+  chipSoft: { backgroundColor: ui.sage, borderColor: ui.sageTrack },
+  chipTextSoft: { color: ui.sageInk, fontWeight: '600' },
   chipRemove: { fontSize: 16, color: ui.ink },
   option: { borderRadius: 16, borderColor: ui.line, backgroundColor: ui.card },
   optionSelected: { borderColor: ui.sageInk, backgroundColor: ui.sage },

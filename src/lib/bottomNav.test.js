@@ -45,3 +45,46 @@ test('Ask AI shortcut opens the assistant on every tab screen only', () => {
   }
   assert.equal(BOTTOM_NAV_TABS.length, 5);
 });
+
+test('dietitian accounts get Home, Clients, Appointments, Availability, Profile and no Ask AI', () => {
+  const nav = require('./bottomNav');
+  assert.deepEqual(
+    nav.DIETITIAN_NAV_TABS.map((tab) => tab.label),
+    ['Home', 'Clients', 'Appointments', 'Availability', 'Profile'],
+  );
+  for (const tab of nav.DIETITIAN_NAV_TABS) {
+    assert.equal(nav.activeTabFor(tab.href, 'dietitian')?.key, tab.key);
+    assert.equal(nav.showAssistantShortcut(tab.href, 'dietitian'), false, tab.href);
+  }
+  // Regular User features are not dietitian tabs; dietitian pages are not Regular User tabs.
+  for (const path of ['/nutrition-assessment', '/assessment', '/dietitians']) {
+    assert.equal(nav.activeTabFor(path, 'dietitian'), null, path);
+  }
+  for (const path of ['/clients', '/appointments', '/availability']) {
+    assert.equal(nav.activeTabFor(path, 'user'), null, path);
+  }
+});
+
+test('account kind is remembered per user and resets for a different user', () => {
+  const nav = require('./bottomNav');
+  let calls = 0;
+  const stop = nav.subscribeAccountKind(() => { calls += 1; });
+  nav.setAccountKind('dietitian', 'diet-1');
+  assert.equal(nav.getAccountKind(), 'dietitian');
+  assert.equal(nav.activeTabFor('/clients')?.key, 'clients');
+  nav.forgetAccountKindUnless('diet-1');
+  assert.equal(nav.getAccountKind(), 'dietitian');
+  nav.forgetAccountKindUnless('user-2');
+  assert.equal(nav.getAccountKind(), 'user');
+  assert.equal(nav.activeTabFor('/clients'), null);
+  assert.equal(calls, 2);
+  stop();
+});
+
+test('Home tells the bar when the account is a dietitian', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const home = fs.readFileSync(path.join(__dirname, '../app/home.js'), 'utf8');
+  assert.match(home, /forgetAccountKindUnless\(session\.user\?\.id/);
+  assert.match(home, /setAccountKind\('dietitian', session\.user\?\.id/);
+});

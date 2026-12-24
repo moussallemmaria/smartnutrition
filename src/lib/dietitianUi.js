@@ -136,7 +136,33 @@ function activeFilterCount(filters = {}) {
     .filter((key) => filters[key] != null && filters[key] !== '').length;
 }
 
+// Compact labels for the redesigned list (2026-12-20).
+// Initials for the avatar circle; the server has no dietitian photos.
+function initialsOf(dietitian) {
+  const name = displayName(dietitian);
+  const letters = name.split(/\s+/).filter(Boolean).map((part) => part[0].toUpperCase());
+  return (letters.length > 1 ? letters[0] + letters[letters.length - 1] : letters[0] ?? 'D');
+}
+
+// "40 USD", or null when no price is published.
+function shortPrice(dietitian) {
+  if (dietitian?.consultationPrice == null || !dietitian?.consultationCurrency) return null;
+  const amount = dietitian.consultationPrice;
+  const text = Number.isInteger(amount) ? amount.toLocaleString('en-US') : amount.toFixed(2);
+  return `${text} ${dietitian.consultationCurrency}`;
+}
+
+// "Tomorrow" / "Today" / "Tue, 22 Dec" without the time, or null when nothing is open.
+function nextDay(dietitian, now = new Date()) {
+  if (!dietitian?.nextAvailableAt) return null;
+  const slot = formatSlot(dietitian.nextAvailableAt, now);
+  return slot ? slot.slice(0, slot.lastIndexOf(',')) : null;
+}
+
 module.exports = {
+  initialsOf,
+  shortPrice,
+  nextDay,
   MODE_FILTERS,
   AVAILABILITY_FILTERS,
   pickSummary,

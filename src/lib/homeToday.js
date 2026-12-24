@@ -304,8 +304,6 @@ const MENU_SECTIONS = Object.freeze([
     links: [
       { key: 'dietitians', iconName: 'medkit-outline', label: 'Dietitians', tone: 'mist', href: '/dietitians' },
       { key: 'appointments', iconName: 'calendar-outline', label: 'My appointments', tone: 'sage', href: '/appointments' },
-      { key: 'clients', iconName: 'people-outline', label: 'My clients', tone: 'lavender', href: '/clients' },
-      { key: 'availability', iconName: 'time-outline', label: 'My availability', tone: 'sand', href: '/availability' },
     ],
   },
   {

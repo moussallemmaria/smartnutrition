@@ -139,7 +139,52 @@ function countConfirmedHomeMeals(plan) {
   return count;
 }
 
+// Aisle sections for the list. The API sends no category, so items are sorted by name; anything
+// not recognised goes to Pantry. Checked in order, so specific words (peanut butter) win first.
+const GROCERY_AISLES = Object.freeze([
+  { key: 'produce', label: 'Fruit & veg', iconName: 'leaf-outline', tone: 'sage' },
+  { key: 'protein', label: 'Meat, fish & eggs', iconName: 'fish-outline', tone: 'blush' },
+  { key: 'dairy', label: 'Dairy', iconName: 'water-outline', tone: 'mist' },
+  { key: 'pantry', label: 'Pantry', iconName: 'basket-outline', tone: 'sand' },
+]);
+
+const AISLE_WORDS = [
+  ['pantry', ['peanut butter', 'almond butter', 'coconut water', 'olive oil', 'oil', "za'atar", 'spice', 'olives', 'tortilla', 'bread', 'pita']],
+  ['protein', ['chicken', 'beef', 'lamb', 'turkey', 'kafta', 'salmon', 'tuna', 'fish', 'shrimp', 'prawn', 'sardine', 'egg', 'eggs', 'tofu', 'meat']],
+  ['dairy', ['milk', 'cheese', 'feta', 'halloumi', 'labneh', 'yogurt', 'yoghurt', 'ayran', 'butter', 'cream', 'kefir']],
+  ['produce', ['tomato', 'cucumber', 'lettuce', 'greens', 'parsley', 'onion', 'pepper', 'eggplant', 'zucchini', 'spinach', 'broccoli', 'mushroom', 'mushrooms', 'lemon', 'lime', 'banana', 'apple', 'berries', 'berry', 'strawberries', 'dates', 'avocado', 'carrot', 'carrots', 'mint', 'orange', 'potato', 'sweet potato', 'garlic', 'cabbage', 'kale', 'arugula', 'celery', 'grapes', 'pear', 'peach', 'mango', 'pomegranate', 'fruit', 'vegetable', 'vegetables', 'herbs', 'cauliflower', 'beetroot', 'radish', 'corn']],
+];
+
+function escapeRegExp(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+const AISLE_PATTERNS = AISLE_WORDS.map(([key, words]) => [
+  key,
+  new RegExp(`(^|[^a-z])(${words.map(escapeRegExp).join('|')})([^a-z]|$)`),
+]);
+
+function aisleFor(name) {
+  const text = String(name ?? '').toLowerCase();
+  for (const [key, pattern] of AISLE_PATTERNS) {
+    if (pattern.test(text)) return key;
+  }
+  return 'pantry';
+}
+
+// Items grouped by aisle, in GROCERY_AISLES order; empty aisles are left out.
+function groupByAisle(items) {
+  const list = Array.isArray(items) ? items : [];
+  return GROCERY_AISLES.map((aisle) => ({
+    ...aisle,
+    items: list.filter((item) => aisleFor(item?.name) === aisle.key),
+  })).filter((aisle) => aisle.items.length > 0);
+}
+
 module.exports = {
+  GROCERY_AISLES,
+  aisleFor,
+  groupByAisle,
   formatUsedIn,
   describeOutdatedList,
   pickAccess,

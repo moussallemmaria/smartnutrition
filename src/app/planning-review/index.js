@@ -22,9 +22,14 @@ import {
   missingRequired,
   questionLook,
   stepAfter,
+  mealsPerDayChoices,
+  canRefreshAssessment,
   stepBefore,
   summarizeGeneratedPlan,
 } from '../../lib/adaptivePlanUi';
+import { calculateNutritionAssessment } from '../../api/nutritionAssessment';
+import { getProfile, getProfileOptions, saveProfile } from '../../api/profile';
+import { formFromProfile, requestFromForm } from '../../profileForm';
 import { clearSession, loadSession } from '../../session';
 import { font, ui, uiRadius } from '../../theme';
 
@@ -57,6 +62,9 @@ export default function PlanningReviewScreen() {
   const [pendingChoice, setPendingChoice] = useState(null);
   const [draft, setDraft] = useState('');
   const [notice, setNotice] = useState(null);
+  // "No, change it" on keep_meal_pattern asks for the new meals per day (2026-12-21).
+  const [mealsPick, setMealsPick] = useState(null);
+  const [newMeals, setNewMeals] = useState(null);
 
   const expired = useCallback(async () => {
     await clearSession();
@@ -68,6 +76,7 @@ export default function PlanningReviewScreen() {
   // Moving to a step also loads that question's saved text into the box.
   const goTo = (nextStep, questionnaire) => {
     setNotice(null);
+    setMealsPick(null);
     setStep(nextStep);
     const question = typeof nextStep === 'number' ? questionnaire?.questions?.[nextStep] : null;
     setDraft(question?.answerText || '');
@@ -136,7 +145,56 @@ export default function PlanningReviewScreen() {
       return;
     }
     setState((current) => ({ ...current, questionnaire: result.questionnaire }));
+    if (question.questionCode === 'keep_meal_pattern' && String(value).toLowerCase() === 'no') {
+      await openMealsPick(index);
+      return;
+    }
     goTo(stepAfter(index, result.questionnaire), result.questionnaire);
+  };
+
+  // Loads the profile and its meals-per-day range for the follow-up question.
+  const openMealsPick = async (index) => {
+    setBusy(true);
+    const [profileResult, optionsResult] = await Promise.all([
+      getProfile(state.session.accessToken, { force: true }),
+      getProfileOptions(state.session.accessToken),
+    ]);
+    setBusy(false);
+    if (profileResult.unauthorized || optionsResult.unauthorized) {
+      await expired();
+      return;
+    }
+    if (!profileResult.ok || !optionsResult.ok) {
+      setNotice(profileResult.ok ? optionsResult : profileResult);
+      return;
+    }
+    setMealsPick({
+      index,
+      profile: profileResult.profile,
+      choices: mealsPerDayChoices(optionsResult.options, profileResult.profile.preferredMealsPerDay),
+    });
+  };
+
+  // Saves the new meals per day on the profile; the next plan is built from it.
+  const chooseMeals = async (meals) => {
+    if (!mealsPick || busy) return;
+    setBusy(true);
+    setPendingChoice(meals);
+    setNotice(null);
+    const form = { ...formFromProfile(mealsPick.profile), preferredMealsPerDay: meals };
+    const result = await saveProfile(state.session.accessToken, requestFromForm(form));
+    setBusy(false);
+    setPendingChoice(null);
+    if (result.unauthorized) {
+      await expired();
+      return;
+    }
+    if (!result.ok) {
+      setNotice(result);
+      return;
+    }
+    setNewMeals(meals);
+    goTo(stepAfter(mealsPick.index, state.questionnaire), state.questionnaire);
   };
 
   const chooseOption = (index, value) => {
@@ -167,7 +225,18 @@ export default function PlanningReviewScreen() {
       setState((current) => ({ ...current, questionnaire: completed.questionnaire }));
     }
     setState((current) => ({ ...current, status: 'building' }));
-    const result = await generateNextAdaptivePlan(session.accessToken);
+    let result = await generateNextAdaptivePlan(session.accessToken);
+    // The profile changed since the last assessment (for example a new weight): update the
+    // assessment from the current profile and try once more.
+    if (!result.ok && canRefreshAssessment(result.blockerCodes)) {
+      const refreshed = await calculateNutritionAssessment(session.accessToken);
+      if (refreshed.unauthorized) {
+        setBusy(false);
+        await expired();
+        return;
+      }
+      result = refreshed.ok ? await generateNextAdaptivePlan(session.accessToken) : refreshed;
+    }
     setBusy(false);
     if (result.unauthorized) {
       await expired();
@@ -320,7 +389,11 @@ export default function PlanningReviewScreen() {
               key={question.questionCode}
               iconName={questionLook(question.questionCode).iconName}
               iconTone={!question.required && !question.answerText ? 'white' : 'sage'}
-              title={answerSummary(question)}
+              title={
+                question.questionCode === 'keep_meal_pattern' && newMeals && String(question.answerText).toLowerCase() === 'no'
+                  ? `Change to ${newMeals} meals a day`
+                  : answerSummary(question)
+              }
               subtitle={cleanPrompt(question.prompt)}
               onPress={locked ? undefined : () => goTo(index, questionnaire)}
               right={locked ? null : <Ionicons name="create-outline" size={18} color={ui.faint} />}
@@ -331,6 +404,11 @@ export default function PlanningReviewScreen() {
           <MessageBox kind="warning" title="Answer the questions marked “Not answered yet” first." />
         ) : null}
         {notice ? <MessageBox kind={notice.kind} title={notice.title} errors={notice.errors} /> : null}
+        {notice?.blockerCodes?.includes('ProfileIncomplete') ? (
+          <TextLinks>
+            <TextLink title="Complete my profile" onPress={() => router.push('/profile')} />
+          </TextLinks>
+        ) : null}
         <PillButton title="Create my plan" onPress={createPlan} loading={busy} disabled={missing.length > 0} />
       </ScreenShell>
     );
@@ -346,6 +424,51 @@ export default function PlanningReviewScreen() {
     );
   }
   const look = questionLook(question.questionCode);
+
+  if (mealsPick && mealsPick.index === index) {
+    return (
+      <ScreenShell variant="modern" onBack={() => setMealsPick(null)}>
+        <Progress done={index} total={total} />
+        <View style={styles.questionHead}>
+          <Text style={styles.counter}>
+            Question {index + 1} of {total}
+          </Text>
+        </View>
+        <IconBadge iconName={look.iconName} tone="sage" size={48} />
+        <Text style={styles.prompt} accessibilityRole="header">
+          How many meals a day would you like?
+        </Text>
+        <View style={styles.list}>
+          {mealsPick.choices.map((choice) => {
+            const saving = busy && pendingChoice === choice.value;
+            return (
+              <Pressable
+                key={choice.value}
+                accessibilityRole="radio"
+                accessibilityState={{ selected: choice.current, disabled: busy }}
+                accessibilityLabel={choice.label}
+                disabled={busy}
+                onPress={() => chooseMeals(choice.value)}
+                style={({ pressed }) => [styles.choice, pressed && { opacity: 0.85 }]}
+              >
+                <Text style={styles.choiceText}>
+                  {choice.label}
+                  {choice.current ? '  · now' : ''}
+                </Text>
+                {saving ? (
+                  <ActivityIndicator color={ui.ink} />
+                ) : (
+                  <View style={styles.radio} />
+                )}
+              </Pressable>
+            );
+          })}
+        </View>
+        <Text style={styles.pageBody}>Saved to your profile and used for your next plan.</Text>
+        {notice ? <MessageBox kind={notice.kind} title={notice.title} errors={notice.errors} /> : null}
+      </ScreenShell>
+    );
+  }
   const isChoice = question.inputType === 'choice' && Array.isArray(question.choices);
   const optional = !question.required;
 
