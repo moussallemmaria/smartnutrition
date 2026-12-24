@@ -289,7 +289,7 @@ Relayed by Maria from the project owner, Sarah:
 **Not CV yet. Remaining:**
 
 1. ~~The base script `ProposedSupabaseAuthRlsAndStorage.sql` needs the same policies (shared file; not edited).~~ Done, see section 12.
-2. A device check after the policy change: add, view and delete a progress photo.
+2. ~~A device check after the policy change: add, view and delete a progress photo.~~ Passed, see section 14.
 3. An end-to-end check of body-assessment photos (depends on FR-006).
 4. An owner decision on the full `UserProfiles` row, which an assigned dietitian and an administrator can still read directly in the database.
 
@@ -310,3 +310,11 @@ Fixed at Maria's request, separately from this requirement. Full backend run wit
 - **Model snapshot:** six multi-line check rules took the line endings of the source file, and one snapshot entry had CRLF. Both are LF now. Only invisible characters changed: no migration and no database change.
 - **Data-source scan:** `MealPlanExpiryIsolatedPostgresTests` now uses the guarded factory. That test was not run.
 - **Local settings test** now reads the value and no longer depends on spacing.
+
+## 14. Phone check after the policy change (2026-12-24)
+
+Maria tested on an iPhone (Expo Go) as a regular user, with the API on the isolated project. **Choose, view and delete a progress photo: passed.** The proxy log shows the upload 201, the lists 200 and the delete 200. The log does not cover viewing, which is Maria's report.
+
+The first two uploads were refused with 400 ("Use a JPEG, PNG or WebP photo."). The policy change was not the cause: the FR-080 screen sent iPhone HEIC files as they were. It now asks iOS for a compatible format, as the food-photo screen does (`src/app/progress-photos/index.js`). Frontend tests: 850/850.
+
+Not checked: taking a photo with the camera, body-assessment photos, and Android after the fix.

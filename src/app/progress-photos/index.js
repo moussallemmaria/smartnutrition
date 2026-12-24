@@ -112,7 +112,14 @@ export default function ProgressPhotosScreen() {
         return;
       }
       const options = { mediaTypes: ['images'], quality: 0.8 };
-      const result = camera ? await ImagePicker.launchCameraAsync(options) : await ImagePicker.launchImageLibraryAsync(options);
+      const result = camera
+        ? await ImagePicker.launchCameraAsync(options)
+        : await ImagePicker.launchImageLibraryAsync({
+          ...options,
+          // iPhone library photos are often HEIC, which the server refuses; Compatible asks iOS for a JPEG.
+          preferredAssetRepresentationMode:
+            ImagePicker.UIImagePickerPreferredAssetRepresentationMode?.Compatible ?? undefined,
+        });
       const mapped = mapImagePickerResult(result, source);
       if (mapped.kind !== 'ready') {
         if (mapped.kind === 'error') setNotice({ kind: 'warning', title: 'The photo could not be opened. Try again.' });
