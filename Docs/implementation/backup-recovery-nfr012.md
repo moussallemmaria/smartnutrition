@@ -284,7 +284,7 @@ Relayed by Maria: Sarah approved everything asked after the test.
 
 - **Status P → IT.**
 - **Port 5432:** allowed for the weekly read-only backup of the isolated project only. The rule stays for everything else, and the shared project is not included.
-- **Responsibilities:** Maria makes the weekly backup; Sarah keeps the encryption password.
+- **Responsibilities:** Maria makes the weekly backup; Sarah keeps the encryption password. *Changed later the same day: both hold it, see section 14.*
 
 **Still without an answer:** where the two encrypted copies are kept, and which Supabase plan each project is on.
 
@@ -296,6 +296,7 @@ Relayed by Maria, approved by Sarah:
 
 - **One encrypted copy on Maria's laptop only**, instead of two copies in two places. **Accepted risk:** if the laptop is lost or broken, there is no backup until the next one is made.
 - PostgreSQL 17 stays on that laptop for the weekly backup.
+- **Sarah and Maria both hold the encryption password** (agreed after the first backup), so Maria can make the backup alone. It is shared in person or through a password manager, never by chat or email, and the same password is used every time.
 - **IT → CV** once the first backup is made and checked.
 
 ### How it is made
