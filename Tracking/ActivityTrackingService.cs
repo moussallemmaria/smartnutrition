@@ -116,6 +116,7 @@ public sealed class ActivityTrackingService
         CancellationToken cancellationToken)
     {
         await using var scope = await _database.BeginAsync(userId, cancellationToken);
+        await UserWriteLock.AcquireAsync(scope.Db, userId, cancellationToken);
         var access = await EnsureUserAsync(scope.Db, userId, cancellationToken);
         if (access is not null)
         {

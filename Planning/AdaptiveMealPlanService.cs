@@ -277,6 +277,7 @@ public sealed class AdaptiveMealPlanService
         }
 
         await using var scope = await _database.BeginAsync(userId, cancellationToken);
+        await UserWriteLock.AcquireAsync(scope.Db, userId, cancellationToken);
         var userAccess = await EnsureUserAsync(scope.Db, userId, cancellationToken);
         if (userAccess is not null)
         {
