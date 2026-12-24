@@ -133,6 +133,7 @@ public sealed class MealPlanService
         var assessment = gate.LatestAssessment;
 
         await using var scope = await _database.BeginAsync(userId, cancellationToken);
+        await UserWriteLock.AcquireAsync(scope.Db, userId, cancellationToken);
         var db = scope.Db;
 
         var profile = await db.UserProfiles.AsNoTracking()
@@ -399,6 +400,7 @@ public sealed class MealPlanService
         }
 
         await using var scope = await _database.BeginAsync(userId, cancellationToken);
+        await UserWriteLock.AcquireAsync(scope.Db, userId, cancellationToken);
         var db = scope.Db;
 
         var access = await EnsureUserAsync(db, userId, cancellationToken);

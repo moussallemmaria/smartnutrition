@@ -1,6 +1,6 @@
 # NFR-006 Data Integrity: audit, tests and PostgreSQL test plan
 
-**Date:** 2026-12-24. **Status:** IT (unchanged).
+**Date:** 2026-12-24. **Status:** IT (unchanged). **Sections 1 to 6 are kept as written before the fix. The three gaps are now fixed and tested on a local PostgreSQL 17: see section 7.**
 **SRS:** NFR-006 (Must, Whole System).
 
 - User level: "The user's nutrition and progress information shall remain consistent."
@@ -151,3 +151,64 @@ Not requested: the isolated project, the shared project, port 5432, any download
 ## 6. Status
 
 **Recommendation: stay at IT.** The criterion asks for proof that information "remains consistent after updates", and section 3 shows cases where it does not. CV can be considered after the fix and a passed test on PostgreSQL. The status is Sarah's decision.
+
+## 7. Approval, fix and PostgreSQL test (2026-12-24)
+
+**Relayed by Maria: Sarah approved all three points in section 5.**
+
+### The fix
+
+`Data/UserWriteLock.cs` takes one database lock per user (`pg_advisory_xact_lock`) until the transaction ends. It is the first command in four writes, so a request that waited sees what the previous one saved. No database change is needed.
+
+| Write | Second request now |
+|---|---|
+| Complete or undo a glass of water | Gets the saved state; no second log |
+| Step sync | Updates the same row |
+| Generate the first plan | Is refused: "You already have a meal plan for these dates." |
+| Generate the next plan | Is refused |
+
+The next plan was not one of the three gaps in the approval message. It has the same weakness (section 1) and could otherwise still overlap with a first plan, so it takes the same lock.
+
+### Test on a temporary local PostgreSQL 17.12
+
+`DataIntegrityDisposablePostgresTests` runs the real services with the real `smartnutrition_api` login and row-level security: **13 of 13 passed**. Each two-session check ran 20 times.
+
+| Plan # | Check | With the lock | Lock switched off (1 run) |
+|---|---|---|---|
+| 1 | Same glass of water twice | 1 linked log; undo leaves 0 | 2 logs; undo leaves 1 |
+| 2 | Steps for the same day twice | 1 row, 1,000 or 1,500 steps | 2 rows, 2,500 steps |
+| 3 | First plan twice | 1 active plan, 1 refusal | 2 active plans |
+| 4 | Next plan twice | 1 new active plan | 2 active plans |
+| 5 | Two different meals for one slot | 1 log, same meal as the slot | Not applicable (unique index) |
+| 7 | Free meal change twice | 1 saved, 1 refused | Not applicable (trigger) |
+| 12 | Forced failure before commit (first plan, steps, water, meal choice) | Nothing saved | Not applicable |
+| 13 | Invalid, orphan and wrong-owner row | All refused (23514, 23503, owner trigger) | Not applicable |
+
+Also: two different users do not wait for each other (1 run), and the server log shows no deadlock. The final query found 1 repeated step row, 1 unlinked water log and 2 overlapping plan pairs, the number the four lock-off runs were expected to leave.
+
+The lock-off column shows that the gaps in section 3 were real on PostgreSQL and that these checks detect them.
+
+### Differences from the plan
+
+- **Schema.** The repository's scripts cannot build the whole database from empty: `ApplyAppointmentClinicOwnership.sql` (FR-073) requires exactly 29 existing appointments, and the audit-log, suspension and catalog-retirement scripts need FR-073. No script was changed and no data was faked. The tables, checks and indexes came from the EF model (`dotnet ef dbcontext script`), followed by the base security script, the two meal-change scripts and the catalog-link script. An empty EF history table and small stand-ins for Supabase's `auth` and `storage` were added.
+- **Two processes.** Both sessions ran in one test process and called the code behind the in-process locks directly, instead of using two processes.
+- **Meeting point.** The first session waits up to 0.4 seconds for the second before saving. With the lock, the second cannot arrive, which is the expected result.
+
+### Not run
+
+- **Checks 8 to 10** (appointments and payments) need the FR-073 rules, which could not be installed.
+- **Check 11** (food photo) was not repeated; the earlier FR-041 result stands.
+- **Check 6** (choose a meal while asking for new options) was not run and not fixed: it was not part of the approval. The possible effect is a chosen meal that is no longer among the options; its log still matches the choice.
+- The app, a phone, the isolated project and the shared project were not used. No existing data was checked for old duplicates; the fix does not repair them.
+
+### Automated tests without a database
+
+Backend: **2,496 of 2,496 passed** (4 new: the lock is the first command in each of the four writes). The PostgreSQL class is opt-in and not counted.
+
+### Cleanup
+
+The temporary server was stopped, and its data, password and program copy were deleted. Port 55432 is free. The file list, count and size in the backup folder are unchanged. No Supabase project, User Secrets, `.env` or `appsettings` file was used or changed.
+
+### Status
+
+**Recommendation: stay at IT for now.** Water, activity, meals and plan selections are now shown to stay consistent on PostgreSQL. Two simultaneous sessions for appointments and payments are still untested. Sarah can either ask for that test, which needs a local copy of the isolated project's schema (structure only, a separate approval), or accept it as a limitation and move NFR-006 to CV.
