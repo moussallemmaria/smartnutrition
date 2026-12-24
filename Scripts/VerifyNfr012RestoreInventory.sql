@@ -1,5 +1,5 @@
 -- NFR-012 (2026-12-24): inventory of a database, for comparing a source with its restored copy. READ-ONLY.
--- Prepared for review: NOT RUN, and its syntax has not been checked against PostgreSQL.
+-- Runs and results are recorded in Docs/implementation/backup-recovery-nfr012.md, section 12.
 -- Run only with the owner's explicit approval, on the isolated project or a local disposable copy; never the shared
 -- project. Plan and pass rules: Docs/implementation/backup-recovery-nfr012.md, section 9.
 -- Run it on the source and on the copy with the same PostgreSQL major version, then compare the two outputs.

@@ -1,15 +1,15 @@
-# NFR-012 Data Backup and Recovery: proposed policy and restore-test plan
+# NFR-012 Data Backup and Recovery: policy and restore test
 
-**Date:** 2026-12-24. **Status:** M (unchanged). **This is a proposal: no backup has been made and no restore has been tested.**
+**Date:** 2026-12-24. **Status:** P (M → P on 2026-12-24, owner approval; see section 12). Sections 1 to 11 are the proposal and plan as written before the test, except where marked. **The restore test passed; see section 12.**
 **SRS:** NFR-012 (Must, applies to Data Storage).
 
 - User level: "Important user records should not be permanently lost because of a system failure."
 - System level: "The system shall maintain appropriate backups for eligible application data and shall support restoration according to the project's defined recovery policy."
 - Verification criterion: "A controlled recovery test shall demonstrate restoration of eligible backed-up data."
 
-This session was code reading, Supabase's public documentation and writing. No database, Supabase project or Storage was contacted, and nothing was dumped, restored, installed or created. No application code changed. The existing script, schema, privacy, deletion and database-guard tests still pass (276 of 276, no database); they do not test backup or recovery.
+When sections 1 to 11 were written, the work was code reading, Supabase's public documentation and writing. No database, Supabase project or Storage was contacted, and nothing was dumped, restored, installed or created. No application code changed. The existing script, schema, privacy, deletion and database-guard tests still pass (276 of 276, no database); they do not test backup or recovery.
 
-| Part | State on 2026-12-24 |
+| Part | State before the test (2026-12-24) |
 |---|---|
 | Recovery policy | Written here, **waiting for Sarah's decision** |
 | Backups | **None made by the project.** Whether Supabase makes any depends on the plan, which was not checked |
@@ -58,7 +58,7 @@ Read on 2026-12-24 from the official pages listed in section 11.
 
 Settings that are not secret but are needed to start again: the rest of the keys in `configuration.md`, and the `EXPO_PUBLIC_*` names in `.env.example`.
 
-## 3. Proposed policy (Sarah decides)
+## 3. Policy (approved by Sarah on 2026-12-24)
 
 RPO is how much recent data may be lost. RTO is how long recovery may take.
 
@@ -70,7 +70,7 @@ RPO is how much recent data may be lost. RTO is how long recovery may take.
 | Retention | The last 4 dumps, and none older than 30 days | Limits how long deleted data stays in backups |
 | Copies | Two encrypted copies in two places, at least one outside Supabase | Deleting the project deletes Supabase's own backups |
 | Restore test | Once now, then after a major database change | A backup that was never restored is not proven |
-| Photo files | **Not backed up; accepted as a limitation** | They are private body and progress images. Copying them adds privacy risk, and no backup tool exists for them yet |
+| Photo files | **Not backed up; limitation accepted by Sarah** | They are private body and progress images. Copying them adds privacy risk, and no backup tool exists for them yet |
 
 If Sarah wants photos covered, that is separate work: a way to download them, encrypted storage, and a restore test for files. Until then, a lost photo file cannot be recovered.
 
@@ -137,7 +137,7 @@ pg_dump --host=<session-pooler-host> --port=5432 --username=postgres.oyfkgluxjnf
 - The team works from laptops. A lost laptop loses that copy, which is why there must be two.
 - The shared project is not covered by any check in this document.
 
-## 9. Controlled restore test (plan, not run)
+## 9. Controlled restore test (plan; run on 2026-12-24, see section 12)
 
 **Goal:** show that data from the isolated project can be restored completely into an empty database.
 
@@ -183,7 +183,9 @@ If the restore stops on an existing `public` schema or a missing role, fix the *
 
 **Undo:** the isolated project is only read, so there is nothing to undo there. Locally, cleanup is the undo.
 
-## 10. Decisions and approvals needed from Sarah
+## 10. Decisions and approvals asked of Sarah
+
+*Answered on 2026-12-24, see section 12.*
 
 **Decisions**
 
@@ -213,3 +215,61 @@ If the restore stops on an existing `public` schema or a missing role, fix the *
 7. Connecting to Postgres: https://supabase.com/docs/guides/database/connecting-to-postgres
 
 Plans, prices and limits can change; check them again before relying on them. The bulk photo download method was not confirmed: the page tried did not load.
+
+## 12. Decisions and restore test (2026-12-24)
+
+**Relayed by Maria: Sarah approved everything asked in section 10.** That covers the policy in section 3, the photo-file limitation, the five approvals for one restore test, and M → P. Still without an answer: who makes the weekly backup, who holds the encryption password, and which Supabase plan each project is on.
+
+**Result: passed.** All 2,823 rows in the 111 tables of the isolated project's `public`, `auth` and `storage` schemas were restored into an empty database, with the same content.
+
+| Fact | Value |
+|---|---|
+| Source | Isolated project `oyfkgluxjnflnppkijyb`, PostgreSQL 17.11. Only read. The shared project was not contacted |
+| Connection | Dump: session pooler, port 5432, once. The two inventories: port 6543 |
+| Dump | 812,913 bytes, 89 seconds, SHA-256 `26d5cbdfb03fff614b5730139ced2d62b3c1213592709319bb52f9d8da3d370f` |
+| Data steady during the dump | Inventories before and after are identical (3,292 lines) |
+| Target | Temporary PostgreSQL 17.12 on Maria's laptop, `127.0.0.1:55432`; the download matched its published SHA-256 |
+| Script | `VerifyNfr012RestoreInventory.sql`, SHA-256 `0a43c7e959254513599cb45031ac7e671fa998c1b040193d08ea5066a60d7e16` as run (commit `6831412`; only a comment changed since); tried first on a local sample database |
+
+### Checks on the restored copy
+
+| Check | Result |
+|---|---|
+| Tables | 111 of 111, none before the restore |
+| Rows and content digests | 111 of 111 tables equal: `public` 2,436 rows, `auth` 300, `storage` 87 |
+| Columns, constraints, indexes | 856, 510 and 354, all equal |
+| Policies, triggers, functions, sequences | 150, 69, 89 and 1, all equal; RLS setting equal on every table |
+| Client permissions | 134 table and 19 function entries equal |
+| Ownership | On 33 of 33 tables with a `UserID`, one user sees all their own rows and 0 of another user's, and changes 0 of them; an anonymous caller is refused |
+| Rules | A valid row is accepted; an invalid amount (23514) and an orphan row (23503) are refused |
+| Links | Every `Users` row has its sign-in account (25 accounts, 24 with a password hash); 2 photo records in both tables |
+| The comparison can fail | Changing one number in one row of a second copy was detected, on that table only |
+
+### Differences, all explained
+
+- **60 rule texts** (58 constraints, 2 indexes) are written differently by PostgreSQL after a restore. The table rules were compared again as text: only the place of type casts changed and, in one rule, a redundant bracket around `AND` conditions.
+- **Extensions:** `pg_stat_statements` and `supabase_vault` were not installed locally. They are Supabase platform parts outside the three schemas. **Any secrets stored in Supabase Vault are not in this backup**; whether there are any was not checked.
+- **`postgres` role:** an administrator locally, not on Supabase.
+- **Server version:** 17.12 instead of 17.11.
+
+### What went wrong
+
+The first restore stopped at once with `schema "public" already exists`, and nothing was kept. The database was recreated empty, `btree_gist`, `pgcrypto` and `uuid-ossp` were installed, and the restore was repeated with a contents list (`pg_restore --use-list`) that leaves out only the `CREATE SCHEMA public` entry. It then finished without errors. **Section 6, step 6 needs this same step.**
+
+### Time
+
+The restore itself took 2.3 seconds. The whole test, from the PostgreSQL download to the last check, took about 8 minutes. This covers the database only: not setting up a new Supabase project, its settings, or the app. The one-working-day RTO therefore fits, but has not been measured from end to end.
+
+### Cleanup
+
+The temporary server was stopped, and its data, the dump, the outputs, the PostgreSQL files and the download were deleted. Port 55432 is free. The files were deleted normally, not securely wiped. The dump was not encrypted during the few minutes it existed. It held password hashes and, according to a comment in `VerifyNfr004RlsOwnershipIsolated.sql`, the owner's real account.
+
+### Still open
+
+1. **No backup exists now.** The test dump was deleted as approved. The first real weekly backup, encrypted and in two places, has not been made.
+2. **Port 5432 was approved once.** Weekly backups need a standing exception for this one read-only use.
+3. The three unanswered questions at the top of this section.
+4. Not proven: photo files (not backed up), restoring into a new Supabase project, signing in on the restored copy, the app running on it, and the shared project.
+5. The list of completed deletions to apply after a restore (section 7) does not exist. It is needed before permanent deletion is ever enabled.
+
+**Status.** The verification criterion, "a controlled recovery test shall demonstrate restoration of eligible backed-up data", was demonstrated for the isolated project's database. The system-level text also says the system "shall maintain" backups, and none is kept yet. **Recommendation: P → IT now, and CV after the first real encrypted backup is stored.** Both are Sarah's decision.
