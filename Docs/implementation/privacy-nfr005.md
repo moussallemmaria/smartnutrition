@@ -400,7 +400,7 @@ finished: script reached ROLLBACK
 
 The base script `Scripts/ProposedSupabaseAuthRlsAndStorage.sql` now carries the same three changes (file edit only, not executed); `PrivacyAccessMatrixTests` guards it. Any API on the isolated project needs this commit's server code: older code shows the six fields as empty in My clients.
 
-Remaining: a look at My clients in the running app. Undo: `Scripts/RollbackNfr005ProfileNameOnly.sql` (not run).
+**App check after the change (2026-12-24): passed.** Maria signed in as a dietitian and reported that all client details still show in My clients. The proxy log shows the client list and one client page returning 200. Undo: `Scripts/RollbackNfr005ProfileNameOnly.sql` (not run).
 
 ```
 ROW | public | UserProfiles | user_profiles_own | ALL | ("UserID" = auth.uid()) | ("UserID" = auth.uid())
