@@ -288,7 +288,15 @@ Relayed by Maria from the project owner, Sarah:
 
 **Not CV yet. Remaining:**
 
-1. The base script `ProposedSupabaseAuthRlsAndStorage.sql` needs the same policies (shared file; not edited).
+1. ~~The base script `ProposedSupabaseAuthRlsAndStorage.sql` needs the same policies (shared file; not edited).~~ Done, see section 12.
 2. A device check after the policy change: add, view and delete a progress photo.
 3. An end-to-end check of body-assessment photos (depends on FR-006).
 4. An owner decision on the full `UserProfiles` row, which an assigned dietitian and an administrator can still read directly in the database.
+
+## 12. Base script aligned (2026-12-24)
+
+With Sarah's agreement, relayed by Maria, `Scripts/ProposedSupabaseAuthRlsAndStorage.sql` now carries the same five policy changes, so running it again does not restore the wider access. **File edit only: it was not executed.** `PrivacyAccessMatrixTests.Base_script_keeps_photos_owner_only_and_administrators_out_of_health_rows` guards it.
+
+Tests that read SQL scripts: 275 run, 263 passed, 12 failed. All 12 are among the 15 known failures in section 2; none is new.
+
+`RollbackNfr005PrivacyPolicies.sql` restores the earlier policies in the database only. If it is ever used, this file must be reverted too.

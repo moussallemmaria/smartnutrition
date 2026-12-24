@@ -306,6 +306,32 @@ public sealed class PrivacyAccessMatrixTests
         }
     }
 
+    // Running the base script again must not bring back the wider access.
+    [Fact]
+    public void Base_script_keeps_photos_owner_only_and_administrators_out_of_health_rows()
+    {
+        var sql = File.ReadAllText(Path.Combine(AdminAuditServiceTests.RepoRoot(), "Scripts", "ProposedSupabaseAuthRlsAndStorage.sql"))
+            .ReplaceLineEndings("\n");
+        string Policy(string name)
+        {
+            var start = sql.IndexOf("CREATE POLICY " + name + " ", StringComparison.Ordinal);
+            Assert.True(start >= 0, name);
+            return sql[start..sql.IndexOf(';', start)];
+        }
+
+        Assert.DoesNotContain("CREATE POLICY media_dietitian_read ", sql, StringComparison.Ordinal);
+        foreach (var name in new[] { "nutrition_photos_select", "media_own", "body_assessments_own", "medical_conditions_own" })
+        {
+            Assert.Contains("auth.uid()", Policy(name), StringComparison.Ordinal);
+            Assert.DoesNotContain("is_admin", Policy(name), StringComparison.Ordinal);
+            Assert.DoesNotContain("is_assigned_dietitian", Policy(name), StringComparison.Ordinal);
+        }
+
+        // Kept on purpose: needed for care.
+        Assert.Contains("is_assigned_dietitian", Policy("medical_conditions_dietitian_read"), StringComparison.Ordinal);
+        Assert.Contains("is_assigned_dietitian", Policy("body_assessments_dietitian_read"), StringComparison.Ordinal);
+    }
+
     // ---- helpers ---------------------------------------------------------------------------------------------------
 
     private static void AssertNoOwnerData(World world, object? value)
