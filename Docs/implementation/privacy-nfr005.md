@@ -1,6 +1,6 @@
 # NFR-005 Privacy: audit and verification report
 
-**Date:** 2026-12-24. **Status:** P (unchanged). **Proposed:** IT now; CV once the owner decides the open points in section 6.
+**Date:** 2026-12-24. **Status:** IT (P → IT on 2026-12-24, owner approval; see section 11). Sections 1 to 10 are kept as written at the time.
 **SRS:** NFR-005 (Must, Whole System).
 
 - User level: "Users shall have control over their personal and body-image data."
@@ -278,3 +278,17 @@ PASS | after: UserProfiles (kept) / other user  | client owns 1 | sees 0
 INFO | after: UserProfiles (kept) / administrat | client owns 1 | sees 1
 SUMMARY | counted checks 24 | passed 24 | failed 0
 ```
+
+## 11. Owner decisions and status (2026-12-24)
+
+Relayed by Maria from the project owner, Sarah:
+
+- **Permanent-deletion exception accepted**, with the wording proposed in section 6: "Users can request, track and cancel account deletion, and can delete their photos immediately. Permanent erasure after the 30-day period is implemented but disabled, and was never executed or verified. Accepted for the isolated prototype scope."
+- **Status P → IT approved.** NFR totals: CV 1, IT 9, P 0, M 2.
+
+**Not CV yet. Remaining:**
+
+1. The base script `ProposedSupabaseAuthRlsAndStorage.sql` needs the same policies (shared file; not edited).
+2. A device check after the policy change: add, view and delete a progress photo.
+3. An end-to-end check of body-assessment photos (depends on FR-006).
+4. An owner decision on the full `UserProfiles` row, which an assigned dietitian and an administrator can still read directly in the database.
