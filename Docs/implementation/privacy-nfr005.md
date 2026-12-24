@@ -431,3 +431,7 @@ PASS | after: is_admin() / administrator        | administrator only
 PASS | after: trusted login can read profiles   | BYPASSRLS and SELECT
 SUMMARY | counted checks 24 | passed 24 | failed 0
 ```
+
+## 16. Owner decision (2026-12-24)
+
+Relayed by Maria from Sarah: NFR-005 stays **IT**, and NFR-012 may start. Open for CV: the end-to-end check of body-assessment photos (depends on FR-006).
