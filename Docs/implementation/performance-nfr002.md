@@ -1,6 +1,6 @@
 # NFR-002 Performance: cause of the slow payment history, fix and measurement plan
 
-**Date:** 2026-12-25. **Status:** IT. **Measured live later the same day: the 2-second target is not met (section 8). Sections 1 to 7 are kept as written before that measurement.**
+**Date:** 2026-12-25. **Status:** IT. **Measured live twice the same day: the 2-second target is not met (sections 8 and 11). Sections 1 to 7 are kept as written before that measurement.**
 **SRS:** NFR-002 (Must, Whole System).
 
 - User level: "Normal application interactions should respond without unnecessary delay."
@@ -253,3 +253,70 @@ Approved by Maria. Synthetic users only; no Supabase project was contacted.
 **Cleanup:** the server, its data, password and program copy were deleted. Port 55432 is free, and the backup tools folder has the same number of files.
 
 **Not verified:** the combined message through Supabase's pooler, the refusal of a suspended account in the app, and the new speed. These need the isolated project or a phone.
+
+## 11. Second live measurement (2026-12-25, after the session change)
+
+Approved by Maria. Same computer, database and demo accounts as in section 8, with the code of commit `41d7444`. Each group was measured twice: 6 calls at a time, as before, and 1 at a time, which is closer to one person using the app.
+
+**Result: much faster, but the target is still not met.**
+
+| Run | Within 2 s | Target |
+|---|---|---|
+| Section 8, 6 at a time | 3 of 343 (0.9%) | 95% |
+| Now, 6 at a time | 84 of 260 (32.3%) | 95% |
+| Now, 1 at a time | 48 of 119 (40.3%) | 95% |
+
+Times in milliseconds, after the first call of each endpoint.
+
+| Account | Endpoint | Median, section 8 | Median, 6 at a time | p95 | Over 2 s | Median, 1 at a time | Over 2 s |
+|---|---|---|---|---|---|---|---|
+| Regular user | Payment history | 3,521 | 1,609 | 2,036 | 1/10 | 2,309 | 3/4 |
+| | Profile | 5,646 | 3,014 | 4,009 | 10/10 | 2,899 | 4/4 |
+| | Latest assessment | 5,608 | 3,242 | 3,983 | 10/10 | 2,890 | 4/4 |
+| | Grocery list (404, no list) | 4,004 | 2,027 | 2,385 | 6/10 | 1,897 | 1/4 |
+| | Progress analytics | 12,227 | 8,097 | 9,544 | 10/10 | 7,772 | 4/4 |
+| | Activity | 4,048 | 1,975 | 2,704 | 5/10 | 1,848 | 0/3 |
+| | Appointments | 6,983 | 3,074 | 5,151 | 10/10 | 2,926 | 3/3 |
+| | Dietitians | 5,780 | 3,449 | 5,285 | 10/10 | 3,909 | 3/3 |
+| | Favourites | – | 2,656 | 2,923 | 10/10 | 2,065 | 5/5 |
+| | Workouts | – | 2,256 | 2,538 | 6/10 | 1,795 | 0/5 |
+| | Water reminders | – | 2,502 | 3,390 | 10/10 | 2,080 | 5/5 |
+| | Notification settings | – | 2,045 | 2,508 | 7/10 | 1,524 | 0/5 |
+| | Subscription | – | 2,915 | 3,250 | 10/10 | 2,296 | 5/5 |
+| | Dietitian directory | – | 4,366 | 5,394 | 10/10 | 3,604 | 5/5 |
+| Dietitian | Payment history | 3,563 | 1,525 | 2,028 | 1/10 | 1,526 | 0/5 |
+| | Appointments | 6,257 | 3,038 | 3,270 | 10/10 | 3,025 | 5/5 |
+| | Clients | 5,133 | 2,516 | 2,588 | 10/10 | 2,511 | 5/5 |
+| | Availability | 4,668 | 2,534 | 2,572 | 10/10 | 2,510 | 5/5 |
+| | Price | 4,200 | 1,754 | 2,225 | 1/10 | 1,765 | 0/5 |
+| Clinic administrator | Payment history | 3,158 | 1,280 | 1,321 | 0/10 | 1,271 | 0/5 |
+| | Clinic list | 2,997 | 1,255 | 1,359 | 0/10 | 1,253 | 0/5 |
+| | Clinic page | 3,399 | 1,785 | 3,271 | 1/10 | 1,772 | 0/5 |
+| | Statistics | 2,645 | 1,024 | 1,072 | 0/10 | 1,008 | 0/5 |
+| | Appointments | 4,258 | 2,295 | 3,085 | 10/10 | 2,273 | 5/5 |
+| | Dietitians | 3,968 | 2,016 | 2,071 | 8/10 | 2,014 | 4/5 |
+| | Availability | 4,255 | 2,274 | 2,849 | 10/10 | 2,270 | 5/5 |
+
+### What it shows
+
+- **Payment history now takes 1.3 to 1.6 s with 6 calls at a time**, against 3.2 to 3.6 s in section 8. The clinic administrator had no slow call. The regular user did: 1 of 10, and 3 of 4 with one call at a time (median 2.3 s).
+- **9 of 26 endpoints had no call over 2 s with one call at a time.** The others did.
+- **One trip took about 0.25 s:** clinic payment history makes 5 trips in 1.27 s, and statistics makes 4 in 1.01 s. In section 8 a trip took about 0.38–0.45 s. **So part of the improvement comes from a faster connection that evening, not only from the code.**
+- At 0.25 s per trip, about 7 trips fit into 2 seconds, and fewer when the connection is slower. The endpoints still over 2 s make more trips than that.
+- Working one call at a time gave similar medians for the clinic administrator and the dietitian. For them, the 6 parallel calls were not the main reason for the slow times.
+
+### Limits
+
+- Few calls per endpoint: 10 with 6 at a time, and 3 to 5 with one at a time. With 10 or fewer calls, p95 is simply the slowest call.
+- The regular user's one-at-a-time run reached its time limit: 29 of 40 calls.
+- Weekly reports (402) and bookable times (400) were not measured. The first needs a paid plan and the second was refused; the script sends it without extra values.
+- Administrator pages, saving actions and app screens were not measured.
+- The dietitian names warning of section 8 appeared again. The dietitian lists may behave differently once that script is applied.
+
+The API was stopped afterwards. The combined session message ran on the isolated project through its pooler without a database error in the log. No suspended account was used there.
+
+### Next steps
+
+1. **Decide where the API and database will run.** In the same region a trip takes far less time, which would help every endpoint at once.
+2. Or reduce the queries screen by screen, starting with progress analytics (about 8 s), the dietitian lists, profile and appointments.
+3. Measure again under the chosen conditions, with more calls per endpoint.
