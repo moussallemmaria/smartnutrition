@@ -1,49 +1,54 @@
-# Hosting the API in Tokyo: setup steps
+# Hosting the API in India: setup steps
 
-**Date:** 2026-12-25. **Status: not deployed. Azure for Students refused Japan East.**
+**Date:** 2026-12-25. **Status: the web app exists in Azure, steps 1–4 are done. The API is not uploaded yet.**
 
-> **Result of the first attempt (2026-12-25).** Maria's student account is active ($100 credit). Creating the web app in Japan East was refused by the policy "Allowed resource deployment regions". It allows only Austria East, Denmark East, India South Central, Spain Central and Belgium Central. None is near Tokyo, so the Azure steps below cannot be used with the database in Tokyo.
->
-> **Proposed instead: Fly.io, which has Tokyo.** A 512 MB server there costs about $4.83 a month if it runs all the time ($3.69 × 1.31 for Tokyo). The Free plan covers $5 of usage a month but needs a bank card. If usage passes $5, the whole month is billed. Not checked: whether 512 MB is enough. The settings in steps 4 and 5 stay the same; the other steps need a Fly.io version. Sources: [prices](https://fly.io/docs/about/pricing/), [Free plan](https://fly.io/docs/about/free-trial/).
+| | |
+|---|---|
+| Web app | `smartnutrition-api`, resource group `smartnutrition` |
+| Address | `https://smartnutrition-api-awavahggefg7aaag.indiasouthcentral-01.azurewebsites.net` |
+| Region and plan | India South Central, Linux, Basic B1, $13.14 a month from Maria's $100 student credit |
+| Next | Step 5 (secrets, Maria only) |
 
-## Why Tokyo
+## Why India
 
-The app is slow because the API makes several trips to a database in Tokyo, and each takes about 0.25 s ([`performance-nfr002.md`](performance-nfr002.md), section 11). Maria chose the isolated project `oyfkgluxjnflnppkijyb` for the final version. It is in Tokyo (`ap-northeast-1`), so the API goes there too and the database does not move.
+The app is slow because the API makes several trips to a database in Tokyo, and each takes about 0.25 s from Lebanon ([`performance-nfr002.md`](performance-nfr002.md), section 11). Maria chose the isolated project `oyfkgluxjnflnppkijyb` for the final version. It is in Tokyo (`ap-northeast-1`).
 
-**Expected, not measured:** about 0.3–0.6 s for most requests.
+The first plan was to put the API in Tokyo too. Azure refused Japan East: the policy "Allowed resource deployment regions" allows this student account only Austria East, Denmark East, India South Central, Spain Central and Belgium Central. India is the closest of these to Tokyo. Fly.io has Tokyo but needs a bank card, which Maria cannot use. The database does not move.
+
+**Expected, not measured:** payment history about 0.8 s, profile and appointments about 1.6 s, dietitian directory about 1.9 s, progress analytics about 4 s. Progress analytics would still miss the 2 s target and needs fewer database queries.
 
 ## Before starting
 
 - **Student account:** Azure for Students gives a $100 credit for 12 months without a bank card. It needs a full-time student aged 18 or older and a university email. Lebanon was not confirmed on the offer page.
-- **Region:** student accounts may use only some regions. If Japan East is refused, stop at step 2; Fly.io also has Tokyo.
-- **Cost:** a Linux B1 plan in Japan East is $0.019 per hour, about $14 a month, so the credit lasts about 7 months. **Stopping the app does not stop the cost; deleting the plan does.**
+- **Cost:** Azure showed $13.14 a month, so the credit lasts about 7 months. **Stopping the app does not stop the cost; deleting the plan does.**
 - **This is a demo server.** Card, Whish and OMT payments are simulated there. Do not use real personal or medical data.
 
 ## Steps
 
-### 1. Create the account (Maria)
+### 1. Create the account (done)
 
 Sign up at <https://azure.microsoft.com/free/students> with the university email.
 
-### 2. Create the web app (Maria)
+### 2. Create the web app (done)
 
 In <https://portal.azure.com>: **Create a resource → Web App**.
 
 | Field | Value |
 |---|---|
-| Resource group | New: `smartnutrition` |
-| Name | Free choice; it becomes part of the address |
+| Resource group | `smartnutrition` |
+| Name | `smartnutrition-api` |
 | Publish | Code |
 | Runtime stack | .NET 10 (LTS). The package brings its own .NET 9, see "Notes" |
 | Operating system | Linux |
-| Region | **Japan East** |
+| Region | **India South Central** |
 | Pricing plan | **Basic B1** |
+| Application Insights | No (billed separately) |
 
 Check the price on the last page before choosing **Create**.
 
-### 3. General settings (Maria)
+### 3. General settings (done)
 
-**Settings → Configuration → General settings** (names can differ a little):
+**Settings → Configuration.** The startup command is under **Stack settings**, the other two under **General settings**:
 
 | Setting | Value |
 |---|---|
@@ -51,9 +56,9 @@ Check the price on the last page before choosing **Create**.
 | Always On | **On**. Otherwise the app stops after 20 minutes without visitors, and its background jobs stop too |
 | HTTPS Only | On |
 
-### 4. Settings without secrets (Maria)
+### 4. Settings without secrets (done)
 
-**Settings → Environment variables → App settings → Advanced edit.** Add these entries to the list and keep any that are already there:
+**Settings → Environment variables → App settings → Advanced edit.** These 20 entries are saved:
 
 ```json
 [
@@ -82,7 +87,7 @@ Check the price on the last page before choosing **Create**.
 
 ### 5. Secrets (Maria only)
 
-Add four more **App settings** one by one. The values are in the local file `appsettings.Fr060Isolated.json`. **Never put them in chat, Git, a screenshot or this guide.**
+Add four more **App settings** one by one with **Add**, then press **Apply** and **Confirm**. The values are in the local file `appsettings.Fr060Isolated.json`. **Never put them in chat, Git, a screenshot or this guide.**
 
 | Name | Value |
 |---|---|
@@ -106,10 +111,10 @@ From a clean Git copy, never from the working folder: a normal publish there wou
 
 ### 7. Upload (Maria)
 
-In the Azure portal open **Cloud Shell** (Bash), upload `app.zip`, then run with the chosen name:
+In the Azure portal open **Cloud Shell** (Bash), upload `app.zip`, then run:
 
 ```bash
-az webapp deploy --resource-group smartnutrition --name YOUR-APP-NAME --src-path app.zip --type zip
+az webapp deploy --resource-group smartnutrition --name smartnutrition-api --src-path app.zip --type zip
 ```
 
 ### 8. Check
@@ -121,11 +126,11 @@ az webapp deploy --resource-group smartnutrition --name YOUR-APP-NAME --src-path
 
 ### 9. Point the app to the new address (Maria)
 
-In the local `.env` (not in Git), with the real address and no `/` at the end:
+In the local `.env` (not in Git), with no `/` at the end:
 
 ```
 EXPO_PUBLIC_API_ENV=presentation
-EXPO_PUBLIC_API_URL=https://YOUR-APP-ADDRESS
+EXPO_PUBLIC_API_URL=https://smartnutrition-api-awavahggefg7aaag.indiasouthcentral-01.azurewebsites.net
 EXPO_PUBLIC_SUPABASE_URL=https://oyfkgluxjnflnppkijyb.supabase.co
 EXPO_PUBLIC_SUPABASE_AUTH_ISSUER=https://oyfkgluxjnflnppkijyb.supabase.co/auth/v1
 ```
@@ -138,7 +143,7 @@ Then run `npm run start:expo-only`. Plain `npm start` writes the development add
 
 ## Undo
 
-Put the old `.env` values back. To stop the cost, delete the `smartnutrition` resource group. The database is not affected.
+Put the old `.env` values back. To stop the cost, delete the `smartnutrition` resource group. The refused first attempt also left an empty group, `DefaultResourceGroup-EJP`. The database is not affected.
 
 ## Notes
 
@@ -150,8 +155,9 @@ Put the old `.env` values back. To stop the cost, delete the `smartnutrition` re
 
 - The Linux package builds, and its ZIP has no local settings file and no `.env`.
 - That package started on Linux (Ubuntu 24.04 on Maria's computer) with the settings of step 4, the start command of step 3 (in a test folder) and fake keys and database addresses: `/health` 200, home page 200, protected request without sign-in 401. It did not contact Supabase.
+- In Azure, the new web app answered with its default page (200) before the settings were added, about 0.17 s to connect from Lebanon.
 
-**Not checked:** anything in Azure, including its own handling of the port; the package with the real database; the app on a phone with a hosted address.
+**Not checked:** the API itself in Azure, including the handling of the port; the package with the real database; the app on a phone with a hosted address.
 
 ## Sources
 
