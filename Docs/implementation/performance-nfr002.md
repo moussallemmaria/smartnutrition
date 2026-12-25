@@ -1,0 +1,141 @@
+# NFR-002 Performance: cause of the slow payment history, fix and measurement plan
+
+**Date:** 2026-12-25. **Status:** IT (unchanged). Moving to CV needs live measurements and the project owner's approval.
+**SRS:** NFR-002 (Must, Whole System).
+
+- User level: "Normal application interactions should respond without unnecessary delay."
+- System level: "The system shall complete ordinary non-AI user-interface operations within 2 seconds for at least 95% of requests under normal operating conditions."
+- Verification criterion: "Performance testing shall measure response times under defined normal operating conditions."
+
+This session was code reading, one code change, automated tests and documentation. **No Supabase project was contacted, no SQL was run and no live time was measured.**
+
+**Result:**
+
+1. Payment history was slow because it made 5 to 7 database trips, one after another. It now makes 3 (section 2).
+2. **A newer cost affects every signed-in request.** The suspended-account check, added on 2026-12-23, makes about 5 more trips each time. The measurements of 2026-12-16 are older than this check, **so they no longer show today's speed** (section 3).
+3. By estimate, payment history is still over 2 seconds until the cost in point 2 is reduced. That code is shared and protects security, so the change is proposed, not made (section 4).
+
+## 1. Live measurements so far (historical, isolated project)
+
+From `clinic-statistics-financial-fr074.md` and `platform-clinic-fee-fr075.md`. Nothing was measured today.
+
+| Endpoint | Date | Median | Over 2 s |
+|---|---|---|---|
+| Clinic statistics (FR-074) | 2026-12-15 | 907–960 ms | 0 of 60 |
+| Clinic statistics (FR-074), control | 2026-12-16 | 553–561 ms | 0 of 60 |
+| Clinic fee list (FR-075) | 2026-12-16 | 807–977 ms | 0 of 60 |
+| Current fee payment attempt (FR-075) | 2026-12-16 | 551–555 ms | 0 of 60 |
+| Payment history (FR-070) | 2026-12-16 | 1,631–1,932 ms | **17 of 60** (12 and 5 of 30) |
+
+The same payment history took 9 ms on a local database. The time is spent travelling to the database, not working in it.
+
+## 2. Payment history: cause and fix
+
+A "trip" is one message to the database and its answer. The figures below are read from the code. `BEGIN` is not counted, because Npgsql sends it together with the first command. Opening a new connection is not counted either.
+
+| Trip | Before | Now |
+|---|---|---|
+| Caller's role | 1 | 1 |
+| Clinics of a clinic administrator | 1 | in the payments statement |
+| Payments | 1 | 1 |
+| Appointments | 1 | in the payments statement |
+| Names | 1 | in the payments statement |
+| Clinic fees (only when a fee payment is listed) | 1 | in the payments statement |
+| Commit | 1 | 1 |
+| **User or dietitian** | **5** | **3** |
+| **Clinic administrator** | **6, or 7 with a fee payment** | **3** |
+
+The measured account was a clinic administrator without fee payments: 6 trips in 1.6–1.9 s, or about 0.3 s each. Clinic statistics fits the same figure: 2 trips in about 0.55 s.
+
+**Changed:** `Payments/PaymentHistoryService.cs` only. The list, the detail and the receipt use the same statement. There is no SQL script, index, migration or API change.
+
+**Not changed:** the role is still read first, and any other role is refused before payments are read. The access filters are the same rules, now applied in the same statement as the details. Only names are read from other people's accounts. The trusted login is still used, as before, so row-level security was not and is not what protects this endpoint.
+
+## 3. The suspended-account check on every request
+
+`Auth/SuspendedAccountEnforcement.cs` (commit `79c0171`, 2026-12-23) reads the account status from the database on every signed-in request, on purpose and without a cache. It opens its own user-scoped session: set the role, set the claims, check the session, read the status, commit. **That is 5 trips before the endpoint starts.**
+
+Estimates at 0.3 s per trip. **These are calculations, not measurements:**
+
+| Request | Trips on 2026-12-16 | Trips now | Estimate now |
+|---|---|---|---|
+| Clinic statistics | 2 | 7 | about 2.1 s |
+| Payment history, clinic administrator, without today's fix | 6 | 11 | about 3.3 s |
+| Payment history, with today's fix | – | 8 | about 2.4 s |
+
+Endpoints on the user-scoped login pay the 3 session trips a second time for their own work, then one trip per query and one to commit. Screens with many queries (progress, meal plan, home) are likely slower than payment history.
+
+## 4. Proposed change (not made; needs approval)
+
+| Option | Effect | Payment history, estimate |
+|---|---|---|
+| **A.** Send the three session commands together in `Data/UserScopedDatabase.cs` | Saves 2 trips in the check, and 2 more in every endpoint on the user-scoped login | 6 trips, about 1.8 s |
+| **B.** A, and also read the account status in that same message | The check becomes 1 or 2 trips | 4 or 5 trips, about 1.2–1.5 s |
+| **C.** Run the API close to the database (hosting) | Every trip becomes much shorter; no code change | Not estimated |
+
+**Recommendation: B.** The status would still be read on every request, never cached, and the session checks would still stop the request if anything is wrong. This is shared security code used by most of the API, so it needs Sarah's review and new row-level-security tests on PostgreSQL.
+
+## 5. What the target covers and what is not measured
+
+The target covers the whole system except AI operations. The API controllers have 95 GET actions; **4 have a live measurement**, all from before 2026-12-23. No saving action (POST, PUT, PATCH, DELETE) and no app screen has been timed for this requirement.
+
+| Area | Not measured | In the script |
+|---|---|---|
+| Regular user | Profile, latest assessment, grocery list, progress, activity, appointments, dietitians | `user` |
+| Regular user | Favourites, workouts, weekly reports, water reminders, notification settings, subscription, dietitian directory, bookable times | `user2` |
+| Dietitian | Appointments, clients, availability, price | `dietitian` |
+| Clinic administrator | Clinic list and page, appointments, dietitians, availability (statistics is repeated) | `clinic` |
+| Current meal plan, planning review, clinic fee list | **Left out: opening them can save data** (missing water times, a review record, a due fee) | No |
+| Photos | Left out: they create signed links in Supabase Storage | No |
+| Administrator pages | No administrator sign-in for the isolated project was available on 2026-12-16 | No |
+| Details, access checks, restaurants, saving actions | Need chosen records or change data | No |
+| App screens | Time from tap to finished screen on a phone | No |
+
+### Measurement plan (not run)
+
+`Scripts/measure-nfr002.js` runs one group in about a minute: 5 to 8 endpoints, 20 calls each, at most 6 at a time, stopping after 100 seconds. It prints the first call, median, 95th percentile, maximum and calls over 2 s. Errors count as slow.
+
+- **What it contacts:** only the API on this computer (`http://127.0.0.1:5237`). That API then reads the isolated project `oyfkgluxjnflnppkijyb`. The shared project is not contacted: the script refuses any token that the isolated project did not issue.
+- **It only reads:** it sends GET requests to a fixed list. A text search of the service code behind each found nothing that saves.
+- **What it needs:** the owner's approval; the API running in the `Fr060Isolated` environment with today's code; an access token of a demo account for each group in `NFR002_ACCESS_TOKEN` (never printed or saved). Signing in to get a token contacts the isolated project's sign-in service and creates a session there.
+- **Background work:** the running API also has its own background workers, which can write to the isolated project whether or not the script runs.
+- Without `--run` it only prints the list and contacts nothing.
+
+**Pass rule:** at least 95% of calls within 2 s for every endpoint. With 20 calls, one slow call is allowed.
+
+**Still to define:** the SRS asks for "defined normal operating conditions". Proposal: one user, a stable connection, and the API already started. The owner should also decide whether the API on a development computer counts, or only a hosted one.
+
+## 6. Evidence
+
+### Automated tests, no database (2026-12-25)
+
+- **Backend: 2,601 of 2,601 passed** (2,592 before, plus 9 new), without the classes and tests that can open a real connection.
+- **New, `PaymentHistoryPerformanceTests` (9):** every role and view sends exactly 2 statements and 1 commit; a refused role never reaches the payments; the statement keeps the access filter for each role and reads only names; an administrator of two clinics sees each payment once, with its own details. The PostgreSQL commands are recorded, never sent.
+- The existing payment history, receipt, clinic and fee tests passed unchanged.
+- **Frontend: 925 of 925 passed** on a temporary copy of the committed files with LF line endings. In the working folder on this Windows computer, 917 of 925 passed. The 8 failures are not from this change: they check text patterns that expect LF, and the files here have CRLF.
+- **The script** was tried against a small local stand-in server: it sent only GET requests, flagged the slow endpoint, and refused a token from another project.
+
+**Limit:** these tests count statements. They measure no time.
+
+### Live measurements
+
+None today. Section 1 is historical.
+
+### Device checks
+
+None.
+
+### Unverified assumptions
+
+- 0.3 s per trip comes from the connection of 2026-12-16.
+- The new statement was not run on PostgreSQL. It was only translated to PostgreSQL SQL by EF Core.
+- The trusted login can read `Clinics` and `ClinicPlatformFees` for every role's history. The repository scripts grant this; it was not checked live.
+- The trip counts are read from the code, not from network traffic.
+
+## 7. Approvals needed from Sarah
+
+1. **Run the read-only measurement** on the isolated project, one group at a time (section 5)?
+2. **Change the shared session code** (section 4, option B), with row-level-security tests afterwards?
+3. **Define "normal operating conditions"** (section 5)?
+
+**Undo of today's change:** revert the commit. No data or database structure is affected.
