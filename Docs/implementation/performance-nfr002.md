@@ -204,7 +204,7 @@ Times in milliseconds, after the first call of each endpoint.
 
 ## 9. Fewer trips for the session and the account check (2026-12-25)
 
-Option B of section 4. Maria decided to go ahead the same day. **Code and automated tests only: it has not run on PostgreSQL yet.**
+Option B of section 4. Maria decided to go ahead the same day. **Written before the PostgreSQL test in section 10.**
 
 | Trips | Before | Now |
 |---|---|---|
@@ -224,3 +224,32 @@ Option B of section 4. Maria decided to go ahead the same day. **Code and automa
 **Proposed test:** a temporary local PostgreSQL 17 with synthetic users, as for NFR-006. No Supabase project is involved.
 
 **Undo:** revert the commit.
+
+## 10. Test on a temporary local PostgreSQL 17 (2026-12-25)
+
+Approved by Maria. Synthetic users only; no Supabase project was contacted.
+
+**New: `SessionBatchDisposablePostgresTests`, 7 of 7 passed,** through the real `smartnutrition_api` and `smartnutrition_trusted` logins and the repository's security script (146 policies):
+
+| Check | Result |
+|---|---|
+| Active, suspended and missing accounts | Read correctly; a suspension or reactivation counts on the next read |
+| Another user's row | Not visible and not changed, also when the status query is given that user's id |
+| The same connection used again | No role or user left behind; without a session, reading `Users` is refused |
+| A login that bypasses row-level security, or cannot take the role | Refused |
+| A wrong `auth.uid()` | Refused |
+| A database without the suspension columns | Recognised, as before |
+| 400 reads, 20 at a time, for two users on 5 connections | No status mixed up |
+| Payment history for a user, dietitian and clinic administrator | Each sees only the allowed payments; details and receipts are correct |
+
+**Trips counted between the program and the server,** on an open connection: account check **2**, session setup **1**, payment history **3**. This confirms the figures in section 9.
+
+**Repeated: `DataIntegrityDisposablePostgresTests` (NFR-006), 28 of 28 passed** with the new session code.
+
+**Automated tests, no database:** backend 2,604 of 2,604, without the new opt-in class.
+
+**Method:** as in `data-integrity-nfr006.md`, section 7: tables from the EF model, then the security script, and for the NFR-006 tests also the meal-change, catalog-link and meal-log scripts. The sign-in and storage parts of Supabase were small stand-ins. The first tries failed on the setup order and two mistakes in the new test; no application code changed.
+
+**Cleanup:** the server, its data, password and program copy were deleted. Port 55432 is free, and the backup tools folder has the same number of files.
+
+**Not verified:** the combined message through Supabase's pooler, the refusal of a suspended account in the app, and the new speed. These need the isolated project or a phone.
