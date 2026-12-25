@@ -1,6 +1,10 @@
 # Hosting the API in Tokyo: setup steps
 
-**Date:** 2026-12-25. **Status: guide only. Nothing has been created or deployed.**
+**Date:** 2026-12-25. **Status: not deployed. Azure for Students refused Japan East.**
+
+> **Result of the first attempt (2026-12-25).** Maria's student account is active ($100 credit). Creating the web app in Japan East was refused by the policy "Allowed resource deployment regions". It allows only Austria East, Denmark East, India South Central, Spain Central and Belgium Central. None is near Tokyo, so the Azure steps below cannot be used with the database in Tokyo.
+>
+> **Proposed instead: Fly.io, which has Tokyo.** A 512 MB server there costs about $4.83 a month if it runs all the time ($3.69 × 1.31 for Tokyo). The Free plan covers $5 of usage a month but needs a bank card. If usage passes $5, the whole month is billed. Not checked: whether 512 MB is enough. The settings in steps 4 and 5 stay the same; the other steps need a Fly.io version. Sources: [prices](https://fly.io/docs/about/pricing/), [Free plan](https://fly.io/docs/about/free-trial/).
 
 ## Why Tokyo
 
