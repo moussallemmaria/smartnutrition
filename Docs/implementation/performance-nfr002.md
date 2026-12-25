@@ -201,3 +201,26 @@ Times in milliseconds, after the first call of each endpoint.
 2. **Option B** (approved, not started): fewer trips for the session and account check, with row-level-security tests. Using a database for those tests needs separate approval.
 3. **Reduce the queries of the slowest screens**, starting with progress analytics.
 4. **Measure again**, also with one call at a time.
+
+## 9. Fewer trips for the session and the account check (2026-12-25)
+
+Option B of section 4. Maria decided to go ahead the same day. **Code and automated tests only: it has not run on PostgreSQL yet.**
+
+| Trips | Before | Now |
+|---|---|---|
+| Account check on every signed-in request | 5 | 2 |
+| Session setup of an endpoint on the user-scoped login | 3 | 1 |
+| Payment history in total | 8 | 5 |
+
+- `Data/UserScopedDatabase.cs`: the three session commands are the same and in the same order, but are sent in one message. The account check adds its status query to that message, then commits.
+- `Auth/SuspendedAccountEnforcement.cs`: uses that combined read. The status is still read on every request and never cached, and a failure still answers 503.
+- The session check is read first. If it fails, the status is not used and the request stops.
+- No SQL script, migration, setting or API answer changed.
+
+**Automated tests, no database:** backend 2,604 of 2,604 (3 new), frontend 925 of 925 on an LF copy. The new tests check the commands, their order, and that the user id is sent only as a parameter. The existing suspension and session tests passed unchanged.
+
+**Not verified:** row-level security, the role change and the suspended-account refusal with the combined message on a real PostgreSQL; the new speed.
+
+**Proposed test:** a temporary local PostgreSQL 17 with synthetic users, as for NFR-006. No Supabase project is involved.
+
+**Undo:** revert the commit.
