@@ -132,11 +132,15 @@ async function main() {
 
   // The first call of each endpoint also pays for start-up work, so it is shown apart from the others.
   const first = await Promise.all(paths.map((path) => get(base, path, token)));
-  const refused = first.find((item) => !answered(item));
-  if (refused) stop(`Stopped after the first calls: HTTP ${refused.status} (0 means no answer). Check the API, token and role.`);
+  // An endpoint that fails its first call is named and left out; if none answers, nothing more is sent.
+  const usable = first.map(answered);
+  templates.forEach((path, index) => {
+    if (!usable[index]) console.log(`Not measured: ${path}, first call HTTP ${first[index].status} (0 means no answer).`);
+  });
+  if (!usable.includes(true)) stop('Stopped: no endpoint answered. Check the API, token and role.');
 
   const queue = [];
-  for (let round = 0; round < calls; round += 1) paths.forEach((_, index) => queue.push(index));
+  for (let round = 0; round < calls; round += 1) paths.forEach((_, index) => usable[index] && queue.push(index));
   const results = paths.map(() => []);
   const started = performance.now();
   await Promise.all(Array.from({ length: workers }, async () => {
@@ -150,6 +154,7 @@ async function main() {
   let slow = 0;
   let total = 0;
   templates.forEach((path, index) => {
+    if (!usable[index]) return;
     const times = results[index].map((item) => item.ms).sort((a, b) => a - b);
     const errors = results[index].filter((item) => !answered(item)).length;
     const over = results[index].filter((item) => item.ms > LIMIT_MS || !answered(item)).length;

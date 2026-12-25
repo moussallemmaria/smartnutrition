@@ -1,6 +1,6 @@
 # NFR-002 Performance: cause of the slow payment history, fix and measurement plan
 
-**Date:** 2026-12-25. **Status:** IT (unchanged). Moving to CV needs live measurements and the project owner's approval.
+**Date:** 2026-12-25. **Status:** IT. **Measured live later the same day: the 2-second target is not met (section 8). Sections 1 to 7 are kept as written before that measurement.**
 **SRS:** NFR-002 (Must, Whole System).
 
 - User level: "Normal application interactions should respond without unnecessary delay."
@@ -139,3 +139,65 @@ None.
 3. **Define "normal operating conditions"** (section 5)?
 
 **Undo of today's change:** revert the commit. No data or database structure is affected.
+
+## 8. Live measurement on the isolated project (2026-12-25)
+
+**Approval relayed by Maria: Sarah approved all three points of section 7.** So "normal operating conditions" means one user, a stable connection and the API already started. Whether the API on a development computer counts, or only a hosted one, was asked in the same point but not answered separately.
+
+**Result: the target is not met. 3 of 343 calls (0.9%) finished within 2 seconds; the target is 95%.**
+
+Times in milliseconds, after the first call of each endpoint.
+
+| Group | Endpoint | Calls | Median | p95 | Max | Over 2 s |
+|---|---|---|---|---|---|---|
+| Regular user | Payment history | 13 | 3,521 | 6,069 | 6,069 | 13 |
+| | Profile | 13 | 5,646 | 6,462 | 6,462 | 13 |
+| | Latest assessment | 13 | 5,608 | 6,977 | 6,977 | 13 |
+| | Grocery list (404, no list) | 13 | 4,004 | 4,862 | 4,862 | 13 |
+| | Progress analytics | 13 | **12,227** | 15,016 | 15,016 | 13 (1 error) |
+| | Activity | 13 | 4,048 | 6,313 | 6,313 | 13 |
+| | Appointments | 13 | 6,983 | 9,333 | 9,333 | 13 |
+| | Dietitians | 12 | 5,780 | 10,537 | 10,537 | 12 |
+| Dietitian | Payment history | 20 | 3,563 | 5,436 | 6,795 | 20 |
+| | Appointments | 20 | 6,257 | 8,298 | 8,384 | 20 |
+| | Clients | 20 | 5,133 | 6,553 | 7,569 | 20 |
+| | Availability | 20 | 4,668 | 7,373 | 8,678 | 20 |
+| | Price | 20 | 4,200 | 5,188 | 7,742 | 20 |
+| Clinic administrator | Payment history | 20 | 3,158 | 3,839 | 4,592 | 20 |
+| | Clinic list | 20 | 2,997 | 4,061 | 5,668 | 20 |
+| | Clinic page | 20 | 3,399 | 4,919 | 5,291 | 20 |
+| | Statistics | 20 | 2,645 | 4,145 | 4,380 | 17 |
+| | Appointments | 20 | 4,258 | 6,574 | 6,839 | 20 |
+| | Dietitians | 20 | 3,968 | 5,716 | 6,800 | 20 |
+| | Availability | 20 | 4,255 | 7,096 | 15,004 | 20 (1 error) |
+
+**How it was run:** the API ran on the development computer with commit `2844c3a`, in the `Fr060Isolated` environment, on database port 6543. Maria signed in to three demo accounts. 6 calls ran at a time. The API was stopped afterwards. The shared project was not contacted.
+
+### What it shows
+
+- **Payment history** was slower than on 2026-12-16 (3.2 s against 1.6–1.9 s for the clinic administrator), although it now makes fewer trips.
+- **Clinic statistics**, whose code did not change, went from about 0.55 s to 2.6 s. This fits the account check added on 2026-12-23 (section 3).
+- **The distance to the database is the main cost.** The isolated project is in Tokyo (`ap-northeast-1`, read from the connection settings). At 7 and 8 trips, statistics and payment history work out at about 0.38–0.45 s per trip, more than the 0.3 s assumed in section 3.
+- **Option B alone is probably not enough.** At about 0.4 s per trip, payment history would take about 1.6–2.0 s in the middle case, so more than 5% of calls would likely stay over 2 s. Screens with more queries would stay well over.
+
+### Limits of this measurement
+
+- 6 calls at a time is heavier than one person using the app, and may have made the times longer. How much is not known.
+- The clinic comparison with 2026-12-16 is not exact: the day, the number of parallel calls and possibly the port were different.
+- The regular user group reached its time limit after 103 of 160 calls.
+- The `user2` group was not measured: at least one endpoint failed its first call. The script did not record which one; it has since been changed to name such an endpoint and measure the others.
+- Administrator pages, saving actions and app screens were not measured.
+
+### Problems during the run
+
+- **First attempt, no measurement:** the API was started on port 6543 without `No Reset On Close=true`, which that port needs. Requests and background jobs failed or timed out, among them payment checks and the monthly clinic fee job. The log shows failed attempts; the database was not checked afterwards. The setting was then added for that process only.
+- **Port 5432:** `appsettings.Fr060Isolated.json` uses port 5432, which the project rules do not allow. The file was not changed. Starting the API normally still uses 5432. Changing it to 6543 also needs `No Reset On Close=true`.
+- **Subscription checkout job:** it failed once at each start (`PostgresException`, then `NotSupportedException`). After the corrected start it did not fail again. The cause was not investigated.
+- **Dietitian names:** the log says they are unavailable until `Scripts/ApplyDietitianPublicNames.sql` is applied. Not investigated.
+
+### Next steps
+
+1. **Decide where the API and database will run.** Placing them in the same region shortens every trip and needs no code change. This is likely the biggest gain.
+2. **Option B** (approved, not started): fewer trips for the session and account check, with row-level-security tests. Using a database for those tests needs separate approval.
+3. **Reduce the queries of the slowest screens**, starting with progress analytics.
+4. **Measure again**, also with one call at a time.
