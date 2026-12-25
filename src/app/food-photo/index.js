@@ -488,6 +488,8 @@ export default function FoodPhotoScreen() {
   const showEstimate = !startView && analysis && !busy;
   const startScreen = !busy && !showEstimate;
   const headerTitle = <Text style={styles.headerTitle}>Food Log</Text>;
+  // FR-024: from the results, the back arrow returns to the Food Log start view (no save, no new analysis).
+  const backFromScreen = () => (showEstimate ? startOver() : back());
   const headerRight = showEstimate ? (
     <Pressable
       accessibilityRole="button"
@@ -504,7 +506,7 @@ export default function FoodPhotoScreen() {
   ) : null;
 
   return (
-    <ScreenShell variant="modern" onBack={back} topTitle={headerTitle} right={headerRight}>
+    <ScreenShell variant="modern" onBack={backFromScreen} topTitle={headerTitle} right={headerRight}>
       {/* Start view fills the visible screen so Recent sits at the bottom instead of leaving it empty. */}
       <View style={[styles.page, startScreen && { minHeight: startMinHeight }]}>
       {!state.access.providerConfigured ? (
@@ -750,21 +752,60 @@ export default function FoodPhotoScreen() {
         />
 
         {logged ? (
-          <PillButton title="Take another photo" onPress={startOver} />
+          renderRetakeButton()
         ) : current.items.length ? (
           <>
             {confirmState.hint && editingIndex == null ? <Text style={styles.muted}>{confirmState.hint}</Text> : null}
-            <PillButton
-              title={confirmState.disabled && editingIndex == null ? confirmState.title : "Add to today's log"}
+            {/* FR-024: saving is the pastel-pink primary action; the analysis credit is already used either way. */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityState={{
+                disabled: busy || correctBusy || confirmState.disabled || editingIndex != null || confirmBusy,
+                busy: confirmBusy,
+              }}
+              disabled={busy || correctBusy || confirmState.disabled || editingIndex != null || confirmBusy}
               onPress={confirm}
-              loading={confirmBusy}
-              disabled={busy || correctBusy || confirmState.disabled || editingIndex != null}
+              style={({ pressed }) => [
+                styles.logButton,
+                (busy || correctBusy || confirmState.disabled || editingIndex != null || confirmBusy) && styles.logButtonOff,
+                pressed && styles.logButtonPressed,
+              ]}
+            >
+              {confirmBusy ? (
+                <ActivityIndicator color={ui.ink} />
+              ) : (
+                <Text style={styles.logButtonText}>
+                  {confirmState.disabled && editingIndex == null ? confirmState.title : "Add to today's log"}
+                </Text>
+              )}
+            </Pressable>
+            {/* FR-024: leave without saving. startOver only resets the view: no FoodLog entry, no new analysis. */}
+            <PillButton
+              light
+              title="Back to Food Log"
+              onPress={startOver}
+              disabled={busy || correctBusy || confirmBusy}
             />
           </>
         ) : (
-          <PillButton title="Take another photo" onPress={startOver} />
+          renderRetakeButton()
         )}
       </>
+    );
+  }
+
+  // FR-024: "Take another photo" in the Food Log's pastel green (ui.sage); same startOver action.
+  function renderRetakeButton() {
+    return (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ disabled: anyBusy }}
+        disabled={anyBusy}
+        onPress={startOver}
+        style={({ pressed }) => [styles.retakeButton, anyBusy && styles.logButtonOff, pressed && styles.logButtonPressed]}
+      >
+        <Text style={styles.logButtonText}>Take another photo</Text>
+      </Pressable>
     );
   }
 
@@ -858,6 +899,25 @@ function formatWhen(iso) {
 }
 
 const styles = StyleSheet.create({
+  logButton: {
+    minHeight: 52,
+    borderRadius: uiRadius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 22,
+    backgroundColor: ui.blush,
+  },
+  retakeButton: {
+    minHeight: 52,
+    borderRadius: uiRadius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 22,
+    backgroundColor: ui.sage,
+  },
+  logButtonOff: { opacity: 0.5 },
+  logButtonPressed: { opacity: 0.85 },
+  logButtonText: { fontFamily: font.semibold, fontSize: 15, color: ui.ink },
   center: { paddingVertical: 80, alignItems: 'center' },
   flex: { flex: 1 },
   headerTitle: { fontFamily: font.heavy, fontSize: 20, color: ui.ink, letterSpacing: -0.4 },

@@ -96,6 +96,19 @@ function describeAccess(access) {
   return 'Free AI nutrition assistant access is limited by your plan.';
 }
 
+// FR-023: the monthly allowance as the server reports it (null while unknown, so nothing misleading shows).
+function usageLabel(access) {
+  if (!access) return null;
+  if (access.isUnlimited) return 'Premium · unlimited questions';
+  if (access.usageLimit == null) return null;
+  const limit = access.usageLimit;
+  const left = Math.max(0, access.remaining ?? limit - (access.usedCount ?? 0));
+  const used = Math.min(limit, Math.max(0, access.usedCount ?? limit - left));
+  return left <= 0
+    ? `${used}/${limit} questions used this month · limit reached`
+    : `${used}/${limit} questions used this month · ${left} left`;
+}
+
 function canSend(access) {
   return Boolean(access?.canAsk);
 }
@@ -120,7 +133,25 @@ function limitReachedNotice(result) {
   };
 }
 
+/** FR-023 side menu: past chats newest first, titled by their preview, with the open one marked. */
+function historyEntries(summaries, currentId) {
+  if (!Array.isArray(summaries)) return [];
+  return summaries
+    .filter((item) => item?.conversationId)
+    .map((item) => {
+      const count = Number.isFinite(item.messageCount) ? item.messageCount : 0;
+      const preview = typeof item.preview === 'string' ? item.preview.trim() : '';
+      return {
+        conversationId: item.conversationId,
+        title: preview || (count > 0 ? 'Earlier chat' : 'New chat'),
+        meta: count === 0 ? 'No messages yet' : `${count} message${count === 1 ? '' : 's'}`,
+        current: item.conversationId === currentId,
+      };
+    });
+}
+
 module.exports = {
+  historyEntries,
   limitReachedNotice,
   pickAccess,
   pickMessage,
@@ -130,6 +161,7 @@ module.exports = {
   chooseConversationToOpen,
   pickAskResult,
   describeAccess,
+  usageLabel,
   canSend,
   subscriptionPrompt,
 };

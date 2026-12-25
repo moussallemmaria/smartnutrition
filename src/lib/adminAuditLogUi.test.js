@@ -73,6 +73,10 @@ test('viewer is read-only and linked from the System Admin home', () => {
   const screen = read('src/app/admin/audit-log.js');
   assert.doesNotMatch(screen, /Delete|Edit entry|PUT|POST/);
   const home = read('src/components/SystemAdminHome.js');
-  assert.match(home, /title="Audit log"/);
-  assert.match(home, /router\.push\('\/admin\/audit-log'\)/);
+  // Opened from the System Admin side menu (Platform operations), not a Home tile.
+  assert.match(home, /<SideMenu visible=\{menuOpen\}[^\n]*sections=\{ADMIN_MENU_SECTIONS\}/);
+  assert.match(home, /onPress=\{\(\) => setMenuOpen\(true\)\}/);
+  assert.match(home, /key: 'operations',\s+title: 'Platform operations'/);
+  assert.match(home, /label: 'Audit log', href: '\/admin\/audit-log'/);
+  assert.doesNotMatch(home, /title="Audit log"/);
 });

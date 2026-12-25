@@ -155,7 +155,9 @@ function mapAnalyzeResponse(status, parsed) {
     };
   }
   if (status === 400) {
-    return { ok: false, ...describeFailure(status, parsed, 'Check the photo and try again.', ['photo']) };
+    // FR-024: the server puts the specific reason (e.g. no food detected) under errors.photo; show it as the title.
+    const failure = describeFailure(status, parsed, 'Check the photo and try again.', ['photo']);
+    return { ok: false, ...failure, title: failure.fieldErrors.photo || failure.title };
   }
   return { ok: false, ...describeFailure(status, parsed, 'The food photo could not be analyzed.') };
 }

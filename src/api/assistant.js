@@ -6,6 +6,8 @@ import {
   pickConversationSummaries,
 } from '../lib/assistantUi';
 
+const ASK_TIMEOUT_MS = 90000;
+
 function unauthorized() {
   return {
     ok: false,
@@ -71,6 +73,10 @@ export async function askAssistant(token, { conversationId, body: text }) {
     method: 'POST',
     token,
     body: { conversationId: conversationId || undefined, body: text },
+    // A question is not safe to send twice: a silent retry after a dropped connection could post (and count)
+    // it again. The server may wait up to 60 s for the AI provider, so the app waits longer than that.
+    retry: false,
+    timeoutMs: ASK_TIMEOUT_MS,
   });
   if (networkError) return networkFailure(networkError);
   if (status === 401) return unauthorized();

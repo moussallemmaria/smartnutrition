@@ -4,6 +4,7 @@ import { ActivityIndicator, Platform, Pressable, StyleSheet, Text, View } from '
 import { getClinicStatistics, listManagedClinics } from '../../api/clinicAdmin';
 import { ScreenShell } from '../../components/ScreenShell';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import Svg, { Circle } from 'react-native-svg';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { GhostButton, MessageBox } from '../../components/ui';
 import { TONES } from '../../components/modern';
@@ -54,6 +55,7 @@ export default function ClinicStatisticsScreen() {
   const [rangeForm, setRangeForm] = useState({ from: '', to: '', error: null, open: false });
   const [rangePicker, setRangePicker] = useState(null);
   const [currentMonth, setCurrentMonth] = useState(null);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [state, setState] = useState({ loading: true, statistics: null, error: null, noClinic: false });
   const generation = useRef(0);
   const clinicRef = useRef(requestedId);
@@ -287,17 +289,10 @@ export default function ClinicStatisticsScreen() {
         <>
           {ready.includesTestPayments ? (
             <View style={styles.testNotice} accessible accessibilityRole="alert">
-              <Ionicons name="flask-outline" size={18} color={TONES.blush.ink} />
+              <Ionicons name="flask-outline" size={14} color={TONES.blush.ink} />
               <Text style={styles.testNoticeText}>{ready.labels.testPayments}</Text>
             </View>
           ) : null}
-          <View style={styles.notice} accessible accessibilityRole="text">
-            <Ionicons name="information-circle-outline" size={15} color={TONES.mist.ink} style={{ marginTop: 1 }} />
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text style={styles.noticeText}>{ready.labels.dateBasis}</Text>
-              <Text style={styles.noticeText}>{CLINIC_ADMIN_MESSAGES.statisticsScope}</Text>
-            </View>
-          </View>
           {view.empty ? (
             <View style={styles.emptyCard}>
               <Ionicons name="bar-chart-outline" size={22} color={TONES.lavender.ink} />
@@ -305,95 +300,59 @@ export default function ClinicStatisticsScreen() {
             </View>
           ) : null}
 
-          <SectionTitle icon="calendar-outline" title="Appointments" />
-          <View style={styles.tiles}>
-            <View style={[styles.tile, { backgroundColor: ui.sage }]} accessible accessibilityLabel={`Total appointments: ${ready.appointments.total}`}>
-              <Ionicons name="calendar" size={16} color={TONES.sage.ink} />
-              <Text style={[styles.tileValue, { color: TONES.sage.ink }]}>{ready.appointments.total}</Text>
-              <Text style={[styles.tileLabel, { color: TONES.sage.ink }]}>Total appointments</Text>
-            </View>
-            <View style={[styles.tile, { backgroundColor: ui.lavender }]} accessible accessibilityLabel={`Distinct clients: ${ready.distinctClientCount}`}>
-              <Ionicons name="people" size={16} color={TONES.lavender.ink} />
-              <Text style={[styles.tileValue, { color: TONES.lavender.ink }]}>{ready.distinctClientCount}</Text>
-              <Text style={[styles.tileLabel, { color: TONES.lavender.ink }]}>Distinct clients</Text>
-            </View>
-          </View>
-          <View style={styles.card}>
-            {appointmentStatusRows(ready.appointments, ready.labels).map((row, index) => (
-              <View key={row.key} style={[styles.line, index > 0 ? styles.lineDivided : null]} accessible accessibilityLabel={`${row.label}: ${row.value}`}>
-                <Text style={styles.lineLabel}>{row.label}</Text>
-                <Text style={styles.lineValue}>{row.value}</Text>
-              </View>
-            ))}
+          <View style={styles.kpis}>
+            <Kpi icon="calendar" tone="sage" value={ready.appointments.total} label="Appointments" />
+            <Kpi icon="checkmark-done" tone="lavender" value={ready.appointments.completed} label="Completed" />
+            <Kpi icon="people" tone="sand" value={ready.distinctClientCount} label="Clients" />
+            <Kpi icon="medkit" tone="blush" value={ready.dietitians.length} label="Dietitians" />
           </View>
 
-          <SectionTitle icon="medkit-outline" title="Dietitians" />
-          {ready.dietitians.length === 0 ? <Text style={styles.empty}>No dietitians to show for this period.</Text> : null}
-          {ready.dietitians.map((item) => {
-            const row = dietitianStatisticsRow(item, ready.labels);
-            return (
-              <View
-                key={row.key}
-                style={styles.card}
-                accessible
-                accessibilityLabel={[row.title, row.tag, row.summary, row.breakdown].filter(Boolean).join('. ')}
-              >
-                <View style={styles.nameRow}>
-                  <View style={styles.dot}>
-                    <Ionicons name="person" size={13} color={TONES.sage.ink} />
-                  </View>
-                  <Text style={styles.name}>{row.title}</Text>
-                  {row.tag ? <Text style={styles.tag}>{row.tag}</Text> : null}
-                </View>
-                <Text style={styles.summary}>{row.summary}</Text>
-                <Text style={styles.detail}>{row.breakdown}</Text>
-              </View>
-            );
-          })}
+          <SectionTitle icon="pie-chart-outline" title="Appointment status" />
+          <StatusDonut rows={appointmentStatusRows(ready.appointments, ready.labels)} total={ready.appointments.total} />
+
+          <SectionTitle icon="medkit-outline" title="Dietitian performance" />
+          <DietitianChart items={ready.dietitians} labels={ready.labels} />
 
           <SectionTitle icon="wallet-outline" title="Deposits and consultation value" />
           {ready.currencies.length === 0 ? <Text style={styles.empty}>No amounts recorded for this period.</Text> : null}
-          {ready.currencies.map((totals) => {
-            const card = currencyCard(totals, ready.labels);
-            return (
-              <View key={card.key} style={styles.card}>
-                <Text style={styles.currency}>{card.title}</Text>
-                {card.unexpectedNote ? <Text style={styles.warning}>{card.unexpectedNote}</Text> : null}
-                <View style={styles.consultation} accessible accessibilityLabel={`${card.consultation.label}: ${card.consultation.value}`}>
-                  <Text style={styles.consultationLabel}>{card.consultation.label}</Text>
-                  <Text style={styles.consultationValue}>{card.consultation.value}</Text>
-                  <Text style={styles.consultationDetail}>{card.consultation.detail}</Text>
-                </View>
-                {card.rows.map((row) => (
-                  <View key={row.key} style={styles.money} accessible accessibilityLabel={`${row.label}: ${row.value}. ${row.detail}`}>
-                    <View style={styles.line}>
-                      <Text style={styles.lineLabel}>{row.label}</Text>
-                      <Text style={styles.lineValue}>{row.value}</Text>
-                    </View>
-                    <Text style={styles.detail}>{row.detail}</Text>
-                  </View>
-                ))}
-                <Text style={styles.subhead}>Not received (counts only)</Text>
-                {card.notReceived.map((row) => (
-                  <View key={row.key} style={styles.line} accessible accessibilityLabel={`${row.label}: ${row.value}`}>
-                    <Text style={styles.lineLabel}>{row.label}</Text>
-                    <Text style={styles.lineValue}>{row.value}</Text>
-                  </View>
-                ))}
-                {card.tests ? <Text style={styles.detail}>{card.tests}</Text> : null}
-              </View>
-            );
-          })}
+          {ready.currencies.map((totals) => (
+            <MoneyCard key={totals.currency || 'unknown'} card={currencyCard(totals, ready.labels)} totals={totals} />
+          ))}
 
           <Pressable
             accessibilityRole="button"
             onPress={() => router.push('/payments')}
             style={({ pressed }) => [styles.payments, pressed && { opacity: 0.85 }]}
           >
-            <Ionicons name="receipt-outline" size={17} color={TONES.mist.ink} />
+            <Ionicons name="receipt-outline" size={16} color={TONES.sage.ink} />
             <Text style={styles.paymentsText}>Open payment records</Text>
           </Pressable>
-          <Text style={styles.footnote}>Individual deposit records and receipts are in Payments.</Text>
+          <View style={styles.notice}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="About these figures"
+              accessibilityState={{ expanded: aboutOpen }}
+              onPress={() => setAboutOpen((open) => !open)}
+              hitSlop={6}
+              style={({ pressed }) => [styles.noticeHead, pressed && { opacity: 0.7 }]}
+            >
+              <Ionicons name="information-circle-outline" size={15} color={TONES.mist.ink} />
+              <Text style={styles.noticeTitle}>About these figures</Text>
+              <Ionicons name={aboutOpen ? 'chevron-up' : 'chevron-down'} size={15} color={ui.muted} />
+            </Pressable>
+            {aboutOpen ? (
+              <View style={styles.noticeBody} accessible accessibilityRole="text">
+                <View style={styles.noticeLine}>
+                  <Ionicons name="calendar-outline" size={13} color={ui.muted} style={{ marginTop: 2 }} />
+                  <Text style={styles.noticeText}>{ready.labels.dateBasis}</Text>
+                </View>
+                <View style={styles.noticeLine}>
+                  <Ionicons name="business-outline" size={13} color={ui.muted} style={{ marginTop: 2 }} />
+                  <Text style={styles.noticeText}>{CLINIC_ADMIN_MESSAGES.statisticsScope}</Text>
+                </View>
+              </View>
+            ) : null}
+          </View>
         </>
       ) : null}
     </ScreenShell>
@@ -407,6 +366,202 @@ function SectionTitle({ icon, title }) {
       <Text style={styles.section} accessibilityRole="header">
         {title}
       </Text>
+    </View>
+  );
+}
+
+// Status colours. Counts come from the server; the chart only shows each count's share of the listed statuses.
+const STATUS_LOOKS = {
+  upcomingBooked: TONES.lavender,
+  pastBooked: TONES.sand,
+  completed: TONES.sage,
+  pendingDeposit: TONES.mist,
+  cancelled: TONES.blush,
+  rescheduled: { bg: '#E7E1F0', ink: '#5B4F73' },
+  other: { bg: '#E6E6E6', ink: '#555555' },
+};
+const SHORT_STATUS = {
+  upcomingBooked: 'Upcoming',
+  pastBooked: 'Past booked',
+  completed: 'Completed',
+  pendingDeposit: 'Awaiting deposit',
+  cancelled: 'Cancelled',
+  rescheduled: 'Rescheduled',
+  other: 'Other',
+};
+const DIETITIAN_KEYS = ['completed', 'upcomingBooked', 'pastBooked', 'pendingDeposit', 'cancelled', 'rescheduled', 'other'];
+const percentOf = (n, total) => (total > 0 ? Math.round((n / total) * 100) : 0);
+const sumOf = (values) => {
+  let sum = 0;
+  for (const value of values) sum += Number(value) || 0;
+  return sum;
+};
+
+function Kpi({ icon, tone, value, label }) {
+  const look = TONES[tone];
+  return (
+    <View style={styles.kpi} accessible accessibilityLabel={`${label}: ${value}`}>
+      <View style={[styles.kpiIcon, { backgroundColor: look.bg }]}>
+        <Ionicons name={icon} size={15} color={look.ink} />
+      </View>
+      <Text style={styles.kpiValue}>{Number(value ?? 0).toLocaleString()}</Text>
+      <Text style={styles.kpiLabel} numberOfLines={1}>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+function StatusDonut({ rows, total }) {
+  const size = 132;
+  const stroke = 18;
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const counts = rows.map((row) => Number(row.value) || 0);
+  const listed = sumOf(counts);
+  const gap = counts.filter((n) => n > 0).length > 1 ? 3 : 0;
+  let offset = 0;
+  return (
+    <View style={styles.card}>
+      <View style={styles.donutRow}>
+        <View style={{ width: size, height: size }} accessible accessibilityLabel={`${total} appointments`}>
+          <Svg width={size} height={size}>
+            <Circle cx={size / 2} cy={size / 2} r={r} stroke={ui.line} strokeWidth={stroke} fill="none" />
+            {listed > 0
+              ? rows.map((row, index) => {
+                  const n = counts[index];
+                  if (n <= 0) return null;
+                  const length = (n / listed) * c;
+                  const arc = (
+                    <Circle
+                      key={row.key}
+                      cx={size / 2}
+                      cy={size / 2}
+                      r={r}
+                      stroke={(STATUS_LOOKS[row.key] ?? STATUS_LOOKS.other).ink}
+                      strokeOpacity={0.55}
+                      strokeWidth={stroke}
+                      fill="none"
+                      strokeDasharray={`${Math.max(0, length - gap)} ${c}`}
+                      strokeDashoffset={-offset}
+                      transform={`rotate(-90 ${size / 2} ${size / 2})`}
+                    />
+                  );
+                  offset += length;
+                  return arc;
+                })
+              : null}
+          </Svg>
+          <View style={styles.donutCenter} pointerEvents="none">
+            <Text style={styles.donutValue}>{Number(total ?? 0).toLocaleString()}</Text>
+            <Text style={styles.donutUnit}>appointments</Text>
+          </View>
+        </View>
+        <View style={styles.legend}>
+          {rows.map((row, index) => {
+            const look = STATUS_LOOKS[row.key] ?? STATUS_LOOKS.other;
+            return (
+              <View key={row.key} style={styles.legendRow} accessible accessibilityLabel={`${row.label}: ${row.value}`}>
+                <View style={[styles.legendDot, { backgroundColor: look.ink, opacity: 0.55 }]} />
+                <Text style={styles.legendLabel} numberOfLines={1}>
+                  {SHORT_STATUS[row.key] ?? row.label}
+                </Text>
+                <Text style={styles.legendValue}>
+                  {row.value}
+                  <Text style={styles.legendShare}> {percentOf(counts[index], listed)}%</Text>
+                </Text>
+              </View>
+            );
+          })}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+function DietitianChart({ items, labels }) {
+  if (items.length === 0) return <Text style={styles.empty}>No dietitians to show for this period.</Text>;
+  const max = Math.max(1, ...items.map((item) => Number(item.appointments.total) || 0));
+  return (
+    <View style={styles.card}>
+      {items.map((item, index) => {
+        const row = dietitianStatisticsRow(item, labels);
+        const total = Number(item.appointments.total) || 0;
+        return (
+          <View
+            key={row.key}
+            style={[styles.dietitian, index > 0 ? styles.lineDivided : null]}
+            accessible
+            accessibilityLabel={[row.title, row.tag, row.summary, row.breakdown].filter(Boolean).join('. ')}
+          >
+            <View style={styles.nameRow}>
+              <View style={styles.dot}>
+                <Text style={styles.dotText}>{String(row.title ?? '?').trim().charAt(0).toUpperCase()}</Text>
+              </View>
+              <Text style={styles.name} numberOfLines={1}>
+                {row.title}
+              </Text>
+              {row.tag ? <Text style={styles.tag}>{row.tag}</Text> : null}
+              <Text style={styles.summary}>{row.summary}</Text>
+            </View>
+            <View style={styles.barTrack}>
+              <View style={[styles.barStack, { width: `${Math.max(total > 0 ? 4 : 0, (total / max) * 100)}%` }]}>
+                {DIETITIAN_KEYS.map((key) => {
+                  const n = Number(item.appointments[key]) || 0;
+                  if (n <= 0) return null;
+                  return <View key={key} style={{ flex: n, backgroundColor: (STATUS_LOOKS[key] ?? STATUS_LOOKS.other).ink, opacity: 0.55 }} />;
+                })}
+              </View>
+            </View>
+            <Text style={styles.detail}>{row.breakdown}</Text>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
+function MoneyCard({ card, totals }) {
+  // Bar lengths compare the server's amounts within one currency; the values shown are the server's own.
+  const bars = [
+    { row: card.rows[0], amount: Number(totals.receivedDeposits?.amount) || 0, look: TONES.sage },
+    { row: card.rows[1], amount: Number(totals.refundedDeposits?.amount) || 0, look: TONES.blush },
+    { row: card.rows[2], amount: Number(totals.beingReturned?.amount) || 0, look: TONES.sand },
+  ];
+  const max = Math.max(1, ...bars.map((bar) => bar.amount));
+  return (
+    <View style={styles.card}>
+      <View style={styles.moneyHead}>
+        <Text style={styles.currency}>{card.title}</Text>
+        {card.tests ? <Text style={styles.testTag}>{card.tests}</Text> : null}
+      </View>
+      {card.unexpectedNote ? <Text style={styles.warning}>{card.unexpectedNote}</Text> : null}
+      <View style={styles.consultation} accessible accessibilityLabel={`${card.consultation.label}: ${card.consultation.value}`}>
+        <Text style={styles.consultationLabel}>{card.consultation.label}</Text>
+        <Text style={styles.consultationValue}>{card.consultation.value}</Text>
+        <Text style={styles.consultationDetail}>{card.consultation.detail}</Text>
+      </View>
+      {bars.map(({ row, amount, look }) => (
+        <View key={row.key} style={styles.money} accessible accessibilityLabel={`${row.label}: ${row.value}. ${row.detail}`}>
+          <View style={styles.line}>
+            <Text style={styles.lineLabel}>{row.label}</Text>
+            <Text style={styles.lineValue}>{row.value}</Text>
+          </View>
+          <View style={styles.barTrack}>
+            {amount > 0 ? <View style={[styles.barFill, { width: `${Math.max(4, (amount / max) * 100)}%`, backgroundColor: look.ink, opacity: 0.5 }]} /> : null}
+          </View>
+          <Text style={styles.detail}>{row.detail}</Text>
+        </View>
+      ))}
+      <Text style={styles.subhead}>Not received (counts only)</Text>
+      <View style={styles.chips}>
+        {card.notReceived.map((row) => (
+          <View key={row.key} style={styles.countChip} accessible accessibilityLabel={`${row.label}: ${row.value}`}>
+            <Text style={styles.countValue}>{row.value}</Text>
+            <Text style={styles.countLabel}>{row.label}</Text>
+          </View>
+        ))}
+      </View>
     </View>
   );
 }
@@ -434,26 +589,25 @@ const styles = StyleSheet.create({
   period: { flex: 1, alignItems: 'center', gap: 2 },
   periodTitle: { fontFamily: font.bold, fontSize: 17, color: ui.ink, letterSpacing: -0.2, textAlign: 'center' },
   periodDetail: { fontFamily: font.regular, fontSize: 12, color: ui.muted, textAlign: 'center' },
-  testNotice: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16, backgroundColor: ui.blush, borderWidth: 1, borderColor: TONES.blush.ink },
-  testNoticeText: { flexShrink: 1, fontFamily: font.bold, fontSize: 14, letterSpacing: 0.4, color: TONES.blush.ink, textAlign: 'center' },
-  notice: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 16, backgroundColor: ui.mist },
-  noticeText: { fontFamily: font.regular, fontSize: 12, lineHeight: 17, color: ui.ink },
+  testNotice: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 6, paddingVertical: 6, paddingHorizontal: 12, borderRadius: 999, backgroundColor: '#FFF3F3', borderWidth: 1, borderColor: ui.blush },
+  testNoticeText: { flexShrink: 1, fontFamily: font.semibold, fontSize: 11, letterSpacing: 0.3, color: TONES.blush.ink },
+  notice: { borderRadius: 16, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card, overflow: 'hidden' },
+  noticeHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 10, paddingHorizontal: 12 },
+  noticeTitle: { flex: 1, fontFamily: font.semibold, fontSize: 13, color: ui.ink },
+  noticeBody: { gap: 8, paddingHorizontal: 12, paddingBottom: 12 },
+  noticeLine: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  noticeText: { flex: 1, fontFamily: font.regular, fontSize: 12, lineHeight: 17, color: ui.inkSoft },
   emptyCard: { alignItems: 'center', gap: 8, paddingVertical: 20, paddingHorizontal: 22, borderRadius: 22, backgroundColor: ui.card, borderWidth: 1, borderColor: ui.line },
   emptyText: { fontFamily: font.regular, fontSize: 13, lineHeight: 19, color: ui.muted, textAlign: 'center' },
   empty: { fontFamily: font.regular, fontSize: 13, lineHeight: 19, color: ui.muted },
   sectionRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6 },
   section: { fontFamily: font.bold, fontSize: 15, color: ui.ink },
-  tiles: { flexDirection: 'row', gap: 10 },
-  tile: { flex: 1, gap: 2, padding: 14, borderRadius: 20 },
-  tileValue: { fontFamily: font.bold, fontSize: 28, lineHeight: 34, marginTop: 4, letterSpacing: -0.5 },
-  tileLabel: { fontFamily: font.medium, fontSize: 12 },
   card: { gap: 8, padding: 14, borderRadius: 22, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card },
   line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 },
   lineDivided: { paddingTop: 8, borderTopWidth: 1, borderTopColor: ui.line },
   lineLabel: { flexShrink: 1, fontFamily: font.regular, fontSize: 13, color: ui.inkSoft },
   lineValue: { fontFamily: font.bold, fontSize: 14, color: ui.ink },
   detail: { fontFamily: font.regular, fontSize: 12, lineHeight: 17, color: ui.muted },
-  footnote: { fontFamily: font.regular, fontSize: 12, color: ui.muted, textAlign: 'center' },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 8, flexWrap: 'wrap' },
   dot: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: ui.sage },
   name: { fontFamily: font.bold, fontSize: 15, color: ui.ink },
@@ -469,4 +623,30 @@ const styles = StyleSheet.create({
   subhead: { fontFamily: font.semibold, fontSize: 12, color: ui.muted, marginTop: 4 },
   payments: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 50, marginTop: 4, borderRadius: 999, backgroundColor: ui.mist },
   paymentsText: { fontFamily: font.semibold, fontSize: 15, color: TONES.mist.ink },
+  kpis: { flexDirection: 'row', gap: 6 },
+  kpi: { flex: 1, alignItems: 'center', gap: 3, paddingVertical: 10, paddingHorizontal: 2, borderRadius: 18, backgroundColor: ui.card, borderWidth: 1, borderColor: ui.line },
+  kpiIcon: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  kpiValue: { fontFamily: font.bold, fontSize: 18, color: ui.ink, letterSpacing: -0.4 },
+  kpiLabel: { fontFamily: font.medium, fontSize: 10, color: ui.muted },
+  donutRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  donutCenter: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
+  donutValue: { fontFamily: font.bold, fontSize: 22, color: ui.ink, letterSpacing: -0.5 },
+  donutUnit: { fontFamily: font.medium, fontSize: 10, color: ui.muted },
+  legend: { flex: 1, gap: 6 },
+  legendRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  legendDot: { width: 9, height: 9, borderRadius: 5 },
+  legendLabel: { flex: 1, fontFamily: font.regular, fontSize: 12, color: ui.inkSoft },
+  legendValue: { fontFamily: font.bold, fontSize: 12, color: ui.ink },
+  legendShare: { fontFamily: font.regular, fontSize: 11, color: ui.muted },
+  dietitian: { gap: 6 },
+  dotText: { fontFamily: font.bold, fontSize: 12, color: TONES.sage.ink },
+  barTrack: { height: 10, borderRadius: 5, backgroundColor: ui.page, overflow: 'hidden' },
+  barStack: { flexDirection: 'row', height: 10, borderRadius: 5, overflow: 'hidden' },
+  barFill: { height: 10, borderRadius: 5 },
+  moneyHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  testTag: { fontFamily: font.semibold, fontSize: 11, color: TONES.blush.ink, backgroundColor: ui.blush, borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden' },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  countChip: { flexDirection: 'row', alignItems: 'baseline', gap: 5, paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999, backgroundColor: ui.page, borderWidth: 1, borderColor: ui.line },
+  countValue: { fontFamily: font.bold, fontSize: 13, color: ui.ink },
+  countLabel: { fontFamily: font.regular, fontSize: 12, color: ui.muted },
 });

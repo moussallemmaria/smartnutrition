@@ -163,6 +163,174 @@ public partial class AiAssistantServiceTests
     }
 
     [Fact]
+    public async Task Off_topic_refusal_does_not_use_the_monthly_allowance()
+    {
+        var database = await TestDatabase.CreateAsync();
+        await database.SetAiUsageLimitAsync(5);
+        var provider = new FakeProvider();
+        var service = database.CreateService(provider);
+
+        var answered = await service.AskAsync(database.UserId, null, "A high-protein snack?", CancellationToken.None);
+        Assert.Equal(AssistantOutcome.Success, answered.Outcome);
+        Assert.Equal(1, answered.Value!.Access.UsedCount);
+
+        var refused = await service.AskAsync(
+            database.UserId,
+            answered.Value.ConversationId,
+            "Who won the FIFA World Cup in 2022?",
+            CancellationToken.None);
+        Assert.Equal(AssistantOutcome.Success, refused.Outcome);
+        Assert.Equal("Refused", refused.Value!.AssistantMessage.Outcome);
+        Assert.Equal("Refused", refused.Value.UserMessage.Outcome);
+        Assert.Equal(1, refused.Value.Access.UsedCount);
+        Assert.Equal(4, refused.Value.Access.Remaining);
+        Assert.Equal(1, provider.Calls);
+
+        // Reopening reads the same server figure.
+        var access = await service.GetAccessAsync(database.UserId, CancellationToken.None);
+        Assert.Equal(1, access.Value!.UsedCount);
+    }
+
+    [Fact]
+    public async Task Valid_question_counts_exactly_once()
+    {
+        var database = await TestDatabase.CreateAsync();
+        await database.SetAiUsageLimitAsync(5);
+        var service = database.CreateService(new FakeProvider());
+
+        var result = await service.AskAsync(database.UserId, null, "How much water should I drink?", CancellationToken.None);
+
+        Assert.Equal(AssistantOutcome.Success, result.Outcome);
+        Assert.Equal("Answered", result.Value!.UserMessage.Outcome);
+        Assert.Equal(1, result.Value.Access.UsedCount);
+        Assert.Equal(4, result.Value.Access.Remaining);
+        Assert.Equal(1, (await service.GetAccessAsync(database.UserId, CancellationToken.None)).Value!.UsedCount);
+    }
+
+    [Fact]
+    public async Task Failed_provider_request_does_not_use_the_allowance()
+    {
+        var database = await TestDatabase.CreateAsync();
+        await database.SetAiUsageLimitAsync(5);
+        var service = database.CreateService(new FakeProvider { Fail = true });
+
+        var result = await service.AskAsync(database.UserId, null, "Protein in lentils?", CancellationToken.None);
+
+        Assert.Equal(AssistantOutcome.ProviderUnavailable, result.Outcome);
+        Assert.Equal(0, (await service.GetAccessAsync(database.UserId, CancellationToken.None)).Value!.UsedCount);
+        await using var db = database.CreateContext();
+        Assert.Equal(0, await db.AiMessages.CountAsync());
+    }
+
+    [Fact]
+    public async Task Refusals_do_not_block_the_fifth_answered_question_and_the_sixth_is_still_blocked()
+    {
+        var database = await TestDatabase.CreateAsync();
+        await database.SetAiUsageLimitAsync(5);
+        var service = database.CreateService(new FakeProvider());
+
+        for (var index = 0; index < 4; index++)
+        {
+            Assert.Equal(
+                AssistantOutcome.Success,
+                (await service.AskAsync(database.UserId, null, $"Healthy breakfast idea {index}?", CancellationToken.None)).Outcome);
+        }
+
+        Assert.Equal(
+            AssistantOutcome.Success,
+            (await service.AskAsync(database.UserId, null, "Who won the FIFA World Cup in 2022?", CancellationToken.None)).Outcome);
+        Assert.Equal(4, (await service.GetAccessAsync(database.UserId, CancellationToken.None)).Value!.UsedCount);
+
+        var fifth = await service.AskAsync(database.UserId, null, "Calories in an apple?", CancellationToken.None);
+        Assert.Equal(AssistantOutcome.Success, fifth.Outcome);
+        Assert.Equal(5, fifth.Value!.Access.UsedCount);
+        Assert.False(fifth.Value.Access.CanAsk);
+
+        var sixth = await service.AskAsync(database.UserId, null, "Fibre in oats?", CancellationToken.None);
+        Assert.Equal(AssistantOutcome.SubscriptionRequired, sixth.Outcome);
+        Assert.Equal(5, (await service.GetAccessAsync(database.UserId, CancellationToken.None)).Value!.UsedCount);
+    }
+
+    [Theory]
+    [InlineData("OFF_TOPIC")]
+    [InlineData("off_topic")]
+    [InlineData("  Off_Topic.  ")]
+    [InlineData("\"OFF_TOPIC\"")]
+    [InlineData("`OFF_TOPIC`")]
+    [InlineData("**OFF_TOPIC**")]
+    public async Task Provider_refusal_marker_is_refused_shows_the_standard_message_and_is_not_counted(string reply)
+    {
+        var database = await TestDatabase.CreateAsync();
+        await database.SetAiUsageLimitAsync(5);
+        var provider = new FakeProvider();
+        var service = database.CreateService(provider);
+        var answered = await service.AskAsync(database.UserId, null, "Am I drinking enough water?", CancellationToken.None);
+        Assert.Equal(1, answered.Value!.Access.UsedCount);
+
+        // A question the keyword check does not catch reaches the provider, which refuses it.
+        provider.Reply = reply;
+        var refused = await service.AskAsync(database.UserId, answered.Value.ConversationId, "Who is Haifa wehbe", CancellationToken.None);
+
+        Assert.Equal(AssistantOutcome.Success, refused.Outcome);
+        Assert.Equal(2, provider.Calls);
+        Assert.Equal("Refused", refused.Value!.AssistantMessage.Outcome);
+        Assert.Equal("Refused", refused.Value.UserMessage.Outcome);
+        Assert.Equal(NutritionAssistantScope.RefusalMessage, refused.Value.AssistantMessage.Body);
+        Assert.Equal(1, refused.Value.Access.UsedCount);
+        Assert.Equal(1, (await service.GetAccessAsync(database.UserId, CancellationToken.None)).Value!.UsedCount);
+    }
+
+    [Theory]
+    [InlineData("Lentils are rich in protein. OFF_TOPIC questions are refused, but this one is fine.")]
+    [InlineData("OFF_TOPIC aside, a cup of cooked lentils has about 18 g of protein.")]
+    [InlineData("I can only help with nutrition topics, and here is your answer: oats are high in fibre.")]
+    public async Task Real_answers_that_mention_the_marker_or_refusal_words_are_answered_and_counted_once(string reply)
+    {
+        var database = await TestDatabase.CreateAsync();
+        await database.SetAiUsageLimitAsync(5);
+        var service = database.CreateService(new FakeProvider { Reply = reply });
+
+        var result = await service.AskAsync(database.UserId, null, "Protein in lentils?", CancellationToken.None);
+
+        Assert.Equal(AssistantOutcome.Success, result.Outcome);
+        Assert.Equal("Answered", result.Value!.AssistantMessage.Outcome);
+        Assert.Equal("Answered", result.Value.UserMessage.Outcome);
+        Assert.Equal(reply, result.Value.AssistantMessage.Body);
+        Assert.Equal(1, result.Value.Access.UsedCount);
+    }
+
+    [Fact]
+    public async Task Provider_refusals_do_not_block_the_fifth_question_and_the_sixth_is_still_blocked()
+    {
+        var database = await TestDatabase.CreateAsync();
+        await database.SetAiUsageLimitAsync(5);
+        var provider = new FakeProvider();
+        var service = database.CreateService(provider);
+
+        for (var index = 0; index < 4; index++)
+        {
+            Assert.Equal(
+                AssistantOutcome.Success,
+                (await service.AskAsync(database.UserId, null, $"Healthy lunch idea {index}?", CancellationToken.None)).Outcome);
+        }
+
+        provider.Reply = "OFF_TOPIC";
+        Assert.Equal(
+            "Refused",
+            (await service.AskAsync(database.UserId, null, "Who is Haifa wehbe", CancellationToken.None)).Value!.AssistantMessage.Outcome);
+        Assert.Equal(4, (await service.GetAccessAsync(database.UserId, CancellationToken.None)).Value!.UsedCount);
+
+        provider.Reply = null;
+        var fifth = await service.AskAsync(database.UserId, null, "Calories in a banana?", CancellationToken.None);
+        Assert.Equal(5, fifth.Value!.Access.UsedCount);
+        Assert.False(fifth.Value.Access.CanAsk);
+
+        var sixth = await service.AskAsync(database.UserId, null, "Fibre in oats?", CancellationToken.None);
+        Assert.Equal(AssistantOutcome.SubscriptionRequired, sixth.Outcome);
+        Assert.Equal(5, (await service.GetAccessAsync(database.UserId, CancellationToken.None)).Value!.UsedCount);
+    }
+
+    [Fact]
     public async Task Assistant_replies_do_not_count_as_questions()
     {
         var database = await TestDatabase.CreateAsync();
@@ -447,6 +615,8 @@ public partial class AiAssistantServiceTests
     {
         public int Calls { get; private set; }
         public bool Fail { get; set; }
+        // FR-023: when set, the provider replies with exactly this text.
+        public string? Reply { get; set; }
         public NutritionAssistantRequest? LastRequest { get; private set; }
         public bool IsConfigured => true;
 
@@ -462,7 +632,7 @@ public partial class AiAssistantServiceTests
             }
 
             return Task.FromResult(new NutritionAssistantResult(
-                "Test nutrition answer about " + request.UserMessage,
+                Reply ?? "Test nutrition answer about " + request.UserMessage,
                 IsLiveProvider: true,
                 ProviderName: "Fake"));
         }

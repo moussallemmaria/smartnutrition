@@ -2,6 +2,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
+import Svg, { Circle, Defs, Line, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { ActivityIndicator, Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   analyzeBodyAssessment,
@@ -15,7 +16,7 @@ import {
 } from '../../api/bodyAssessment';
 import { ScreenShell } from '../../components/ScreenShell';
 import { PillButton, TONES } from '../../components/modern';
-import { BottomSheet, CalmRow, PhotoHero, SoftNote } from '../../components/calmPage';
+import { BottomSheet, CalmRow, SoftNote } from '../../components/calmPage';
 import { showDevTools } from '../../lib/devFlags';
 import {
   bumpAssessmentEpoch,
@@ -40,7 +41,6 @@ import { afterRemovalFailure, needsRefresh } from '../../lib/bodyPhotoRemoval';
 import { clearSession, loadSession } from '../../session';
 import { font, ui } from '../../theme';
 
-const HERO = require('../../../assets/images/workouts/full-body.jpg');
 
 const DEV_TOOLS = showDevTools();
 
@@ -712,12 +712,49 @@ export default function AssessmentScreen() {
         />
       }
     >
-      <PhotoHero source={HERO} height={110}>
-        <View style={styles.heroLabel}>
-          <Text style={styles.heroTitle}>Your body scan</Text>
-          <Text style={styles.heroMeta}>{provider.external ? 'AI estimate · photos stay private' : 'Simulated demo · photos stay private'}</Text>
+      <View style={scanHero.card}>
+        <Svg style={StyleSheet.absoluteFill} viewBox="0 0 360 130" preserveAspectRatio="xMidYMid slice">
+          <Defs>
+            <LinearGradient id="scanHeroBg" x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0" stopColor="#E4EEDC" />
+              <Stop offset="0.6" stopColor="#F2F3EC" />
+              <Stop offset="1" stopColor="#ECE6F6" />
+            </LinearGradient>
+          </Defs>
+          <Rect x="0" y="0" width="360" height="130" fill="url(#scanHeroBg)" />
+          <Circle cx="298" cy="65" r="56" fill="#FFFFFF" fillOpacity="0.55" />
+          <Circle cx="298" cy="65" r="44" fill="none" stroke="#B9A9D9" strokeOpacity="0.5" strokeWidth="1" strokeDasharray="3 5" />
+          {/* Simple body outline */}
+          <Circle cx="298" cy="32" r="8" fill="#A8C69A" />
+          <Path d="M284 46 C 284 42 288 41 298 41 C 308 41 312 42 312 46 L 314 74 L 308 74 L 306 56 L 305 100 L 300 100 L 298 76 L 296 100 L 291 100 L 290 56 L 288 74 L 282 74 Z" fill="#A8C69A" />
+          {/* Scan line and measurement ticks */}
+          <Line x1="262" y1="62" x2="334" y2="62" stroke="#6B5C8E" strokeOpacity="0.55" strokeWidth="1.5" />
+          <Rect x="262" y="56" width="72" height="12" fill="#B9A9D9" fillOpacity="0.18" />
+          <Line x1="250" y1="28" x2="250" y2="100" stroke="#8FB27F" strokeWidth="1.2" strokeOpacity="0.8" />
+          <Line x1="246" y1="28" x2="254" y2="28" stroke="#8FB27F" strokeWidth="1.2" strokeOpacity="0.8" />
+          <Line x1="247" y1="52" x2="253" y2="52" stroke="#8FB27F" strokeWidth="1" strokeOpacity="0.7" />
+          <Line x1="247" y1="76" x2="253" y2="76" stroke="#8FB27F" strokeWidth="1" strokeOpacity="0.7" />
+          <Line x1="246" y1="100" x2="254" y2="100" stroke="#8FB27F" strokeWidth="1.2" strokeOpacity="0.8" />
+          <Circle cx="24" cy="124" r="30" fill="#FFFFFF" fillOpacity="0.4" />
+          <Circle cx="206" cy="14" r="3" fill="#B9A9D9" fillOpacity="0.8" />
+        </Svg>
+        <View style={[scanHero.badge, { top: 14, right: 18, backgroundColor: 'rgba(255,255,255,0.9)' }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Ionicons name="lock-closed" size={13} color="#6B5C8E" />
         </View>
-      </PhotoHero>
+        <View style={[scanHero.badge, { bottom: 14, right: 22, backgroundColor: '#E4EEDC' }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Ionicons name="trending-up" size={14} color={TONES.sage.ink} />
+        </View>
+        <View style={scanHero.text}>
+          <Text style={scanHero.title} accessibilityRole="header">
+            Understand your progress
+          </Text>
+          <Text style={scanHero.subtitle}>Your private AI-powered body scan.</Text>
+          <View style={scanHero.chip}>
+            <Ionicons name="shield-checkmark" size={11} color={TONES.sage.ink} />
+            <Text style={scanHero.chipText}>{provider.external ? 'AI estimate · photos stay private' : 'Simulated demo · photos stay private'}</Text>
+          </View>
+        </View>
+      </View>
 
       {DEV_TOOLS ? (
         <Text style={styles.hint}>
@@ -964,12 +1001,9 @@ function SheetChoice({ icon, tone, title, detail, onPress, disabled }) {
 
 const styles = StyleSheet.create({
   hint: { fontFamily: font.regular, fontSize: 12, lineHeight: 17, color: ui.muted },
-  heroLabel: { position: 'absolute', left: 12, bottom: 12, backgroundColor: ui.card, borderRadius: 16, paddingVertical: 8, paddingHorizontal: 12, gap: 1 },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 },
   cardTitle: { fontFamily: font.bold, fontSize: 16, color: ui.ink },
   countDone: { color: ui.sageInk, fontFamily: font.semibold },
-  heroTitle: { fontFamily: font.bold, fontSize: 16, color: ui.ink },
-  heroMeta: { fontFamily: font.regular, fontSize: 12, color: ui.inkSoft },
   card: { backgroundColor: ui.card, borderRadius: 22, borderWidth: 1, borderColor: ui.line, padding: 14 },
   stepNum: { fontFamily: font.semibold, fontSize: 13, color: ui.muted },
   stepNumActive: { color: ui.card },
@@ -1009,4 +1043,15 @@ const styles = StyleSheet.create({
   resultBody: { fontFamily: font.regular, fontSize: 14, lineHeight: 21, color: ui.inkSoft },
   cancel: { alignSelf: 'center', paddingVertical: 8, paddingHorizontal: 16 },
   cancelText: { fontFamily: font.semibold, fontSize: 14, color: ui.inkSoft },
+});
+
+// Body scan header only.
+const scanHero = StyleSheet.create({
+  card: { height: 130, borderRadius: 24, overflow: 'hidden', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(94,127,82,0.12)' },
+  badge: { position: 'absolute', width: 28, height: 28, borderRadius: 10, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
+  text: { width: '62%', paddingLeft: 18, gap: 5 },
+  title: { fontFamily: font.bold, fontSize: 19, lineHeight: 24, color: ui.ink, letterSpacing: -0.4 },
+  subtitle: { fontFamily: font.regular, fontSize: 12, lineHeight: 17, color: ui.inkSoft },
+  chip: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4, marginTop: 2, paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.85)', borderWidth: 1, borderColor: ui.sage },
+  chipText: { flexShrink: 1, fontFamily: font.semibold, fontSize: 10, color: TONES.sage.ink },
 });

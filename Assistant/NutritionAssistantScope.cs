@@ -53,6 +53,20 @@ public static class NutritionAssistantScope
         + "meal planning, recipes, water, dietary preferences, and your nutrition plan. "
         + "Please ask a nutrition-related question.";
 
+    /// <summary>FR-023: the exact reply the provider is told to give for a question outside nutrition.</summary>
+    public const string ModelRefusalMarker = "OFF_TOPIC";
+
+    // Harmless wrapping a model may add around the marker: quotes, backticks, asterisks and end punctuation.
+    private static readonly char[] MarkerWrapping = ['"', '\'', '`', '*', '.', '!', '\u201C', '\u201D', '\u2018', '\u2019'];
+
+    /// <summary>
+    /// FR-023: whether a provider reply is the refusal marker. Only the whole reply counts (case-insensitive, with
+    /// harmless quotes or punctuation around it); a normal answer that merely mentions the marker is not a refusal.
+    /// </summary>
+    public static bool IsModelRefusal(string? reply) =>
+        reply is not null
+        && string.Equals(reply.Trim().Trim(MarkerWrapping).Trim(), ModelRefusalMarker, StringComparison.OrdinalIgnoreCase);
+
     public static bool IsNutritionRelated(string? message)
     {
         if (string.IsNullOrWhiteSpace(message))

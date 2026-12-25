@@ -1,9 +1,11 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
+import Ionicons from '@expo/vector-icons/Ionicons';
 import { ActivityIndicator, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { getAdminAiSettings, saveAdminAiFeature } from '../../api/adminAiSettings';
 import { ScreenShell } from '../../components/ScreenShell';
-import { Field, GhostButton, MessageBox, PrimaryButton } from '../../components/ui';
+import { Field, GhostButton, MessageBox } from '../../components/ui';
+import { TONES } from '../../components/modern';
 import {
   AI_MESSAGES,
   FEATURES,
@@ -14,7 +16,9 @@ import {
   formFromSettings,
 } from '../../lib/adminAiSettingsUi';
 import { clearSession, loadSession } from '../../session';
-import { colors, radius } from '../../theme';
+import { colors, font, ui } from '../../theme';
+
+const FEATURE_LOOKS = { assistant: { iconName: 'chatbubbles-outline', tone: 'lavender' }, 'food-photo': { iconName: 'camera-outline', tone: 'mist' } };
 
 // FR-077 Part 10: the System Administrator turns the AI Assistant and Food Photo Analysis on or off, picks a model from
 // the allowed list the server returns (or the configuration default), and sets a timeout (or the configuration default).
@@ -105,11 +109,20 @@ export default function AdminAiSettingsScreen() {
 
   return (
     <ScreenShell title="AI settings" onBack={back}>
-      <Text style={styles.lead}>
-        Turn the AI features on or off and choose their model and timeout. Changes take effect on the next request and are
-        recorded in the audit log.
-      </Text>
-      {data.loading && !value ? <ActivityIndicator color={colors.text} accessibilityLabel="Loading AI settings" /> : null}
+      <View style={styles.hero}>
+        <View style={styles.heroShape} />
+        <View style={styles.heroIcon}>
+          <Ionicons name="sparkles" size={22} color={TONES.sage.ink} />
+        </View>
+        <View style={{ flex: 1, gap: 2 }}>
+          <Text style={styles.heroEyebrow}>AI SETTINGS</Text>
+          <Text style={styles.lead}>
+            Turn the AI features on or off and choose their model and timeout. Changes take effect on the next request and are
+            recorded in the audit log.
+          </Text>
+        </View>
+      </View>
+      {data.loading && !value ? <ActivityIndicator color={ui.sageInk} accessibilityLabel="Loading AI settings" /> : null}
       {data.error ? (
         <>
           <MessageBox kind={data.error.kind} title={data.error.title} />
@@ -144,14 +157,31 @@ function FeatureCard({ feature, settings, form, message, busy, onEdit, onSave })
   ];
   return (
     <View style={styles.card}>
-      <Text style={styles.name}>{feature.label}</Text>
-      {aiSummaryRows(settings).map(([label, rowValue]) => (
-        <View key={label} style={styles.line} accessible accessibilityLabel={`${label}: ${rowValue}`}>
-          <Text style={styles.lineLabel}>{label}</Text>
-          <Text style={styles.lineValue}>{rowValue}</Text>
+      <View style={styles.cardHead}>
+        <View style={[styles.cardIcon, { backgroundColor: TONES[FEATURE_LOOKS[feature.key]?.tone ?? 'sage'].bg }]}>
+          <Ionicons
+            name={FEATURE_LOOKS[feature.key]?.iconName ?? 'sparkles-outline'}
+            size={19}
+            color={TONES[FEATURE_LOOKS[feature.key]?.tone ?? 'sage'].ink}
+          />
         </View>
-      ))}
-      {!settings.providerConfigured ? <Text style={styles.note}>{AI_MESSAGES.noCredentials}</Text> : null}
+        <Text style={styles.name}>{feature.label}</Text>
+        <Text style={[styles.state, form.enabled ? styles.stateOn : styles.stateOff]}>{form.enabled ? 'On' : 'Off'}</Text>
+      </View>
+      <View style={styles.summary}>
+        {aiSummaryRows(settings).map(([label, rowValue], index) => (
+          <View key={label} style={[styles.line, index > 0 ? styles.lineDivider : null]} accessible accessibilityLabel={`${label}: ${rowValue}`}>
+            <Text style={styles.lineLabel}>{label}</Text>
+            <Text style={styles.lineValue}>{rowValue}</Text>
+          </View>
+        ))}
+      </View>
+      {!settings.providerConfigured ? (
+        <View style={styles.warning}>
+          <Ionicons name="warning-outline" size={15} color={TONES.sand.ink} />
+          <Text style={styles.note}>{AI_MESSAGES.noCredentials}</Text>
+        </View>
+      ) : null}
 
       <View style={styles.switchRow}>
         <Text style={styles.label}>{form.enabled ? `${feature.label} is on` : `${feature.label} is off`}</Text>
@@ -159,6 +189,9 @@ function FeatureCard({ feature, settings, form, message, busy, onEdit, onSave })
           value={form.enabled}
           onValueChange={(enabled) => onEdit({ enabled })}
           disabled={busy}
+          trackColor={{ false: ui.lineStrong, true: ui.sageInk }}
+          thumbColor={ui.card}
+          ios_backgroundColor={ui.lineStrong}
           accessibilityLabel={`${feature.label} on or off`}
         />
       </View>
@@ -182,7 +215,17 @@ function FeatureCard({ feature, settings, form, message, busy, onEdit, onSave })
       {form.errors.enabled ? <Text style={styles.error}>{form.errors.enabled}</Text> : null}
 
       {message ? <MessageBox kind={message.kind} title={message.title} /> : null}
-      <PrimaryButton title={`Save ${feature.label}`} onPress={onSave} loading={busy} disabled={busy} showArrow={false} />
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Save ${feature.label}`}
+        accessibilityState={{ disabled: busy, busy }}
+        onPress={onSave}
+        disabled={busy}
+        style={({ pressed }) => [styles.save, busy && { opacity: 0.5 }, pressed && { opacity: 0.85 }]}
+      >
+        {busy ? <ActivityIndicator size="small" color={TONES.sage.ink} /> : <Ionicons name="checkmark" size={17} color={TONES.sage.ink} />}
+        <Text style={styles.saveText}>{`Save ${feature.label}`}</Text>
+      </Pressable>
     </View>
   );
 }
@@ -201,6 +244,7 @@ function Chips({ label, options, selected, onSelect, disabled }) {
             disabled={disabled}
             style={[styles.chip, on ? styles.chipSelected : null]}
           >
+            {on ? <Ionicons name="checkmark" size={13} color={TONES.sage.ink} /> : null}
             <Text style={[styles.chipText, on ? styles.chipTextSelected : null]}>{option.label}</Text>
           </Pressable>
         );
@@ -210,19 +254,33 @@ function Chips({ label, options, selected, onSelect, disabled }) {
 }
 
 const styles = StyleSheet.create({
-  lead: { fontSize: 14, lineHeight: 20, color: colors.muted, marginBottom: 8 },
-  note: { fontSize: 13, lineHeight: 18, color: colors.warning },
-  error: { fontSize: 13, lineHeight: 18, color: colors.danger },
-  card: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.input, padding: 12, gap: 8, marginVertical: 6, backgroundColor: colors.white },
-  name: { fontSize: 16, fontWeight: '700', color: colors.text },
-  label: { fontSize: 14, fontWeight: '600', color: colors.text },
-  line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12 },
-  lineLabel: { flexShrink: 0, fontSize: 14, color: colors.text },
-  lineValue: { flexShrink: 1, fontSize: 14, fontWeight: '700', color: colors.text, textAlign: 'right' },
-  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 4 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  chip: { borderWidth: 1, borderColor: colors.border, borderRadius: radius.card, paddingHorizontal: 12, paddingVertical: 8, backgroundColor: colors.white },
-  chipSelected: { borderColor: colors.focus, backgroundColor: colors.green },
-  chipText: { fontSize: 14, color: colors.text },
-  chipTextSelected: { fontWeight: '600' },
+  hero: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 24, backgroundColor: ui.sage, overflow: 'hidden' },
+  heroShape: { position: 'absolute', right: -40, top: -50, width: 160, height: 160, borderRadius: 80, backgroundColor: 'rgba(255,255,255,0.45)' },
+  heroIcon: { width: 44, height: 44, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.8)', alignItems: 'center', justifyContent: 'center' },
+  heroEyebrow: { fontFamily: font.bold, fontSize: 10, letterSpacing: 0.8, color: TONES.sage.ink },
+  lead: { fontFamily: font.regular, fontSize: 12, lineHeight: 17, color: ui.ink },
+  warning: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, padding: 10, borderRadius: 14, backgroundColor: ui.sand, borderLeftWidth: 3, borderLeftColor: TONES.sand.ink },
+  note: { flex: 1, fontFamily: font.medium, fontSize: 12, lineHeight: 17, color: TONES.sand.ink },
+  error: { fontFamily: font.medium, fontSize: 12, lineHeight: 17, color: colors.danger },
+  card: { gap: 12, padding: 16, borderRadius: 22, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  cardIcon: { width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  name: { flex: 1, fontFamily: font.bold, fontSize: 16, color: ui.ink, letterSpacing: -0.2 },
+  state: { fontFamily: font.semibold, fontSize: 11, borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3, overflow: 'hidden' },
+  stateOn: { backgroundColor: ui.sage, color: TONES.sage.ink },
+  stateOff: { backgroundColor: ui.page, color: ui.muted },
+  label: { fontFamily: font.semibold, fontSize: 13, color: ui.ink },
+  summary: { paddingHorizontal: 12, borderRadius: 14, backgroundColor: ui.page, borderWidth: 1, borderColor: ui.line },
+  line: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 12, paddingVertical: 8 },
+  lineDivider: { borderTopWidth: 1, borderTopColor: ui.line },
+  lineLabel: { flexShrink: 0, fontFamily: font.regular, fontSize: 12, color: ui.muted },
+  lineValue: { flexShrink: 1, fontFamily: font.semibold, fontSize: 13, color: ui.ink, textAlign: 'right' },
+  switchRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 4, paddingTop: 12, borderTopWidth: 1, borderTopColor: ui.line },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: -4 },
+  chip: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 14, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card },
+  chipSelected: { borderColor: TONES.sage.ink, backgroundColor: ui.sage },
+  chipText: { flexShrink: 1, fontFamily: font.medium, fontSize: 12, color: ui.inkSoft },
+  chipTextSelected: { fontFamily: font.semibold, color: TONES.sage.ink },
+  save: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, minHeight: 48, borderRadius: 999, backgroundColor: ui.sage, marginTop: 2 },
+  saveText: { fontFamily: font.semibold, fontSize: 14, color: TONES.sage.ink },
 });

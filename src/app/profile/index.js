@@ -8,6 +8,7 @@ import { ActivityIndicator, AppState, Modal, Pressable, StyleSheet, Text, View }
 import { revokeSession, signIn } from '../../api/auth';
 import { cancelDeletion, requestDeletion } from '../../api/deletion';
 import { listManagedClinics } from '../../api/clinicAdmin';
+import { getPlatformFeeSchedule } from '../../api/platformFees';
 import { listDietitianClients } from '../../api/dietitianClients';
 import { getProfileOptions } from '../../api/profile';
 import { getSubscription } from '../../api/subscription';
@@ -257,7 +258,7 @@ export default function Profile() {
     }
 
     setState((current) =>
-      current.status === 'ready' || current.status === 'empty' || current.status === 'dietitian' || current.status === 'clinicAdmin'
+      current.status === 'ready' || current.status === 'empty' || current.status === 'dietitian' || current.status === 'clinicAdmin' || current.status === 'systemAdmin'
         ? current
         : { status: 'loading' },
     );
@@ -322,6 +323,17 @@ export default function Profile() {
         }
         if (clinicsResult.ok) {
           setState({ status: 'clinicAdmin', session, clinics: clinicsResult.clinics });
+          return;
+        }
+        // The System Administrator (stored role Admin) is refused by sync and by the clinic endpoint; it is detected
+        // exactly as on Home, by an admin-only request that the server allows only for that role.
+        const adminResult = clinicsResult.forbidden ? await getPlatformFeeSchedule(session.accessToken) : { ok: false };
+        if (adminResult.unauthorized) {
+          await signOut(true);
+          return;
+        }
+        if (adminResult.ok) {
+          setState({ status: 'systemAdmin', session });
           return;
         }
       }
@@ -639,6 +651,81 @@ export default function Profile() {
     );
   }
 
+  if (state.status === 'systemAdmin') {
+    const name = state.session?.user?.fullName || state.session?.user?.FullName || null;
+    const email = state.session?.user?.email || state.session?.user?.Email || null;
+    const firstName = name?.split(/\s+/)[0] || null;
+    return (
+      <ScreenShell variant="modern">
+        <PhotoHero source={BANNER} height={88} />
+        <View style={adminStyles.head}>
+          <View style={adminStyles.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <View style={adminStyles.avatarInner}>
+              <Ionicons name="shield-checkmark" size={28} color={ui.sageInk} />
+            </View>
+          </View>
+          <Text style={adminStyles.name} accessibilityRole="header" numberOfLines={1}>
+            {firstName ? `${firstName}'s system administrator account` : 'System administrator account'}
+          </Text>
+          <View style={adminStyles.emailRow}>
+            <Ionicons name="mail-outline" size={13} color={ui.muted} />
+            <Text style={adminStyles.email} numberOfLines={1}>
+              {email || 'Signed in'}
+            </Text>
+          </View>
+          <View style={styles.roleChip}>
+            <Ionicons name="shield-checkmark-outline" size={12} color={ui.sageInk} />
+            <Text style={styles.roleChipText}>System administrator</Text>
+          </View>
+        </View>
+
+        <View style={adminStyles.card}>
+          <View style={adminStyles.cardHead}>
+            <Ionicons name="person-circle-outline" size={16} color={ui.sageInk} />
+            <Text style={adminStyles.cardTitle}>Account</Text>
+          </View>
+          <View style={adminStyles.pair}>
+            <View style={adminStyles.cell} accessible accessibilityLabel={`Name: ${name || 'Not provided'}`}>
+              <View style={adminStyles.cellHead}>
+                <Ionicons name="person-outline" size={13} color={ui.sageInk} />
+                <Text style={adminStyles.rowLabel}>Name</Text>
+              </View>
+              <Text style={adminStyles.rowValue} numberOfLines={2}>
+                {name || 'Not provided'}
+              </Text>
+            </View>
+            <View style={adminStyles.cell} accessible accessibilityLabel="Role: System administrator">
+              <View style={adminStyles.cellHead}>
+                <Ionicons name="shield-checkmark-outline" size={13} color={ui.sageInk} />
+                <Text style={adminStyles.rowLabel}>Role</Text>
+              </View>
+              <Text style={adminStyles.rowValue} numberOfLines={2}>
+                System administrator
+              </Text>
+            </View>
+          </View>
+          <View style={[adminStyles.cell, adminStyles.cellWide]} accessible accessibilityLabel={`Email: ${email || 'Not provided'}`}>
+            <View style={adminStyles.cellHead}>
+              <Ionicons name="mail-outline" size={13} color={ui.sageInk} />
+              <Text style={adminStyles.rowLabel}>Email</Text>
+            </View>
+            <Text style={adminStyles.rowValue}>{email || 'Not provided'}</Text>
+          </View>
+        </View>
+
+        <Pressable
+          onPress={() => signOut(false)}
+          accessibilityRole="button"
+          accessibilityLabel="Sign out"
+          style={({ pressed }) => [adminStyles.signOut, pressed && { opacity: 0.8 }]}
+        >
+          <Ionicons name="log-out-outline" size={16} color={ui.blushInk} />
+          <Text style={adminStyles.signOutText}>Sign out</Text>
+        </Pressable>
+      </ScreenShell>
+    );
+  }
+
   if (state.status === 'clinicAdmin') {
     const name = state.session?.user?.fullName || state.session?.user?.FullName || null;
     const email = state.session?.user?.email || state.session?.user?.Email || null;
@@ -668,10 +755,6 @@ export default function Profile() {
             <Text style={styles.roleChipText}>{clinicNames.length ? clinicNames.join(', ') : 'Clinic administrator'}</Text>
           </View>
         </View>
-        <SoftNote iconName="shield-checkmark-outline" tone="mist">
-          This Profile shows your clinic administrator account. Nutrition tracking is for user accounts, so it is
-          not shown here.
-        </SoftNote>
         <RowGroup label="Account">
           <FoldRow
             key="account"
@@ -808,10 +891,6 @@ export default function Profile() {
             onPress={() => router.push('/availability')}
           />
         </StatGrid>
-        <SoftNote iconName="shield-checkmark-outline" tone="mist">
-          This Profile shows your dietitian account and sign-in methods. Client nutrition data stays
-          under My clients — it is not loaded here.
-        </SoftNote>
         <RowGroup label="Account">
           <FoldRow
             key="account"
@@ -1572,4 +1651,23 @@ function AccountRow({ iconName, tone, label, value, right = null, divider = fals
   );
 }
 
-
+// System Administrator Profile view only.
+const adminStyles = StyleSheet.create({
+  head: { alignItems: 'center', marginTop: -44, gap: 3 },
+  avatar: { width: 80, height: 80, borderRadius: 40, padding: 4, backgroundColor: ui.card, shadowColor: '#000', shadowOpacity: 0.08, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 3 },
+  avatarInner: { flex: 1, borderRadius: 36, alignItems: 'center', justifyContent: 'center', backgroundColor: ui.sage },
+  name: { marginTop: 4, fontFamily: font.bold, fontSize: 18, color: ui.ink, letterSpacing: -0.3, textAlign: 'center' },
+  emailRow: { flexDirection: 'row', alignItems: 'center', gap: 5, maxWidth: '90%' },
+  email: { flexShrink: 1, fontFamily: font.medium, fontSize: 13, color: ui.inkSoft },
+  card: { gap: 8, padding: 12, borderRadius: 20, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 2 },
+  cardTitle: { fontFamily: font.bold, fontSize: 14, color: ui.ink },
+  pair: { flexDirection: 'row', gap: 8 },
+  cell: { flex: 1, minWidth: 0, gap: 3, paddingVertical: 9, paddingHorizontal: 11, borderRadius: 14, backgroundColor: '#F6FAF3', borderWidth: 1, borderColor: ui.sage },
+  cellWide: { flex: 0 },
+  cellHead: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  rowLabel: { fontFamily: font.medium, fontSize: 11, color: ui.muted },
+  rowValue: { fontFamily: font.semibold, fontSize: 14, lineHeight: 19, color: ui.ink },
+  signOut: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, alignSelf: 'center', minHeight: 40, paddingHorizontal: 20, borderRadius: 999, borderWidth: 1, borderColor: ui.blush, backgroundColor: '#FFF8F8' },
+  signOutText: { fontFamily: font.semibold, fontSize: 14, color: ui.blushInk },
+});

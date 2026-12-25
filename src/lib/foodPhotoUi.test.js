@@ -252,3 +252,57 @@ test('recent list chips', () => {
   assert.deepEqual(historyStatusChip('PendingConfirmation'), { label: 'Not logged', tone: 'sand' });
   assert.equal(historyStatusChip('Discarded').label, 'Discarded');
 });
+
+test('FR-024 results: pastel-pink Add to today\'s log saves; Back to Food Log leaves without saving', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const screen = fs.readFileSync(path.join(__dirname, '../app/food-photo/index.js'), 'utf8');
+  const actions = screen.slice(screen.indexOf('FR-024: saving is the pastel-pink'), screen.indexOf('// Step 3: edit one food'));
+
+  // Both actions are offered together on the results.
+  assert.match(actions, /"Add to today's log"/);
+  assert.match(actions, /title="Back to Food Log"/);
+
+  // Saving still goes through confirm, which is the only caller of the save request.
+  assert.match(actions, /onPress=\{confirm\}/);
+  const confirmFn = screen.slice(screen.indexOf('const confirm = async'), screen.indexOf('const startOver'));
+  assert.match(confirmFn, /await confirmFoodPhotoAnalysis\(/);
+  assert.equal((screen.match(/confirmFoodPhotoAnalysis\(/g) || []).length, 1);
+
+  // Back only resets the view: it neither saves nor starts another analysis.
+  assert.match(actions, /title="Back to Food Log"\s+onPress=\{startOver\}/);
+  const startOver = screen.slice(screen.indexOf('const startOver'), screen.indexOf('const cancelEdit'));
+  assert.match(startOver, /setStartView\(true\)/);
+  assert.doesNotMatch(startOver, /await|confirmFoodPhotoAnalysis|analyzeFoodPhoto|ImagePicker/);
+
+  // The primary button uses the existing pastel pink token (ui.blush), not black.
+  const style = screen.slice(screen.indexOf('logButton: {'), screen.indexOf('logButtonOff:'));
+  assert.match(style, /backgroundColor: ui\.blush/);
+  assert.doesNotMatch(style, /ui\.ink|#000|black/);
+  assert.match(screen, /logButtonText: \{[^}]*color: ui\.ink/);
+});
+
+test('FR-024 results: Take another photo is Food Log green and the back arrow returns to the Food Log start', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const screen = fs.readFileSync(path.join(__dirname, '../app/food-photo/index.js'), 'utf8');
+
+  // Both "Take another photo" spots use the one green button, which keeps the startOver action.
+  assert.equal((screen.match(/renderRetakeButton\(\)/g) || []).length, 3); // definition + 2 uses
+  assert.doesNotMatch(screen, /<PillButton title="Take another photo"/);
+  const retake = screen.slice(screen.indexOf('function renderRetakeButton'), screen.indexOf('// Step 3: edit one food'));
+  assert.match(retake, /onPress=\{startOver\}/);
+  assert.match(retake, /styles\.retakeButton/);
+  assert.match(retake, />Take another photo</);
+  // Same pastel green as the Food Log's own cards (ui.sage), with readable ink text.
+  const style = screen.slice(screen.indexOf('retakeButton: {'), screen.indexOf('logButtonOff:'));
+  assert.match(style, /backgroundColor: ui\.sage\b/);
+  assert.doesNotMatch(style, /ui\.ink|#000|black/);
+  assert.match(screen, /mealCard: \{[^}]*backgroundColor: ui\.sage\b/);
+
+  // Back from the results goes to the Food Log start view, not Home; elsewhere it keeps the usual back.
+  assert.match(screen, /const backFromScreen = \(\) => \(showEstimate \? startOver\(\) : back\(\)\);/);
+  assert.match(screen, /onBack=\{backFromScreen\} topTitle=\{headerTitle\}/);
+  const startOver = screen.slice(screen.indexOf('const startOver'), screen.indexOf('const cancelEdit'));
+  assert.doesNotMatch(startOver, /await|confirmFoodPhotoAnalysis|analyzeFoodPhoto|ImagePicker|router\./);
+});

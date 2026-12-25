@@ -113,8 +113,10 @@ test('the screen handles every state, blocks repeated submissions and refreshes 
   assert.equal(ui.viewState({ loading: false, value: null, error: { forbidden: true } }, null).kind, 'forbidden');
 });
 
-test('the System Administrator home links to the verification screen, keeping the applications tile', () => {
+test('the System Administrator side menu links to the verification screen, keeping the applications entry', () => {
   const home = read('components/SystemAdminHome.js');
-  assert.ok(home.includes("router.push('/admin/dietitian-verification')"));
-  assert.ok(home.includes("router.push('/admin/dietitian-applications')"));
+  assert.match(home, /<SideMenu visible=\{menuOpen\}[^\n]*sections=\{ADMIN_MENU_SECTIONS\}/);
+  assert.match(home, /key: 'dietitians',\s+title: 'Dietitian management'/);
+  assert.ok(home.includes("label: 'Dietitian verification', href: '/admin/dietitian-verification'"));
+  assert.ok(home.includes("label: 'Dietitian applications', href: '/admin/dietitian-applications'"));
 });

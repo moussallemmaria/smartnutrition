@@ -23,6 +23,9 @@ namespace SmartNutrition
             // FR-070: in Fr060Isolated only, take the PaymentConfirmationEmail settings (and nothing else) from
             // User Secrets. Every other environment is unchanged.
             SmartNutrition.Payments.PaymentConfirmationEmailUserSecrets.Apply(builder.Configuration, builder.Environment);
+            // FR-006: in Fr060Isolated only, take the four NutritionAssistant settings (Endpoint, ApiKey, Model,
+            // TimeoutSeconds) from User Secrets so the Body Scan provider's existing fallback can find them.
+            SmartNutrition.Assistant.NutritionAssistantUserSecrets.Apply(builder.Configuration, builder.Environment);
 
             if (Fr017IsolatedProject.IsSetupRequested(args))
             {

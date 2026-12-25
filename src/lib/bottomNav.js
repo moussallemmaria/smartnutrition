@@ -31,6 +31,16 @@ const CLINIC_ADMIN_NAV_TABS = Object.freeze([
   BOTTOM_NAV_TABS[4],
 ]);
 
+// 2026-12-25: a System Administrator gets Home, Users, Clinics, Restaurants and Profile. The other
+// catalog, operations and dietitian screens are in the Admin side menu.
+const SYSTEM_ADMIN_NAV_TABS = Object.freeze([
+  BOTTOM_NAV_TABS[0],
+  { key: 'adminUsers', label: 'Users', href: '/admin/users', icon: '👥', iconName: 'people-outline', iconNameActive: 'people', tint: '#E5F3DC' },
+  { key: 'adminClinics', label: 'Clinics', href: '/admin/clinics', icon: '🏥', iconName: 'business-outline', iconNameActive: 'business', tint: '#EEE7FA' },
+  { key: 'adminRestaurants', label: 'Restaurants', href: '/admin/restaurants', icon: '🍽️', iconName: 'restaurant-outline', iconNameActive: 'restaurant', tint: '#FFF4C7' },
+  BOTTOM_NAV_TABS[4],
+]);
+
 // Which kind of account is signed in. The app has no role in the saved session: Home finds
 // out from the server and calls setAccountKind. Remembered per user id, so the next account
 // signed in on this device starts with the Regular User tabs until Home knows.
@@ -39,7 +49,7 @@ const listeners = new Set();
 
 function setAccountKind(kind, userId = null) {
   // 'clinicAdmin' keeps the Regular User tabs but never shows the AI assistant shortcut.
-  const next = kind === 'dietitian' || kind === 'clinicAdmin' ? kind : 'user';
+  const next = kind === 'dietitian' || kind === 'clinicAdmin' || kind === 'systemAdmin' ? kind : 'user';
   if (accountKind.kind === next && accountKind.userId === userId) return;
   accountKind = { userId, kind: next };
   listeners.forEach((listener) => listener());
@@ -62,6 +72,7 @@ function subscribeAccountKind(listener) {
 function navTabsFor(kind = getAccountKind()) {
   if (kind === 'dietitian') return DIETITIAN_NAV_TABS;
   if (kind === 'clinicAdmin') return CLINIC_ADMIN_NAV_TABS;
+  if (kind === 'systemAdmin') return SYSTEM_ADMIN_NAV_TABS;
   return BOTTOM_NAV_TABS;
 }
 
@@ -84,14 +95,16 @@ const ASSISTANT_SHORTCUT = Object.freeze({
 });
 
 function showAssistantShortcut(pathname, kind = getAccountKind()) {
-  // FR-058: the assistant is for Regular User accounts only.
-  return kind === 'user' && activeTabFor(pathname, kind) !== null;
+  // FR-058: the assistant is for Regular User accounts only (not dietitians, clinic or system administrators).
+  // 2026-12-25: the floating shortcut shows on Home only, so it never covers other pages' bottom actions.
+  return kind === 'user' && activeTabFor(pathname, kind)?.key === 'home';
 }
 
 module.exports = {
   BOTTOM_NAV_TABS,
   DIETITIAN_NAV_TABS,
   CLINIC_ADMIN_NAV_TABS,
+  SYSTEM_ADMIN_NAV_TABS,
   ASSISTANT_SHORTCUT,
   activeTabFor,
   showAssistantShortcut,

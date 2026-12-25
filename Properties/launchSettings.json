@@ -43,7 +43,8 @@
       "launchBrowser": false,
       "applicationUrl": "http://0.0.0.0:5257",
       "environmentVariables": {
-        "ASPNETCORE_ENVIRONMENT": "Fr060Isolated"
+        "ASPNETCORE_ENVIRONMENT": "Fr060Isolated",
+        "RestaurantCatalog__UseFileSnapshot": "true"
       }
     }
   }

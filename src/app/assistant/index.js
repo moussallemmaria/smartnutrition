@@ -1,8 +1,8 @@
 
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, FlatList, Keyboard, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
   askAssistant,
   createAssistantConversation,
@@ -10,6 +10,7 @@ import {
   getAssistantConversation,
   listAssistantConversations,
 } from '../../api/assistant';
+import { AssistantDrawer } from '../../components/AssistantDrawer';
 import { ScreenShell } from '../../components/ScreenShell';
 import { Footnote, SoftNote, TopTitle, calmPageStyles as page } from '../../components/calmPage';
 import { IconBadge, PillButton, TileLabel } from '../../components/modern';
@@ -19,12 +20,21 @@ import {
   chooseConversationToOpen,
   limitReachedNotice,
   subscriptionPrompt,
+  usageLabel,
 } from '../../lib/assistantUi';
 import { clearSession, loadSession } from '../../session';
 import { font, ui } from '../../theme';
 
 const SUGGESTIONS = ['A high-protein snack?', 'Am I drinking enough water?', 'Swap for tonight\'s dinner', 'Is my plan balanced?'];
 // Display only: an icon and tone for each suggested question, in the same order.
+// FR-023 side menu ideas; tapping one asks it through the normal send path.
+const IDEAS = [
+  'Plan my meals for today',
+  'Good protein sources?',
+  'How much water a day?',
+  'What is a balanced plate?',
+];
+
 const SUGGESTION_LOOK = [
   { iconName: 'barbell-outline', tone: 'sage' },
   { iconName: 'water-outline', tone: 'mist' },
@@ -41,7 +51,10 @@ export default function AssistantScreen() {
   const [state, setState] = useState({ status: 'loading' });
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
+  // Blocks a second send before the busy state has re-rendered (fast double tap).
+  const sendingRef = useRef(false);
   const [notice, setNotice] = useState(null);
+  const [menu, setMenu] = useState({ open: false, loading: false, conversations: [] });
 
   const expired = useCallback(async () => {
     await clearSession();
@@ -130,8 +143,13 @@ export default function AssistantScreen() {
     }, [load]),
   );
 
+  const clearComposer = () => {
+    setDraft('');
+    Keyboard.dismiss();
+  };
+
   const send = async (typed) => {
-    if (state.status !== 'ready' || busy) return;
+    if (state.status !== 'ready' || busy || sendingRef.current) return;
     const text = (typeof typed === 'string' ? typed : draft).trim();
     if (!text) {
       setNotice({ kind: 'warning', title: 'Write a nutrition question first.' });
@@ -142,18 +160,28 @@ export default function AssistantScreen() {
       return;
     }
 
+    sendingRef.current = true;
     setBusy(true);
     setNotice(null);
-    const result = await askAssistant(state.session.accessToken, {
-      conversationId: state.conversationId,
-      body: text,
-    });
-    setBusy(false);
+    // Clear the composer and close the keyboard straight away; the question is restored if sending fails.
+    clearComposer();
+    let result;
+    try {
+      result = await askAssistant(state.session.accessToken, {
+        conversationId: state.conversationId,
+        body: text,
+      });
+    } finally {
+      sendingRef.current = false;
+      setBusy(false);
+    }
     if (result.unauthorized) {
       await expired();
       return;
     }
     if (!result.ok) {
+      // Give the question back so the user can try again (unless they already started typing a new one).
+      setDraft((current) => (current ? current : text));
       setNotice(
         result.subscriptionRequired
           ? limitReachedNotice(result)
@@ -200,16 +228,78 @@ export default function AssistantScreen() {
     );
   }
 
+  // FR-023 side menu. Only the existing conversation APIs: New chat creates one (older chats stay),
+  // a history entry reopens one with its messages, an idea goes through send() and its usage checks.
+  const openMenu = async () => {
+    setMenu((current) => ({ ...current, open: true, loading: true }));
+    const listed = await listAssistantConversations(state.session.accessToken);
+    if (listed.unauthorized) {
+      await expired();
+      return;
+    }
+    setMenu((current) => ({ ...current, loading: false, conversations: listed.ok ? listed.conversations : current.conversations }));
+  };
+  const closeMenu = () => setMenu((current) => ({ ...current, open: false }));
+  const showConversation = (result) => {
+    if (result.unauthorized) {
+      expired();
+      return;
+    }
+    if (!result.ok) {
+      setNotice(result.subscriptionRequired ? limitReachedNotice(result) : result);
+      return;
+    }
+    const conversation = result.conversation;
+    setNotice(null);
+    setDraft('');
+    setState((current) => ({
+      ...current,
+      access: conversation.access,
+      conversationId: conversation.conversationId,
+      messages: conversation.messages,
+      blocked: !conversation.access.canAsk,
+    }));
+  };
+  const newChat = async () => {
+    if (busy) return;
+    closeMenu();
+    showConversation(await createAssistantConversation(state.session.accessToken));
+  };
+  const openConversation = async (conversationId) => {
+    if (busy) return;
+    closeMenu();
+    if (conversationId === state.conversationId) return;
+    showConversation(await getAssistantConversation(state.session.accessToken, conversationId));
+  };
+  const askIdea = (text) => {
+    closeMenu();
+    send(text);
+  };
+
   const prompt = subscriptionPrompt(state.access);
   const name = firstName(state.session);
   const allowed = canSend(state.access);
   const empty = state.messages.length === 0;
   const premiumAction = notice?.premiumAction ?? (prompt && state.blocked ? prompt.premiumAction : null);
+  // FR-023: once the Free allowance is used, the composer is replaced by one Get Premium button in its place.
+  const showLimitCta = !allowed && Boolean(premiumAction);
 
   // FlatList is the only vertical scroller. ScreenShell ScrollView stays off
   // (disableContentScroll) so VirtualizedList is not nested.
   return (
-    <ScreenShell variant="modern" topTitle={<TopTitle>Ask SmartNutrition</TopTitle>} onBack={back} disableContentScroll>
+    <>
+    <ScreenShell
+      variant="modern"
+      topTitle={<TopTitle>Ask SmartNutrition</TopTitle>}
+      onBack={back}
+      disableContentScroll
+      right={
+        <Pressable accessibilityRole="button" accessibilityLabel="Open assistant menu" onPress={openMenu} hitSlop={8} style={styles.menuButton}>
+          <Ionicons name="menu" size={20} color={ui.ink} />
+        </Pressable>
+      }
+    >
+
       <View style={styles.chatRoot}>
         {empty ? (
           <View style={styles.hello}>
@@ -232,13 +322,6 @@ export default function AssistantScreen() {
             kind={notice.kind}
             title={notice.title}
             errors={notice.errors || (notice.body ? [notice.body] : [])}
-          />
-        ) : null}
-
-        {premiumAction ? (
-          <PillButton
-            title={premiumAction.title}
-            onPress={() => router.push(premiumAction.route)}
           />
         ) : null}
 
@@ -308,6 +391,22 @@ export default function AssistantScreen() {
           }
         />
 
+        {usageLabel(state.access) ? (
+          <Text style={styles.usage} accessibilityLiveRegion="polite">
+            {usageLabel(state.access)}
+          </Text>
+        ) : null}
+        {showLimitCta ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={premiumAction.title}
+            onPress={() => router.push(premiumAction.route)}
+            style={({ pressed }) => [styles.limitCta, pressed && page.pressed]}
+          >
+            <Ionicons name="sparkles-outline" size={18} color={ui.card} />
+            <Text style={styles.limitCtaText}>{premiumAction.title}</Text>
+          </Pressable>
+        ) : (
         <View style={styles.composer}>
           <TextInput
             style={styles.input}
@@ -330,15 +429,31 @@ export default function AssistantScreen() {
             <Ionicons name="send" size={17} color={ui.card} />
           </Pressable>
         </View>
+        )}
         <Footnote>
           {state.access.providerConfigured ? 'General guidance, not medical advice' : 'Live answers are off right now · general guidance only'}
         </Footnote>
       </View>
     </ScreenShell>
+    <AssistantDrawer
+        open={menu.open}
+        onClose={closeMenu}
+        onNewChat={newChat}
+        onOpenConversation={openConversation}
+        onAskIdea={askIdea}
+        conversations={menu.conversations}
+        currentId={state.conversationId}
+        loading={menu.loading}
+        ideas={IDEAS}
+        disabled={busy}
+      />
+    </>
   );
 }
 
 const styles = StyleSheet.create({
+  menuButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: ui.card, borderWidth: 1, borderColor: ui.line },
+  usage: { alignSelf: 'center', fontFamily: font.medium, fontSize: 12, color: ui.inkSoft, marginBottom: 4 },
   chatRoot: { flex: 1, gap: 10 },
   chatList: { flex: 1 },
   grow: { flex: 1, minWidth: 0 },
@@ -389,11 +504,11 @@ const styles = StyleSheet.create({
     marginBottom: 2,
   },
   bubble: { borderRadius: 20, paddingHorizontal: 14, paddingVertical: 11, maxWidth: '85%' },
-  userBubble: { alignSelf: 'flex-end', backgroundColor: ui.sageInk, borderBottomRightRadius: 6 },
+  userBubble: { alignSelf: 'flex-end', backgroundColor: ui.sage, borderBottomRightRadius: 6 },
   assistantBubble: { flexShrink: 1, maxWidth: '100%', backgroundColor: ui.card, borderWidth: 1, borderColor: ui.line, borderBottomLeftRadius: 6 },
   refusedBubble: { backgroundColor: ui.blush, borderColor: ui.blush },
   bubbleText: { fontFamily: font.regular, fontSize: 14, lineHeight: 21, color: ui.ink },
-  userText: { fontFamily: font.medium, color: ui.card },
+  userText: { fontFamily: font.medium, color: ui.ink },
   typing: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   typingText: { fontFamily: font.medium, fontSize: 13, color: ui.muted },
   composer: {
@@ -415,4 +530,15 @@ const styles = StyleSheet.create({
   input: { flex: 1, minHeight: 40, maxHeight: 110, fontFamily: font.regular, fontSize: 15, color: ui.ink, paddingVertical: 9 },
   send: { width: 42, height: 42, borderRadius: 21, backgroundColor: ui.sageInk, alignItems: 'center', justifyContent: 'center' },
   sendOff: { opacity: 0.35 },
+  limitCta: {
+    minHeight: 54,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: 26,
+    backgroundColor: ui.sageInk,
+    paddingHorizontal: 18,
+  },
+  limitCtaText: { fontFamily: font.semibold, fontSize: 16, color: ui.card },
 });

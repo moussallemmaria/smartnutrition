@@ -1,4 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -7,7 +8,7 @@ import {
   getNutritionAssessmentReadiness,
 } from '../../api/nutritionAssessment';
 import { ScreenShell } from '../../components/ScreenShell';
-import { PhotoHero, StatGrid, StatTile, TopTitle } from '../../components/calmPage';
+import { StatGrid, StatTile, TopTitle } from '../../components/calmPage';
 import { InfoNote, PillButton, Ring, TextLink, TextLinks, TONES } from '../../components/modern';
 import { MessageBox } from '../../components/ui';
 import {
@@ -31,7 +32,6 @@ const MACROS = [
   { key: 'fatTargetG', short: 'F', label: 'Fat', perGram: 9, tone: 'blush' },
 ];
 
-const HERO = require('../../../assets/images/meals/dishes/salmon-quinoa-bowl.jpg');
 
 const SHEET_TITLES = {
   direction: 'Your direction',
@@ -285,14 +285,43 @@ export default function NutritionAssessmentScreen() {
         // Results fit one screen; the longer parts open in a sheet.
         <ScrollView contentContainerStyle={styles.pageScroll} showsVerticalScrollIndicator={false}>
         <View style={[styles.page, compact && styles.pageCompact]}>
-          <PhotoHero source={HERO} style={[styles.heroPhoto, statsOpen && styles.heroOpen]}>
-            <View style={styles.targetCard}>
+          <View style={styles.nutHero}>
+            <Svg style={StyleSheet.absoluteFill} viewBox="0 0 360 120" preserveAspectRatio="none">
+              <Defs>
+                <LinearGradient id="nutHeroBg" x1="0" y1="0" x2="1" y2="1">
+                  <Stop offset="0" stopColor="#E2EDD9" />
+                  <Stop offset="0.6" stopColor="#F3F2E9" />
+                  <Stop offset="1" stopColor="#F3ECDD" />
+                </LinearGradient>
+              </Defs>
+              <Rect x="0" y="0" width="360" height="120" fill="url(#nutHeroBg)" />
+            </Svg>
+            <View style={styles.nutHeroTop}>
+              <View style={styles.nutHeroText}>
+                <Text style={styles.nutHeroTitle} accessibilityRole="header">
+                  Your nutrition overview
+                </Text>
+                <Text style={styles.nutHeroSubtitle}>Small steps towards your daily goals.</Text>
+              </View>
+              <View style={styles.nutHeroIcons} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                <View style={[styles.nutHeroBadge, { backgroundColor: 'rgba(255,255,255,0.85)' }]}>
+                  <Ionicons name="leaf" size={12} color="#5E7F52" />
+                </View>
+                <View style={[styles.nutHeroBadge, { backgroundColor: '#ECE6F6' }]}>
+                  <Ionicons name="water" size={12} color="#6B5C8E" />
+                </View>
+              </View>
+            </View>
+            <View style={styles.targetCard} accessible accessibilityLabel={`Your daily target: ${formatNumber(assessment.calorieTarget, 0)} kcal`}>
+              <View style={styles.targetIcon}>
+                <Ionicons name="flame" size={14} color={TONES.sand.ink} />
+              </View>
               <Text style={styles.targetKicker}>Your daily target</Text>
-              <Text style={[styles.big, compact && styles.bigCompact]}>
+              <Text style={[styles.big, compact && styles.bigCompact, styles.targetValue]}>
                 {formatNumber(assessment.calorieTarget, 0)} <Text style={styles.unit}>kcal</Text>
               </Text>
             </View>
-          </PhotoHero>
+          </View>
 
           <View style={styles.macros} accessibilityLabel="Daily protein, carbs and fat">
             {macroGrams.map((macro) => (
@@ -301,6 +330,16 @@ export default function NutritionAssessmentScreen() {
                 <Text style={[styles.macroLabel, { color: TONES[macro.tone].ink }]}>{macro.label}</Text>
               </View>
             ))}
+          </View>
+
+          <View style={styles.reminder} accessible accessibilityLabel="A little reminder. Consistency matters more than perfection. Small daily choices add up.">
+            <View style={styles.reminderIcon}>
+              <Ionicons name="leaf" size={14} color={TONES.sage.ink} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.reminderTitle}>A little reminder</Text>
+              <Text style={styles.reminderText}>Consistency matters more than perfection. Small daily choices add up.</Text>
+            </View>
           </View>
 
           {expiredNotice ? (
@@ -599,12 +638,24 @@ const styles = StyleSheet.create({
   // ScreenShell keeps 64 px free under every bottom-bar page for the floating chat button; here
   // Recalculate leaves room beside that button instead, so most of that space is taken back.
   page: { flex: 1, gap: 10, paddingBottom: 8 },
-  targetCard: { position: 'absolute', left: 12, bottom: 12, backgroundColor: ui.card, borderRadius: 18, paddingHorizontal: 16, paddingVertical: 8 },
-  targetKicker: { fontFamily: font.medium, fontSize: 12, color: ui.sageInk },
+  targetCard: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(255,255,255,0.88)', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 6 },
+  nutHero: { gap: 10, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(94,127,82,0.12)' },
+  nutHeroBadge: { width: 24, height: 24, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+  nutHeroTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  nutHeroIcons: { flexDirection: 'row', gap: 4 },
+  targetValue: { fontSize: 20, lineHeight: 26 },
+  nutHeroText: { flex: 1, minWidth: 0, gap: 2 },
+  nutHeroTitle: { fontFamily: font.bold, fontSize: 17, lineHeight: 22, color: ui.ink, letterSpacing: -0.3 },
+  nutHeroSubtitle: { fontFamily: font.regular, fontSize: 12, lineHeight: 16, color: ui.inkSoft },
+  targetIcon: { width: 26, height: 26, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F6EAD7' },
+  targetKicker: { flex: 1, fontFamily: font.medium, fontSize: 12, color: ui.sageInk },
   bigCompact: { fontSize: 24 },
   // The photo takes the room left after the tiles, so Recalculate always sits above the bottom bar.
-  heroPhoto: { flexGrow: 1, flexBasis: 84, minHeight: 84, maxHeight: 280 },
   pushDown: { flexGrow: 0.001 },
+  reminder: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 20, paddingVertical: 9, paddingHorizontal: 12, borderRadius: 16, backgroundColor: '#EEF4E8', borderWidth: 1, borderColor: 'rgba(94,127,82,0.12)' },
+  reminderIcon: { width: 28, height: 28, borderRadius: 10, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.85)' },
+  reminderTitle: { fontFamily: font.semibold, fontSize: 12, color: TONES.sage.ink },
+  reminderText: { fontFamily: font.regular, fontSize: 12, lineHeight: 16, color: ui.inkSoft },
   macros: { flexDirection: 'row', gap: 8 },
   macro: { flex: 1, borderRadius: 16, paddingVertical: 10, alignItems: 'center' },
   macroCompact: { paddingVertical: 7 },
@@ -612,7 +663,6 @@ const styles = StyleSheet.create({
   macroLabel: { fontFamily: font.medium, fontSize: 12 },
   hLine: { borderTopWidth: 1, borderTopColor: ui.line },
   pageScroll: { flexGrow: 1 },
-  heroOpen: { minHeight: 170 },
   statsBox: { borderRadius: 18, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card, overflow: 'hidden' },
   statsHead: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 11, paddingHorizontal: 14 },
   statsBody: { paddingHorizontal: 10, paddingBottom: 10 },
@@ -621,7 +671,7 @@ const styles = StyleSheet.create({
   navIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
   navTitle: { fontFamily: font.semibold, fontSize: 14, color: ui.ink },
   navSub: { fontFamily: font.regular, fontSize: 12, color: ui.muted },
-  recalc: { marginHorizontal: 33 },
+  recalc: { marginHorizontal: 33, marginTop: 6, marginBottom: 12 },
   sagePill: { minHeight: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 22, backgroundColor: ui.blush },
   sagePillText: { fontFamily: font.semibold, fontSize: 15, color: ui.blushInk },
   editButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: ui.ink, alignItems: 'center', justifyContent: 'center' },
