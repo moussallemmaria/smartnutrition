@@ -456,9 +456,13 @@ Times in milliseconds, after the first call of each endpoint.
 
 - **The first call of each endpoint is not in these figures.** Before the 6-at-a-time runs, 23 of the 26 first calls took more than 2 s (up to 7.0 s), soon after the new version started. Before the 1-at-a-time runs it was 4 of 26. With first calls counted, the shares are 94.7% (517 of 546) and 97.9% (229 of 234). So right after a restart the app is slower.
 - The dietitian directory is the closest to the limit: median about 1.85 s, 3 of 28 calls over 2 s.
-- Not measured: saving actions, administrator pages, weekly reports (needs a paid plan), bookable times, app screens on a phone.
+- Not measured: saving actions, administrator pages, weekly reports (needs a paid plan), bookable times. The phone was checked by hand only, see below.
 - One evening, one internet connection, demo accounts with little data.
+
+### Phone check (2026-12-26)
+
+Maria was asked to open the app on a phone against the API in Azure with the regular user demo account: Home, profile, progress, appointments, dietitians and payment history, about 2 seconds or less each on the second visit, then save a small entry and find it again after reopening the app. **Her answer: "All worked".** This is her observation without a stopwatch; no times per screen, phone model or saved entry were recorded.
 
 ### Status
 
-NFR-002 stays **IT**. The measured read requests meet the target. Moving to CV needs the owner's decision about the parts that were not measured.
+NFR-002 stays **IT**. The measured read requests meet the target and the phone check raised no problem. Moving to CV needs the owner's decision about the parts that were not measured.

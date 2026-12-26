@@ -1,6 +1,6 @@
 # Hosting the API in India: setup steps
 
-**Date:** 2026-12-25, updated 2026-12-26. **Status: the API runs in Azure and is measured. Steps 1–8 and 10 are done; the app on the phone still uses the old address (step 9).**
+**Date:** 2026-12-25, updated 2026-12-26. **Status: the API runs in Azure and is measured. Steps 1–8 and 10 are done. The app was checked on a phone with this address for one start only; `.env` still has the old address (step 9).**
 
 | | |
 |---|---|
@@ -8,7 +8,7 @@
 | Address | `https://smartnutrition-api-awavahggefg7aaag.indiasouthcentral-01.azurewebsites.net` |
 | Region and plan | India South Central, Linux, Basic B1, $13.14 a month from Maria's $100 student credit |
 | Uploaded version | Commit `cd22a89` (2026-12-26) |
-| Next | Fewer database trips for progress analytics, see [`performance-nfr002.md`](performance-nfr002.md), section 12 |
+| Next | Step 9, when the phone app should always use Azure |
 
 ## Why India
 
@@ -16,7 +16,7 @@ The app is slow because the API makes several trips to a database in Tokyo, and 
 
 The first plan was to put the API in Tokyo too. Azure refused Japan East: the policy "Allowed resource deployment regions" allows this student account only Austria East, Denmark East, India South Central, Spain Central and Belgium Central. India is the closest of these to Tokyo. Fly.io has Tokyo but needs a bank card, which Maria cannot use. The database does not move.
 
-**Measured on 2026-12-26:** about 94% of requests within 2 s, against 32–40% before. Progress analytics still takes about 3.7 s. Details: `performance-nfr002.md`, section 12.
+**Measured on 2026-12-26:** about 99% of the measured read requests within 2 s, against 32–40% before. Details and limits: `performance-nfr002.md`, section 14.
 
 ## Before starting
 
@@ -158,7 +158,7 @@ Put the old `.env` values back. To stop the cost, delete the `smartnutrition` re
 - 2026-12-26: the uploaded API answered `/health` with 200 in Azure.
 - 2026-12-26: demo accounts signed in and read data from the database through Azure.
 
-**Not checked:** the app on a phone with a hosted address.
+- 2026-12-26: Maria checked the app on a phone with the Azure address, given as environment variables for one start: "All worked".
 
 ## Sources
 
