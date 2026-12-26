@@ -41,4 +41,4 @@
 
 ## Status
 
-IT. The phone check without a connection is done. CV needs the owner's approval.
+CV since 2026-12-26, on approval of the owner (Maria Moussallem), with the limits above.
