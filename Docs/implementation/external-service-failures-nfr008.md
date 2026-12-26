@@ -31,13 +31,14 @@
 - `SubscriptionOperationsTests`: payment outage during checkout and confirmation, recovery, and the background check (2 tests).
 - `src/lib/externalServicesUi.test.js`: messages, single sending and water reminders (6 tests; some read the source code).
 - Results on 2026-12-26: 2642 backend tests passed (tests that need a real database left out). App: 937 of 945 passed; the same 8 older admin, clinic and suspension tests failed as before this work.
+- iPhone check by Maria on 2026-12-26 (Expo Go, commit `6beff66`, Azure server, demo account), seen in her screenshots. In airplane mode, Water reminders showed "Saved on this phone only…" and the assistant showed "SmartNutrition could not be reached. Check your internet connection and try again.", with the question still in the box. With a connection, Water reminders saved normally.
 
 ## Limits
 
-- Failures were played with fake connections. Not yet tried on a phone. The server part has been in Azure since 2026-12-26, 22:05; failures were not caused there on purpose.
+- Failures of the outside services were played with fake connections. On the phone, only a missing internet connection was tried. The server part has been in Azure since 2026-12-26, 22:05; failures were not caused there on purpose.
 - Payments use the simulated provider; no real payment company is connected.
 - Water reminder changes made offline are not sent later by themselves; the user is asked to save again.
 
 ## Status
 
-IT. CV needs a phone check without a connection, and the owner's approval.
+IT. The phone check without a connection is done. CV needs the owner's approval.
