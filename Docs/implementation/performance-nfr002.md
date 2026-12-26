@@ -1,6 +1,6 @@
 # NFR-002 Performance: cause of the slow payment history, fix and measurement plan
 
-**Date:** 2026-12-25. **Status:** IT. **Latest measurement (2026-12-26, API in Azure): 99.8% (6 at a time) and 99.0% (1 at a time) of the measured read requests within 2 seconds, so they meet the 95% target (section 19, with its limits).** The first live measurements on 2026-12-25 did not (sections 8 and 11). Sections 1 to 7 are kept as written before that measurement.
+**Date:** 2026-12-25, updated 2026-12-26. **Status:** CV since 2026-12-26 (section 19). **Latest measurement (2026-12-26, API in Azure): 99.8% (6 at a time) and 99.0% (1 at a time) of the measured read requests within 2 seconds, so they meet the 95% target (section 19, with its limits).** The first live measurements on 2026-12-25 did not (sections 8 and 11). Sections 1 to 7 are kept as written before that measurement.
 **SRS:** NFR-002 (Must, Whole System).
 
 - User level: "Normal application interactions should respond without unnecessary delay."
@@ -576,4 +576,4 @@ Run by Maria with commit `ca3ae81`, starting a few minutes after the restart. Sa
 
 ### Status
 
-NFR-002 stays **IT**. The measured read requests meet the target. Moving to CV needs the owner's decision about the parts that were not measured.
+**NFR-002 moved from IT to CV on 2026-12-26, approved by Maria Moussallem (project owner).** The measured read requests meet the target. Accepted as not measured: saving actions, administrator pages, weekly reports, bookable times and app screen times on a phone. The other limits above still apply.
