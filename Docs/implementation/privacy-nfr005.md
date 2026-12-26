@@ -445,4 +445,8 @@ Approved by Maria. The only open item is the end-to-end check of body-assessment
 - **Privacy tests again, on the code uploaded today (`f846aa4`):** 394 of 394. That version reads the summary, profile, readiness and meal plan in a new way (`performance-nfr002.md`, section 20); on a temporary local PostgreSQL its answers equalled the old ones, through the same row-level security.
 - **Still to do on a phone:** save the photos, open the page again, delete them, and see that the photo is gone and the result stays.
 
-Status unchanged: IT.
+**Result (2026-12-26 and 27): passed.** Maria saved and then deleted the photo on her iPhone. A freshly started app on a second phone with the same account then showed "0 of 3 added", "Deleted. Your result is kept." and the result still listed. The app shows that text only when the Storage clean-up is complete too. Saving is Maria's report: a check on the second phone before the deletion still showed no choice, so the saved state was not seen there.
+
+**Nothing is open for the SRS criterion.** Accepted or outside this check: permanent account deletion stays disabled (exception of section 11), the shared project does not have the policy changes, side and back photos and the camera were not used, and a real AI provider was not tried.
+
+Status: IT. CV needs the owner's approval.
