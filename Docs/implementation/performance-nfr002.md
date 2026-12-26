@@ -469,7 +469,7 @@ NFR-002 stays **IT**. The measured read requests meet the target and the phone c
 
 ## 15. Dietitian pages and slow start (2026-12-26)
 
-Approved by Maria after section 14, to go beyond the target. **Not measured live yet.**
+Approved by Maria after section 14, to go beyond the target. Uploaded to Azure the same day. **Not measured live yet.**
 
 | Change | Files |
 |---|---|
