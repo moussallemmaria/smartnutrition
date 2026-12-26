@@ -46,7 +46,9 @@ import { font, ui } from '../../theme';
 const MAX_DOTS = 16;
 
 export default function WaterRemindersScreen() {
-  const { height } = useWindowDimensions();
+  const { height, fontScale } = useWindowDimensions();
+  // NFR-010. With larger phone text the page no longer fits one screen, so it must scroll.
+  const fitsOneScreen = fontScale <= 1;
   const compact = height < 720;
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -198,7 +200,7 @@ export default function WaterRemindersScreen() {
   // The page fits one screen (no scrolling), like Home.
   if (loading) {
     return (
-      <ScreenShell variant="modern" title="Water reminders" onBack={() => router.back()} disableContentScroll>
+      <ScreenShell variant="modern" title="Water reminders" onBack={() => router.back()} disableContentScroll={fitsOneScreen}>
         <ActivityIndicator color={ui.ink} />
       </ScreenShell>
     );
@@ -214,7 +216,7 @@ export default function WaterRemindersScreen() {
   const ringSize = compact ? 64 : 78;
 
   return (
-    <ScreenShell variant="modern" title="Water reminders" onBack={() => router.back()} disableContentScroll>
+    <ScreenShell variant="modern" title="Water reminders" onBack={() => router.back()} disableContentScroll={fitsOneScreen}>
       <View style={[styles.page, compact && styles.pageCompact]}>
         {/* Today: glasses drunk, the next reminder, and the switch. */}
         <View style={[styles.today, compact && styles.todayCompact]}>

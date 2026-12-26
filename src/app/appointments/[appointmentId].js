@@ -304,7 +304,7 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   title: { fontSize: 18, fontWeight: '600', color: colors.text },
-  type: { fontSize: 15, fontWeight: '600', color: colors.focus, marginBottom: 4 },
+  type: { fontSize: 15, fontWeight: '600', color: colors.success, marginBottom: 4 },
   row: { gap: 2 },
   label: { fontSize: 12, color: colors.muted, textTransform: 'uppercase', letterSpacing: 0.4 },
   value: { fontSize: 14, color: colors.text },

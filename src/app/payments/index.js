@@ -206,7 +206,7 @@ const styles = StyleSheet.create({
   cardTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   amount: { fontSize: 16, fontWeight: '700', color: colors.text },
   meta: { fontSize: 13, color: colors.muted },
-  receiptHint: { fontSize: 13, fontWeight: '600', color: colors.focus, marginTop: 2 },
+  receiptHint: { fontSize: 13, fontWeight: '600', color: colors.success, marginTop: 2 },
   safety: { fontSize: 12, color: colors.muted, marginTop: 16, lineHeight: 18 },
   // Regular-user redesign.
   hero: { padding: 16, gap: 12, marginBottom: 6 },

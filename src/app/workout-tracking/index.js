@@ -251,8 +251,8 @@ export default function WorkoutTrackingScreen() {
 
       <Modal visible={sheetOpen} transparent animationType="slide" onRequestClose={closeSheet}>
         <View style={styles.sheetWrap}>
-          <Pressable style={styles.sheetBackdrop} onPress={closeSheet} accessibilityLabel="Close" />
-          <View style={styles.sheet} accessibilityViewIsModal>
+          <Pressable style={styles.sheetBackdrop} onPress={closeSheet} accessibilityRole="button" accessibilityLabel="Close" />
+          <View style={styles.sheet} accessibilityViewIsModal onAccessibilityEscape={closeSheet}>
             <View style={styles.sheetHandle} />
             <Text style={styles.sheetTitle}>{editingId ? 'Edit workout' : 'Add a workout'}</Text>
 

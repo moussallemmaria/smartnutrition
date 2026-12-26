@@ -810,8 +810,8 @@ export default function AssessmentScreen() {
 
       <Modal visible={privacyOpen} transparent animationType="slide" onRequestClose={closePrivacy}>
         <View style={styles.sheetWrap}>
-          <Pressable style={styles.sheetBackdrop} onPress={closePrivacy} accessibilityLabel="Close" />
-          <View style={styles.sheet} accessibilityViewIsModal>
+          <Pressable style={styles.sheetBackdrop} onPress={closePrivacy} accessibilityRole="button" accessibilityLabel="Close" />
+          <View style={styles.sheet} accessibilityViewIsModal onAccessibilityEscape={closePrivacy}>
             <View style={styles.sheetHandle} />
             <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetContent} showsVerticalScrollIndicator={false}>
               {!confirmDeletePhotos ? (

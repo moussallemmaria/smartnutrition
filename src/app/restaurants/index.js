@@ -243,7 +243,7 @@ export default function RestaurantsScreen() {
       ))}
       {exclusions && tab === 'dishes' ? <Footnote>{exclusions}</Footnote> : null}
       <Footnote>Calories and allergens are AI estimates · check allergens with the restaurant</Footnote>
-      <Pressable onPress={() => Linking.openURL(result.osmAttributionUrl || 'https://www.openstreetmap.org/copyright')}>
+      <Pressable accessibilityRole="link" onPress={() => Linking.openURL(result.osmAttributionUrl || 'https://www.openstreetmap.org/copyright')}>
         <Text style={styles.attribution}>{result.osmAttribution || '© OpenStreetMap contributors'}</Text>
       </Pressable>
 

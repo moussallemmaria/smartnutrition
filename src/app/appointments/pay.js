@@ -210,6 +210,8 @@ export default function PayAppointmentDepositScreen() {
               return (
                 <Pressable
                   key={option.value}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
                   onPress={() => setMethod(option.value)}
                   style={[styles.chip, selected ? styles.chipSelected : null]}
                 >

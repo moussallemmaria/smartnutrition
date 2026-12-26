@@ -891,8 +891,8 @@ export default function PlanScreen() {
             onRequestClose={() => setSheetSlotId(null)}
           >
             <View style={styles.sheetWrap}>
-              <Pressable style={styles.sheetBackdrop} onPress={() => setSheetSlotId(null)} accessibilityLabel="Close" />
-              <View style={styles.sheet} accessibilityViewIsModal>
+              <Pressable style={styles.sheetBackdrop} onPress={() => setSheetSlotId(null)} accessibilityRole="button" accessibilityLabel="Close" />
+              <View style={styles.sheet} accessibilityViewIsModal onAccessibilityEscape={() => setSheetSlotId(null)}>
                 <View style={styles.sheetHandle} />
                 {/* The options scroll inside the sheet. Choosing one closes it; tapping outside closes it too. */}
                 <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetScrollContent} showsVerticalScrollIndicator={false}>
@@ -918,8 +918,15 @@ export default function PlanScreen() {
       )}
 
       <Modal visible={menuOpen} transparent animationType="fade" onRequestClose={() => setMenuOpen(false)}>
-        <Pressable style={styles.menuBackdrop} onPress={() => setMenuOpen(false)} accessibilityLabel="Close menu">
-          <View style={styles.menu} accessibilityViewIsModal>
+        {/* The backdrop is beside the menu, not around it: around it, VoiceOver sees one single button. */}
+        <View style={styles.menuBackdrop}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setMenuOpen(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Close menu"
+          />
+          <View style={styles.menu} accessibilityViewIsModal onAccessibilityEscape={() => setMenuOpen(false)}>
             {modification.canToggleFreeDay ? (
               <Pressable
                 accessibilityRole="button"
@@ -965,12 +972,12 @@ export default function PlanScreen() {
               <Text style={styles.menuText}>Protein, carbs and fat</Text>
             </Pressable>
           </View>
-        </Pressable>
+        </View>
       </Modal>
 
       <Modal visible={Boolean(prompt)} transparent animationType="fade" onRequestClose={() => setPendingSlot(null)}>
         <View style={styles.dialogBackdrop}>
-          <View style={styles.dialog} accessibilityViewIsModal>
+          <View style={styles.dialog} accessibilityViewIsModal onAccessibilityEscape={() => setPendingSlot(null)}>
             <Text style={styles.dialogTitle} accessibilityRole="header">
               {prompt?.title}
             </Text>

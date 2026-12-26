@@ -106,6 +106,7 @@ export function SearchField({ value, onChangeText, onSubmit, onClear, placeholde
     <View style={styles.search}>
       <Ionicons name="search" size={16} color={ui.muted} />
       <TextInput
+        accessibilityLabel={placeholder}
         value={value}
         onChangeText={onChangeText}
         placeholder={placeholder}

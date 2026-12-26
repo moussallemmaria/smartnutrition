@@ -197,7 +197,7 @@ export function TagInput({ label, values, onChange, placeholder, maxLength, maxC
           onFocus={() => setFocused(true)}
           onBlur={() => setFocused(false)}
           placeholder={full ? `Up to ${maxCount} items` : placeholder}
-          placeholderTextColor="#A29E98"
+          placeholderTextColor={colors.muted}
           maxLength={maxLength}
           editable={!disabled && !full}
           returnKeyType="done"

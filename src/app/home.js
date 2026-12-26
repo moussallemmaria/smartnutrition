@@ -48,7 +48,9 @@ export default function Home() {
   const [waterBusy, setWaterBusy] = useState(false);
   const [notice, setNotice] = useState(null);
   // Home never scrolls (2026-12-09). Shorter phones (iPhone SE and similar) get a tighter layout.
-  const { height } = useWindowDimensions();
+  const { height, fontScale } = useWindowDimensions();
+  // NFR-010. With larger phone text the page no longer fits one screen, so it must scroll.
+  const fitsOneScreen = fontScale <= 1;
   const compact = height < 760;
 
   const load = useCallback(async () => {
@@ -318,7 +320,7 @@ export default function Home() {
   const ringSize = compact ? 80 : 116;
 
   return (
-    <ScreenShell variant="modern" disableContentScroll>
+    <ScreenShell variant="modern" disableContentScroll={fitsOneScreen}>
       <View style={styles.topBar}>
         {/* The menu button sits on the left, the same side the menu slides in from. */}
         <Pressable

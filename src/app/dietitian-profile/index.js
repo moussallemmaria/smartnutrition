@@ -173,6 +173,7 @@ export default function DietitianProfileScreen() {
             {message ? <SoftNote iconName="alert-circle-outline" tone="blush">{message.title}</SoftNote> : null}
             <Text style={styles.label}>Specialization</Text>
             <TextInput
+              accessibilityLabel="Specialization"
               value={editing.specialization}
               onChangeText={set('specialization')}
               maxLength={LIMITS.specializationMax}
@@ -185,6 +186,7 @@ export default function DietitianProfileScreen() {
 
             <Text style={styles.label}>Languages</Text>
             <TextInput
+              accessibilityLabel="Languages"
               value={editing.languages}
               onChangeText={set('languages')}
               editable={!busy}

@@ -261,6 +261,7 @@ export default function DietitiansBrowseScreen() {
               <View style={styles.inputRow}>
                 <Ionicons name={iconName} size={16} color={ui.muted} />
                 <TextInput
+                  accessibilityLabel={placeholder}
                   value={draft[key]}
                   onChangeText={(value) => setDraft((current) => ({ ...current, [key]: value }))}
                   placeholder={placeholder}
