@@ -1,13 +1,14 @@
 # Hosting the API in India: setup steps
 
-**Date:** 2026-12-25. **Status: the web app exists in Azure, steps 1–4 are done. The API is not uploaded yet.**
+**Date:** 2026-12-25, updated 2026-12-26. **Status: the API runs in Azure (`/health` answers). Steps 1–7 are done. Sign-in and the database are not tested there yet.**
 
 | | |
 |---|---|
 | Web app | `smartnutrition-api`, resource group `smartnutrition` |
 | Address | `https://smartnutrition-api-awavahggefg7aaag.indiasouthcentral-01.azurewebsites.net` |
 | Region and plan | India South Central, Linux, Basic B1, $13.14 a month from Maria's $100 student credit |
-| Next | Step 5 (secrets, Maria only) |
+| Uploaded version | Commit `74bf7df` |
+| Next | Step 8: sign in with a demo account to test the database |
 
 ## Why India
 
@@ -85,9 +86,9 @@ Check the price on the last page before choosing **Create**.
 ]
 ```
 
-### 5. Secrets (Maria only)
+### 5. Secrets (done by Maria)
 
-Add four more **App settings** one by one with **Add**, then press **Apply** and **Confirm**. The values are in the local file `appsettings.Fr060Isolated.json`. **Never put them in chat, Git, a screenshot or this guide.**
+Four more **App settings**. Use **Add** for each, or **Advanced edit** for the whole list, then press **Apply** and **Confirm**; without these two nothing is saved. The values are in the local file `appsettings.Fr060Isolated.json`. **Never put them in chat, Git, a screenshot or this guide.**
 
 | Name | Value |
 |---|---|
@@ -100,7 +101,7 @@ In each connection text, change `Port=5432` to **`Port=6543`** and add **`;No Re
 
 Optional: the AI and email settings (`NutritionAssistant__…`, `PaymentConfirmationEmail__…`). Without them those functions stay off or simulated. **AI settings can cost money and need approval first.**
 
-### 6. Build the package (Claude)
+### 6. Build the package (done)
 
 From a clean Git copy, never from the working folder: a normal publish there would include `appsettings.Fr060Isolated.json` with the passwords.
 
@@ -109,13 +110,11 @@ From a clean Git copy, never from the working folder: a normal publish there wou
 3. Pack the content with `tar -a -cf app.zip *` (Windows `tar`).
 4. Check that the ZIP has no `appsettings.Fr060Isolated.json` and no `.env`.
 
-### 7. Upload (Maria)
+### 7. Upload (done)
 
-In the Azure portal open **Cloud Shell** (Bash), upload `app.zip`, then run:
-
-```bash
-az webapp deploy --resource-group smartnutrition --name smartnutrition-api --src-path app.zip --type zip
-```
+1. Open the web app's Kudu page: its address with `.scm` after the first part, then `/quickdeploy`.
+2. **Browse Files** and choose `app.zip`.
+3. Tick **Skip Server-Side Build (Pre Built App)**, then press **Deploy**.
 
 ### 8. Check
 
@@ -156,8 +155,9 @@ Put the old `.env` values back. To stop the cost, delete the `smartnutrition` re
 - The Linux package builds, and its ZIP has no local settings file and no `.env`.
 - That package started on Linux (Ubuntu 24.04 on Maria's computer) with the settings of step 4, the start command of step 3 (in a test folder) and fake keys and database addresses: `/health` 200, home page 200, protected request without sign-in 401. It did not contact Supabase.
 - In Azure, the new web app answered with its default page (200) before the settings were added, about 0.17 s to connect from Lebanon.
+- 2026-12-26: the uploaded API answered `/health` with 200 in Azure.
 
-**Not checked:** the API itself in Azure, including the handling of the port; the package with the real database; the app on a phone with a hosted address.
+**Not checked:** sign-in and database requests in Azure; the speed in Azure; the app on a phone with a hosted address.
 
 ## Sources
 

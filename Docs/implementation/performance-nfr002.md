@@ -317,6 +317,6 @@ The API was stopped afterwards. The combined session message ran on the isolated
 
 ### Next steps
 
-1. **Decide where the API and database will run.** In the same region a trip takes far less time, which would help every endpoint at once. **Decided by Maria later the same day:** the final version uses the isolated project in Tokyo, so the plan was to host the API there too. Azure refused Tokyo for the student account, so Maria chose India South Central, the closest allowed region. The web app exists, but the API is not uploaded yet. Steps: [`hosting-setup-tokyo.md`](hosting-setup-tokyo.md).
+1. **Decide where the API and database will run.** In the same region a trip takes far less time, which would help every endpoint at once. **Decided by Maria later the same day:** the final version uses the isolated project in Tokyo, so the plan was to host the API there too. Azure refused Tokyo for the student account, so Maria chose India South Central, the closest allowed region. The API runs there since 2026-12-26, but its speed is not measured yet. Steps: [`hosting-setup-tokyo.md`](hosting-setup-tokyo.md).
 2. Or reduce the queries screen by screen, starting with progress analytics (about 8 s), the dietitian lists, profile and appointments.
 3. Measure again under the chosen conditions, with more calls per endpoint.
