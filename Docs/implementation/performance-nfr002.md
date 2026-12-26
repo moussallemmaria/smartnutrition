@@ -382,5 +382,30 @@ Times in milliseconds, after the first call of each endpoint.
 
 ### Next steps
 
-1. Reduce the database trips of progress analytics.
-2. Then upload and measure again, with more calls per endpoint.
+1. Reduce the database trips of progress analytics. **Done in the code, section 13.**
+2. Then upload and measure again, with more calls per endpoint. **Not done yet.**
+
+## 13. Progress analytics: fewer database trips (2026-12-26)
+
+Approved by Maria. **Not uploaded or measured live yet, so the target is still not met.**
+
+**Change:** the screen asked the database many questions one after another. Now it reads the user and profile first, then the plan, and sends all other questions in one message (`Data/QueryBatch.cs`). Repeated questions were removed. Row-level security, owner filters and answers are the same. No database change.
+
+**Trips, counted between the program and a temporary local PostgreSQL 17:**
+
+| | Before | Now |
+|---|---|---|
+| Progress analytics, Free | 29 | 7 |
+| Progress analytics, Premium | not recorded | 8 |
+
+The account check adds 2 trips, as for every signed-in request. In section 12 the endpoint took 3.7 s for about 31 trips, so about 9 trips should take 1 to 1.5 s. This is an estimate, not a measurement.
+
+**Tests:**
+
+| Check | Result |
+|---|---|
+| Old and new code on the same synthetic data: 40 users, Free and Premium, 4 period choices | 160 of 160 complete answers identical |
+| `SessionBatchDisposablePostgresTests`, with a new progress analytics test | 8 of 8, run twice |
+| Backend tests without a database | 2,605 of 2,605 (1 new) |
+
+The old code was only copied in for the comparison and is not in the repository. The first runs of the new test failed on two mistakes in the test itself: it counted the login of the first connection, and it reused row numbers on a second run. The temporary database was deleted.

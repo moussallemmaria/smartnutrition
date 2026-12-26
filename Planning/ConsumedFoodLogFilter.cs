@@ -26,18 +26,20 @@ public static class ConsumedFoodLogFilter
             return [];
         }
 
-        var completed = await (
-            from plan in db.MealPlans.AsNoTracking()
-            join day in db.PlanDays.AsNoTracking() on plan.PlanID equals day.PlanID
-            join slot in db.MealSlots.AsNoTracking() on day.PlanDayID equals slot.PlanDayID
-            where plan.UserID == userId
-                && ids.Contains(slot.SlotID)
-                && slot.Status == "Completed"
-            select slot.SlotID
-        ).ToListAsync(cancellationToken);
+        var completed = await CompletedPlanSlotIds(db, userId)
+            .Where(slotId => ids.Contains(slotId))
+            .ToListAsync(cancellationToken);
 
         return completed.ToHashSet();
     }
+
+    /// <summary>The user's Completed plan slots, for a caller that adds its own limit.</summary>
+    public static IQueryable<Guid> CompletedPlanSlotIds(ApplicationDbContext db, Guid userId) =>
+        from plan in db.MealPlans.AsNoTracking()
+        join day in db.PlanDays.AsNoTracking() on plan.PlanID equals day.PlanID
+        join slot in db.MealSlots.AsNoTracking() on day.PlanDayID equals slot.PlanDayID
+        where plan.UserID == userId && slot.Status == "Completed"
+        select slot.SlotID;
 
     public static bool CountsTowardConsumed(FoodLog log, IReadOnlySet<Guid> completedPlanSlotIds)
     {

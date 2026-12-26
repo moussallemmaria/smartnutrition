@@ -16,7 +16,7 @@ namespace SmartNutrition.Tests;
 /// repository's row-level security. Opt-in: runs only when NFR002_DISPOSABLE_PG_PORT and
 /// NFR002_DISPOSABLE_PG_PASSWORD are set; otherwise every test returns at once.
 /// </summary>
-public class SessionBatchDisposablePostgresTests
+public partial class SessionBatchDisposablePostgresTests
 {
     private static readonly DateTime SuspendedAt = new(2026, 12, 20, 8, 30, 0, DateTimeKind.Utc);
 
@@ -234,7 +234,7 @@ public class SessionBatchDisposablePostgresTests
             $"UPDATE \"Users\" SET \"AccountStatus\" = 'Suspended', \"SuspendedAt\" = '2026-12-20 08:30:00+00', \"SuspendedByUserID\" = '{admin}' WHERE \"UserID\" = '{user}'");
 
         // As the owner of this throwaway database, with triggers and foreign keys off: only reading is under test.
-        private async Task SeedAsync(Action<ApplicationDbContext> add)
+        public async Task SeedAsync(Action<ApplicationDbContext> add)
         {
             await using var source = NpgsqlDataSourceGuard.Create(Login("postgres"));
             await using var connection = await source.OpenConnectionAsync();
