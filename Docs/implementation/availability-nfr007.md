@@ -24,15 +24,19 @@
 | Step | Who | Cost |
 |---|---|---|
 | 1. **Done 2026-12-26.** Free UptimeRobot account and one monitor for `/health`, every 5 minutes, with email alerts | Maria | Free, no bank card |
-| 2. Turn on Azure's own Health check for `/health`. Microsoft says an instance that stays unhealthy for one hour is replaced | Maria, or Claude with her yes | Included in the B1 plan |
+| 2. **Done 2026-12-26.** Azure's own Health check for `/health`, threshold 10 minutes; Azure showed the instance as "Healthy". Microsoft says an instance that stays unhealthy for one hour is replaced | Claude, with Maria's yes | Included in the B1 plan |
 | 3. Write down uploads as scheduled maintenance, with start and end | Both | Free |
 | 4. After one full month (from 2027-01-26), compare the measured uptime with 99% | Both | Free |
 
 Why UptimeRobot: it checks from outside Azure, so it also sees when Azure itself is down. Its free plan is listed with 5-minute checks and 3 months of data. Its terms allow any use. Rejected: scheduled GitHub Actions, because checks every 5 minutes (about 8,600 runs a month) would use more than a private repository's free minutes.
 
-## Uploads (scheduled maintenance)
+## Scheduled maintenance
 
-None since monitoring started. For each upload, write the date, start, end and commit here.
+Every upload and every setting that restarts the app is written here.
+
+| Date (Lebanon time) | What | Seen from outside |
+|---|---|---|
+| 2026-12-26, 21:12 | Health check turned on; Azure restarts the app | No failed answer in 95 s of checks about every 2 s; UptimeRobot: no incident |
 
 ## Limits
 

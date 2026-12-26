@@ -56,6 +56,7 @@ Check the price on the last page before choosing **Create**.
 | Startup command | `chmod +x /home/site/wwwroot/SmartNutrition && cd /home/site/wwwroot && ./SmartNutrition` |
 | Always On | **On**. Otherwise the app stops after 20 minutes without visitors, and its background jobs stop too |
 | HTTPS Only | On |
+| Monitoring → Health check | On, path `/health`, 10 minutes (since 2026-12-26, [`availability-nfr007.md`](availability-nfr007.md)). Saving it restarts the app |
 
 ### 4. Settings without secrets (done)
 
