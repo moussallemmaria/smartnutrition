@@ -22,6 +22,7 @@ import { notifyNewPlan, syncPlanNotificationsForSession } from '../lib/planNotif
 import { ScreenShell } from '../components/ScreenShell';
 import { dishPhotoFor, restaurantDishPhotoFor } from '../components/mealPhotos';
 import { Chip, InfoNote, MealThumb, PillButton, PillToggle, SHEET_ACCENT, SHEET_ACCENT_INK, SHEET_ACCENT_LINE, TextLink, TextLinks, TONES, Tile } from '../components/modern';
+import { ProcessingState } from '../components/ProcessingState';
 import { MessageBox } from '../components/ui';
 import { shouldLockMainApp } from '../lib/adaptivePlanUi';
 import { favoriteHeartGlyph, favoriteHeartLabel } from '../lib/favoritesUi';
@@ -583,7 +584,11 @@ export default function PlanScreen() {
             Each meal comes with {state.settings?.optionsPerMeal ?? 3} options built from your nutrition targets, preferences,
             and favourite cuisines. Foods you're allergic to or dislike are never included.
           </Text>
-          <PillButton title={expiredPlan ? 'Generate new plan' : 'Create my plan'} onPress={create} loading={busy} />
+          {busy ? (
+            <ProcessingState title="Creating your meal plan…" detail="Choosing meals that fit your targets and preferences." />
+          ) : (
+            <PillButton title={expiredPlan ? 'Generate new plan' : 'Create my plan'} onPress={create} />
+          )}
         </Tile>
         {notice ? <MessageBox {...notice} /> : null}
         {notice?.blocked ? (

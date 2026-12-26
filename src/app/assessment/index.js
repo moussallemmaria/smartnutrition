@@ -15,6 +15,7 @@ import {
 } from '../../api/bodyAssessment';
 import { ScreenShell } from '../../components/ScreenShell';
 import { PillButton, TONES } from '../../components/modern';
+import { ProcessingState } from '../../components/ProcessingState';
 import { BottomSheet, CalmRow, PhotoHero, SoftNote } from '../../components/calmPage';
 import { showDevTools } from '../../lib/devFlags';
 import {
@@ -28,6 +29,7 @@ import {
 import {
   CONSENT_VERSION,
   analyzeButtonTitle,
+  analyzingText,
   consentCopy,
   describeAnalysis,
   normalizeProvider,
@@ -699,17 +701,22 @@ export default function AssessmentScreen() {
     setConfirmDeletePhotos(false);
   };
 
+  const analyzing = busy && !busyView && !privacyOpen && !consentOpen;
+
   return (
     <ScreenShell
       variant="modern"
       title="Body scan"
       footer={
-        <PillButton
-          title={busy && !busyView && !privacyOpen ? analyzeButtonTitle(provider, true) : scanDone ? 'Scan again' : analyzeButtonTitle(provider, false)}
-          onPress={() => onAnalyze(false)}
-          loading={busy && !busyView && !privacyOpen && !consentOpen}
-          disabled={busy || consentOpen || uploaded.size === 0}
-        />
+        analyzing ? (
+          <ProcessingState title={analyzingText(provider)} />
+        ) : (
+          <PillButton
+            title={scanDone ? 'Scan again' : analyzeButtonTitle(provider, false)}
+            onPress={() => onAnalyze(false)}
+            disabled={busy || consentOpen || uploaded.size === 0}
+          />
+        )
       }
     >
       <PhotoHero source={HERO} height={110}>

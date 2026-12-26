@@ -52,6 +52,11 @@ function analyzeButtonTitle(provider, busy) {
   return provider?.external ? 'Get AI estimate' : 'Run simulated demonstration';
 }
 
+// NFR-003: shown in place of the button while the analysis runs.
+function analyzingText(provider) {
+  return provider?.external ? 'Analyzing your photos…' : 'Running the simulated demonstration…';
+}
+
 function formatRange(low, high) {
   if (typeof low !== 'number' || typeof high !== 'number' || !Number.isFinite(low) || !Number.isFinite(high)) return null;
   return `${Math.round(low)}–${Math.round(high)}%`;
@@ -101,6 +106,7 @@ module.exports = {
   normalizeProvider,
   consentCopy,
   analyzeButtonTitle,
+  analyzingText,
   formatRange,
   describeAnalysis,
 };
