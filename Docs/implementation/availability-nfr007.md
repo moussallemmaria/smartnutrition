@@ -1,6 +1,6 @@
 # NFR-007 Availability: gaps and plan
 
-**Date:** 2026-12-26. **Status:** M. Started on Maria's request. **Monitoring runs since 2026-12-26, about 20:54 (Lebanon time).**
+**Date:** 2026-12-26. **Status:** P. Started on Maria's request. **Monitoring runs since 2026-12-26, about 20:54 (Lebanon time).**
 **SRS:** NFR-007 (Should, Whole System).
 
 - User level: "Users should be able to access the application when required."
@@ -44,7 +44,7 @@ None since monitoring started. For each upload, write the date, start, end and c
 
 ## Status
 
-M until the owner approves a change. Monitoring runs, so P is justified now; CV needs a full measured month. Before that, no monthly uptime figure can be claimed.
+**M → P on 2026-12-26, approved by Maria Moussallem (project owner),** because monitoring runs. CV needs a full measured month and the owner's approval. Before that, no monthly uptime figure can be claimed.
 
 ## Sources
 
