@@ -435,3 +435,14 @@ SUMMARY | counted checks 24 | passed 24 | failed 0
 ## 16. Owner decision (2026-12-24)
 
 Relayed by Maria from Sarah: NFR-005 stays **IT**, and NFR-012 may start. Open for CV: the end-to-end check of body-assessment photos (depends on FR-006).
+
+## 17. Continued (2026-12-26)
+
+Approved by Maria. The only open item is the end-to-end check of body-assessment photos.
+
+- **It does not need a real AI provider.** The server on Azure uses the simulated provider (the scan page says "Simulated demo"), so no photo leaves the project and nothing is paid.
+- **Seen today with the demo account:** a front photo was uploaded, its owner sees it on the virtual Android phone, and the scan has a simulated result. The save-or-delete choice was still waiting.
+- **Privacy tests again, on the code uploaded today (`f846aa4`):** 394 of 394. That version reads the summary, profile, readiness and meal plan in a new way (`performance-nfr002.md`, section 20); on a temporary local PostgreSQL its answers equalled the old ones, through the same row-level security.
+- **Still to do on a phone:** save the photos, open the page again, delete them, and see that the photo is gone and the result stays.
+
+Status unchanged: IT.
