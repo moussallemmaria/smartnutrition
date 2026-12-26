@@ -7,7 +7,7 @@
 | Web app | `smartnutrition-api`, resource group `smartnutrition` |
 | Address | `https://smartnutrition-api-awavahggefg7aaag.indiasouthcentral-01.azurewebsites.net` |
 | Region and plan | India South Central, Linux, Basic B1, $13.14 a month from Maria's $100 student credit |
-| Uploaded version | Commit `6beff66` (2026-12-26, 22:04) |
+| Uploaded version | Commit `f846aa4` (2026-12-26, 23:45) |
 | Next | Step 9, when the phone app should always use Azure |
 
 ## Why India
@@ -161,6 +161,7 @@ Put the old `.env` values back. To stop the cost, delete the `smartnutrition` re
 
 - 2026-12-26: Maria checked the app on a phone with the Azure address, given as environment variables for one start: "All worked".
 - 2026-12-26, 22:04: fourth version uploaded (NFR-008 server fixes). It listened 35 s after the restart was requested, its start-up steps reached the database without a failure, and requests without sign-in were refused with 401.
+- 2026-12-26, 23:45: fifth version uploaded (faster Home, commit `f846aa4`). The new container started at 23:45:53 and listened at 23:46:18; its start-up steps reached the database without a failure, and requests without sign-in were refused with 401. While its files were replaced, the old version logged `BadImageFormatException` in a background payment check; the new version did not.
 
 ## Sources
 

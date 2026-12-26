@@ -580,7 +580,7 @@ Run by Maria with commit `ca3ae81`, starting a few minutes after the restart. Sa
 
 ## 20. Home page (2026-12-26)
 
-Approved by Maria. The status stays CV. **The server part is not on Azure yet, so its effect on a phone is not measured.**
+Approved by Maria. The status stays CV. Uploaded to Azure and measured on the virtual phone the same evening.
 
 **Why Home was slow:** the app first loaded the account summary, and only then the meal plan, readiness, planning review and Premium status. After 45 seconds it also loaded the summary twice. On the server each of these answers read the database one query after the other.
 
@@ -601,4 +601,13 @@ Approved by Maria. The status stays CV. **The server part is not on Azure yet, s
 
 **Tests:** backend without a database 2,642 of 2,642; `SessionBatchDisposablePostgresTests` 11 of 11 (1 new); app 942 of 950 (1 new, the same 8 old failures). The temporary database was deleted.
 
-**Home on the virtual Android phone, new app with the old server:** 6.5, 3.4, 7.5 and 5.2 s; before 8.0, 5.9, 11.0 and 5.2 s. This is only an indication: a large download was running and `/health` alone took 1.2 to 6.7 s. To be measured again after the upload.
+**Home on the virtual Android phone (Android 17, Expo Go in development mode, demo account):**
+
+| | Load times |
+|---|---|
+| Before | 5.2 to 11.0 s |
+| New app, old server | 3.4 to 7.5 s |
+| New app, new server, at least 47 s between visits (nothing reused from the app's 45 s cache) | **1.2, 3.0, 1.5 and 1.2 s** |
+| New app, new server, visits about 10 s apart (part comes from that cache) | 3.3 s the first time, then 1.05 to 1.13 s, five times |
+
+Limits: a large download ran during most measurements in the first two rows and made them slower, so part of the difference comes from the connection. It was paused for the last two rows. One Home load right after the app was restarted took 10.7 s, around the time the download was started again. Only a few loads, one account, one evening, not repeated on the iPhone.

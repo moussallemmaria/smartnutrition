@@ -38,6 +38,7 @@ Every upload and every setting that restarts the app is written here.
 |---|---|---|
 | 2026-12-26, 21:12 | Health check turned on; Azure restarts the app | No failed answer in 95 s of checks about every 2 s; UptimeRobot: no incident |
 | 2026-12-26, 22:04 to 22:05 | New version uploaded (NFR-008); Azure restarts the app | No failed answer in checks about every 2 s; the slowest took 4.3 s |
+| 2026-12-26, 23:45 to 23:46 | New version uploaded (faster Home); Azure restarts the app | No failed answer during the restart; the slowest took 7.5 s, with a large download on the same connection. Three minutes later (23:49:34) 1 of 194 checks got no answer in 20 s, at the moment that download was stopped; the cause is not proven. UptimeRobot: no incident |
 
 ## Limits
 
