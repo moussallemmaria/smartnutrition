@@ -383,11 +383,11 @@ Times in milliseconds, after the first call of each endpoint.
 ### Next steps
 
 1. Reduce the database trips of progress analytics. **Done in the code, section 13.**
-2. Then upload and measure again, with more calls per endpoint. **Not done yet.**
+2. Then upload and measure again, with more calls per endpoint. **Uploaded; not measured yet.**
 
 ## 13. Progress analytics: fewer database trips (2026-12-26)
 
-Approved by Maria. **Not uploaded or measured live yet, so the target is still not met.**
+Approved by Maria. **Uploaded to Azure the same day, but not measured live yet, so the target is still not met.**
 
 **Change:** the screen asked the database many questions one after another. Now it reads the user and profile first, then the plan, and sends all other questions in one message (`Data/QueryBatch.cs`). Repeated questions were removed. Row-level security, owner filters and answers are the same. No database change.
 

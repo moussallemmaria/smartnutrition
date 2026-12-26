@@ -7,7 +7,7 @@
 | Web app | `smartnutrition-api`, resource group `smartnutrition` |
 | Address | `https://smartnutrition-api-awavahggefg7aaag.indiasouthcentral-01.azurewebsites.net` |
 | Region and plan | India South Central, Linux, Basic B1, $13.14 a month from Maria's $100 student credit |
-| Uploaded version | Commit `74bf7df` |
+| Uploaded version | Commit `cd22a89` (2026-12-26) |
 | Next | Fewer database trips for progress analytics, see [`performance-nfr002.md`](performance-nfr002.md), section 12 |
 
 ## Why India
