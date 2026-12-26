@@ -466,3 +466,22 @@ Maria was asked to open the app on a phone against the API in Azure with the reg
 ### Status
 
 NFR-002 stays **IT**. The measured read requests meet the target and the phone check raised no problem. Moving to CV needs the owner's decision about the parts that were not measured.
+
+## 15. Dietitian pages and slow start (2026-12-26)
+
+Approved by Maria after section 14, to go beyond the target. **Not measured live yet.**
+
+| Change | Files |
+|---|---|
+| Directory, list and both profiles read the role and all public rows in one message; names and booked times are then read at the same time | `DietitianDirectoryService.cs`, `DietitianBrowseService.cs`, `AvailabilityEligibility.cs` (new method only), `DietitianNameSource.cs` |
+| The API prepares sign-in keys, 4 database connections and 3 screens once at start. It only reads, as a user that does not exist, and only in `Fr060Isolated` | `Data/StartupWarmUp.cs`, one registration in `Program.cs` |
+| The upload package contains prepared machine code (ReadyToRun) | Publish option only |
+
+**Trips, counted on a temporary local PostgreSQL 17,** without the account check (2 more):
+
+| | Before | Now |
+|---|---|---|
+| Directory list and profile | 10 + 2, one after another | 5, with the 2 for booked times running at the same time |
+| Dietitian list and profile | 8 + 2, one after another | 4, with the 2 for booked times running at the same time |
+
+**Tests:** old and new code gave identical answers in 160 of 160 comparisons (30 synthetic dietitians, filters, profiles, refused callers). `SessionBatchDisposablePostgresTests` 9 of 9. Backend without a database: 2,608 (3 new); one failed at first because it lists all background jobs, was extended for the warm-up, which has no timer, and passes. The temporary database was deleted.

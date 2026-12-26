@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 using SmartNutrition.Data;
 
 namespace SmartNutrition.Dietitians;
@@ -36,41 +35,27 @@ public sealed class PostgresDietitianNameSource : IDietitianNameSource
             return new Dictionary<Guid, string>();
         }
 
-        // A missing function must not abort the request's transaction: isolate it.
-        var transaction = db.Database.CurrentTransaction;
-        if (transaction is not null)
+        // A missing function would abort the request's transaction, so look for it first (NFR-002: one trip instead of
+        // a savepoint around the call).
+        var installed = await db.Database
+            .SqlQuery<bool>($"SELECT to_regprocedure('public.dietitian_public_names(uuid[])') IS NOT NULL AS \"Value\"")
+            .SingleAsync(cancellationToken);
+        if (!installed)
         {
-            await transaction.CreateSavepointAsync("dietitian_names", cancellationToken);
-        }
-
-        try
-        {
-            // Interpolation makes the id list a single uuid[] parameter (no SQL text from input).
-            var ids = dietitianIds.ToArray();
-            var rows = await db.Database
-                .SqlQuery<NameRow>($"SELECT \"DietitianID\", \"FullName\" FROM public.dietitian_public_names({ids})")
-                .ToListAsync(cancellationToken);
-            if (transaction is not null)
-            {
-                await transaction.ReleaseSavepointAsync("dietitian_names", cancellationToken);
-            }
-
-            return rows
-                .Where(row => !string.IsNullOrWhiteSpace(row.FullName))
-                .GroupBy(row => row.DietitianID)
-                .ToDictionary(group => group.Key, group => group.First().FullName!.Trim());
-        }
-        catch (PostgresException exception) when (exception.SqlState == PostgresErrorCodes.UndefinedFunction)
-        {
-            if (transaction is not null)
-            {
-                await transaction.RollbackToSavepointAsync("dietitian_names", cancellationToken);
-            }
-
             _logger.LogWarning(
                 "Dietitian names are unavailable until Scripts/ApplyDietitianPublicNames.sql is applied.");
             return new Dictionary<Guid, string>();
         }
+
+        // Interpolation makes the id list a single uuid[] parameter (no SQL text from input).
+        var ids = dietitianIds.ToArray();
+        var rows = await db.Database
+            .SqlQuery<NameRow>($"SELECT \"DietitianID\", \"FullName\" FROM public.dietitian_public_names({ids})")
+            .ToListAsync(cancellationToken);
+        return rows
+            .Where(row => !string.IsNullOrWhiteSpace(row.FullName))
+            .GroupBy(row => row.DietitianID)
+            .ToDictionary(group => group.Key, group => group.First().FullName!.Trim());
     }
 
     private sealed class NameRow

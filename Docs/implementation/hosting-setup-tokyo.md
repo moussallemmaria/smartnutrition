@@ -106,7 +106,7 @@ Optional: the AI and email settings (`NutritionAssistant__…`, `PaymentConfirma
 From a clean Git copy, never from the working folder: a normal publish there would include `appsettings.Fr060Isolated.json` with the passwords.
 
 1. `git archive HEAD` into a new empty folder.
-2. `dotnet publish SmartNutrition.csproj -c Release -r linux-x64 --self-contained true` in that folder.
+2. `dotnet publish SmartNutrition.csproj -c Release -r linux-x64 --self-contained true -p:PublishReadyToRun=true` in that folder. The last option makes the first requests faster.
 3. Pack the content with `tar -a -cf app.zip *` (Windows `tar`).
 4. Check that the ZIP has no `appsettings.Fr060Isolated.json` and no `.env`.
 

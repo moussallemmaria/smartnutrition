@@ -63,17 +63,18 @@ public sealed class DietitianDirectoryService
 
         await using var scope = await _database.BeginAsync(userId, cancellationToken);
         var db = scope.Db;
-        var gate = await EnsureUserAsync(db, userId, cancellationToken);
-        if (gate is not null)
+        var directory = await LoadDirectoryAsync(db, userId, null, cancellationToken);
+        if (directory.Gate is { } gate)
         {
             await scope.CommitAsync(cancellationToken);
-            return MealPlanResult<DietitianSearchResponse>.Fail(gate.Value);
+            return MealPlanResult<DietitianSearchResponse>.Fail(gate);
         }
 
-        var directory = await LoadDirectoryAsync(db, null, _trusted, _clock.GetUtcNow().UtcDateTime, cancellationToken);
         var now = _clock.GetUtcNow().UtcDateTime;
         var matches = directory.Entries.Where(entry => Matches(entry, request, mode, now)).ToList();
-        var names = await _names.LoadAsync(db, matches.Select(entry => entry.Dietitian.DietitianID).ToList(), cancellationToken);
+        var names = matches
+            .Where(entry => directory.Names.ContainsKey(entry.Dietitian.DietitianID))
+            .ToDictionary(entry => entry.Dietitian.DietitianID, entry => directory.Names[entry.Dietitian.DietitianID]);
         await scope.CommitAsync(cancellationToken);
 
         var summaries = matches
@@ -113,14 +114,13 @@ public sealed class DietitianDirectoryService
     {
         await using var scope = await _database.BeginAsync(userId, cancellationToken);
         var db = scope.Db;
-        var gate = await EnsureUserAsync(db, userId, cancellationToken);
-        if (gate is not null)
+        var directory = await LoadDirectoryAsync(db, userId, dietitianId, cancellationToken);
+        if (directory.Gate is { } gate)
         {
             await scope.CommitAsync(cancellationToken);
-            return MealPlanResult<DietitianProfileDto>.Fail(gate.Value);
+            return MealPlanResult<DietitianProfileDto>.Fail(gate);
         }
 
-        var directory = await LoadDirectoryAsync(db, dietitianId, _trusted, _clock.GetUtcNow().UtcDateTime, cancellationToken);
         var entry = directory.Entries.SingleOrDefault();
         if (entry is null)
         {
@@ -128,7 +128,7 @@ public sealed class DietitianDirectoryService
             return MealPlanResult<DietitianProfileDto>.Fail(MealPlanOutcome.NotFound, "That dietitian was not found.");
         }
 
-        var names = await _names.LoadAsync(db, [dietitianId], cancellationToken);
+        var names = directory.Names;
         await scope.CommitAsync(cancellationToken);
 
         var now = _clock.GetUtcNow().UtcDateTime;
@@ -173,39 +173,59 @@ public sealed class DietitianDirectoryService
         IReadOnlyList<DietitianAvailability> Availability,
         IReadOnlyList<(DateTime StartsAt, DateTime EndsAt)> Blocking);
 
-    private sealed record Directory(IReadOnlyList<Entry> Entries);
+    private sealed record Directory(
+        IReadOnlyList<Entry> Entries,
+        IReadOnlyDictionary<Guid, string> Names,
+        MealPlanOutcome? Gate = null);
 
-    private static async Task<Directory> LoadDirectoryAsync(
+    // NFR-002: every statement is a network round trip. The caller's role and the public rows travel in one message;
+    // the names and the blocking appointments, which use different connections, are then read at the same time.
+    private async Task<Directory> LoadDirectoryAsync(
         ApplicationDbContext db,
+        Guid userId,
         Guid? onlyDietitianId,
-        ITrustedDatabase? trusted,
-        DateTime nowUtc,
         CancellationToken cancellationToken)
     {
-        var dietitians = await db.Dietitians.AsNoTracking()
+        var verified = db.Dietitians.AsNoTracking()
             .Where(item => item.VerificationStatus == "Verified")
-            .Where(item => onlyDietitianId == null || item.DietitianID == onlyDietitianId)
-            .ToListAsync(cancellationToken);
+            .Where(item => onlyDietitianId == null || item.DietitianID == onlyDietitianId);
+        var batch = new QueryBatch(db);
+        var roleRead = batch.Add(
+            db.Users.AsNoTracking().Where(user => user.UserID == userId).Select(user => user.Role),
+            row => row.GetString(0));
+        var dietitiansRead = batch.Add(verified);
+        var languagesRead = batch.Add(db.DietitianLanguages.AsNoTracking()
+            .Where(item => verified.Any(dietitian => dietitian.DietitianID == item.DietitianID)));
+        var clinicsRead = batch.Add(db.Clinics.AsNoTracking()
+            .Where(item => verified.Any(dietitian => dietitian.ClinicID == item.ClinicID)));
+        var availabilityRead = batch.Add(db.DietitianAvailability.AsNoTracking()
+            .Where(item => item.Status == "Open"
+                && verified.Any(dietitian => dietitian.DietitianID == item.DietitianID)));
+        await batch.ExecuteAsync(cancellationToken);
+
+        var noNames = new Dictionary<Guid, string>();
+        if (GateFor(roleRead.Rows.SingleOrDefault()) is { } gate)
+        {
+            return new Directory([], noNames, gate);
+        }
+
+        var dietitians = dietitiansRead.Rows;
         var ids = dietitians.Select(item => item.DietitianID).ToList();
         if (ids.Count == 0)
         {
-            return new Directory([]);
+            return new Directory([], noNames);
         }
 
-        var languages = (await db.DietitianLanguages.AsNoTracking()
-                .Where(item => ids.Contains(item.DietitianID))
-                .ToListAsync(cancellationToken))
-            .ToLookup(item => item.DietitianID, item => item.LanguageName);
-        var clinicIds = dietitians.Where(item => item.ClinicID != null).Select(item => item.ClinicID!.Value).Distinct().ToList();
-        var clinics = await db.Clinics.AsNoTracking()
-            .Where(item => clinicIds.Contains(item.ClinicID))
-            .ToDictionaryAsync(item => item.ClinicID, cancellationToken);
-        var availability = (await db.DietitianAvailability.AsNoTracking()
-                .Where(item => ids.Contains(item.DietitianID) && item.Status == "Open")
-                .ToListAsync(cancellationToken))
-            .ToLookup(item => item.DietitianID);
-        var blockingByDietitian = await AvailabilityEligibility.LoadBlockingIntervalsByDietitianForEligibilityAsync(
-            trusted, db, ids, nowUtc, cancellationToken);
+        var languages = languagesRead.Rows.ToLookup(item => item.DietitianID, item => item.LanguageName);
+        var clinics = clinicsRead.Rows.ToDictionary(item => item.ClinicID);
+        var availability = availabilityRead.Rows.ToLookup(item => item.DietitianID);
+        var (blockingByDietitian, names) = await AvailabilityEligibility.LoadBlockingWithAsync(
+            _trusted,
+            db,
+            ids,
+            _clock.GetUtcNow().UtcDateTime,
+            () => _names.LoadAsync(db, ids, cancellationToken),
+            cancellationToken);
 
         return new Directory(dietitians
             .Select(item => new Entry(
@@ -215,7 +235,7 @@ public sealed class DietitianDirectoryService
                 availability[item.DietitianID].OrderBy(slot => slot.StartsAt).ToList(),
                 blockingByDietitian.GetValueOrDefault(item.DietitianID)
                     ?? Array.Empty<(DateTime, DateTime)>()))
-            .ToList());
+            .ToList(), names);
     }
 
     private static bool Matches(Entry entry, DietitianSearchRequest request, string? mode, DateTime now)
@@ -345,15 +365,8 @@ public sealed class DietitianDirectoryService
         _ => null
     };
 
-    private static async Task<MealPlanOutcome?> EnsureUserAsync(
-        ApplicationDbContext db,
-        Guid userId,
-        CancellationToken cancellationToken)
+    private static MealPlanOutcome? GateFor(string? role)
     {
-        var role = await db.Users.AsNoTracking()
-            .Where(user => user.UserID == userId)
-            .Select(user => user.Role)
-            .FirstOrDefaultAsync(cancellationToken);
         if (role is null)
         {
             return MealPlanOutcome.NotFound;

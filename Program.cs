@@ -299,6 +299,12 @@ namespace SmartNutrition
             // FR-069 Phase 4: payment rate limits (per signed-in user, or per peer IP; 429 with Retry-After).
             SmartNutrition.Payments.PaymentRateLimits.AddPaymentRateLimits(builder.Services);
 
+            // NFR-002: the hosted demo prepares its first requests at start (reads only).
+            if (Fr060IsolatedEnvironment.IsActive(builder.Environment) && !RestaurantCatalogCli.IsRequested(args))
+            {
+                builder.Services.AddHostedService<StartupWarmUp>();
+            }
+
             // Add services to the container.
             // FR-077 Part 9D: a retirement-trigger refusal answers 409, not 500 (nothing is saved).
             builder.Services.AddControllersWithViews(options => options.Filters.Add<SmartNutrition.Controllers.CatalogRetirementRefusalFilter>());

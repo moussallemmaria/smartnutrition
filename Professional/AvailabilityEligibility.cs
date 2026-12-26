@@ -170,4 +170,30 @@ public static class AvailabilityEligibility
 
         return await LoadBlockingIntervalsByDietitianAsync(userDb, dietitianIds, nowUtc, cancellationToken);
     }
+
+    /// <summary>
+    /// NFR-002: the cross-user blocking intervals together with another read on the user session. The two run at the
+    /// same time only when the intervals use the trusted login's own connection; one connection never runs two reads.
+    /// </summary>
+    public static async Task<(IReadOnlyDictionary<Guid, IReadOnlyList<(DateTime StartsAt, DateTime EndsAt)>> Blocking, T Other)>
+        LoadBlockingWithAsync<T>(
+            ITrustedDatabase? trusted,
+            ApplicationDbContext userDb,
+            IReadOnlyList<Guid> dietitianIds,
+            DateTime nowUtc,
+            Func<Task<T>> other,
+            CancellationToken cancellationToken)
+    {
+        var blocking = LoadBlockingIntervalsByDietitianForEligibilityAsync(
+            trusted, userDb, dietitianIds, nowUtc, cancellationToken);
+        if (trusted is not { IsConfigured: true })
+        {
+            await blocking;
+        }
+
+        var otherRead = other();
+        // Waits for both even when one fails, so nothing is still running when the caller closes its session.
+        await Task.WhenAll(blocking, otherRead);
+        return (await blocking, await otherRead);
+    }
 }

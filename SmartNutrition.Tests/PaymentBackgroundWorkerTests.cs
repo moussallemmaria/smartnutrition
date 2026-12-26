@@ -323,8 +323,13 @@ public sealed class PaymentBackgroundWorkerTests
             .OrderBy(name => name, StringComparer.Ordinal)
             .ToList();
         // FR-070's confirmation email worker (registered only when email is configured) and FR-083's subscription
-        // checkout sweeper, which only closes unpaid Premium checkouts, are the only other ones.
-        Assert.Equal(["AppointmentHoldSweeper", "DeletionProcessingWorker", "PaymentConfirmationEmailWorker", "SubscriptionCheckoutSweeper"], hosted);
+        // checkout sweeper, which only closes unpaid Premium checkouts, are the only other ones with a timer. NFR-002's
+        // warm-up runs once at start and only reads.
+        Assert.Equal(["AppointmentHoldSweeper", "DeletionProcessingWorker", "PaymentConfirmationEmailWorker", "StartupWarmUp", "SubscriptionCheckoutSweeper"], hosted);
+        var warmUp = File.ReadAllText(Path.Combine(PaymentEndpointsTests.RepoRoot(), "Data", "StartupWarmUp.cs"));
+        Assert.DoesNotContain("PeriodicTimer", warmUp);
+        Assert.DoesNotContain("Task.Delay", warmUp);
+        Assert.DoesNotContain("while (", warmUp);
         Assert.Equal(TimeSpan.FromMinutes(1), SmartNutrition.Billing.SubscriptionCheckoutSweeper.Interval);
         Assert.False(typeof(IHostedService).IsAssignableFrom(typeof(PaymentBackgroundProcessor)));
         Assert.Equal(TimeSpan.FromMinutes(1), AppointmentHoldSweeper.Interval);
@@ -335,7 +340,8 @@ public sealed class PaymentBackgroundWorkerTests
         Assert.Equal(1, Count(program, "AddHostedService<SmartNutrition.Payments."));
         Assert.Equal(1, Count(program, "AddHostedService<SmartNutrition.Payments.PaymentConfirmationEmailWorker>()"));
         Assert.Equal(1, Count(program, "AddHostedService<SmartNutrition.Billing.SubscriptionCheckoutSweeper>()"));
-        Assert.Equal(4, Count(program, "AddHostedService<"));
+        Assert.Equal(1, Count(program, "AddHostedService<StartupWarmUp>()"));
+        Assert.Equal(5, Count(program, "AddHostedService<"));
     }
 
     // ---------- 12: no overlapping runs ----------
