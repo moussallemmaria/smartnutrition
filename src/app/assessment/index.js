@@ -896,7 +896,7 @@ function PhotoTile({ view, uploaded, previewUrl, working, disabled, onUpload, on
         {uploaded && previewUrl ? (
           <Image
             key={previewUrl}
-            source={{ uri: previewUrl }}
+            source={{ uri: previewUrl }} resizeMethod="resize"
             style={styles.tileImage}
             accessibilityLabel={`${view} photo preview`}
             resizeMode="cover"

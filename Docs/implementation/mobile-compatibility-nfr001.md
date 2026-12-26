@@ -26,7 +26,8 @@ Earlier checks on Android phones (FR-003, FR-063, FR-067, FR-068) did not record
 - Typing: in the assistant and the profile form, the page moves up and the text box and button stay visible above the keyboard.
 - The meal and workout sheets open. The back button closes the meal sheet and returns to the page before.
 - Step counting is reported as not available, which is right for a virtual phone.
-- **Open:** in Body scan, the saved front photo is an empty box. Not yet known if this is Android, the photo itself or the server.
+- **Problem found and fixed:** in Body scan, a photo from an iPhone was an empty box. It has 6048 × 8064 pixels, and Android refused to draw it at full size ("trying to draw too large bitmap"). The app now lets Android shrink it first; after the fix the photo is shown. The same setting was added at all six places that show a user's photo (body scan, food photo, progress photos). Only Body scan was looked at again on Android.
+- `src/lib/mobileCompatibility.test.js` (part of `npm test`) checks that every such photo has this setting.
 
 The app code for iOS and Android was also built without errors on 2026-12-26 (`expo export`).
 
@@ -39,4 +40,4 @@ The app code for iOS and Android was also built without errors on 2026-12-26 (`e
 
 ## Status
 
-IT. CV needs the Android 10 test or another decision about the Android versions, an answer about the empty photo, and the owner's approval.
+IT. CV needs the Android 10 test or another decision about the Android versions, and the owner's approval.
