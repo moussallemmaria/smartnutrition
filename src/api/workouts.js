@@ -37,8 +37,18 @@ export async function createWorkout(token, payload) {
     method: 'POST',
     token,
     body: payload,
+    // Sent once: a repeat would store a second one when only the answer was lost.
+    retry: false,
   });
   if (status === 401) return { ok: false, unauthorized: true };
+  if (networkError) {
+    return {
+      ok: false,
+      connection: true,
+      kind: 'warning',
+      title: 'No answer from the server. Your workout may already be saved: close this and check the list before saving again.',
+    };
+  }
   if (status < 200 || status >= 300) {
     return failure(body, networkError, 'Workout could not be saved.');
   }

@@ -139,6 +139,11 @@ export default function WorkoutTrackingScreen() {
       }
       if (!result.ok) {
         setSheetNotice(result);
+        // The workout may have been stored even though no answer arrived: show the current list.
+        if (result.connection) {
+          const latest = await getWorkoutHistory(token, { days: 30 });
+          if (latest.ok) setHistory(latest.history);
+        }
         return;
       }
       setSheetOpen(false);

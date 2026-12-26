@@ -27,7 +27,8 @@ function unreachable(baseUrl) {
 }
 
 export async function createBodyAssessment(token) {
-  const { status, body, networkError } = await request('/api/account/body-assessments', { method: 'POST', token });
+  // Sent once: a repeat would store a second one when only the answer was lost.
+  const { status, body, networkError } = await request('/api/account/body-assessments', { method: 'POST', token, retry: false });
   if (networkError) return networkFailure(networkError);
   if (status === 401) {
     return { ok: false, unauthorized: true, kind: 'warning', title: 'Your session has ended. Sign in again.', fieldErrors: {}, errors: [] };

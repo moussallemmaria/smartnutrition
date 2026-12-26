@@ -41,6 +41,8 @@ export async function createAssistantConversation(token) {
   const { status, body, networkError } = await request('/api/account/assistant/conversations', {
     method: 'POST',
     token,
+    // Sent once: a repeat would store a second one when only the answer was lost.
+    retry: false,
   });
   if (networkError) return networkFailure(networkError);
   if (status === 401) return unauthorized();

@@ -156,7 +156,8 @@ export async function setMealSlotStatus(token, slotId, status) {
 export async function requestNewOptions(token, slotId) {
   const { status, body, networkError } = await request(
     `/api/account/meal-plans/slots/${encodeURIComponent(slotId)}/new-options`,
-    { method: 'POST', token },
+    // Sent once: a repeat would use up a second meal change.
+    { method: 'POST', token, retry: false },
   );
   if (networkError) return networkFailure(networkError);
   if (status === 401) return unauthorized();
