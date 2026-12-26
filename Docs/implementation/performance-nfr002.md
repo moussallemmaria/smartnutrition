@@ -1,6 +1,6 @@
 # NFR-002 Performance: cause of the slow payment history, fix and measurement plan
 
-**Date:** 2026-12-25. **Status:** IT. **Latest measurement (2026-12-26, API in Azure): 98.8% and 99.5% of the measured read requests within 2 seconds, so they meet the 95% target (section 14, with its limits).** The first live measurements on 2026-12-25 did not (sections 8 and 11). Sections 1 to 7 are kept as written before that measurement.**
+**Date:** 2026-12-25. **Status:** IT. **Latest measurement (2026-12-26, API in Azure): 98.8% and 99.5% of the measured read requests within 2 seconds, so they meet the 95% target (section 14, with its limits).** The first live measurements on 2026-12-25 did not (sections 8 and 11). Sections 1 to 7 are kept as written before that measurement.
 **SRS:** NFR-002 (Must, Whole System).
 
 - User level: "Normal application interactions should respond without unnecessary delay."
