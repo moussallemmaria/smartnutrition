@@ -32,4 +32,4 @@ All app screens and components were inspected as source code: 219 `Pressable` bu
 
 ## Status
 
-IT. The iPhone checks with large text and VoiceOver are done. CV needs the owner's approval.
+CV since 2026-12-26, on approval of the owner (Maria Moussallem), with the limits above.
