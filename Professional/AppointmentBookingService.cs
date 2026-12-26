@@ -477,7 +477,7 @@ public sealed class AppointmentBookingService
             .ToListAsync(cancellationToken);
 
         // One query per lookup for the whole list (not per appointment), in the same user transaction.
-        var items = await MapAppointmentListAsync(db, rows, forDietitian: false, cancellationToken);
+        var items = await MapAppointmentListAsync(db, rows, cancellationToken);
 
         await scope.CommitAsync(cancellationToken);
         return MealPlanResult<AppointmentBookingListResponse>.Ok(
@@ -495,22 +495,60 @@ public sealed class AppointmentBookingService
         await using var scope = await _database.BeginAsync(dietitianId, cancellationToken);
         var db = scope.Db;
 
-        var gate = await EnsureDietitianAsync(db, dietitianId, cancellationToken);
+        // NFR-002: every lookup only needs the caller's id, so all go in one message, under the same RLS.
+        var own = db.Appointments.AsNoTracking().Where(item => item.DietitianID == dietitianId);
+        var batch = new QueryBatch(db);
+        var roleRead = batch.Add(
+            db.Users.AsNoTracking().Where(user => user.UserID == dietitianId).Select(user => user.Role),
+            row => row.GetString(0));
+        var rowsRead = batch.Add(own.OrderByDescending(item => item.StartsAt));
+        // Names hidden by users_select are simply not returned.
+        var namesRead = batch.Add(
+            db.Users.AsNoTracking()
+                .Where(user => own.Any(item => item.UserID == user.UserID))
+                .Select(user => new { user.UserID, user.FullName }),
+            row => new { UserID = row.GetGuid(0), FullName = row.GetString(1) });
+        var clinicAddressRead = batch.Add(
+            db.Clinics.AsNoTracking()
+                .Where(clinic => db.Dietitians.Any(item => item.DietitianID == dietitianId && item.ClinicID == clinic.ClinicID))
+                .Select(clinic => clinic.Address),
+            row => row.IsDBNull(0) ? null : row.GetString(0));
+        var replacementsRead = batch.Add(
+            db.Appointments.AsNoTracking()
+                .Where(item => own.Any(old =>
+                    old.Status == RescheduledStatus && item.RescheduledFromAppointmentID == old.AppointmentID))
+                .Select(item => new { From = item.RescheduledFromAppointmentID!.Value, item.AppointmentID }),
+            row => new { From = row.GetGuid(0), AppointmentID = row.GetGuid(1) });
+        await batch.ExecuteAsync(cancellationToken);
+
+        var gate = DietitianGate(roleRead.Rows.SingleOrDefault());
         if (gate is not null)
         {
             await scope.CommitAsync(cancellationToken);
             return MealPlanResult<AppointmentBookingListResponse>.Fail(gate.Value);
         }
 
-        var rows = await db.Appointments.AsNoTracking()
-            .Where(item => item.DietitianID == dietitianId)
-            .OrderByDescending(item => item.StartsAt)
-            .ToListAsync(cancellationToken);
+        var rows = rowsRead.Rows;
+        var names = namesRead.Rows.ToDictionary(item => item.UserID, item => EmptyToNull(item.FullName));
+        var clinicAddress = EmptyToNull(clinicAddressRead.Rows.SingleOrDefault());
+        var replacements = new Dictionary<Guid, Guid>();
+        foreach (var link in replacementsRead.Rows)
+        {
+            replacements.TryAdd(link.From, link.AppointmentID);
+        }
 
-        // One query per lookup for the whole list (not per appointment), in the same user transaction.
-        var items = await MapAppointmentListAsync(db, rows, forDietitian: true, cancellationToken);
-
+        var depositStatuses = await DepositStatusesForDietitianOutcomeAsync(db, rows, cancellationToken);
         await scope.CommitAsync(cancellationToken);
+
+        var items = rows.Select(row => BuildAppointmentResponse(
+            row,
+            forDietitian: true,
+            payment: null,
+            dietitianName: null,
+            clientName: row.UserID is Guid clientId ? names.GetValueOrDefault(clientId) : null,
+            clinicAddress,
+            rescheduledTo: replacements.TryGetValue(row.AppointmentID, out var replacementId) ? replacementId : null,
+            depositStatuses.GetValueOrDefault(row.AppointmentID))).ToList();
         return MealPlanResult<AppointmentBookingListResponse>.Ok(
             new AppointmentBookingListResponse { Items = items });
     }
@@ -1653,15 +1691,13 @@ public sealed class AppointmentBookingService
     }
 
     /// <summary>
-    /// The appointment lists (user and dietitian). Same responses as <see cref="MapAppointmentAsync"/> for each
+    /// The user's appointment list. Same responses as <see cref="MapAppointmentAsync"/> for each
     /// row, but each lookup is one query for the whole list, so the number of database round trips no longer
-    /// grows with the number of appointments. Runs in the caller's user transaction, under the same RLS; the
-    /// dietitian's deposit outcome keeps its existing read-only trusted lookup (one query instead of one per row).
+    /// grows with the number of appointments. Runs in the caller's user transaction, under the same RLS.
     /// </summary>
     private async Task<List<AppointmentBookingResponse>> MapAppointmentListAsync(
         ApplicationDbContext db,
         IReadOnlyList<Appointment> rows,
-        bool forDietitian,
         CancellationToken cancellationToken)
     {
         var items = new List<AppointmentBookingResponse>(rows.Count);
@@ -1672,31 +1708,21 @@ public sealed class AppointmentBookingService
 
         var appointmentIds = rows.Select(item => item.AppointmentID).Distinct().ToList();
 
-        // Clients read their own deposit rows; dietitians never receive payment records.
-        var payments = new Dictionary<Guid, Payment>();
-        if (!forDietitian)
-        {
-            var paymentKeys = appointmentIds.Select(id => (Guid?)id).ToList();
-            var paymentRows = await db.Payments.AsNoTracking()
-                .Where(item =>
-                    item.AppointmentID != null
-                    && paymentKeys.Contains(item.AppointmentID)
-                    && item.Purpose == DomainRules.PaymentPurposes.AppointmentDeposit)
-                .ToListAsync(cancellationToken);
-            payments = PickDepositPerAppointment(paymentRows);
-        }
+        // Clients read their own deposit rows.
+        var paymentKeys = appointmentIds.Select(id => (Guid?)id).ToList();
+        var paymentRows = await db.Payments.AsNoTracking()
+            .Where(item =>
+                item.AppointmentID != null
+                && paymentKeys.Contains(item.AppointmentID)
+                && item.Purpose == DomainRules.PaymentPurposes.AppointmentDeposit)
+            .ToListAsync(cancellationToken);
+        var payments = PickDepositPerAppointment(paymentRows);
 
         // Display names may be blocked by users_select; leave null when unseen.
         var names = new Dictionary<Guid, string?>();
         try
         {
-            // UserID may be null (account deletion); such a row simply has no name, as before.
-            var nameIds = rows
-                .Select(item => forDietitian ? item.UserID : item.DietitianID)
-                .Where(id => id != null)
-                .Select(id => id!.Value)
-                .Distinct()
-                .ToList();
+            var nameIds = rows.Select(item => item.DietitianID).Distinct().ToList();
             names = await db.Users.AsNoTracking()
                 .Where(item => nameIds.Contains(item.UserID))
                 .ToDictionaryAsync(item => item.UserID, item => EmptyToNull(item.FullName), cancellationToken);
@@ -1751,34 +1777,21 @@ public sealed class AppointmentBookingService
             }
         }
 
-        var depositStatuses = forDietitian
-            ? await DepositStatusesForDietitianOutcomeAsync(db, rows, cancellationToken)
-            : new Dictionary<Guid, string?>();
-
         foreach (var row in rows)
         {
             var payment = payments.GetValueOrDefault(row.AppointmentID);
-            Guid? nameKey = forDietitian ? row.UserID : row.DietitianID;
-            string? name = null;
-            if (nameKey is Guid key)
-            {
-                names.TryGetValue(key, out name);
-            }
             Guid? rescheduledTo = replacements.TryGetValue(row.AppointmentID, out var replacementId)
                 ? replacementId
                 : null;
-            var depositStatus = forDietitian
-                ? depositStatuses.GetValueOrDefault(row.AppointmentID)
-                : payment?.Status;
             items.Add(BuildAppointmentResponse(
                 row,
-                forDietitian,
+                forDietitian: false,
                 payment,
-                forDietitian ? null : name,
-                forDietitian ? name : null,
+                names.GetValueOrDefault(row.DietitianID),
+                clientName: null,
                 clinicAddresses.GetValueOrDefault(row.DietitianID),
                 rescheduledTo,
-                depositStatus));
+                payment?.Status));
         }
 
         return items;
@@ -2123,16 +2136,18 @@ public sealed class AppointmentBookingService
     {
         var user = await db.Users.AsNoTracking()
             .FirstOrDefaultAsync(item => item.UserID == userId, cancellationToken);
-        if (user is null)
+        return DietitianGate(user?.Role);
+    }
+
+    private static MealPlanOutcome? DietitianGate(string? role)
+    {
+        if (role is null)
         {
             return MealPlanOutcome.NotFound;
         }
 
-        if (!string.Equals(user.Role, DomainRules.Roles.Dietitian, StringComparison.Ordinal))
-        {
-            return MealPlanOutcome.NotDietitian;
-        }
-
-        return null;
+        return string.Equals(role, DomainRules.Roles.Dietitian, StringComparison.Ordinal)
+            ? null
+            : MealPlanOutcome.NotDietitian;
     }
 }

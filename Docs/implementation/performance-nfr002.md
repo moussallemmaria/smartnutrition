@@ -526,4 +526,19 @@ Run by Maria, the dietitian account only, twice, with 30 `/health` calls before 
 
 - **Appointments is the slowest page:** median 1.8 to 2.0 s in the repeats, 17 of 56 calls over 2 s. It is so close to the limit that a small delay makes it slow. Availability is next: median 1.4 to 1.9 s, 10 of 56 over 2 s.
 - **Short delays are real, but where they start is not proven.** `/health` had a steady median of 205 ms, yet between 1 and 7 of every 30 calls took over twice that, up to 3.3 s. In a later check, 200 pings each to the router and to the internet lost nothing and took at most 45 ms, while 4 of 120 `/health` calls were still slow (up to 1.0 s). So the home Wi-Fi did not look like the cause at that moment.
-- **What the code can change:** both pages read their data one query after the other (role, appointments or times, dietitian, clinic, and more), and each trip to the database takes about 0.1 s. Sending these together, as done for the dietitian pages in section 15, would leave room for such delays. Not done yet: the code is mostly Sarah's.
+- **What the code can change:** both pages read their data one query after the other (role, appointments or times, dietitian, clinic, and more), and each trip to the database takes about 0.1 s. Sending these together, as done for the dietitian pages in section 15, would leave room for such delays. Done in section 18.
+
+## 18. Dietitian account: Appointments and Availability (2026-12-26)
+
+Approved by Maria after section 17. **Not measured live yet.**
+
+Each page now reads everything it needs in one message instead of one query after the other. Trips on a temporary local PostgreSQL 17, without the account check (2 more):
+
+| Page | Before | Now | Files |
+|---|---|---|---|
+| Dietitian's appointments | 8, plus 2 for deposit outcomes when an appointment was cancelled or moved | 3, plus the same 2 | `AppointmentBookingService.cs` |
+| Dietitian's available times | 8 | 3 | `DietitianAvailabilityService.cs`, `AvailabilityEligibility.cs` (its query is now also available on its own) |
+
+The rules and answers are the same: same login and row-level security, no payment records for dietitians, only verified dietitians see the Availability page. Saving is unchanged. The user's own appointment list still makes 9 trips.
+
+**Tests:** old and new code gave identical answers in 300 of 300 comparisons (20 synthetic dietitians, all statuses, moved and cancelled appointments, filters, refused callers, with names hidden and visible). `SessionBatchDisposablePostgresTests` 10 of 10 (1 new). Backend without a database: 2,608 of 2,608. The temporary database was deleted.

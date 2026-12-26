@@ -31,13 +31,6 @@ public sealed class DietitianAvailabilityService
         await using var scope = await _database.BeginAsync(dietitianId, cancellationToken);
         var db = scope.Db;
 
-        var gate = await EnsureDietitianAsync(db, dietitianId, cancellationToken);
-        if (gate is not null)
-        {
-            await scope.CommitAsync(cancellationToken);
-            return MealPlanResult<DietitianAvailabilityListResponse>.Fail(gate.Value);
-        }
-
         var open = OpenStatus();
         var removed = RemovedStatus();
         var rowsQuery = db.DietitianAvailability.AsNoTracking()
@@ -64,16 +57,33 @@ public sealed class DietitianAvailabilityService
             rowsQuery = rowsQuery.Where(item => item.StartsAt < toUtc);
         }
 
-        var rows = await rowsQuery
-            .OrderBy(item => item.StartsAt)
-            .ToListAsync(cancellationToken);
-
-        var clinic = await LoadClinicAsync(db, dietitianId, cancellationToken);
-        var blocking = await AvailabilityEligibility.LoadBlockingIntervalsAsync(
-            db, dietitianId, _clock.GetUtcNow().UtcDateTime, cancellationToken);
-        var items = rows.Select(row => MapSlot(row, clinic, blocking)).ToList();
-
+        // NFR-002: every lookup only needs the caller's id, so all go in one message, under the same RLS.
+        var batch = new QueryBatch(db);
+        var roleRead = batch.Add(
+            db.Users.AsNoTracking().Where(user => user.UserID == dietitianId).Select(user => user.Role),
+            row => row.GetString(0));
+        var statusRead = batch.Add(
+            db.Dietitians.AsNoTracking().Where(item => item.DietitianID == dietitianId).Select(item => item.VerificationStatus),
+            row => row.GetString(0));
+        var rowsRead = batch.Add(rowsQuery.OrderBy(item => item.StartsAt));
+        var clinicRead = batch.Add(db.Clinics.AsNoTracking()
+            .Where(clinic => db.Dietitians.Any(item => item.DietitianID == dietitianId && item.ClinicID == clinic.ClinicID)));
+        var blockingRead = batch.Add(
+            AvailabilityEligibility.BlockingIntervals(db, dietitianId, _clock.GetUtcNow().UtcDateTime),
+            row => new AvailabilityEligibility.Interval(row.GetDateTime(0), row.GetDateTime(1)));
+        await batch.ExecuteAsync(cancellationToken);
         await scope.CommitAsync(cancellationToken);
+
+        var gate = GateFor(roleRead.Rows.SingleOrDefault(), statusRead.Rows.SingleOrDefault() == "Verified");
+        if (gate is not null)
+        {
+            return MealPlanResult<DietitianAvailabilityListResponse>.Fail(gate.Value);
+        }
+
+        var place = clinicRead.Rows.SingleOrDefault();
+        var clinic = (EmptyToNull(place?.ClinicName), EmptyToNull(place?.Address));
+        var blocking = blockingRead.Rows.Select(item => (item.StartsAt, item.EndsAt)).ToList();
+        var items = rowsRead.Rows.Select(row => MapSlot(row, clinic, blocking)).ToList();
         return MealPlanResult<DietitianAvailabilityListResponse>.Ok(
             new DietitianAvailabilityListResponse { Items = items });
     }
@@ -399,19 +409,29 @@ public sealed class DietitianAvailabilityService
     {
         var user = await db.Users.AsNoTracking()
             .FirstOrDefaultAsync(item => item.UserID == userId, cancellationToken);
-        if (user is null)
+        if (GateFor(user?.Role, verified: true) is { } refused)
+        {
+            return refused;
+        }
+
+        var verified = await db.Dietitians.AsNoTracking()
+            .AnyAsync(item => item.DietitianID == userId && item.VerificationStatus == "Verified", cancellationToken);
+        return GateFor(user!.Role, verified);
+    }
+
+    private static MealPlanOutcome? GateFor(string? role, bool verified)
+    {
+        if (role is null)
         {
             return MealPlanOutcome.NotFound;
         }
 
-        if (!string.Equals(user.Role, DomainRules.Roles.Dietitian, StringComparison.Ordinal))
+        if (!string.Equals(role, DomainRules.Roles.Dietitian, StringComparison.Ordinal))
         {
             return MealPlanOutcome.NotDietitian;
         }
 
         // FR-076 (BR-097): provider tools only for a Verified dietitian; Pending or Rejected stay refused server-side.
-        var verified = await db.Dietitians.AsNoTracking()
-            .AnyAsync(item => item.DietitianID == userId && item.VerificationStatus == "Verified", cancellationToken);
         return verified ? null : MealPlanOutcome.DietitianNotVerified;
     }
 

@@ -86,15 +86,24 @@ public static class AvailabilityEligibility
         CancellationToken cancellationToken,
         Guid? excludeAppointmentId = null)
     {
-        var rows = await db.Appointments.AsNoTracking()
+        var rows = await BlockingIntervals(db, dietitianId, nowUtc, excludeAppointmentId).ToListAsync(cancellationToken);
+        return rows.Select(item => (item.StartsAt, item.EndsAt)).ToList();
+    }
+
+    public sealed record Interval(DateTime StartsAt, DateTime EndsAt);
+
+    /// <summary>The blocking intervals as a query, so a caller can send it together with its other reads.</summary>
+    public static IQueryable<Interval> BlockingIntervals(
+        ApplicationDbContext db,
+        Guid dietitianId,
+        DateTime nowUtc,
+        Guid? excludeAppointmentId = null) =>
+        db.Appointments.AsNoTracking()
             .Where(AppointmentHold.Blocks(nowUtc))
             .Where(item =>
                 item.DietitianID == dietitianId
                 && (excludeAppointmentId == null || item.AppointmentID != excludeAppointmentId))
-            .Select(item => new { item.StartsAt, item.EndsAt })
-            .ToListAsync(cancellationToken);
-        return rows.Select(item => (item.StartsAt, item.EndsAt)).ToList();
-    }
+            .Select(item => new Interval(item.StartsAt, item.EndsAt));
 
     public static async Task<IReadOnlyDictionary<Guid, IReadOnlyList<(DateTime StartsAt, DateTime EndsAt)>>>
         LoadBlockingIntervalsByDietitianAsync(
