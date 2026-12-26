@@ -138,7 +138,7 @@ Then run `npm run start:expo-only`. Plain `npm start` writes the development add
 
 ### 10. Measure again
 
-`Scripts/measure-nfr002.js` accepts only an API on the same computer. It needs a small change before it can measure the hosted address.
+`node Scripts/measure-nfr002.js --group user --hosted --run` measures the Azure address. The script accepts only that address or an API on the same computer, and only GET requests. It needs the access token of a demo account in `NFR002_ACCESS_TOKEN`.
 
 ## Undo
 

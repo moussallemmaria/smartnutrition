@@ -1,4 +1,5 @@
-// NFR-002: measures how long signed-in GET requests take against an API that is ALREADY running on this computer.
+// NFR-002: measures how long signed-in GET requests take against an API that is ALREADY running,
+// either on this computer or at the project's own Azure address (HOSTED below). Any other address is refused.
 //
 // Read-only: it sends GET requests only, and only to the paths listed below. Endpoints whose GET can save something
 // are left out on purpose (see Docs/implementation/performance-nfr002.md, section 5). It starts nothing.
@@ -7,10 +8,11 @@
 //   node Scripts/measure-nfr002.js --group user            prints the plan and contacts nothing
 //   node Scripts/measure-nfr002.js --group user --run      measures (about one minute)
 //
-// Groups: user, user2, dietitian, clinic. Options: --calls 20, --workers 6, --base http://127.0.0.1:5237
+// Groups: user, user2, dietitian, clinic. Options: --calls 20, --workers 6, --base http://127.0.0.1:5237, --hosted (the Azure address)
 // The access token of a demo account comes from the environment variable NFR002_ACCESS_TOKEN. It is never printed.
 // The token must have been issued by the isolated project; any other token is refused.
 const ISOLATED = 'oyfkgluxjnflnppkijyb';
+const HOSTED = 'https://smartnutrition-api-awavahggefg7aaag.indiasouthcentral-01.azurewebsites.net';
 const LIMIT_MS = 2000;
 const TIMEOUT_MS = 15000;
 const MAX_RUN_MS = 100000;
@@ -69,12 +71,12 @@ function options(argv) {
     group: read('group', 'user'),
     calls: Number(read('calls', 20)),
     workers: Number(read('workers', 6)),
-    base: String(read('base', 'http://127.0.0.1:5237')).replace(/\/+$/, ''),
+    base: argv.includes('--hosted') ? HOSTED : String(read('base', 'http://127.0.0.1:5237')).replace(/\/+$/, ''),
   };
   if (!Object.hasOwn(GROUPS, result.group)) stop(`Unknown group. Use one of: ${Object.keys(GROUPS).join(', ')}.`);
   if (!Number.isInteger(result.calls) || result.calls < 1 || result.calls > 60) stop('--calls must be 1 to 60.');
   if (!Number.isInteger(result.workers) || result.workers < 1 || result.workers > 6) stop('--workers must be 1 to 6.');
-  if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(result.base)) stop('--base must be an http address on this computer.');
+  if (result.base !== HOSTED && !/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(result.base)) stop('--base must be an http address on this computer. Use --hosted for Azure.');
   return result;
 }
 
