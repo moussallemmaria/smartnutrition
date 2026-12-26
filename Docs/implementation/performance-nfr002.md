@@ -610,4 +610,4 @@ Approved by Maria. The status stays CV. Uploaded to Azure and measured on the vi
 | New app, new server, at least 47 s between visits (nothing reused from the app's 45 s cache) | **1.2, 3.0, 1.5 and 1.2 s** |
 | New app, new server, visits about 10 s apart (part comes from that cache) | 3.3 s the first time, then 1.05 to 1.13 s, five times |
 
-Limits: a large download ran during most measurements in the first two rows and made them slower, so part of the difference comes from the connection. It was paused for the last two rows. One Home load right after the app was restarted took 10.7 s, around the time the download was started again. Only a few loads, one account, one evening, not repeated on the iPhone.
+Limits: a large download ran during most measurements in the first two rows and made them slower, so part of the difference comes from the connection. It was paused for the last two rows. One Home load right after the app was restarted took 10.7 s, around the time the download was started again. Only a few loads, one account, one evening. On her iPhone, Maria reported that Home is faster (2026-12-26); no load time was logged there.
