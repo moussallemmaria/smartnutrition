@@ -29,4 +29,4 @@
 
 ## Status
 
-IT. The phone check is done; CV needs the owner's approval.
+**IT → CV on 2026-12-26, approved by Maria Moussallem (project owner).** Accepted as not checked on a phone: the food photo and AI assistant messages (paid AI). Accepted as not checked at all: a real screen reader.
