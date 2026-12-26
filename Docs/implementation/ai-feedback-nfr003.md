@@ -20,12 +20,13 @@
 
 - `src/lib/processingStateUi.test.js` (7 tests, part of `npm test`): for every operation above, the state is switched on before the request, off after it, and has a spinner with words. These tests read the source code; they do not draw the screens.
 - Seen in the web version of the app (2026-12-26) with a stand-in server that waited 25 seconds and returned fake data. No real AI, no database and no cost. After a failed plan request, the message appeared and the button came back.
+- On an iPhone with Expo Go and the API in Azure (2026-12-26): Maria Moussallem was asked to check recalculation, the body scan and plan creation, and reported that all messages were shown. No screenshots were kept.
 
 ## Limits
 
-- Not yet checked on a phone, nor with a real screen reader.
+- Not checked with a real screen reader. The food photo and AI assistant messages were not checked on the phone, because they use the paid AI.
 - The real AI text for body scan ("Analyzing your photos…") is covered by the automated test only.
 
 ## Status
 
-IT. CV needs a phone check and the owner's approval.
+IT. The phone check is done; CV needs the owner's approval.
