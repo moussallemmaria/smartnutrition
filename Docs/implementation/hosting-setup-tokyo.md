@@ -7,7 +7,7 @@
 | Web app | `smartnutrition-api`, resource group `smartnutrition` |
 | Address | `https://smartnutrition-api-awavahggefg7aaag.indiasouthcentral-01.azurewebsites.net` |
 | Region and plan | India South Central, Linux, Basic B1, $13.14 a month from Maria's $100 student credit |
-| Uploaded version | Commit `ca3ae81` (2026-12-26) |
+| Uploaded version | Commit `6beff66` (2026-12-26, 22:04) |
 | Next | Step 9, when the phone app should always use Azure |
 
 ## Why India
@@ -160,6 +160,7 @@ Put the old `.env` values back. To stop the cost, delete the `smartnutrition` re
 - 2026-12-26: demo accounts signed in and read data from the database through Azure.
 
 - 2026-12-26: Maria checked the app on a phone with the Azure address, given as environment variables for one start: "All worked".
+- 2026-12-26, 22:04: fourth version uploaded (NFR-008 server fixes). It listened 35 s after the restart was requested, its start-up steps reached the database without a failure, and requests without sign-in were refused with 401.
 
 ## Sources
 

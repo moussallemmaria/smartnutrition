@@ -34,10 +34,10 @@
 
 ## Limits
 
-- Failures were played with fake connections. Not yet tried on a phone, and the server part is not yet uploaded to Azure.
+- Failures were played with fake connections. Not yet tried on a phone. The server part has been in Azure since 2026-12-26, 22:05; failures were not caused there on purpose.
 - Payments use the simulated provider; no real payment company is connected.
 - Water reminder changes made offline are not sent later by themselves; the user is asked to save again.
 
 ## Status
 
-IT. CV needs the upload, a phone check without a connection, and the owner's approval.
+IT. CV needs a phone check without a connection, and the owner's approval.

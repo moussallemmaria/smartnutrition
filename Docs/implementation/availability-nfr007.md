@@ -15,7 +15,7 @@
 |---|---|
 | Hosting | API in Azure since 2026-12-26, "Always On" set ([`hosting-setup-tokyo.md`](hosting-setup-tokyo.md)) |
 | Check address | `/health`: public, no secrets. Shows that the API answers, not that the database works |
-| Restarts | Each upload restarts the app. In the last two, the new version started after about 23 and 41 s |
+| Restarts | Each upload restarts the app. In the last three, the new version started after about 23, 41 and 35 s |
 | Uptime measurement | UptimeRobot, free plan: `/health` every 5 minutes, from North America. First check: up, 637 ms |
 | Alert when the app is down | Email to Maria, without delay. Not tested yet |
 
@@ -37,6 +37,7 @@ Every upload and every setting that restarts the app is written here.
 | Date (Lebanon time) | What | Seen from outside |
 |---|---|---|
 | 2026-12-26, 21:12 | Health check turned on; Azure restarts the app | No failed answer in 95 s of checks about every 2 s; UptimeRobot: no incident |
+| 2026-12-26, 22:04 to 22:05 | New version uploaded (NFR-008); Azure restarts the app | No failed answer in checks about every 2 s; the slowest took 4.3 s |
 
 ## Limits
 
