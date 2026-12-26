@@ -1,6 +1,6 @@
 # NFR-005 Privacy: audit and verification report
 
-**Date:** 2026-12-24. **Status:** IT (P → IT on 2026-12-24, owner approval; see section 11). Sections 1 to 10 are kept as written at the time.
+**Date:** 2026-12-24. **Status:** CV (P → IT on 2026-12-24, section 11; IT → CV on 2026-12-27, section 17). Sections 1 to 10 are kept as written at the time.
 **SRS:** NFR-005 (Must, Whole System).
 
 - User level: "Users shall have control over their personal and body-image data."
@@ -449,4 +449,4 @@ Approved by Maria. The only open item is the end-to-end check of body-assessment
 
 **Nothing is open for the SRS criterion.** Accepted or outside this check: permanent account deletion stays disabled (exception of section 11), the shared project does not have the policy changes, side and back photos and the camera were not used, and a real AI provider was not tried.
 
-Status: IT. CV needs the owner's approval.
+**IT → CV on 2026-12-27, approved by Maria Moussallem (project owner),** with the limits above.
