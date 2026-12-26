@@ -1,6 +1,6 @@
 # Hosting the API in India: setup steps
 
-**Date:** 2026-12-25, updated 2026-12-26. **Status: the API runs in Azure (`/health` answers). Steps 1–7 are done. Sign-in and the database are not tested there yet.**
+**Date:** 2026-12-25, updated 2026-12-26. **Status: the API runs in Azure and is measured. Steps 1–8 and 10 are done; the app on the phone still uses the old address (step 9).**
 
 | | |
 |---|---|
@@ -8,7 +8,7 @@
 | Address | `https://smartnutrition-api-awavahggefg7aaag.indiasouthcentral-01.azurewebsites.net` |
 | Region and plan | India South Central, Linux, Basic B1, $13.14 a month from Maria's $100 student credit |
 | Uploaded version | Commit `74bf7df` |
-| Next | Step 8: sign in with a demo account to test the database |
+| Next | Fewer database trips for progress analytics, see [`performance-nfr002.md`](performance-nfr002.md), section 12 |
 
 ## Why India
 
@@ -16,7 +16,7 @@ The app is slow because the API makes several trips to a database in Tokyo, and 
 
 The first plan was to put the API in Tokyo too. Azure refused Japan East: the policy "Allowed resource deployment regions" allows this student account only Austria East, Denmark East, India South Central, Spain Central and Belgium Central. India is the closest of these to Tokyo. Fly.io has Tokyo but needs a bank card, which Maria cannot use. The database does not move.
 
-**Expected, not measured:** payment history about 0.8 s, profile and appointments about 1.6 s, dietitian directory about 1.9 s, progress analytics about 4 s. Progress analytics would still miss the 2 s target and needs fewer database queries.
+**Measured on 2026-12-26:** about 94% of requests within 2 s, against 32–40% before. Progress analytics still takes about 3.7 s. Details: `performance-nfr002.md`, section 12.
 
 ## Before starting
 
@@ -156,8 +156,9 @@ Put the old `.env` values back. To stop the cost, delete the `smartnutrition` re
 - That package started on Linux (Ubuntu 24.04 on Maria's computer) with the settings of step 4, the start command of step 3 (in a test folder) and fake keys and database addresses: `/health` 200, home page 200, protected request without sign-in 401. It did not contact Supabase.
 - In Azure, the new web app answered with its default page (200) before the settings were added, about 0.17 s to connect from Lebanon.
 - 2026-12-26: the uploaded API answered `/health` with 200 in Azure.
+- 2026-12-26: demo accounts signed in and read data from the database through Azure.
 
-**Not checked:** sign-in and database requests in Azure; the speed in Azure; the app on a phone with a hosted address.
+**Not checked:** the app on a phone with a hosted address.
 
 ## Sources
 

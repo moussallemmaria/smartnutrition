@@ -317,6 +317,70 @@ The API was stopped afterwards. The combined session message ran on the isolated
 
 ### Next steps
 
-1. **Decide where the API and database will run.** In the same region a trip takes far less time, which would help every endpoint at once. **Decided by Maria later the same day:** the final version uses the isolated project in Tokyo, so the plan was to host the API there too. Azure refused Tokyo for the student account, so Maria chose India South Central, the closest allowed region. The API runs there since 2026-12-26, but its speed is not measured yet. Steps: [`hosting-setup-tokyo.md`](hosting-setup-tokyo.md).
+1. **Decide where the API and database will run.** In the same region a trip takes far less time, which would help every endpoint at once. **Decided by Maria later the same day:** the final version uses the isolated project in Tokyo, so the plan was to host the API there too. Azure refused Tokyo for the student account, so Maria chose India South Central, the closest allowed region. The API runs there since 2026-12-26, measured in section 12. Steps: [`hosting-setup-tokyo.md`](hosting-setup-tokyo.md).
 2. Or reduce the queries screen by screen, starting with progress analytics (about 8 s), the dietitian lists, profile and appointments.
 3. Measure again under the chosen conditions, with more calls per endpoint.
+
+## 12. Third live measurement: the API in Azure (2026-12-26)
+
+Run by Maria. The API ran in Azure India South Central (Basic B1, commit `74bf7df`); the database stayed in Tokyo. Same computer in Lebanon, demo accounts, endpoints and method as in section 11. Times include the way from Lebanon to India.
+
+**Result: almost at the target, but not met.**
+
+| Run | Section 11 (API on the computer) | Now (API in Azure) | Target |
+|---|---|---|---|
+| 6 at a time | 84 of 260 (32.3%) | **245 of 260 (94.2%)** | 95% |
+| 1 at a time | 48 of 119 (40.3%) | **123 of 130 (94.6%)** | 95% |
+| 6 at a time, without progress analytics | – | 245 of 250 (98.0%) | |
+| 1 at a time, without progress analytics | – | 123 of 125 (98.4%) | |
+
+Times in milliseconds, after the first call of each endpoint.
+
+| Account | Endpoint | Median, section 11 | Median, 6 at a time | p95 | Over 2 s | Median, 1 at a time | Over 2 s |
+|---|---|---|---|---|---|---|---|
+| Regular user | Payment history | 1,609 | 920 | 1,328 | 0/10 | 925 | 0/5 |
+| | Profile | 3,014 | 1,480 | 1,964 | 0/10 | 1,533 | 0/5 |
+| | Latest assessment | 3,242 | 1,474 | 1,841 | 0/10 | 1,535 | 0/5 |
+| | Grocery list (404, no list) | 2,027 | 1,001 | 1,426 | 0/10 | 1,020 | 0/5 |
+| | **Progress analytics** | 8,097 | 3,674 | 4,078 | 10/10 | 3,686 | 5/5 |
+| | Activity | 1,975 | 1,014 | 1,064 | 0/10 | 1,024 | 0/5 |
+| | Appointments | 3,074 | 1,541 | 1,842 | 0/10 | 1,524 | 0/5 |
+| | Dietitians | 3,449 | 1,616 | 2,470 | 3/10 | 1,650 | 0/5 |
+| | Favourites | 2,656 | 1,109 | 1,181 | 0/10 | 1,125 | 0/5 |
+| | Workouts | 2,256 | 1,000 | 1,411 | 0/10 | 984 | 0/5 |
+| | Water reminders | 2,502 | 1,133 | 1,212 | 0/10 | 1,127 | 0/5 |
+| | Notification settings | 2,045 | 884 | 1,087 | 0/10 | 922 | 0/5 |
+| | Subscription | 2,915 | 1,235 | 1,349 | 0/10 | 1,275 | 0/5 |
+| | Dietitian directory | 4,366 | 1,870 | 1,946 | 0/10 | 1,843 | 0/5 |
+| Dietitian | Payment history | 1,525 | 962 | 1,475 | 0/10 | 924 | 0/5 |
+| | Appointments | 3,038 | 1,610 | 2,043 | 1/10 | 1,644 | 0/5 |
+| | Clients | 2,516 | 1,358 | 1,705 | 0/10 | 1,425 | 0/5 |
+| | Availability | 2,534 | 1,350 | 2,022 | 1/10 | 1,435 | 0/5 |
+| | Price | 1,754 | 999 | 1,399 | 0/10 | 1,025 | 0/5 |
+| Clinic administrator | Payment history | 1,280 | 770 | 875 | 0/10 | 815 | 0/5 |
+| | Clinic list | 1,255 | 756 | 850 | 0/10 | 819 | 1/5 |
+| | Clinic page | 1,785 | 992 | 1,029 | 0/10 | 1,042 | 1/5 |
+| | Statistics | 1,024 | 644 | 724 | 0/10 | 718 | 0/5 |
+| | Appointments | 2,295 | 1,231 | 1,349 | 0/10 | 1,297 | 0/5 |
+| | Dietitians | 2,016 | 1,120 | 1,233 | 0/10 | 1,127 | 0/5 |
+| | Availability | 2,274 | 1,235 | 1,545 | 0/10 | 1,237 | 0/5 |
+
+### What it shows
+
+- **Progress analytics is the main reason the target is missed.** All 15 calls took more than 2 s (about 3.7 s). It caused 15 of the 22 slow calls.
+- Every other endpoint has a median under 2 s. Payment history takes 0.8 to 0.9 s.
+- Signing in and reading from the database work in Azure. No call failed.
+- The dietitian directory (about 1.9 s) and the dietitian list (about 1.6 s) are close to the limit.
+
+### Limits
+
+- **The first calls are not counted in the result.** The first eight calls of the run took 8 to 14 s each, probably because the server had just started. Later first calls took 1 to 4 s.
+- The share depends on which endpoints are measured, and each was called the same number of times. Real use would weigh them differently.
+- Few calls per endpoint (10 and 5), one evening, one internet connection, no phone. With so few calls, p95 is simply the slowest call.
+- Two calls of the clinic administrator took 2.5 and 4.3 s with one at a time, while the others took about 1 s. The cause is not known.
+- Weekly reports, bookable times, administrator pages, saving actions and app screens were not measured, as in section 11.
+
+### Next steps
+
+1. Reduce the database trips of progress analytics.
+2. Then upload and measure again, with more calls per endpoint.
