@@ -19,11 +19,11 @@ All app screens and components were inspected as source code: 219 `Pressable` bu
 
 - `src/lib/accessibilityUi.test.js` (7 tests, part of `npm test`) repeats this inspection each time: contrast in both palettes, roles, names, labels, no button inside a button, closing of sheets, text sizing.
 - In the web version with fake data: the plan menu opens, each item is a separate button, choosing one works, and touching outside closes it. With text size simulated at 1.6, Activity scrolls.
-- iPhone check by Maria on 2026-12-26 (Expo Go, commit `6beff66`) with larger text: Home, Water reminders and Activity scroll to the bottom and every button is fully visible.
+- iPhone check by Maria on 2026-12-26 (Expo Go, commit `6beff66`) with larger text: Home, Water reminders and Activity scroll to the bottom and every button is fully visible. With VoiceOver, the plan menu is read line by line and the two-finger Z closes it.
 
 ## Limits
 
-- The result of the VoiceOver check on an iPhone is not recorded yet. TalkBack (Android) is not checked.
+- With VoiceOver, only the plan menu was checked on an iPhone, not every page. TalkBack (Android) is not checked.
 - The lightest gray reaches about 4.0 on the colored tiles, below 4.5. It is meant for white surfaces.
 - The light green used for borders of selected choices and some spinners has a contrast of about 2.4; WCAG recommends 3 for such parts. The selected choice also has a colored background.
 - Disabled buttons are faded on purpose; WCAG does not require contrast for them.
@@ -32,4 +32,4 @@ All app screens and components were inspected as source code: 219 `Pressable` bu
 
 ## Status
 
-IT. The large text check on an iPhone is done. CV needs the result of the VoiceOver check, and the owner's approval.
+IT. The iPhone checks with large text and VoiceOver are done. CV needs the owner's approval.
