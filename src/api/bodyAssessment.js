@@ -2,6 +2,7 @@ import { Platform } from 'react-native';
 import { fetch as expoFetch } from 'expo/fetch';
 import { File } from 'expo-file-system';
 import { API_BASE_URL } from '../config';
+import { publicConnectionMessage } from '../lib/apiConfig';
 import { describeFailure, networkFailure, request } from './http';
 import {
   describeRequestUrl,
@@ -18,6 +19,12 @@ import {
   executePhotoUpload,
   mapPhotoUploadHttpResult,
 } from '../lib/bodyPhotoUpload';
+
+// Plain wording on a public server; null in local development, where the technical text helps.
+function unreachable(baseUrl) {
+  const plain = publicConnectionMessage(baseUrl);
+  return plain && `${plain.title} ${plain.hint}`;
+}
 
 export async function createBodyAssessment(token) {
   const { status, body, networkError } = await request('/api/account/body-assessments', { method: 'POST', token });
@@ -103,7 +110,7 @@ export async function uploadBodyPhoto(token, assessmentId, view, file, deps = {}
       diag('upload fetch error', thrown);
       const detail = thrown.message ? ` (${thrown.name || 'Error'}: ${thrown.message})` : '';
       return networkFailure(
-        `Could not reach the server at ${baseUrl}.${detail} Check that the API proxy is running on port 5228, the backend on 5227, and that your phone is on the same Wi‑Fi as the computer.`,
+        unreachable(baseUrl) || `Could not reach the server at ${baseUrl}.${detail} Check that the API proxy is running on port 5228, the backend on 5227, and that your phone is on the same Wi‑Fi as the computer.`,
       );
     }
 
@@ -145,7 +152,7 @@ export async function uploadBodyPhoto(token, assessmentId, view, file, deps = {}
     diag('upload fetch error', thrown);
     const detail = thrown.message ? ` (${thrown.name || 'Error'}: ${thrown.message})` : '';
     return networkFailure(
-      `Could not reach the server at ${baseUrl}.${detail} Check that the API proxy is running on port 5228, the backend on 5227, and that your phone is on the same Wi‑Fi as the computer.`,
+      unreachable(baseUrl) || `Could not reach the server at ${baseUrl}.${detail} Check that the API proxy is running on port 5228, the backend on 5227, and that your phone is on the same Wi‑Fi as the computer.`,
     );
   }
 }

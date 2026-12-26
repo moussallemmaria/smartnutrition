@@ -3,6 +3,8 @@
 // Web: browser File/Blob + platform fetch.
 // Never append React Native { uri, name, type } objects to FormData.
 
+const { publicConnectionMessage } = require('./apiConfig');
+
 const UPLOAD_TIMEOUT_MS = 120000;
 const PHOTO_PATH_TEMPLATE = '/api/account/body-assessments/{id}/photos';
 const PENDING_CLEANUP_TITLE =
@@ -171,7 +173,9 @@ async function executePhotoUpload({
         ok: false,
         timedOut: true,
         kind: 'danger',
-        title: `The upload timed out after ${Math.round(timeoutMs / 1000)} seconds at ${baseUrl}. Use a smaller JPEG/PNG/WebP sample (under 5 MB) and confirm you are on the same Wi‑Fi as the computer.`,
+        title: publicConnectionMessage(baseUrl)
+          ? 'The upload took too long. Check your internet connection and try again.'
+          : `The upload timed out after ${Math.round(timeoutMs / 1000)} seconds at ${baseUrl}. Use a smaller JPEG/PNG/WebP sample (under 5 MB) and confirm you are on the same Wi‑Fi as the computer.`,
         fieldErrors: {},
         errors: [],
       };

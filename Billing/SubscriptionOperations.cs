@@ -281,7 +281,17 @@ public sealed class SubscriptionOperations
 
             // One transaction per payment, so one provider failure does not undo the others.
             await using var scope = await _trusted.BeginAsync(cancellationToken);
-            var result = await Service(provider).ConfirmAsync(scope.Db, paymentId, cancellationToken);
+            SubscriptionResult<SubscriptionConfirmation> result;
+            try
+            {
+                result = await Service(provider).ConfirmAsync(scope.Db, paymentId, cancellationToken);
+            }
+            catch (PaymentProviderUnavailableException)
+            {
+                // NFR-008: nothing is changed; this payment stays Pending and the next sweep checks it again.
+                continue;
+            }
+
             if (result.Outcome == SubscriptionOutcome.Ok)
             {
                 await scope.CommitAsync(cancellationToken);

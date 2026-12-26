@@ -6,6 +6,10 @@ import {
   pickConversationSummaries,
 } from '../lib/assistantUi';
 
+// Longer than the server's longest AI wait (60 s), and never sent again automatically: a second send could be
+// answered, stored and counted twice (NFR-008).
+const ASK_TIMEOUT_MS = 75000;
+
 function unauthorized() {
   return {
     ok: false,
@@ -71,6 +75,8 @@ export async function askAssistant(token, { conversationId, body: text }) {
     method: 'POST',
     token,
     body: { conversationId: conversationId || undefined, body: text },
+    timeoutMs: ASK_TIMEOUT_MS,
+    retry: false,
   });
   if (networkError) return networkFailure(networkError);
   if (status === 401) return unauthorized();

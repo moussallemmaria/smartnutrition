@@ -4,6 +4,7 @@ using SmartNutrition.Admin;
 using SmartNutrition.Auth;
 using SmartNutrition.Billing;
 using SmartNutrition.Data;
+using SmartNutrition.Payments;
 
 namespace SmartNutrition.Controllers;
 
@@ -93,6 +94,12 @@ public sealed class PremiumSubscriptionController : ControllerBase
                 DatabaseMigrationRunner.DescribeFailure(exception.InnerException ?? exception));
             return SubscriptionResults.Unavailable(this);
         }
+        catch (PaymentProviderUnavailableException)
+        {
+            // NFR-008 / BR-063: nothing was committed, so the user can simply try again.
+            _logger.LogWarning("Subscription request could not reach the payment provider.");
+            return SubscriptionResults.PaymentProviderUnavailable(this);
+        }
     }
 }
 
@@ -180,6 +187,14 @@ public static class SubscriptionResults
         SubscriptionOutcome.Invalid => controller.Problem(statusCode: StatusCodes.Status400BadRequest, title: result.Code),
         _ => controller.Problem(statusCode: StatusCodes.Status409Conflict, title: result.Code)
     };
+
+    public static IActionResult PaymentProviderUnavailable(ControllerBase controller)
+    {
+        controller.Response.Headers.RetryAfter = "30";
+        return controller.Problem(
+            statusCode: StatusCodes.Status503ServiceUnavailable,
+            title: "The payment service can't be reached right now. Nothing was changed. Try again in a moment.");
+    }
 
     public static IActionResult Unavailable(ControllerBase controller) =>
         controller.Problem(

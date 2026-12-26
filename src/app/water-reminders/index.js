@@ -173,10 +173,11 @@ export default function WaterRemindersScreen() {
     await saveLocalWaterReminders(userId || session.user?.id, toStore);
     setPrefs(toStore);
 
+    // NFR-008: a phone notification failure must not leave the page stuck on "saving".
     const sync = await syncWaterReminderSchedule(toStore, {
       skipTodayBecauseComplete: skipTodayComplete,
       daysAhead: 2,
-    });
+    }).catch(() => ({ scheduled: 0, permissionStatus: permission }));
 
     setSaving(false);
     if (!remote.ok && !remote.networkError) {
@@ -186,6 +187,19 @@ export default function WaterRemindersScreen() {
 
     if (toStore.enabled && !canClaimRemindersActive(toStore, sync.permissionStatus)) {
       setNotice({ kind: 'warning', title: permissionStatusLabel(sync.permissionStatus) });
+      return;
+    }
+
+    // NFR-008: never report success when the account did not receive the change, or the phone set no reminder.
+    if (!remote.ok) {
+      setNotice({
+        kind: 'warning',
+        title: 'Saved on this phone only. The server could not be reached, so save again when you are online, or your earlier settings may come back.',
+      });
+      return;
+    }
+    if (toStore.enabled && sync.scheduled === 0) {
+      setNotice({ kind: 'warning', title: 'Your settings are saved, but this phone could not set the reminders. Try saving again.' });
       return;
     }
 

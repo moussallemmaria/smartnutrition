@@ -155,10 +155,21 @@ public sealed class OpenAiCompatibleFoodPhotoAnalysisProvider : IFoodPhotoAnalys
         }
 
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-        var completion = await JsonSerializer.DeserializeAsync<ChatCompletionResponse>(
-            stream,
-            JsonOptions,
-            cancellationToken);
+        ChatCompletionResponse? completion;
+        try
+        {
+            completion = await JsonSerializer.DeserializeAsync<ChatCompletionResponse>(
+                stream,
+                JsonOptions,
+                cancellationToken);
+        }
+        catch (JsonException)
+        {
+            // NFR-008: for example a maintenance page sent with status 200.
+            _logger.LogWarning("Food photo analysis provider returned an unreadable answer.");
+            throw new FoodPhotoAnalysisUnavailableException(ClientSafeProviderErrorMessage);
+        }
+
         var text = completion?.Choices?.FirstOrDefault()?.Message?.Content?.Trim();
         if (string.IsNullOrWhiteSpace(text))
         {
