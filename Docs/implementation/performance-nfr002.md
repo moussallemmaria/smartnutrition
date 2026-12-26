@@ -511,4 +511,19 @@ Run by Maria, about 4 minutes after the restart with commit `9127938`. Same meth
 - First calls before the 6-at-a-time run: at most 4.5 s instead of 7.0 s, 16 of 26 over 2 s instead of 23. Before the 1-at-a-time run they were worse: 14 of 26 instead of 4, up to 9.5 s. **So an improvement of first calls is not shown.** The warm-up itself finished without a failed step.
 - **Possible cause: an unsteady connection.** Afterwards, 59 calls of `/health`, which uses no database and no sign-in, took 205 ms at the median but up to 1,228 ms; 5 took more than twice the median. This was measured later, so it does not prove what happened during the run.
 
-Next: repeat the dietitian account together with `/health` calls, to separate the connection from the app.
+The repeat of the dietitian account is in section 17.
+
+## 17. Dietitian account measured again, with a connection check (2026-12-26)
+
+Run by Maria, the dietitian account only, twice, with 30 `/health` calls before and after each part. First calls are not counted.
+
+| Calls within 2 s | Section 16 | Repeat 1 | Repeat 2 | All three |
+|---|---|---|---|---|
+| 6 at a time | 83 of 100 | 96 of 100 | 83 of 100 | **262 of 300 (87.3%)** |
+| 1 at a time | 33 of 40 | 37 of 40 | 32 of 40 | **102 of 120 (85.0%)** |
+
+**The dietitian account on its own does not meet 95%.** The 95.8% and 95.7% in section 16 are for all accounts together.
+
+- **Appointments is the slowest page:** median 1.8 to 2.0 s in the repeats, 17 of 56 calls over 2 s. It is so close to the limit that a small delay makes it slow. Availability is next: median 1.4 to 1.9 s, 10 of 56 over 2 s.
+- **Short delays are real, but where they start is not proven.** `/health` had a steady median of 205 ms, yet between 1 and 7 of every 30 calls took over twice that, up to 3.3 s. In a later check, 200 pings each to the router and to the internet lost nothing and took at most 45 ms, while 4 of 120 `/health` calls were still slow (up to 1.0 s). So the home Wi-Fi did not look like the cause at that moment.
+- **What the code can change:** both pages read their data one query after the other (role, appointments or times, dietitian, clinic, and more), and each trip to the database takes about 0.1 s. Sending these together, as done for the dietitian pages in section 15, would leave room for such delays. Not done yet: the code is mostly Sarah's.
