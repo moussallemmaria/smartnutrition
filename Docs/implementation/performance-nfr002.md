@@ -469,7 +469,7 @@ NFR-002 stays **IT**. The measured read requests meet the target and the phone c
 
 ## 15. Dietitian pages and slow start (2026-12-26)
 
-Approved by Maria after section 14, to go beyond the target. Uploaded to Azure the same day. **Not measured live yet.**
+Approved by Maria after section 14, to go beyond the target. Uploaded to Azure and measured the same day: section 16.
 
 | Change | Files |
 |---|---|
@@ -485,3 +485,30 @@ Approved by Maria after section 14, to go beyond the target. Uploaded to Azure t
 | Dietitian list and profile | 8 + 2, one after another | 4, with the 2 for booked times running at the same time |
 
 **Tests:** old and new code gave identical answers in 160 of 160 comparisons (30 synthetic dietitians, filters, profiles, refused callers). `SessionBatchDisposablePostgresTests` 9 of 9. Backend without a database: 2,608 (3 new); one failed at first because it lists all background jobs, was extended for the warm-up, which has no timer, and passes. The temporary database was deleted.
+
+## 16. Fifth live measurement: dietitian pages faster, more variation (2026-12-26)
+
+Run by Maria, about 4 minutes after the restart with commit `9127938`. Same method and number of calls as in section 14.
+
+| Run | Section 14 | Now | Target |
+|---|---|---|---|
+| 6 at a time | 514 of 520 (98.8%) | **498 of 520 (95.8%)** | 95% |
+| 1 at a time | 207 of 208 (99.5%) | **199 of 208 (95.7%)** | 95% |
+| 6 at a time, with first calls | 94.7% | 93.0% (508 of 546) | |
+| 1 at a time, with first calls | 97.9% | 90.2% (211 of 234) | |
+
+**The target is still met without first calls, but only just.**
+
+| Median (p95) in milliseconds, 6 at a time | Section 14 | Now |
+|---|---|---|
+| Dietitian directory | 1,861 (2,663) | **1,018 (1,544)** |
+| Dietitian list | 1,635 (1,958) | **1,025 (1,531)** |
+| Dietitian account: appointments | 1,698 (1,853) | 1,945 (3,153) |
+| Dietitian account: availability | 1,402 (1,757) | 1,536 (2,071) |
+
+- **The two changed pages are clearly faster.** None of their 56 calls was over 2 s; in section 14 it was 4 of 56.
+- **The dietitian account was slower:** 83 of 100 and 33 of 40 calls within 2 s. It caused 24 of the 31 slow calls. The code of its pages did not change between the two versions.
+- First calls before the 6-at-a-time run: at most 4.5 s instead of 7.0 s, 16 of 26 over 2 s instead of 23. Before the 1-at-a-time run they were worse: 14 of 26 instead of 4, up to 9.5 s. **So an improvement of first calls is not shown.** The warm-up itself finished without a failed step.
+- **Possible cause: an unsteady connection.** Afterwards, 59 calls of `/health`, which uses no database and no sign-in, took 205 ms at the median but up to 1,228 ms; 5 took more than twice the median. This was measured later, so it does not prove what happened during the run.
+
+Next: repeat the dietitian account together with `/health` calls, to separate the connection from the app.
