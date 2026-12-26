@@ -159,18 +159,13 @@ public static class MealPlanExpiry
     /// The expired-plan state Home and the plan screen show after navigating away: the newest
     /// plan expired by the latest assessment, while no newer plan uses that assessment.
     /// </summary>
-    public static async Task<ExpiredMealPlanNotice?> FindPendingReplacementAsync(
-        ApplicationDbContext db,
-        Guid userId,
-        Guid latestAssessmentId,
-        CancellationToken cancellationToken)
+    /// <param name="plans">All of the user's plans.</param>
+    /// <param name="latestAssessmentId">The user's latest assessment.</param>
+    public static ExpiredMealPlanNotice? FindPendingReplacement(IReadOnlyCollection<MealPlan> plans, Guid latestAssessmentId)
     {
-        var expired = await db.MealPlans.AsNoTracking()
-            .Where(plan => plan.UserID == userId
-                && plan.Status == DomainRules.PlanStatuses.Expired
-                && plan.ExpiredByAssessmentID == latestAssessmentId)
-            .OrderByDescending(plan => plan.ExpiredAt)
-            .FirstOrDefaultAsync(cancellationToken);
+        var expired = plans
+            .Where(plan => plan.Status == DomainRules.PlanStatuses.Expired && plan.ExpiredByAssessmentID == latestAssessmentId)
+            .MaxBy(plan => plan.ExpiredAt ?? DateTime.MaxValue);
         if (expired is null)
         {
             return null;
@@ -180,13 +175,9 @@ public static class MealPlanExpiry
         // the expiry day replaces it then (an earlier plan on the same assessment does not).
         var profileChange = expired.ExpiredByAssessmentID == expired.AssessmentID;
         var expiredOn = expired.ExpiredOn ?? expired.EndDate;
-        var replaced = await db.MealPlans.AsNoTracking()
-            .AnyAsync(
-                plan => plan.UserID == userId
-                    && plan.AssessmentID == latestAssessmentId
-                    && plan.Status != DomainRules.PlanStatuses.Expired
-                    && (!profileChange || plan.StartDate >= expiredOn),
-                cancellationToken);
+        var replaced = plans.Any(plan => plan.AssessmentID == latestAssessmentId
+            && plan.Status != DomainRules.PlanStatuses.Expired
+            && (!profileChange || plan.StartDate >= expiredOn));
         return replaced
             ? null
             : new ExpiredMealPlanNotice

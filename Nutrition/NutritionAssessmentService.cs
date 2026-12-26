@@ -114,26 +114,28 @@ public sealed class NutritionAssessmentService : INutritionAssessmentService
         Guid userId,
         CancellationToken cancellationToken)
     {
-        var access = await EnsureUserAsync(db, userId, cancellationToken);
+        // NFR-002: everything in one database trip.
+        var batch = new QueryBatch(db);
+        var userRead = batch.Add(db.Users.AsNoTracking().Where(item => item.UserID == userId));
+        var profileRead = batch.Add(db.UserProfiles.AsNoTracking().Where(item => item.UserID == userId));
+        var contextReads = new ContextReads(batch, db, userId);
+        var latestRead = batch.Add(db.NutritionAssessments.AsNoTracking()
+            .Where(item => item.UserID == userId)
+            .OrderByDescending(item => item.AssessedAt)
+            .Take(1));
+        var plansRead = batch.Add(db.MealPlans.AsNoTracking().Where(item => item.UserID == userId));
+        await batch.ExecuteAsync(cancellationToken);
+
+        var access = CheckUser(userRead.Rows.SingleOrDefault());
         if (access is not null)
         {
             return NutritionAssessmentResult<NutritionAssessmentReadinessResponse>.Fail(access.Value);
         }
 
-        var profile = await db.UserProfiles.AsNoTracking()
-            .SingleOrDefaultAsync(item => item.UserID == userId, cancellationToken);
-        var context = await LoadContextAsync(db, userId, profile, cancellationToken);
+        var context = BuildContext(contextReads, profileRead.Rows.SingleOrDefault());
         var missing = context.MissingFields;
-        NutritionAssessmentResponse? latest = null;
-
-        var latestEntity = await db.NutritionAssessments.AsNoTracking()
-            .Where(item => item.UserID == userId)
-            .OrderByDescending(item => item.AssessedAt)
-            .FirstOrDefaultAsync(cancellationToken);
-        if (latestEntity is not null)
-        {
-            latest = MapResponse(latestEntity, context);
-        }
+        var latestEntity = latestRead.Rows.SingleOrDefault();
+        var latest = latestEntity is null ? null : MapResponse(latestEntity, context);
 
         var blockers = NutritionAssessmentReview.FindPlanBlockers(
             profileComplete: missing.Count == 0,
@@ -143,7 +145,7 @@ public sealed class NutritionAssessmentService : INutritionAssessmentService
 
         var expiredPlan = latestEntity is null
             ? null
-            : await MealPlanExpiry.FindPendingReplacementAsync(db, userId, latestEntity.AssessmentID, cancellationToken);
+            : MealPlanExpiry.FindPendingReplacement(plansRead.Rows, latestEntity.AssessmentID);
 
         return NutritionAssessmentResult<NutritionAssessmentReadinessResponse>.Ok(
             new NutritionAssessmentReadinessResponse
@@ -353,8 +355,12 @@ public sealed class NutritionAssessmentService : INutritionAssessmentService
         Guid userId,
         CancellationToken cancellationToken)
     {
-        var user = await db.Users.AsNoTracking()
-            .SingleOrDefaultAsync(item => item.UserID == userId, cancellationToken);
+        return CheckUser(await db.Users.AsNoTracking()
+            .SingleOrDefaultAsync(item => item.UserID == userId, cancellationToken));
+    }
+
+    private static NutritionAssessmentOutcome? CheckUser(User? user)
+    {
         if (user is null)
         {
             return NutritionAssessmentOutcome.NotFound;
@@ -374,36 +380,48 @@ public sealed class NutritionAssessmentService : INutritionAssessmentService
         UserProfile? profile,
         CancellationToken cancellationToken)
     {
-        var today = DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime);
+        var batch = new QueryBatch(db);
+        var reads = new ContextReads(batch, db, userId);
+        await batch.ExecuteAsync(cancellationToken);
+        return BuildContext(reads, profile);
+    }
 
-        var medical = await db.MedicalConditions.AsNoTracking()
+    private sealed class ContextReads(QueryBatch batch, ApplicationDbContext db, Guid userId)
+    {
+        public QueryBatch.Result<MedicalCondition> Medical { get; } = batch.Add(db.MedicalConditions.AsNoTracking()
             .Where(item => item.UserID == userId)
-            .OrderBy(item => item.ConditionName)
-            .Select(item => new { item.ConditionName, item.AutomaticPlanningAllowed })
-            .ToListAsync(cancellationToken);
+            .OrderBy(item => item.ConditionName));
 
-        var allergies = await (
+        public QueryBatch.Result<string> Allergies { get; } = batch.Add(
             from link in db.UserAllergies.AsNoTracking()
             join allergen in db.Allergens.AsNoTracking() on link.AllergenID equals allergen.AllergenID
             where link.UserID == userId
             orderby allergen.Name
-            select allergen.Name).ToListAsync(cancellationToken);
+            select allergen.Name,
+            row => row.GetString(0));
 
-        var preferences = await (
+        public QueryBatch.Result<string> Preferences { get; } = batch.Add(
             from link in db.UserDietaryPreferences.AsNoTracking()
             join preference in db.DietaryPreferences.AsNoTracking()
                 on link.DietaryPreferenceID equals preference.DietaryPreferenceID
             where link.UserID == userId
             orderby preference.Name
-            select preference.Name).ToListAsync(cancellationToken);
+            select preference.Name,
+            row => row.GetString(0));
 
-        var dislikes = await db.UserFoodDislikes.AsNoTracking()
-            .Where(item => item.UserID == userId)
-            .Select(item => item.CustomName ?? string.Empty)
-            .Where(name => name != string.Empty)
-            .OrderBy(name => name)
-            .ToListAsync(cancellationToken);
+        public QueryBatch.Result<string> Dislikes { get; } = batch.Add(
+            db.UserFoodDislikes.AsNoTracking()
+                .Where(item => item.UserID == userId)
+                .Select(item => item.CustomName ?? string.Empty)
+                .Where(name => name != string.Empty)
+                .OrderBy(name => name),
+            row => row.GetString(0));
+    }
 
+    private AssessmentContext BuildContext(ContextReads reads, UserProfile? profile)
+    {
+        var today = DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime);
+        var medical = reads.Medical.Rows;
         var requiresDietitian = medical.Count > 0 && medical.Any(item => !item.AutomaticPlanningAllowed);
 
         // FR-009. What the current profile would produce now. Used only to tell
@@ -419,9 +437,9 @@ public sealed class NutritionAssessmentService : INutritionAssessmentService
         return new AssessmentContext(
             Today: today,
             MedicalConditionNames: medical.Select(item => item.ConditionName).ToList(),
-            AllergyNames: allergies,
-            DietaryPreferenceNames: preferences,
-            FoodDislikes: dislikes,
+            AllergyNames: reads.Allergies.Rows,
+            DietaryPreferenceNames: reads.Preferences.Rows,
+            FoodDislikes: reads.Dislikes.Rows,
             RequiresDietitianConsultation: requiresDietitian,
             Profile: profile,
             MissingFields: missing,

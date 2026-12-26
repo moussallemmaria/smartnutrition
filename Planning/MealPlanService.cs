@@ -291,40 +291,47 @@ public sealed class MealPlanService
         await using var scope = await _database.BeginAsync(userId, cancellationToken);
         var db = scope.Db;
 
-        var access = await EnsureUserAsync(db, userId, cancellationToken);
+        // NFR-002: one database trip for the account, time zone and possible plans. The day in the user's time
+        // zone is at most one away from the UTC day.
+        var earliest = DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime).AddDays(-1);
+        var active = db.MealPlans.AsNoTracking()
+            .Where(item => item.UserID == userId && item.Status == "Active" && item.EndDate >= earliest);
+        var batch = new QueryBatch(db);
+        var roleRead = batch.Add(
+            db.Users.AsNoTracking().Where(item => item.UserID == userId).Select(item => item.Role),
+            row => row.GetString(0));
+        var timeZoneRead = batch.Add(
+            db.UserProfiles.AsNoTracking().Where(item => item.UserID == userId).Select(item => item.TimeZone),
+            row => row.IsDBNull(0) ? null : row.GetString(0));
+        // A plan with no days cannot be shown; treat it as no plan (same rule as GenerateAsync).
+        var plansRead = batch.Add(active.Where(item => db.PlanDays.Any(day => day.PlanID == item.PlanID)));
+        var expiredRead = batch.Add(db.MealPlans.AsNoTracking()
+            .Where(item => item.UserID == userId && item.Status == "Expired" && item.ExpiredOn >= earliest));
+        var withoutWaterRead = batch.Add(
+            db.PlanDays.AsNoTracking()
+                .Where(day => active.Any(item => item.PlanID == day.PlanID)
+                    && !db.ScheduledWaterIntakes.Any(intake => intake.PlanDayID == day.PlanDayID))
+                .Select(day => day.PlanID)
+                .Distinct(),
+            row => row.GetGuid(0));
+        await batch.ExecuteAsync(cancellationToken);
+
+        var access = CheckRole(roleRead.Rows.SingleOrDefault());
         if (access is not null)
         {
             return MealPlanResult<MealPlanResponse>.Fail(access.Value);
         }
 
-        var timeZone = await db.UserProfiles.AsNoTracking()
-            .Where(item => item.UserID == userId)
-            .Select(item => item.TimeZone)
-            .SingleOrDefaultAsync(cancellationToken);
+        var timeZone = timeZoneRead.Rows.SingleOrDefault();
         var today = Today(timeZone);
-
-        var plan = await db.MealPlans
-            .Where(item => item.UserID == userId
-                && item.Status == "Active"
-                && item.StartDate <= today
-                && item.EndDate >= today
-                // A plan with no days cannot be shown; treat it as no plan (same rule as GenerateAsync).
-                && db.PlanDays.Any(day => day.PlanID == item.PlanID))
-            .OrderByDescending(item => item.StartDate)
-            .FirstOrDefaultAsync(cancellationToken);
+        var plan = plansRead.Rows
+            .Where(item => item.StartDate <= today && item.EndDate >= today)
+            .MaxBy(item => item.StartDate);
 
         // FR-082. A replacement that starts tomorrow (meals were logged on the expiry day) is
         // still the user's plan today, so Home and the plan screen don't offer a second one.
-        plan ??= await db.MealPlans
-            .Where(item => item.UserID == userId
-                && item.Status == "Active"
-                && item.StartDate == today.AddDays(1)
-                && db.PlanDays.Any(day => day.PlanID == item.PlanID)
-                && db.MealPlans.Any(old => old.UserID == userId
-                    && old.Status == "Expired"
-                    && old.ExpiredOn == today
-                    && old.ExpiredByAssessmentID == item.AssessmentID))
-            .FirstOrDefaultAsync(cancellationToken);
+        plan ??= plansRead.Rows.FirstOrDefault(item => item.StartDate == today.AddDays(1)
+            && expiredRead.Rows.Any(old => old.ExpiredOn == today && old.ExpiredByAssessmentID == item.AssessmentID));
         if (plan is null)
         {
             await scope.CommitAsync(cancellationToken);
@@ -332,24 +339,9 @@ public sealed class MealPlanService
         }
 
         // FR-044. Backfill occasions for plans created before water seeding existed.
-        var assessmentWater = await db.NutritionAssessments.AsNoTracking()
-            .Where(item => item.AssessmentID == plan.AssessmentID)
-            .Select(item => item.WaterTargetMl)
-            .SingleAsync(cancellationToken);
-        try
+        if (withoutWaterRead.Rows.Contains(plan.PlanID))
         {
-            await EnsureWaterOccasionsForPlanAsync(db, plan.PlanID, assessmentWater, cancellationToken);
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        catch (DbUpdateException)
-        {
-            // Concurrent GetCurrent may race on unique (PlanDayID, SortOrder); plan still loads.
-            foreach (var entry in db.ChangeTracker.Entries<ScheduledWaterIntake>()
-                .Where(item => item.State == EntityState.Added)
-                .ToList())
-            {
-                entry.State = EntityState.Detached;
-            }
+            await BackfillWaterOccasionsAsync(db, plan, cancellationToken);
         }
 
         var response = await BuildResponseAsync(db, plan, timeZone, cancellationToken);
@@ -1625,7 +1617,7 @@ public sealed class MealPlanService
             .Select(item => item.TimeZone)
             .SingleOrDefaultAsync(cancellationToken);
         var favoriteIds = await FavoriteMealService.LoadFavoriteMealIdsAsync(db, userId, cancellationToken);
-        var options = await LoadOptionsAsync(db, [slot.SlotID], favoriteIds, recipeMealIds: null, cancellationToken);
+        var options = await LoadOptionsAsync(db, slot.SlotID, favoriteIds, cancellationToken);
         return new SelectMealResponse
         {
             Slot = ToSlotResponse(slot, options),
@@ -1688,7 +1680,11 @@ public sealed class MealPlanService
                 change => change.UserID == userId && change.ChangedAt >= startUtc && change.ChangedAt < endUtc,
                 cancellationToken);
         var access = await _planAccess.LoadAsync(db, userId, today, cancellationToken);
+        return BuildSwapStatus(access, swapsToday, today);
+    }
 
+    private static MealSwapStatus BuildSwapStatus(PlanAccess access, int swapsToday, DateOnly today)
+    {
         // FR-020: DailyMealSwap gives the daily allowance (Free: Limited, 1).
         // FR-021: MultipleMealSwaps lifts it. FR-022: MultiDayPlanEditing allows other days.
         var daily = access.For(DomainRules.Features.DailyMealSwap);
@@ -1741,6 +1737,11 @@ public sealed class MealPlanService
             .Where(item => item.UserID == userId)
             .Select(item => item.Role)
             .SingleOrDefaultAsync(cancellationToken);
+        return CheckRole(role);
+    }
+
+    private static MealPlanOutcome? CheckRole(string? role)
+    {
         if (role is null)
         {
             return MealPlanOutcome.NotFound;
@@ -1906,39 +1907,55 @@ public sealed class MealPlanService
         string? timeZoneId,
         CancellationToken cancellationToken)
     {
-        var swapStatus = await GetSwapStatusAsync(db, plan.UserID, timeZoneId, cancellationToken);
-        var assessment = await db.NutritionAssessments.AsNoTracking()
-            .SingleAsync(item => item.AssessmentID == plan.AssessmentID, cancellationToken);
-        var days = await db.PlanDays.AsNoTracking()
-            .Where(day => day.PlanID == plan.PlanID)
-            .OrderBy(day => day.PlanDate)
-            .ToListAsync(cancellationToken);
-        var dayIds = days.Select(day => day.PlanDayID).ToList();
-        var slots = await db.MealSlots.AsNoTracking()
-            .Where(slot => dayIds.Contains(slot.PlanDayID))
-            .ToListAsync(cancellationToken);
-        var waterIntakes = await db.ScheduledWaterIntakes.AsNoTracking()
-            .Where(item => dayIds.Contains(item.PlanDayID))
-            .ToListAsync(cancellationToken);
-        var waterLogIds = waterIntakes
-            .Where(item => item.WaterLogID is not null)
-            .Select(item => item.WaterLogID!.Value)
-            .ToList();
-        var waterLogs = waterLogIds.Count == 0
-            ? new Dictionary<Guid, WaterLog>()
-            : await db.WaterLogs.AsNoTracking()
-                .Where(item => waterLogIds.Contains(item.WaterLogID) && item.UserID == plan.UserID)
-                .ToDictionaryAsync(item => item.WaterLogID, cancellationToken);
-        var favoriteIds = await FavoriteMealService.LoadFavoriteMealIdsAsync(db, plan.UserID, cancellationToken);
-        var options = await LoadOptionsAsync(
-            db,
-            slots.Select(slot => slot.SlotID).ToList(),
-            favoriteIds,
-            recipeMealIds: null,
-            cancellationToken);
-        var slotsByDay = slots.ToLookup(slot => slot.PlanDayID);
-        var waterByDay = waterIntakes.ToLookup(item => item.PlanDayID);
-        var requiresDietitian = await RequiresDietitianConsultationAsync(db, plan.UserID, cancellationToken);
+        var (today, startUtc, endUtc) = LocalDay(timeZoneId);
+        var access = await _planAccess.LoadAsync(db, plan.UserID, today, cancellationToken);
+
+        // NFR-002: the plan's content in one database trip.
+        var ownDays = db.PlanDays.AsNoTracking().Where(day => day.PlanID == plan.PlanID);
+        var ownSlots = ownDays.Join(db.MealSlots.AsNoTracking(), day => day.PlanDayID, slot => slot.PlanDayID, (_, slot) => slot);
+        var ownIntakes = ownDays.Join(
+            db.ScheduledWaterIntakes.AsNoTracking(), day => day.PlanDayID, item => item.PlanDayID, (_, item) => item);
+        var batch = new QueryBatch(db);
+        var swapsRead = batch.Add(
+            db.MealChanges.AsNoTracking()
+                .Where(change => change.UserID == plan.UserID && change.ChangedAt >= startUtc && change.ChangedAt < endUtc)
+                .GroupBy(change => change.UserID)
+                .Select(group => group.Count()),
+            row => row.GetInt32(0));
+        var assessmentRead = batch.Add(db.NutritionAssessments.AsNoTracking()
+            .Where(item => item.AssessmentID == plan.AssessmentID));
+        var daysRead = batch.Add(ownDays.OrderBy(day => day.PlanDate));
+        var slotsRead = batch.Add(ownSlots);
+        var intakesRead = batch.Add(ownIntakes);
+        var waterLogsRead = batch.Add(ownIntakes
+            .Join(
+                db.WaterLogs.AsNoTracking().Where(log => log.UserID == plan.UserID),
+                item => item.WaterLogID,
+                log => (Guid?)log.WaterLogID,
+                (_, log) => log)
+            .Distinct());
+        var favoritesRead = batch.Add(
+            db.UserFavoriteMeals.AsNoTracking().Where(item => item.UserID == plan.UserID).Select(item => item.MealID),
+            row => row.GetGuid(0));
+        var optionReads = new OptionReads(
+            batch, db, ownSlots.Join(db.MealOptions.AsNoTracking(), slot => slot.SlotID, option => option.SlotID, (_, option) => option));
+        // FR-039 / BR-004. Any recorded condition not yet cleared by a dietitian.
+        var uncleared = batch.Add(
+            db.MedicalConditions.AsNoTracking()
+                .Where(item => item.UserID == plan.UserID && !item.AutomaticPlanningAllowed)
+                .Select(item => item.UserID)
+                .Take(1),
+            row => row.GetGuid(0));
+        await batch.ExecuteAsync(cancellationToken);
+
+        var swapStatus = BuildSwapStatus(access, swapsRead.Rows.SingleOrDefault(), today);
+        var assessment = assessmentRead.Rows.Single();
+        var days = daysRead.Rows;
+        var waterLogs = waterLogsRead.Rows.ToDictionary(item => item.WaterLogID);
+        var options = BuildOptions(optionReads, favoritesRead.Rows.ToHashSet());
+        var slotsByDay = slotsRead.Rows.ToLookup(slot => slot.PlanDayID);
+        var waterByDay = intakesRead.Rows.ToLookup(item => item.PlanDayID);
+        var requiresDietitian = uncleared.Rows.Count > 0;
 
         return new MealPlanResponse
         {
@@ -1994,6 +2011,32 @@ public sealed class MealPlanService
                 SortOrder = order,
                 Status = "Planned"
             });
+        }
+    }
+
+    private static async Task BackfillWaterOccasionsAsync(
+        ApplicationDbContext db,
+        MealPlan plan,
+        CancellationToken cancellationToken)
+    {
+        var assessmentWater = await db.NutritionAssessments.AsNoTracking()
+            .Where(item => item.AssessmentID == plan.AssessmentID)
+            .Select(item => item.WaterTargetMl)
+            .SingleAsync(cancellationToken);
+        try
+        {
+            await EnsureWaterOccasionsForPlanAsync(db, plan.PlanID, assessmentWater, cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            // Concurrent GetCurrent may race on unique (PlanDayID, SortOrder); plan still loads.
+            foreach (var entry in db.ChangeTracker.Entries<ScheduledWaterIntake>()
+                .Where(item => item.State == EntityState.Added)
+                .ToList())
+            {
+                entry.State = EntityState.Detached;
+            }
         }
     }
 
@@ -2114,25 +2157,50 @@ public sealed class MealPlanService
 
     private static async Task<Dictionary<Guid, List<MealOptionResponse>>> LoadOptionsAsync(
         ApplicationDbContext db,
-        IReadOnlyCollection<Guid> slotIds,
+        Guid slotId,
         IReadOnlySet<Guid> favoriteMealIds,
-        IReadOnlySet<Guid>? recipeMealIds,
         CancellationToken cancellationToken)
     {
-        var rows = await (
-            from option in db.MealOptions.AsNoTracking()
-            join meal in db.Meals.AsNoTracking() on option.MealID equals meal.MealID
-            where slotIds.Contains(option.SlotID)
-            select new { option.SlotID, option.OptionRank, Meal = meal }).ToListAsync(cancellationToken);
-        var mealIds = rows.Select(row => row.Meal.MealID).Distinct().ToList();
-        var cuisineNames = await (
-            from link in db.MealCuisines.AsNoTracking()
+        var batch = new QueryBatch(db);
+        var reads = new OptionReads(batch, db, db.MealOptions.AsNoTracking().Where(option => option.SlotID == slotId));
+        await batch.ExecuteAsync(cancellationToken);
+        return BuildOptions(reads, favoriteMealIds);
+    }
+
+    private sealed record MealCuisineName(Guid MealId, string Name);
+
+    private sealed record MealIngredientCount(Guid MealId, int Count);
+
+    private sealed class OptionReads(QueryBatch batch, ApplicationDbContext db, IQueryable<MealOption> options)
+    {
+        public QueryBatch.Result<MealOption> Options { get; } = batch.Add(options);
+
+        public QueryBatch.Result<Meal> Meals { get; } = batch.Add(options
+            .Join(db.Meals.AsNoTracking(), option => option.MealID, meal => meal.MealID, (_, meal) => meal)
+            .Distinct());
+
+        public QueryBatch.Result<MealCuisineName> Cuisines { get; } = batch.Add(
+            from mealId in options.Select(option => option.MealID).Distinct()
+            join link in db.MealCuisines.AsNoTracking() on mealId equals link.MealID
             join cuisine in db.Cuisines.AsNoTracking() on link.CuisineID equals cuisine.CuisineID
-            where mealIds.Contains(link.MealID)
-            select new { link.MealID, cuisine.Name }).ToListAsync(cancellationToken);
-        var cuisinesByMeal = cuisineNames.ToLookup(item => item.MealID, item => item.Name);
-        var withRecipes = recipeMealIds
-            ?? await HomeCookingService.LoadEligibleMealIdsAsync(db, mealIds, cancellationToken);
+            select new MealCuisineName(link.MealID, cuisine.Name),
+            row => new MealCuisineName(row.GetGuid(0), row.GetString(1)));
+
+        public QueryBatch.Result<MealIngredientCount> Ingredients { get; } = batch.Add(
+            options.Select(option => option.MealID).Distinct()
+                .Join(db.MealIngredients.AsNoTracking().Where(item => item.QuantityGrams > 0), mealId => mealId, item => item.MealID, (_, item) => item)
+                .GroupBy(item => item.MealID)
+                .Select(group => new MealIngredientCount(group.Key, group.Count())),
+            row => new MealIngredientCount(row.GetGuid(0), row.GetInt32(1)));
+    }
+
+    private static Dictionary<Guid, List<MealOptionResponse>> BuildOptions(OptionReads reads, IReadOnlySet<Guid> favoriteMealIds)
+    {
+        var rows = reads.Options.Rows
+            .Join(reads.Meals.Rows, option => option.MealID, meal => meal.MealID, (option, meal) => new { option.SlotID, option.OptionRank, Meal = meal });
+        var cuisinesByMeal = reads.Cuisines.Rows.ToLookup(item => item.MealId, item => item.Name);
+        var withRecipes = HomeCookingService.EligibleMealIds(
+            reads.Meals.Rows, reads.Ingredients.Rows.ToDictionary(item => item.MealId, item => item.Count));
 
         return rows
             .GroupBy(row => row.SlotID)

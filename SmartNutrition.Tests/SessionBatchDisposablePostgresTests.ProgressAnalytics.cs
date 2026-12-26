@@ -62,8 +62,8 @@ public partial class SessionBatchDisposablePostgresTests
                 Assert.Equal(MealPlanOutcome.Success, actual!.Outcome);
                 Assert.Equal(premium, actual.Value!.Access.IsDetailed);
                 Assert.Equal(AsNumbers(expected.Value), AsNumbers(actual.Value));
-                // Session, user and profile, plan (3, Premium 4), everything else, commit.
-                Assert.Equal(premium ? 8 : 7, trips);
+                // Session, user and profile, plan, everything else, commit.
+                Assert.Equal(5, trips);
             }
         }
 

@@ -577,3 +577,28 @@ Run by Maria with commit `ca3ae81`, starting a few minutes after the restart. Sa
 ### Status
 
 **NFR-002 moved from IT to CV on 2026-12-26, approved by Maria Moussallem (project owner).** The measured read requests meet the target. Accepted as not measured: saving actions, administrator pages, weekly reports, bookable times and app screen times on a phone. The other limits above still apply.
+
+## 20. Home page (2026-12-26)
+
+Approved by Maria. The status stays CV. **The server part is not on Azure yet, so its effect on a phone is not measured.**
+
+**Why Home was slow:** the app first loaded the account summary, and only then the meal plan, readiness, planning review and Premium status. After 45 seconds it also loaded the summary twice. On the server each of these answers read the database one query after the other.
+
+**App (`src/app/home.js`):** all five requests now start together, and the summary is loaded once. If a refresh fails, the Home that is already shown stays. A dietitian or clinic administrator, once recognized, sends only the first request.
+
+**Server:** each answer reads what it needs in one or a few messages. Trips on a temporary local PostgreSQL 17, without the account check:
+
+| Answer | Before | Now | Files |
+|---|---|---|---|
+| Account summary | 25 to 26 | 4 | `SyncService.cs`, `ProfileService.cs` |
+| Nutrition readiness | 10 to 11 | 3 | `NutritionAssessmentService.cs`, `MealPlanExpiry.cs` |
+| Current meal plan | 23 to 24 | 5 | `MealPlanService.cs`, `HomeCookingService.cs` |
+| Planning review | 10 to 11 | 5 to 6 | `AdaptiveMealPlanService.cs` |
+
+`PlanAccess.cs` (Free or Premium rules) now makes 1 trip instead of 3 or 4. Every feature that checks the plan uses it; progress analytics went from 7 or 8 trips to 5. An older plan without water rows (11 trips) and a plan that has just ended (18) still need more, once.
+
+**Same answers:** old and new code gave identical answers in 224 of 224 comparisons (28 synthetic accounts of 14 kinds, each asked twice, through the real login and row-level security). No migration or SQL change.
+
+**Tests:** backend without a database 2,642 of 2,642; `SessionBatchDisposablePostgresTests` 11 of 11 (1 new); app 942 of 950 (1 new, the same 8 old failures). The temporary database was deleted.
+
+**Home on the virtual Android phone, new app with the old server:** 6.5, 3.4, 7.5 and 5.2 s; before 8.0, 5.9, 11.0 and 5.2 s. This is only an indication: a large download was running and `/health` alone took 1.2 to 6.7 s. To be measured again after the upload.

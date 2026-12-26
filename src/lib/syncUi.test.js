@@ -51,3 +51,15 @@ test('Home and Profile force-refresh sync on focus; session save clears caches',
   assert.match(syncApi, /force\s*=\s*false/);
   assert.match(syncApi, /if \(force\) invalidate\(key\)/);
 });
+
+test('NFR-002: Home asks for the summary once and for everything else at the same time', () => {
+  const home = fs.readFileSync(path.join(repoRoot, 'src', 'app', 'home.js'), 'utf8');
+  const load = home.slice(home.indexOf('const load = useCallback'), home.indexOf('useFocusEffect(\n'.trim()));
+  assert.equal(load.match(/getSync\(/g).length, 1);
+  assert.ok(load.indexOf(': loadDetails();') > 0 && load.indexOf(': loadDetails();') < load.indexOf('await getSync('));
+  // Paths that do not wait for the other answers must not raise an unhandled error.
+  assert.match(load, /details\?\.catch\(\(\) => \{\}\);/);
+  assert.match(load, /await \(details \?\? loadDetails\(\)\)/);
+  // A failed refresh keeps the Home that is shown; a refused one still finds out the kind of account.
+  assert.match(load, /if \(keepVisible && !syncResult\.ok && !syncResult\.forbidden\)/);
+});
