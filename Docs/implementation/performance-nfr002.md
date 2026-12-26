@@ -1,6 +1,6 @@
 # NFR-002 Performance: cause of the slow payment history, fix and measurement plan
 
-**Date:** 2026-12-25. **Status:** IT. **Measured live twice the same day: the 2-second target is not met (sections 8 and 11). Sections 1 to 7 are kept as written before that measurement.**
+**Date:** 2026-12-25. **Status:** IT. **Latest measurement (2026-12-26, API in Azure): 98.8% and 99.5% of the measured read requests within 2 seconds, so they meet the 95% target (section 14, with its limits).** The first live measurements on 2026-12-25 did not (sections 8 and 11). Sections 1 to 7 are kept as written before that measurement.**
 **SRS:** NFR-002 (Must, Whole System).
 
 - User level: "Normal application interactions should respond without unnecessary delay."
@@ -383,11 +383,11 @@ Times in milliseconds, after the first call of each endpoint.
 ### Next steps
 
 1. Reduce the database trips of progress analytics. **Done in the code, section 13.**
-2. Then upload and measure again, with more calls per endpoint. **Uploaded; not measured yet.**
+2. Then upload and measure again, with more calls per endpoint. **Done, section 14.**
 
 ## 13. Progress analytics: fewer database trips (2026-12-26)
 
-Approved by Maria. **Uploaded to Azure the same day, but not measured live yet, so the target is still not met.**
+Approved by Maria. Uploaded to Azure and measured the same day: section 14.
 
 **Change:** the screen asked the database many questions one after another. Now it reads the user and profile first, then the plan, and sends all other questions in one message (`Data/QueryBatch.cs`). Repeated questions were removed. Row-level security, owner filters and answers are the same. No database change.
 
@@ -409,3 +409,56 @@ The account check adds 2 trips, as for every signed-in request. In section 12 th
 | Backend tests without a database | 2,605 of 2,605 (1 new) |
 
 The old code was only copied in for the comparison and is not in the repository. The first runs of the new test failed on two mistakes in the test itself: it counted the login of the first connection, and it reused row numbers on a second run. The temporary database was deleted.
+
+## 14. Fourth live measurement: target reached for the measured requests (2026-12-26)
+
+Run by Maria. API in Azure India South Central (Basic B1, commit `cd22a89`), database in Tokyo, computer in Lebanon. Same demo accounts, endpoints and method as in section 12, with 20 and 8 calls per endpoint instead of 10 and 5.
+
+| Run | Section 12 | Now | Target |
+|---|---|---|---|
+| 6 at a time | 245 of 260 (94.2%) | **514 of 520 (98.8%)** | 95% |
+| 1 at a time | 123 of 130 (94.6%) | **207 of 208 (99.5%)** | 95% |
+
+**Progress analytics went from 3.7 s to 1.3 s, and none of its 28 calls was over 2 s.** The other endpoints stayed about the same, which suggests that the gain comes from the change in section 13. No call failed.
+
+Times in milliseconds, after the first call of each endpoint.
+
+| Account | Endpoint | Median, section 12 | Median, 6 at a time | p95 | Over 2 s | Median, 1 at a time | Over 2 s |
+|---|---|---|---|---|---|---|---|
+| Regular user | `account/payments` | 920 | 938 | 1,047 | 0/20 | 928 | 0/8 |
+| Regular user | `profile` | 1,480 | 1,516 | 1,841 | 0/20 | 1,473 | 0/8 |
+| Regular user | `account/nutrition-assessments/latest` | 1,474 | 1,494 | 1,647 | 0/20 | 1,468 | 0/8 |
+| Regular user | `account/grocery-lists/current` | 1,001 | 1,016 | 1,287 | 0/20 | 1,005 | 0/8 |
+| Regular user | `account/progress-analytics` | 3,674 | 1,324 | 1,518 | 0/20 | 1,328 | 0/8 |
+| Regular user | `account/activity-tracking` | 1,014 | 995 | 1,274 | 0/20 | 1,023 | 0/8 |
+| Regular user | `account/appointments` | 1,541 | 1,541 | 1,660 | 0/20 | 1,566 | 0/8 |
+| Regular user | `account/dietitians` | 1,616 | 1,635 | 1,958 | 1/20 | 1,608 | 0/8 |
+| Regular user | `account/favorites` | 1,109 | 1,131 | 1,435 | 0/20 | 1,124 | 0/8 |
+| Regular user | `account/workouts` | 1,000 | 1,011 | 1,139 | 0/20 | 1,025 | 0/8 |
+| Regular user | `account/water-reminders` | 1,133 | 1,118 | 1,229 | 0/20 | 1,125 | 0/8 |
+| Regular user | `account/notification-preferences` | 884 | 894 | 952 | 0/20 | 922 | 0/8 |
+| Regular user | `account/subscription` | 1,235 | 1,243 | 1,409 | 1/20 | 1,229 | 0/8 |
+| Regular user | `account/dietitian-directory` | 1,870 | 1,861 | 2,663 | 2/20 | 1,847 | 1/8 |
+| Dietitian | `account/payments` | 962 | 970 | 1,101 | 0/20 | 930 | 0/8 |
+| Dietitian | `account/dietitian/appointments` | 1,610 | 1,698 | 1,853 | 0/20 | 1,657 | 0/8 |
+| Dietitian | `account/clients` | 1,358 | 1,392 | 1,546 | 1/20 | 1,400 | 0/8 |
+| Dietitian | `account/availability` | 1,350 | 1,402 | 1,757 | 1/20 | 1,435 | 0/8 |
+| Dietitian | `account/consultation-price` | 999 | 1,057 | 1,147 | 0/20 | 1,044 | 0/8 |
+| Clinic administrator | `account/payments` | 770 | 774 | 855 | 0/20 | 755 | 0/8 |
+| Clinic administrator | `clinic-admin/clinics` | 756 | 752 | 807 | 0/20 | 790 | 0/8 |
+| Clinic administrator | `clinic-admin/clinics/{clinic}` | 992 | 987 | 1,026 | 0/20 | 1,020 | 0/8 |
+| Clinic administrator | `clinic-admin/clinics/{clinic}/statistics` | 644 | 653 | 734 | 0/20 | 683 | 0/8 |
+| Clinic administrator | `clinic-admin/clinics/{clinic}/appointments` | 1,231 | 1,225 | 1,335 | 0/20 | 1,220 | 0/8 |
+| Clinic administrator | `clinic-admin/clinics/{clinic}/dietitians` | 1,120 | 1,124 | 1,494 | 0/20 | 1,127 | 0/8 |
+| Clinic administrator | `clinic-admin/clinics/{clinic}/availability` | 1,235 | 1,236 | 1,328 | 0/20 | 1,228 | 0/8 |
+
+### Limits
+
+- **The first call of each endpoint is not in these figures.** Before the 6-at-a-time runs, 23 of the 26 first calls took more than 2 s (up to 7.0 s), soon after the new version started. Before the 1-at-a-time runs it was 4 of 26. With first calls counted, the shares are 94.7% (517 of 546) and 97.9% (229 of 234). So right after a restart the app is slower.
+- The dietitian directory is the closest to the limit: median about 1.85 s, 3 of 28 calls over 2 s.
+- Not measured: saving actions, administrator pages, weekly reports (needs a paid plan), bookable times, app screens on a phone.
+- One evening, one internet connection, demo accounts with little data.
+
+### Status
+
+NFR-002 stays **IT**. The measured read requests meet the target. Moving to CV needs the owner's decision about the parts that were not measured.
