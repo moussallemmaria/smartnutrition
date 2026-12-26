@@ -16,7 +16,7 @@ The app is slow because the API makes several trips to a database in Tokyo, and 
 
 The first plan was to put the API in Tokyo too. Azure refused Japan East: the policy "Allowed resource deployment regions" allows this student account only Austria East, Denmark East, India South Central, Spain Central and Belgium Central. India is the closest of these to Tokyo. Fly.io has Tokyo but needs a bank card, which Maria cannot use. The database does not move.
 
-**Measured on 2026-12-26:** about 99% of the measured read requests within 2 s, against 32–40% before. Details and limits: `performance-nfr002.md`, section 14.
+**Measured on 2026-12-26:** about 99% of the measured read requests within 2 s, against 32–40% before. Details and limits: `performance-nfr002.md`, section 19.
 
 ## Before starting
 

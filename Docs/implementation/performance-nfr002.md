@@ -1,6 +1,6 @@
 # NFR-002 Performance: cause of the slow payment history, fix and measurement plan
 
-**Date:** 2026-12-25. **Status:** IT. **Latest measurement (2026-12-26, API in Azure): 98.8% and 99.5% of the measured read requests within 2 seconds, so they meet the 95% target (section 14, with its limits).** The first live measurements on 2026-12-25 did not (sections 8 and 11). Sections 1 to 7 are kept as written before that measurement.
+**Date:** 2026-12-25. **Status:** IT. **Latest measurement (2026-12-26, API in Azure): 99.8% (6 at a time) and 99.0% (1 at a time) of the measured read requests within 2 seconds, so they meet the 95% target (section 19, with its limits).** The first live measurements on 2026-12-25 did not (sections 8 and 11). Sections 1 to 7 are kept as written before that measurement.
 **SRS:** NFR-002 (Must, Whole System).
 
 - User level: "Normal application interactions should respond without unnecessary delay."
@@ -530,7 +530,7 @@ Run by Maria, the dietitian account only, twice, with 30 `/health` calls before 
 
 ## 18. Dietitian account: Appointments and Availability (2026-12-26)
 
-Approved by Maria after section 17. Uploaded to Azure the same day. **Not measured live yet.**
+Approved by Maria after section 17. Uploaded to Azure and measured the same day: section 19.
 
 Each page now reads everything it needs in one message instead of one query after the other. Trips on a temporary local PostgreSQL 17, without the account check (2 more):
 
@@ -542,3 +542,38 @@ Each page now reads everything it needs in one message instead of one query afte
 The rules and answers are the same: same login and row-level security, no payment records for dietitians, only verified dietitians see the Availability page. Saving is unchanged. The user's own appointment list still makes 9 trips.
 
 **Tests:** old and new code gave identical answers in 300 of 300 comparisons (20 synthetic dietitians, all statuses, moved and cancelled appointments, filters, refused callers, with names hidden and visible). `SessionBatchDisposablePostgresTests` 10 of 10 (1 new). Backend without a database: 2,608 of 2,608. The temporary database was deleted.
+
+## 19. Sixth live measurement: target met for every account (2026-12-26)
+
+Run by Maria with commit `ca3ae81`, starting a few minutes after the restart. Same method and number of calls as in section 16, with 30 `/health` calls before each part.
+
+| Calls within 2 s | Section 16 | Now | With first calls, now |
+|---|---|---|---|
+| All accounts, 6 at a time | 95.8% | **519 of 520 (99.8%)** | 532 of 546 (97.4%) |
+| All accounts, 1 at a time | 95.7% | **206 of 208 (99.0%)** | 230 of 234 (98.3%) |
+| Dietitian account, 6 at a time | 83 of 100 | **99 of 100** | 102 of 105 |
+| Dietitian account, 1 at a time | 33 of 40 | **38 of 40 (95.0%)** | 43 of 45 |
+| User and clinic administrator accounts | 581 of 588 | **588 of 588** | 617 of 630 |
+
+**All accounts together also meet 95% with first calls counted.** That was not so in sections 14 (94.7% at 6 at a time) and 16. No call failed.
+
+| Median (p95) in milliseconds, 6 at a time | Section 16 | Now |
+|---|---|---|
+| Dietitian's appointments | 1,945 (3,153) | **1,015 (1,156)** |
+| Dietitian's available times | 1,536 (2,071) | **768 (946)** |
+
+- **The two changed pages:** none of their 56 calls was over 2 s; in section 16 it was 18 of 56.
+- The 3 slow calls were on pages that did not change: 1 on the client list and 2 on the consultation price (up to 4.4 s).
+- The slowest pages now are the profile, the latest assessment and the user's appointments: medians of about 1.5 s, no call over 2 s.
+- The connection was steadier than in section 17: at most 2 of 30 `/health` calls took over twice the median. So part of the improvement on the unchanged pages comes from that, not from the code.
+
+### Limits
+
+- Slow first calls still happen after a restart: 13 of the 26 first calls before the 6-at-a-time runs took over 2 s, up to 4.1 s.
+- The dietitian account at 1 at a time is exactly at 95%, with only 40 calls.
+- Not measured: saving actions, administrator pages, weekly reports (needs a paid plan), bookable times, app screens on a phone.
+- One evening, one internet connection, demo accounts with little data.
+
+### Status
+
+NFR-002 stays **IT**. The measured read requests meet the target. Moving to CV needs the owner's decision about the parts that were not measured.
