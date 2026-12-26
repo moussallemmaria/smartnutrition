@@ -7,7 +7,7 @@
 | Web app | `smartnutrition-api`, resource group `smartnutrition` |
 | Address | `https://smartnutrition-api-awavahggefg7aaag.indiasouthcentral-01.azurewebsites.net` |
 | Region and plan | India South Central, Linux, Basic B1, $13.14 a month from Maria's $100 student credit |
-| Uploaded version | Commit `9127938` (2026-12-26) |
+| Uploaded version | Commit `ca3ae81` (2026-12-26) |
 | Next | Step 9, when the phone app should always use Azure |
 
 ## Why India

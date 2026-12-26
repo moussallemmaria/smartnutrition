@@ -530,7 +530,7 @@ Run by Maria, the dietitian account only, twice, with 30 `/health` calls before 
 
 ## 18. Dietitian account: Appointments and Availability (2026-12-26)
 
-Approved by Maria after section 17. **Not measured live yet.**
+Approved by Maria after section 17. Uploaded to Azure the same day. **Not measured live yet.**
 
 Each page now reads everything it needs in one message instead of one query after the other. Trips on a temporary local PostgreSQL 17, without the account check (2 more):
 
