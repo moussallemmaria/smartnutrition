@@ -1,6 +1,6 @@
 # NFR-009 Usability: user study
 
-**Prepared:** 2026-12-27. **Status:** IT, unchanged. **No session has been held yet, so there are no results.**
+**Prepared:** 2026-12-27. **Status:** IT, unchanged. **No session has been held, so there are no results.** *2026-12-27:* Maria Moussallem decided to leave NFR-009 at IT, because no outside participants are available. She reports that she and Sarah Hijazi tested the app themselves; as its developers they are not representative users, so this is not counted as the study. The plan below stays ready as future work.
 
 The SRS asks: "Usability testing shall confirm that representative users can complete the primary flows without requiring technical knowledge." It names these actions: Generate, Select, Complete, Swap, Edit, Confirm, Track.
 
