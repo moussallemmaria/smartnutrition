@@ -1,10 +1,11 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { getWeeklyReportLatest } from '../../api/weeklyReport';
 import { ScreenShell } from '../../components/ScreenShell';
-import { BottomSheet, CalmRow, Footnote, PhotoHero, SoftNote, StatGrid, StatTile, TopTitle, calmPageStyles as page } from '../../components/calmPage';
-import { PillButton, Ring, TextLink, TextLinks } from '../../components/modern';
+import { BottomSheet, CalmRow, Footnote, SoftNote, StatGrid, StatTile, TopTitle, calmPageStyles as page } from '../../components/calmPage';
+import { PillButton, Ring, TextLink, TextLinks, TONES } from '../../components/modern';
 import { MessageBox } from '../../components/ui';
 import { PREMIUM_UPGRADE_ACTION } from '../../lib/premiumSubscriptionUi';
 import { startTimer } from '../../lib/perf';
@@ -18,7 +19,38 @@ import {
 import { clearSession, loadSession } from '../../session';
 import { font, ui } from '../../theme';
 
-const HERO = require('../../../assets/images/meals/breakfast.jpg');
+// What a finished week covers (the existing Premium description, shown as items, no values).
+const WEEK_FEATURES = [
+  { icon: 'restaurant-outline', tone: 'sand', label: 'What you ate' },
+  { icon: 'checkmark-done-outline', tone: 'sage', label: 'Meals on plan' },
+  { icon: 'water-outline', tone: 'mist', label: 'Water' },
+  { icon: 'walk-outline', tone: 'lavender', label: 'Activity' },
+  { icon: 'scale-outline', tone: 'blush', label: 'Weight' },
+];
+
+// Pastel banner with layered shapes; no photo. Used for both the Premium and the report views.
+function WeekHero({ title, subtitle, premium = false }) {
+  return (
+    <View style={styles.hero}>
+      <View style={[styles.blob, styles.blobSage]} />
+      <View style={[styles.blob, styles.blobBlush]} />
+      <View style={[styles.blob, styles.blobWhite]} />
+      <View style={styles.heroMark}>
+        <Ionicons name="calendar" size={28} color={TONES.lavender.ink} />
+      </View>
+      <View style={styles.heroText}>
+        {premium ? (
+          <View style={styles.heroChip}>
+            <Ionicons name="sparkles" size={11} color={TONES.lavender.ink} />
+            <Text style={styles.heroChipText}>Premium</Text>
+          </View>
+        ) : null}
+        <Text style={styles.heroTitle}>{title}</Text>
+        {subtitle ? <Text style={styles.heroSubtitle}>{subtitle}</Text> : null}
+      </View>
+    </View>
+  );
+}
 
 function shortDate(iso) {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso ?? ''));
@@ -123,20 +155,38 @@ export default function WeeklyNutritionReportScreen() {
   if (view === 'premium') {
     return (
       <ScreenShell variant="modern" topTitle={<TopTitle>Weekly report</TopTitle>} onBack={back}>
-        <PhotoHero source={HERO} title="Your week, summed up" subtitle="Included with Premium" height={150} />
-        <View style={page.card}>
-          <Text style={page.cardTitle}>A Premium feature</Text>
-          <Text style={page.muted}>
+        <WeekHero title="Your week, summed up" subtitle="Included with Premium" premium />
+        <View style={styles.featureCard}>
+          <View style={styles.featureHead}>
+            <View style={styles.featureHeadIcon}>
+              <Ionicons name="diamond-outline" size={16} color={TONES.lavender.ink} />
+            </View>
+            <Text style={styles.featureTitle}>A Premium feature</Text>
+          </View>
+          <Text style={styles.featureBody}>
             Each finished week: what you ate, meals on plan, water, activity and weight, from what you logged.
           </Text>
+          <View style={styles.featureChips}>
+            {WEEK_FEATURES.map((item) => (
+              <View key={item.label} style={[styles.featureChip, { backgroundColor: TONES[item.tone].bg }]}>
+                <Ionicons name={item.icon} size={13} color={TONES[item.tone].ink} />
+                <Text style={[styles.featureChipText, { color: TONES[item.tone].ink }]}>{item.label}</Text>
+              </View>
+            ))}
+          </View>
         </View>
         {/* FR-083: Free users go to the existing Premium screen. */}
         <View style={{ marginTop: 12 }}>
           <PillButton title={PREMIUM_UPGRADE_ACTION.title} onPress={() => router.push(PREMIUM_UPGRADE_ACTION.route)} />
         </View>
-        <TextLinks>
-          <TextLink title="Back to Home" onPress={() => router.replace('/home')} />
-        </TextLinks>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.replace('/home')}
+          style={({ pressed }) => [styles.homeButton, pressed && { opacity: 0.8 }]}
+        >
+          <Ionicons name="home-outline" size={16} color={ui.sageInk} />
+          <Text style={styles.homeText}>Back to Home</Text>
+        </Pressable>
       </ScreenShell>
     );
   }
@@ -152,7 +202,7 @@ export default function WeeklyNutritionReportScreen() {
 
   return (
     <ScreenShell variant="modern" topTitle={<TopTitle>Weekly report</TopTitle>} onBack={back}>
-      <PhotoHero source={HERO} title="Your week" subtitle={range ?? report.weekStartDate} />
+      <WeekHero title="Your week" subtitle={range ?? report.weekStartDate} />
 
       {view === 'empty' ? (
         <SoftNote iconName="leaf-outline" tone="sand">
@@ -248,6 +298,54 @@ export default function WeeklyNutritionReportScreen() {
 }
 
 const styles = StyleSheet.create({
+  hero: { minHeight: 150, borderRadius: 26, backgroundColor: ui.lavender, overflow: 'hidden', justifyContent: 'flex-end', padding: 16 },
+  blob: { position: 'absolute', borderRadius: 999 },
+  blobSage: { width: 180, height: 180, right: -56, top: -70, backgroundColor: ui.sage },
+  blobBlush: { width: 110, height: 110, right: 80, bottom: -64, backgroundColor: ui.blush },
+  blobWhite: { width: 70, height: 70, left: -22, top: -24, backgroundColor: ui.card, opacity: 0.5 },
+  heroMark: {
+    position: 'absolute',
+    right: 28,
+    top: 28,
+    width: 62,
+    height: 62,
+    borderRadius: 31,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: ui.card,
+    shadowColor: ui.ink,
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
+  },
+  heroText: { maxWidth: '68%', gap: 3 },
+  heroChip: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 3, paddingHorizontal: 8, borderRadius: 10, backgroundColor: ui.card },
+  heroChipText: { fontFamily: font.semibold, fontSize: 11, color: TONES.lavender.ink },
+  heroTitle: { fontFamily: font.bold, fontSize: 22, color: ui.ink, letterSpacing: -0.4 },
+  heroSubtitle: { fontFamily: font.regular, fontSize: 13, color: ui.inkSoft },
+  featureCard: {
+    gap: 10,
+    padding: 16,
+    borderRadius: 24,
+    backgroundColor: ui.card,
+    borderWidth: 1,
+    borderColor: ui.line,
+    shadowColor: ui.ink,
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 3 },
+    elevation: 1,
+  },
+  featureHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  featureHeadIcon: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center', backgroundColor: ui.lavender },
+  featureTitle: { fontFamily: font.bold, fontSize: 16, color: ui.ink },
+  featureBody: { fontFamily: font.regular, fontSize: 13, lineHeight: 19, color: ui.inkSoft },
+  featureChips: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  featureChip: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 5, paddingHorizontal: 10, borderRadius: 12 },
+  featureChipText: { fontFamily: font.semibold, fontSize: 12 },
+  homeButton: { minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 999, backgroundColor: ui.sage, marginTop: 4 },
+  homeText: { fontFamily: font.semibold, fontSize: 15, color: ui.sageInk },
   grow: { flex: 1, gap: 2 },
   rtl: { textAlign: 'right', writingDirection: 'rtl' },
   dayTitle: { marginTop: 6 },

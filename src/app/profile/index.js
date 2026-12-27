@@ -51,7 +51,7 @@ import { calmColors as colors, colors as classicColors, calmRadius as radius } f
 import { calmSheet } from '../../components/calm';
 import { font, ui } from '../../theme';
 
-const BANNER = require('../../../assets/images/food/harvest-vegetable-flatlay.jpg');
+const BANNER = require('../../../assets/images/profile/banner.jpg');
 
 // "Maria Moussallem" -> "MM"; one name gives one letter.
 const initialsOfName = (name) => {

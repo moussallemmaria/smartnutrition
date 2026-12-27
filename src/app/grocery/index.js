@@ -10,7 +10,7 @@ import {
 } from '../../api/grocery';
 import { getCurrentMealPlan } from '../../api/mealPlan';
 import { ScreenShell } from '../../components/ScreenShell';
-import { FilterChips, PhotoHero, SoftNote, TopTitle, Footnote } from '../../components/calmPage';
+import { FilterChips, SoftNote, TopTitle, Footnote } from '../../components/calmPage';
 import { IconBadge, PillButton, Ring, TextLink, TextLinks, TONES } from '../../components/modern';
 import {
   countConfirmedHomeMeals,
@@ -24,7 +24,6 @@ import {
 import { clearSession, loadSession } from '../../session';
 import { font, ui } from '../../theme';
 
-const HERO = require('../../../assets/images/food/harvest-vegetable-flatlay.jpg');
 
 export default function GroceryScreen() {
   const [state, setState] = useState({ status: 'loading' });
@@ -259,24 +258,50 @@ export default function GroceryScreen() {
             : `You have ${state.confirmedMeals} confirmed meal${state.confirmedMeals === 1 ? '' : 's'}. Make your list from them.`;
     return (
       <ScreenShell variant="modern" topTitle={title} onBack={back}>
-        <PhotoHero source={HERO} height={150} />
+        <GroceryHero title="Your grocery list" subtitle="Built from the meals you cook at home" />
         <View style={styles.emptyCard}>
+          <View style={styles.emptyIcon}>
+            <Ionicons
+              name={view === 'no-plan' ? 'calendar-outline' : needsConfirm ? 'checkmark-done-outline' : view === 'empty-items' ? 'leaf-outline' : 'basket-outline'}
+              size={26}
+              color={ui.sageInk}
+            />
+          </View>
           <Text style={styles.emptyTitle}>{emptyTitle}</Text>
-          <Text style={styles.muted}>{emptyBody}</Text>
+          <Text style={[styles.muted, styles.centerText]}>{emptyBody}</Text>
+          <View style={styles.steps}>
+            {GROCERY_STEPS.map((step, index) => (
+              <View key={step.text} style={styles.step}>
+                <View style={[styles.stepIcon, { backgroundColor: TONES[step.tone].bg }]}>
+                  <Ionicons name={step.icon} size={15} color={TONES[step.tone].ink} />
+                </View>
+                <Text style={styles.stepText}>
+                  <Text style={styles.stepNumber}>{index + 1}. </Text>
+                  {step.text}
+                </Text>
+              </View>
+            ))}
+          </View>
         </View>
         {noticeNote}
         {view === 'no-plan' || needsConfirm ? (
-          <PillButton title="Open my plan" onPress={() => router.push('/plan')} />
+          <MainButton title="Open my plan" icon="restaurant-outline" onPress={() => router.push('/plan')} />
         ) : (
           <>
-            <PillButton
+            <MainButton
               title={view === 'empty-items' ? 'Update list' : 'Make my list'}
+              icon="sparkles-outline"
               onPress={generate}
               loading={busy}
             />
-            <TextLinks>
-              <TextLink title="Edit meal choices" onPress={() => router.push('/plan')} />
-            </TextLinks>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => router.push('/plan')}
+              style={({ pressed }) => [styles.secondary, pressed && styles.pressed]}
+            >
+              <Ionicons name="create-outline" size={17} color={ui.sageInk} />
+              <Text style={styles.secondaryText}>Edit meal choices</Text>
+            </Pressable>
           </>
         )}
       </ScreenShell>
@@ -285,9 +310,9 @@ export default function GroceryScreen() {
 
   return (
     <ScreenShell variant="modern" topTitle={title} onBack={back}>
-      <PhotoHero source={HERO} height={130}>
+      <GroceryHero>
         <View style={styles.heroCard}>
-          <Ring percent={boughtPercent} size={52} stroke={6} label={`${boughtPercent}%`} />
+          <Ring percent={boughtPercent} size={56} stroke={6} label={`${boughtPercent}%`} />
           <View>
             <Text style={styles.heroKicker}>This week</Text>
             <Text style={styles.heroBig}>
@@ -295,7 +320,7 @@ export default function GroceryScreen() {
             </Text>
           </View>
         </View>
-      </PhotoHero>
+      </GroceryHero>
 
       <Text style={styles.from}>
         From {mealCount} confirmed meal{mealCount === 1 ? '' : 's'}
@@ -374,10 +399,109 @@ export default function GroceryScreen() {
   );
 }
 
+// How the list is made (the existing flow, not data).
+const GROCERY_STEPS = [
+  { icon: 'checkmark-circle-outline', tone: 'sage', text: 'Confirm the meals you will cook on your plan' },
+  { icon: 'list-outline', tone: 'sand', text: 'Make your list from those meals' },
+  { icon: 'cart-outline', tone: 'blush', text: 'Tick items off as you shop' },
+];
+
+// Pastel banner: layered soft shapes and a basket mark; children sit on top (e.g. the bought ring).
+function GroceryHero({ title, subtitle, children }) {
+  return (
+    <View style={styles.hero}>
+      <View style={[styles.blob, styles.blobMint]} />
+      <View style={[styles.blob, styles.blobBlush]} />
+      <View style={[styles.blob, styles.blobCream]} />
+      <View style={[styles.floatIcon, { right: 104, top: 16 }]}>
+        <Ionicons name="leaf" size={13} color={ui.sageInk} />
+      </View>
+      <View style={[styles.floatIcon, { right: 22, bottom: 16 }]}>
+        <Ionicons name="nutrition" size={13} color={TONES.blush.ink} />
+      </View>
+      <View style={styles.heroMark}>
+        <Ionicons name="basket" size={30} color={ui.sageInk} />
+      </View>
+      {title ? (
+        <View style={styles.heroText}>
+          <Text style={styles.heroTitle}>{title}</Text>
+          {subtitle ? <Text style={styles.heroSubtitle}>{subtitle}</Text> : null}
+        </View>
+      ) : null}
+      {children}
+    </View>
+  );
+}
+
+function MainButton({ title, icon, onPress, loading = false }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ busy: loading, disabled: loading }}
+      disabled={loading}
+      onPress={onPress}
+      style={({ pressed }) => [styles.main, (pressed || loading) && styles.pressed]}
+    >
+      {loading ? <ActivityIndicator color={ui.card} /> : <Ionicons name={icon} size={18} color={ui.card} />}
+      <Text style={styles.mainText}>{title}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
+  hero: { minHeight: 150, borderRadius: 26, backgroundColor: ui.sage, overflow: 'hidden', justifyContent: 'flex-end', padding: 16 },
+  blob: { position: 'absolute', borderRadius: 999 },
+  blobMint: { width: 190, height: 190, right: -50, top: -70, backgroundColor: '#E6F2E8' },
+  blobBlush: { width: 110, height: 110, right: 70, bottom: -60, backgroundColor: ui.blush },
+  blobCream: { width: 80, height: 80, left: -24, top: -26, backgroundColor: ui.sand, opacity: 0.9 },
+  floatIcon: { position: 'absolute', width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: ui.card },
+  heroMark: {
+    position: 'absolute',
+    right: 30,
+    top: 30,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: ui.card,
+    shadowColor: ui.ink,
+    shadowOpacity: 0.08,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+    elevation: 2,
+  },
+  heroText: { maxWidth: '65%', gap: 2 },
+  heroTitle: { fontFamily: font.bold, fontSize: 21, color: ui.ink, letterSpacing: -0.3 },
+  heroSubtitle: { fontFamily: font.regular, fontSize: 13, color: ui.inkSoft },
+  centerText: { textAlign: 'center' },
+  emptyIcon: { width: 58, height: 58, borderRadius: 29, alignItems: 'center', justifyContent: 'center', backgroundColor: ui.sage, marginBottom: 4 },
+  steps: { alignSelf: 'stretch', gap: 8, marginTop: 8, paddingTop: 12, borderTopWidth: 1, borderTopColor: ui.line },
+  step: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  stepIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center' },
+  stepText: { flex: 1, fontFamily: font.regular, fontSize: 13, lineHeight: 18, color: ui.inkSoft },
+  stepNumber: { fontFamily: font.semibold, color: ui.ink },
+  main: {
+    minHeight: 54,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderRadius: 999,
+    backgroundColor: ui.sageInk,
+    shadowColor: ui.sageInk,
+    shadowOpacity: 0.25,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 5 },
+    elevation: 3,
+  },
+  mainText: { fontFamily: font.semibold, fontSize: 16, color: ui.card },
+  secondary: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 999, backgroundColor: ui.sage },
+  secondaryText: { fontFamily: font.semibold, fontSize: 15, color: ui.sageInk },
+  pressed: { opacity: 0.85 },
   center: { paddingVertical: 80, alignItems: 'center', gap: 12 },
   muted: { fontFamily: font.regular, fontSize: 14, lineHeight: 20, color: ui.muted },
-  emptyCard: { backgroundColor: ui.card, borderRadius: 20, borderWidth: 1, borderColor: ui.line, padding: 16, gap: 6 },
+  emptyCard: { alignItems: 'center', backgroundColor: ui.card, borderRadius: 24, borderWidth: 1, borderColor: ui.line, padding: 18, gap: 6, shadowColor: ui.ink, shadowOpacity: 0.05, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 1 },
   emptyTitle: { fontFamily: font.bold, fontSize: 17, color: ui.ink },
   heroCard: {
     position: 'absolute',

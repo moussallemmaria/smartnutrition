@@ -2,11 +2,12 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Svg, { Circle } from 'react-native-svg';
 import { getProgressAnalytics } from '../../api/progress';
 import { PillButton, PillToggle, TONES } from '../../components/modern';
 import { ScreenShell } from '../../components/ScreenShell';
 import { CompareRow, compareLabels } from '../../components/WeekCompare';
-import { BottomSheet, PhotoHero, SoftNote, TopTitle } from '../../components/calmPage';
+import { BottomSheet, SoftNote, TopTitle } from '../../components/calmPage';
 import { chartBars, heroLine, summaryTiles } from '../../lib/progressPageUi';
 import { PROGRESS_WINDOW_OPTIONS, describeProgressState, normalizeWindowDays } from '../../lib/progressUi';
 import { buildProgressVisualizations } from '../../lib/progressVisualization';
@@ -16,8 +17,6 @@ import { goalTitle, periodRange, weightLine } from '../../lib/goalProgressUi';
 import { weekComparison } from '../../lib/weekCompareUi';
 import { clearSession, loadSession } from '../../session';
 import { font, ui } from '../../theme';
-
-const HERO_PHOTO = require('../../../assets/images/progress/hero.jpg');
 
 // One chart at a time; each tab has its own soft color.
 const CHART_TABS = [
@@ -190,15 +189,7 @@ export default function ProgressAnalyticsScreen() {
       }
     >
       <View style={[styles.page, compact && styles.pageCompact]}>
-        <PhotoHero source={HERO_PHOTO} height={compact ? 100 : 124}>
-          <View style={styles.heroLabel}>
-            <Text style={styles.kicker}>{analytics.goalLabel ? 'Your goal' : 'No goal set yet'}</Text>
-            <Text style={[styles.heroTitle, compact && styles.heroTitleCompact]} numberOfLines={1}>
-              {analytics.goalLabel || 'Set a goal on your profile'}
-            </Text>
-            <Text style={styles.heroMeta} numberOfLines={1}>{heroLine(analytics)}</Text>
-          </View>
-        </PhotoHero>
+        <GoalHero analytics={analytics} compact={compact} />
 
         {(
           <>
@@ -206,23 +197,30 @@ export default function ProgressAnalyticsScreen() {
 
             <View style={styles.grid}>
               {tiles.map((tile) => (
-                <View key={tile.key} style={[styles.tile, compact && styles.tileCompact]}>
-                  {/* White box; the color lives in the small icon circle, as on Nutrition. */}
+                <View key={tile.key} style={[styles.tile, { backgroundColor: TONES[tile.tone].bg }, compact && styles.tileCompact]}>
+                  {/* Soft tone card with a white icon circle; the tone matches its chart tab. */}
                   <View style={styles.tileHead}>
-                    <View style={[styles.tileIcon, { backgroundColor: TONES[tile.tone].bg }]}>
-                      <Ionicons name={tile.icon} size={13} color={TONES[tile.tone].ink} />
+                    <View style={styles.tileIcon}>
+                      <Ionicons name={tile.icon} size={14} color={TONES[tile.tone].ink} />
                     </View>
-                    <Text style={styles.kicker}>{tile.label}</Text>
+                    <Text style={[styles.tileLabel, { color: TONES[tile.tone].ink }]} numberOfLines={1}>{tile.label}</Text>
                   </View>
-                  <Text style={[styles.tileValue, compact && styles.tileValueCompact]}>
+                  <Text style={[styles.tileValue, compact && styles.tileValueCompact]} numberOfLines={1}>
                     {tile.value} {tile.unit ? <Text style={styles.tileUnit}>{tile.unit}</Text> : null}
                   </Text>
-                  {compact ? null : <Text style={styles.muted} numberOfLines={1}>{tile.meta}</Text>}
+                  {compact ? null : <Text style={styles.tileMeta} numberOfLines={1}>{tile.meta}</Text>}
                 </View>
               ))}
             </View>
 
             <View style={[styles.card, compact && styles.cardCompact]}>
+              <View style={styles.cardHead}>
+                <View style={[styles.cardHeadIcon, { backgroundColor: TONES[tab.tone].bg }]}>
+                  <Ionicons name="trending-up-outline" size={14} color={TONES[tab.tone].ink} />
+                </View>
+                <Text style={styles.cardHeadTitle}>Trends</Text>
+                <Text style={styles.cardHeadMeta}>Last {windowDays} days</Text>
+              </View>
               <View style={styles.tabs} accessibilityRole="tablist">
                 {CHART_TABS.map((item) => {
                   const on = item.value === tab.value;
@@ -248,7 +246,7 @@ export default function ProgressAnalyticsScreen() {
                       accessible
                       accessibilityLabel={bar.empty ? `${bar.label}: nothing recorded` : `${bar.label}: ${bar.value}`}
                     >
-                      <View style={[styles.barTrack, bar.empty && styles.barTrackEmpty, { height: chartHeight }]}>
+                      <View style={[styles.barTrack, { backgroundColor: TONES[tab.tone].bg, height: chartHeight }, bar.empty && styles.barTrackEmpty]}>
                         <View
                           style={[
                             styles.barFill,
@@ -263,28 +261,35 @@ export default function ProgressAnalyticsScreen() {
                   ))}
                 </View>
               ) : (
-                <View style={[styles.chartEmpty, { height: chartHeight + 20 }]}>
+                <View style={[styles.chartEmpty, { height: chartHeight + 20, backgroundColor: `${TONES[tab.tone].bg}99` }]}>
+                  <Ionicons name="leaf-outline" size={16} color={TONES[tab.tone].ink} />
                   <Text style={[styles.muted, styles.centerText]}>{series?.message || 'Nothing recorded in this window yet.'}</Text>
                 </View>
               )}
             </View>
             <View style={styles.bottomRow}>
-              <Pressable accessibilityRole="button" onPress={() => setPanel('compare')} style={({ pressed }) => [styles.bottomButton, pressed && { opacity: 0.7 }]}>
-                <Ionicons name="git-compare-outline" size={16} color={ui.ink} />
-                <Text style={styles.bottomText}>Compare</Text>
+              <Pressable accessibilityRole="button" onPress={() => setPanel('compare')} style={({ pressed }) => [styles.bottomButton, { backgroundColor: TONES.lavender.bg }, pressed && { opacity: 0.7 }]}>
+                <View style={styles.bottomIcon}>
+                  <Ionicons name="git-compare-outline" size={14} color={TONES.lavender.ink} />
+                </View>
+                <Text style={[styles.bottomText, { color: TONES.lavender.ink }]}>Compare</Text>
               </Pressable>
               {/* FR-081: progress toward the current goal and earlier goals. */}
-              <Pressable accessibilityRole="button" onPress={() => setPanel(GOAL_PANEL.value)} style={({ pressed }) => [styles.bottomButton, pressed && { opacity: 0.7 }]}>
-                <Ionicons name="flag-outline" size={16} color={ui.ink} />
-                <Text style={styles.bottomText}>{GOAL_PANEL.label}</Text>
+              <Pressable accessibilityRole="button" onPress={() => setPanel(GOAL_PANEL.value)} style={({ pressed }) => [styles.bottomButton, { backgroundColor: TONES.sage.bg }, pressed && { opacity: 0.7 }]}>
+                <View style={styles.bottomIcon}>
+                  <Ionicons name="flag-outline" size={14} color={TONES.sage.ink} />
+                </View>
+                <Text style={[styles.bottomText, { color: TONES.sage.ink }]}>{GOAL_PANEL.label}</Text>
               </Pressable>
               <Pressable
                 accessibilityRole="button"
                 onPress={() => router.push(`/progress/details?days=${windowDays}`)}
-                style={({ pressed }) => [styles.bottomButton, pressed && { opacity: 0.7 }]}
+                style={({ pressed }) => [styles.bottomButton, { backgroundColor: TONES.blush.bg }, pressed && { opacity: 0.7 }]}
               >
-                <Ionicons name="stats-chart-outline" size={16} color={ui.ink} />
-                <Text style={styles.bottomText}>Details</Text>
+                <View style={styles.bottomIcon}>
+                  <Ionicons name="stats-chart-outline" size={14} color={TONES.blush.ink} />
+                </View>
+                <Text style={[styles.bottomText, { color: TONES.blush.ink }]}>Details</Text>
               </Pressable>
             </View>
           </>
@@ -352,7 +357,107 @@ export default function ProgressAnalyticsScreen() {
   );
 }
 
+// Goal card: layered pastel shapes, the goal, its weight line and a ring for the real share of meals done.
+// No goal percentage is invented: the ring shows meal completion only when the server reports it.
+function GoalHero({ analytics, compact }) {
+  const current = analytics.goalProgress?.current;
+  const rate = analytics.basic?.mealAdherence?.completionRatePercent;
+  const percent = rate == null ? null : Math.max(0, Math.min(100, Math.round(Number(rate))));
+  const size = compact ? 64 : 78;
+  const stroke = 7;
+  const radius = (size - stroke) / 2;
+  const circumference = 2 * Math.PI * radius;
+  const meta = current ? weightLine(current) : heroLine(analytics);
+  return (
+    <View
+      style={[styles.hero, compact && styles.heroCompact]}
+      accessible
+      accessibilityLabel={`${analytics.goalLabel || 'No goal set yet'}. ${meta}.${percent == null ? '' : ` ${percent}% of meals done.`}`}
+    >
+      <View style={[styles.blob, styles.blobLavender]} />
+      <View style={[styles.blob, styles.blobBlush]} />
+      <View style={[styles.blob, styles.blobWhite]} />
+      <View style={styles.heroText}>
+        <View style={styles.heroKicker}>
+          <Ionicons name="flag" size={11} color={ui.sageInk} />
+          <Text style={styles.heroKickerText}>{analytics.goalLabel ? 'Your goal' : 'No goal set yet'}</Text>
+        </View>
+        <Text style={[styles.heroTitle, compact && styles.heroTitleCompact]} numberOfLines={1}>
+          {analytics.goalLabel || 'Set a goal on your profile'}
+        </Text>
+        <Text style={styles.heroMeta} numberOfLines={2}>{meta}</Text>
+        {current && !compact ? <Text style={styles.heroPeriod} numberOfLines={1}>{periodRange(current)}</Text> : null}
+      </View>
+      <View style={styles.ringWrap}>
+        <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
+          <Svg width={size} height={size} style={StyleSheet.absoluteFill}>
+            <Circle cx={size / 2} cy={size / 2} r={radius} stroke={ui.card} strokeWidth={stroke} fill="none" />
+            {percent ? (
+              <Circle
+                cx={size / 2}
+                cy={size / 2}
+                r={radius}
+                stroke={ui.sageInk}
+                strokeWidth={stroke}
+                fill="none"
+                strokeLinecap="round"
+                strokeDasharray={`${(circumference * percent) / 100} ${circumference}`}
+                transform={`rotate(-90 ${size / 2} ${size / 2})`}
+              />
+            ) : null}
+          </Svg>
+          {percent == null ? (
+            <Ionicons name="leaf" size={20} color={ui.sageInk} />
+          ) : (
+            <Text style={[styles.ringValue, compact && styles.ringValueCompact]}>{percent}%</Text>
+          )}
+        </View>
+        <Text style={styles.ringLabel}>{percent == null ? 'track meals' : 'meals done'}</Text>
+      </View>
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  hero: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 16,
+    minHeight: 124,
+    borderRadius: 26,
+    backgroundColor: ui.sage,
+    overflow: 'hidden',
+  },
+  heroCompact: { minHeight: 100, padding: 12 },
+  blob: { position: 'absolute', borderRadius: 999 },
+  blobLavender: { width: 150, height: 150, right: -46, top: -60, backgroundColor: ui.lavender, opacity: 0.85 },
+  blobBlush: { width: 90, height: 90, right: 70, bottom: -52, backgroundColor: ui.blush, opacity: 0.9 },
+  blobWhite: { width: 54, height: 54, left: -18, top: -20, backgroundColor: ui.card, opacity: 0.45 },
+  heroText: { flex: 1, minWidth: 0, gap: 3 },
+  heroKicker: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingVertical: 3,
+    paddingHorizontal: 8,
+    borderRadius: 10,
+    backgroundColor: ui.card,
+  },
+  heroKickerText: { fontFamily: font.semibold, fontSize: 11, color: ui.sageInk },
+  heroPeriod: { fontFamily: font.regular, fontSize: 11, color: ui.inkSoft, opacity: 0.85 },
+  ringWrap: { alignItems: 'center', gap: 3 },
+  ringValue: { fontFamily: font.bold, fontSize: 17, color: ui.sageInk },
+  ringValueCompact: { fontSize: 15 },
+  ringLabel: { fontFamily: font.medium, fontSize: 10, color: ui.sageInk },
+  tileLabel: { flexShrink: 1, fontFamily: font.semibold, fontSize: 12 },
+  tileMeta: { fontFamily: font.regular, fontSize: 11, color: ui.inkSoft },
+  cardHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  cardHeadIcon: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  cardHeadTitle: { flex: 1, fontFamily: font.bold, fontSize: 15, color: ui.ink },
+  cardHeadMeta: { fontFamily: font.medium, fontSize: 11, color: ui.muted },
+  bottomIcon: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: ui.card },
   center: { paddingVertical: 80, alignItems: 'center', gap: 12 },
   goalTitle: { fontFamily: font.bold, fontSize: 20, color: ui.ink },
   goalHistoryTitle: { fontFamily: font.semibold, fontSize: 15, color: ui.ink },
@@ -368,30 +473,29 @@ const styles = StyleSheet.create({
   muted: { fontFamily: font.regular, fontSize: 12, color: ui.muted },
   page: { flex: 1, gap: 12, paddingBottom: 8 },
   pageCompact: { gap: 8 },
-  heroLabel: { position: 'absolute', left: 12, bottom: 12, right: 60, backgroundColor: ui.card, borderRadius: 16, paddingVertical: 8, paddingHorizontal: 12, gap: 1 },
   bottomRow: { flexDirection: 'row', gap: 8 },
-  bottomButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, borderRadius: 999, borderWidth: 1, borderColor: ui.line, backgroundColor: ui.card, paddingVertical: 11 },
+  bottomButton: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, borderRadius: 999, paddingVertical: 9, paddingHorizontal: 6 },
   bottomText: { fontFamily: font.semibold, fontSize: 13, color: ui.ink },
   kicker: { fontFamily: font.medium, fontSize: 13, color: ui.inkSoft },
   heroTitle: { fontFamily: font.bold, fontSize: 22, color: ui.ink, letterSpacing: -0.4 },
   heroTitleCompact: { fontSize: 18 },
   heroMeta: { fontFamily: font.regular, fontSize: 13, color: ui.inkSoft },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
-  tile: { width: '48%', flexGrow: 1, backgroundColor: ui.card, borderRadius: 18, borderWidth: 1, borderColor: ui.line, padding: 11, gap: 2 },
-  tileIcon: { width: 22, height: 22, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  tile: { width: '48%', flexGrow: 1, borderRadius: 20, padding: 12, gap: 3 },
+  tileIcon: { width: 24, height: 24, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: ui.card },
   tileCompact: { padding: 9 },
   tileHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   tileValue: { fontFamily: font.bold, fontSize: 22, color: ui.ink },
   tileValueCompact: { fontSize: 19 },
   tileUnit: { fontFamily: font.regular, fontSize: 12, color: ui.inkSoft },
-  card: { backgroundColor: ui.card, borderRadius: 22, borderWidth: 1, borderColor: ui.line, padding: 14, gap: 10 },
+  card: { backgroundColor: ui.card, borderRadius: 24, borderWidth: 1, borderColor: ui.line, padding: 14, gap: 10, shadowColor: ui.ink, shadowOpacity: 0.06, shadowRadius: 10, shadowOffset: { width: 0, height: 3 }, elevation: 1 },
   cardCompact: { padding: 10, gap: 6 },
-  tabs: { flexDirection: 'row', gap: 4 },
-  tab: { flex: 1, alignItems: 'center', paddingVertical: 7, borderRadius: 999 },
+  tabs: { flexDirection: 'row', gap: 4, padding: 3, borderRadius: 999, backgroundColor: ui.line },
+  tab: { flex: 1, alignItems: 'center', paddingVertical: 6, borderRadius: 999 },
   tabText: { fontFamily: font.medium, fontSize: 12, color: ui.muted },
   chart: { flexDirection: 'row', alignItems: 'flex-end', gap: 2 },
   chartDense: { gap: 0 },
-  chartEmpty: { alignItems: 'center', justifyContent: 'center', paddingHorizontal: 12 },
+  chartEmpty: { alignItems: 'center', justifyContent: 'center', gap: 4, paddingHorizontal: 12, borderRadius: 16 },
   barCol: { flex: 1, alignItems: 'center', gap: 4 },
   barTrack: { width: '100%', maxWidth: 18, borderRadius: 9, backgroundColor: ui.line, justifyContent: 'flex-end', overflow: 'hidden' },
   barTrackEmpty: { backgroundColor: 'transparent' },
