@@ -168,7 +168,7 @@ export default function MyAppointmentsScreen() {
           </View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={styles.kicker}>{next ? 'Next visit' : 'No visit booked'}</Text>
-            <Text style={styles.heroTitle} numberOfLines={1}>
+            <Text style={styles.heroTitle} numberOfLines={2}>
               {next ? [next.dateLabel, next.startTimeLabel].filter(Boolean).join(' · ') : isDietitian ? 'Nothing booked with you yet' : 'Book from a dietitian profile'}
             </Text>
             {next ? (

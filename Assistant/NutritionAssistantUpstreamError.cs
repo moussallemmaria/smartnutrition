@@ -23,7 +23,8 @@ public static class NutritionAssistantUpstreamErrorParser
             try
             {
                 using var document = JsonDocument.Parse(responseBody);
-                if (document.RootElement.TryGetProperty("error", out var error)
+                if (document.RootElement.ValueKind == JsonValueKind.Object
+                    && document.RootElement.TryGetProperty("error", out var error)
                     && error.ValueKind == JsonValueKind.Object)
                 {
                     type = ReadOptionalString(error, "type");

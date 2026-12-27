@@ -60,15 +60,28 @@ public sealed class ProgressAnalyticsService
         await using var scope = await _database.BeginAsync(userId, cancellationToken);
         var db = scope.Db;
 
-        var gate = await EnsureUserAsync(db, userId, cancellationToken);
-        if (gate is not null)
+        // NFR-002: every statement is a network round trip. The user and profile come first, then the plan; everything
+        // else is independent of each other and travels in one message.
+        var owner = await db.Users.AsNoTracking()
+            .Where(item => item.UserID == userId)
+            .Select(item => new
+            {
+                item.Role,
+                Profile = db.UserProfiles.FirstOrDefault(row => row.UserID == item.UserID),
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+        if (GateFor(owner is not null, owner?.Role) is { } gate)
         {
             await scope.CommitAsync(cancellationToken);
-            return MealPlanResult<ProgressAnalyticsResponse>.Fail(gate.Value);
+            return MealPlanResult<ProgressAnalyticsResponse>.Fail(gate);
         }
 
-        var feature = (await _planAccess.LoadAsync(db, userId, await TodayAsync(db, userId, cancellationToken), cancellationToken))
-            .For(DomainRules.Features.ProgressAnalytics);
+        var profile = owner!.Profile;
+        var timeZone = string.IsNullOrWhiteSpace(profile?.TimeZone) ? "UTC" : profile!.TimeZone!;
+        var zone = FindZone(timeZone);
+        var today = Today(zone);
+        var planAccess = await _planAccess.LoadAsync(db, userId, today, cancellationToken);
+        var feature = planAccess.For(DomainRules.Features.ProgressAnalytics);
         if (!feature.IsAvailable)
         {
             await scope.CommitAsync(cancellationToken);
@@ -78,78 +91,46 @@ public sealed class ProgressAnalyticsService
         }
 
         var days = NormalizeWindowDays(windowDays);
-        var isDetailed = string.Equals(feature.AccessMode, DomainRules.AccessModes.Detailed, StringComparison.Ordinal);
-        var access = await BuildAccessAsync(db, userId, cancellationToken);
-
-        var profile = await db.UserProfiles.AsNoTracking()
-            .SingleOrDefaultAsync(item => item.UserID == userId, cancellationToken);
-        var timeZone = string.IsNullOrWhiteSpace(profile?.TimeZone) ? "UTC" : profile!.TimeZone!;
-        var today = await TodayAsync(db, userId, cancellationToken);
+        var access = AccessOf(planAccess);
+        var isDetailed = access.IsDetailed;
         var windowStart = today.AddDays(-(days - 1));
         var windowEnd = today;
 
-        var progressRecords = await db.ProgressRecords.AsNoTracking()
-            .Where(item => item.UserID == userId)
-            .OrderBy(item => item.RecordedOn)
-            .ToListAsync(cancellationToken);
-        var progressIds = progressRecords.Select(item => item.ProgressID).ToList();
-        var measurements = progressIds.Count == 0
-            ? []
-            : await db.ProgressMeasurements.AsNoTracking()
-                .Where(item => progressIds.Contains(item.ProgressID))
-                .ToListAsync(cancellationToken);
-
-        var assessments = await db.NutritionAssessments.AsNoTracking()
-            .Where(item => item.UserID == userId)
-            .OrderByDescending(item => item.AssessedAt)
-            .ToListAsync(cancellationToken);
-        var assessment = assessments.FirstOrDefault();
-
         // Pad the UTC query by one day, then keep rows whose local calendar date falls in the window.
-        var zone = FindZone(timeZone);
         var utcPadStart = windowStart.AddDays(-1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
         var utcPadEnd = windowEnd.AddDays(2).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-        var foodLogsRaw = await db.FoodLogs.AsNoTracking()
+
+        var batch = new QueryBatch(db);
+        var ownProgress = db.ProgressRecords.AsNoTracking().Where(item => item.UserID == userId);
+        var progressRead = batch.Add(ownProgress.OrderBy(item => item.RecordedOn));
+        var measurementsRead = batch.Add(db.ProgressMeasurements.AsNoTracking()
+            .Where(item => ownProgress.Any(progress => progress.ProgressID == item.ProgressID)));
+        var assessmentsRead = batch.Add(db.NutritionAssessments.AsNoTracking()
+            .Where(item => item.UserID == userId)
+            .OrderByDescending(item => item.AssessedAt));
+        var paddedFoodLogs = db.FoodLogs.AsNoTracking()
             .Where(item => item.UserID == userId
                 && item.ConsumedAt >= utcPadStart
-                && item.ConsumedAt < utcPadEnd)
-            .ToListAsync(cancellationToken);
-        var waterLogsRaw = await db.WaterLogs.AsNoTracking()
-            .Where(item => item.UserID == userId
-                && item.ConsumedAt >= utcPadStart
-                && item.ConsumedAt < utcPadEnd)
-            .ToListAsync(cancellationToken);
-        var foodLogsInWindow = foodLogsRaw
-            .Where(item =>
-            {
-                var local = LocalDate(item.ConsumedAt, zone);
-                return local >= windowStart && local <= windowEnd;
-            })
-            .ToList();
+                && item.ConsumedAt < utcPadEnd);
+        var foodLogsRead = batch.Add(paddedFoodLogs);
         // FR-043. Plan FoodLogs count only for Completed slots; Manual/AI always count.
         // Unconfirmed food-photo analyses never create countable FoodLogs until confirm.
-        var completedPlanSlots = await ConsumedFoodLogFilter.LoadCompletedPlanSlotIdsAsync(
-            db,
-            userId,
-            foodLogsInWindow.Select(item => item.MealSlotID),
-            cancellationToken);
-        var foodLogs = ConsumedFoodLogFilter.FilterCountable(foodLogsInWindow, completedPlanSlots).ToList();
-        var waterLogs = waterLogsRaw
-            .Where(item =>
-            {
-                var local = LocalDate(item.ConsumedAt, zone);
-                return local >= windowStart && local <= windowEnd;
-            })
-            .ToList();
-        var activityLogs = await db.ActivityLogs.AsNoTracking()
+        var completedSlotsRead = batch.Add(
+            ConsumedFoodLogFilter.CompletedPlanSlotIds(db, userId)
+                .Where(slotId => paddedFoodLogs.Any(log => log.MealSlotID == slotId)),
+            row => row.GetGuid(0));
+        var waterLogsRead = batch.Add(db.WaterLogs.AsNoTracking()
+            .Where(item => item.UserID == userId
+                && item.ConsumedAt >= utcPadStart
+                && item.ConsumedAt < utcPadEnd));
+        var activityLogsRead = batch.Add(db.ActivityLogs.AsNoTracking()
             .Where(item => item.UserID == userId
                 && item.ActivityDate >= windowStart
                 && item.ActivityDate <= windowEnd)
             .OrderByDescending(item => item.ActivityDate)
-            .ThenByDescending(item => item.ActivityID)
-            .ToListAsync(cancellationToken);
+            .ThenByDescending(item => item.ActivityID));
 
-        var planDayRows = await (
+        var planDays =
             from plan in db.MealPlans.AsNoTracking()
             join day in db.PlanDays.AsNoTracking() on plan.PlanID equals day.PlanID
             where plan.UserID == userId
@@ -164,64 +145,83 @@ public sealed class ProgressAnalyticsService
                     || (day.PlanDate == plan.ExpiredOn
                         && db.MealSlots.Any(logged => logged.PlanDayID == day.PlanDayID
                             && (logged.Status == "Completed" || logged.Status == "Skipped"))))
-            select new { day.PlanDayID, day.PlanDate, day.WaterTargetMl, day.IsFlexibleDay }
-        ).ToListAsync(cancellationToken);
-
+            select day;
+        var planDaysRead = batch.Add(planDays);
         // FR-057. Free days have no meal schedule, so they never count as missed meals.
-        var planDayIds = planDayRows.Where(item => !item.IsFlexibleDay).Select(item => item.PlanDayID).ToList();
-        var slotRows = planDayIds.Count == 0
-            ? []
-            : await db.MealSlots.AsNoTracking()
-                .Where(slot => planDayIds.Contains(slot.PlanDayID))
-                .Select(slot => new { slot.PlanDayID, slot.Status })
-                .ToListAsync(cancellationToken);
-        var planDateByDayId = planDayRows.ToDictionary(item => item.PlanDayID, item => item.PlanDate);
-        var adherenceRows = slotRows
+        var slotsRead = batch.Add(db.MealSlots.AsNoTracking()
+            .Where(slot => planDays.Any(day => day.PlanDayID == slot.PlanDayID && !day.IsFlexibleDay)));
+
+        var ownBodies = db.BodyAssessments.AsNoTracking().Where(item => item.UserID == userId);
+        var bodiesRead = batch.Add(ownBodies
+            .OrderByDescending(item => item.CreatedAt)
+            .Take(MaxAssessmentPoints));
+        var photoCountsRead = batch.Add(
+            db.MediaFiles.AsNoTracking()
+                .Where(item => item.BodyAssessmentID != null
+                    && ownBodies.Any(body => body.BodyAssessmentID == item.BodyAssessmentID)
+                    && item.MediaType == "BodyPhoto")
+                .GroupBy(item => item.BodyAssessmentID!.Value)
+                .Select(group => new CountById(group.Key, group.Count())),
+            row => new CountById(row.GetGuid(0), row.GetInt32(1)));
+        var pendingCleanupCountsRead = batch.Add(
+            db.BodyPhotoStorageCleanups.AsNoTracking()
+                .Where(item => ownBodies.Any(body => body.BodyAssessmentID == item.BodyAssessmentID)
+                    && item.Status == BodyPhotoCleanupStatuses.Pending)
+                .GroupBy(item => item.BodyAssessmentID)
+                .Select(group => new CountById(group.Key, group.Count())),
+            row => new CountById(row.GetGuid(0), row.GetInt32(1)));
+
+        // FR-081: the user's own goal changes (user-scoped database and an explicit owner filter).
+        var goalChangesRead = batch.Add(db.GoalChanges.AsNoTracking()
+            .Where(item => item.UserID == userId)
+            .OrderBy(item => item.ChangedAt));
+        var totalsRead = batch.Add(
+            db.Users.AsNoTracking()
+                .Where(item => item.UserID == userId)
+                .Select(item => new LogTotals(
+                    db.FoodLogs.Count(log => log.UserID == userId),
+                    db.WaterLogs.Count(log => log.UserID == userId),
+                    db.ActivityLogs.Count(log => log.UserID == userId))),
+            row => new LogTotals(row.GetInt32(0), row.GetInt32(1), row.GetInt32(2)));
+
+        await batch.ExecuteAsync(cancellationToken);
+        await scope.CommitAsync(cancellationToken);
+
+        var progressRecords = progressRead.Rows;
+        var measurements = measurementsRead.Rows;
+        var assessments = assessmentsRead.Rows;
+        var assessment = assessments.FirstOrDefault();
+        var foodLogsInWindow = foodLogsRead.Rows
+            .Where(item =>
+            {
+                var local = LocalDate(item.ConsumedAt, zone);
+                return local >= windowStart && local <= windowEnd;
+            })
+            .ToList();
+        var foodLogs = ConsumedFoodLogFilter.FilterCountable(foodLogsInWindow, completedSlotsRead.Rows.ToHashSet()).ToList();
+        var waterLogs = waterLogsRead.Rows
+            .Where(item =>
+            {
+                var local = LocalDate(item.ConsumedAt, zone);
+                return local >= windowStart && local <= windowEnd;
+            })
+            .ToList();
+        var activityLogs = activityLogsRead.Rows;
+        var planDateByDayId = planDaysRead.Rows.ToDictionary(item => item.PlanDayID, item => item.PlanDate);
+        var adherenceRows = slotsRead.Rows
             .Where(slot => planDateByDayId.ContainsKey(slot.PlanDayID))
             .Select(slot => (PlanDate: planDateByDayId[slot.PlanDayID], slot.Status))
             .ToList();
-
-        var waterTargetByDate = planDayRows
+        var waterTargetByDate = planDaysRead.Rows
             .GroupBy(item => item.PlanDate)
             .ToDictionary(
                 group => group.Key,
                 group => group.Select(item => item.WaterTargetMl).FirstOrDefault(value => value is not null));
-
-        var bodyAssessments = await db.BodyAssessments.AsNoTracking()
-            .Where(item => item.UserID == userId)
-            .OrderByDescending(item => item.CreatedAt)
-            .Take(MaxAssessmentPoints)
-            .ToListAsync(cancellationToken);
-        var bodyIds = bodyAssessments.Select(item => item.BodyAssessmentID).ToList();
-        var photoCounts = bodyIds.Count == 0
-            ? new Dictionary<Guid, int>()
-            : await db.MediaFiles.AsNoTracking()
-                .Where(item => item.BodyAssessmentID != null
-                    && bodyIds.Contains(item.BodyAssessmentID.Value)
-                    && item.MediaType == "BodyPhoto")
-                .GroupBy(item => item.BodyAssessmentID!.Value)
-                .Select(group => new { Id = group.Key, Count = group.Count() })
-                .ToDictionaryAsync(item => item.Id, item => item.Count, cancellationToken);
-        var pendingCleanupCounts = bodyIds.Count == 0
-            ? new Dictionary<Guid, int>()
-            : await db.BodyPhotoStorageCleanups.AsNoTracking()
-                .Where(item => bodyIds.Contains(item.BodyAssessmentID)
-                    && item.Status == BodyPhotoCleanupStatuses.Pending)
-                .GroupBy(item => item.BodyAssessmentID)
-                .Select(group => new { Id = group.Key, Count = group.Count() })
-                .ToDictionaryAsync(item => item.Id, item => item.Count, cancellationToken);
-
-        // FR-081: the user's own goal changes (user-scoped database and an explicit owner filter).
-        var goalChanges = await db.GoalChanges.AsNoTracking()
-            .Where(item => item.UserID == userId)
-            .OrderBy(item => item.ChangedAt)
-            .ToListAsync(cancellationToken);
-
-        var foodLogCountAll = await db.FoodLogs.CountAsync(item => item.UserID == userId, cancellationToken);
-        var waterLogCountAll = await db.WaterLogs.CountAsync(item => item.UserID == userId, cancellationToken);
-        var activityLogCountAll = await db.ActivityLogs.CountAsync(item => item.UserID == userId, cancellationToken);
-
-        await scope.CommitAsync(cancellationToken);
+        var bodyAssessments = bodiesRead.Rows;
+        var photoCounts = photoCountsRead.Rows.ToDictionary(item => item.Id, item => item.Count);
+        var pendingCleanupCounts = pendingCleanupCountsRead.Rows.ToDictionary(item => item.Id, item => item.Count);
+        var goalChanges = goalChangesRead.Rows;
+        var (foodLogCountAll, waterLogCountAll, activityLogCountAll) = totalsRead.Rows.SingleOrDefault() ?? new LogTotals(0, 0, 0);
 
         var goal = profile?.Goal;
         var notes = new List<string>
@@ -825,6 +825,11 @@ public sealed class ProgressAnalyticsService
         CancellationToken cancellationToken)
     {
         var planAccess = await _planAccess.LoadAsync(db, userId, await TodayAsync(db, userId, cancellationToken), cancellationToken);
+        return AccessOf(planAccess);
+    }
+
+    private static ProgressAccessResponse AccessOf(PlanAccess planAccess)
+    {
         var feature = planAccess.For(DomainRules.Features.ProgressAnalytics);
         return new ProgressAccessResponse
         {
@@ -842,18 +847,22 @@ public sealed class ProgressAnalyticsService
     {
         var user = await db.Users.AsNoTracking()
             .SingleOrDefaultAsync(item => item.UserID == userId, cancellationToken);
-        if (user is null)
+        return GateFor(user is not null, user?.Role);
+    }
+
+    private static MealPlanOutcome? GateFor(bool exists, string? role)
+    {
+        if (!exists)
         {
             return MealPlanOutcome.NotFound;
         }
 
-        if (!string.Equals(user.Role, DomainRules.Roles.User, StringComparison.Ordinal))
-        {
-            return MealPlanOutcome.NotRegularUser;
-        }
-
-        return null;
+        return string.Equals(role, DomainRules.Roles.User, StringComparison.Ordinal) ? null : MealPlanOutcome.NotRegularUser;
     }
+
+    private sealed record CountById(Guid Id, int Count);
+
+    private sealed record LogTotals(int Food, int Water, int Activity);
 
     private async Task<DateOnly> TodayAsync(ApplicationDbContext db, Guid userId, CancellationToken cancellationToken)
     {
@@ -861,7 +870,11 @@ public sealed class ProgressAnalyticsService
             .Where(profile => profile.UserID == userId)
             .Select(profile => profile.TimeZone)
             .FirstOrDefaultAsync(cancellationToken);
-        var zone = FindZone(timeZone);
+        return Today(FindZone(timeZone));
+    }
+
+    private DateOnly Today(TimeZoneInfo zone)
+    {
         var localNow = TimeZoneInfo.ConvertTime(_clock.GetUtcNow(), zone);
         return DateOnly.FromDateTime(localNow.DateTime);
     }

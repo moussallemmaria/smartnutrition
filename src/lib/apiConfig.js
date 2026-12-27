@@ -108,7 +108,27 @@ function resolveClientApiBaseUrl({
   };
 }
 
+/**
+ * NFR-008. Plain message for people using a public HTTPS server; null for a local development address, where the
+ * technical hints below are useful.
+ */
+function publicConnectionMessage(apiBaseUrl, { timedOut = false } = {}) {
+  let parsed;
+  try {
+    parsed = new URL(apiBaseUrl);
+  } catch {
+    return null;
+  }
+  if (parsed.protocol !== 'https:' || isLoopbackHost(parsed.hostname) || isPrivateLanIpv4(parsed.hostname)) return null;
+  return {
+    title: timedOut ? 'SmartNutrition is taking too long to answer.' : 'SmartNutrition could not be reached.',
+    hint: 'Check your internet connection and try again.',
+  };
+}
+
 function describeConnectionFailure(apiBaseUrl, { timedOut = false } = {}) {
+  const plain = publicConnectionMessage(apiBaseUrl, { timedOut });
+  if (plain) return { kind: 'connection', ...plain };
   const target = apiBaseUrl || '(not configured)';
   if (timedOut) {
     return {
@@ -137,6 +157,7 @@ module.exports = {
   isLoopbackHost,
   isPrivateLanIpv4,
   resolveClientApiBaseUrl,
+  publicConnectionMessage,
   describeConnectionFailure,
   isAuthenticationFailureStatus,
   isConnectionFailureResult,

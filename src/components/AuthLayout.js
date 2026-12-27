@@ -57,7 +57,7 @@ export function AuthLayout({ title, subtitle, children, compact = false }) {
       <StatusBar style="dark" />
       <ButterYellowAtmosphere />
       <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
-        <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView style={styles.safe} behavior="padding">
           <ScrollView
             contentContainerStyle={[
               styles.content,

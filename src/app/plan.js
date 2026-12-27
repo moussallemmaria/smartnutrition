@@ -22,6 +22,7 @@ import { notifyNewPlan, syncPlanNotificationsForSession } from '../lib/planNotif
 import { ScreenShell } from '../components/ScreenShell';
 import { dishPhotoFor, restaurantDishPhotoFor } from '../components/mealPhotos';
 import { Chip, InfoNote, MealThumb, PillButton, PillToggle, SHEET_ACCENT, SHEET_ACCENT_INK, SHEET_ACCENT_LINE, TextLink, TextLinks, TONES, Tile } from '../components/modern';
+import { ProcessingState } from '../components/ProcessingState';
 import { MessageBox } from '../components/ui';
 import { shouldLockMainApp } from '../lib/adaptivePlanUi';
 import { favoriteHeartGlyph, favoriteHeartLabel } from '../lib/favoritesUi';
@@ -583,7 +584,11 @@ export default function PlanScreen() {
             Each meal comes with {state.settings?.optionsPerMeal ?? 3} options built from your nutrition targets, preferences,
             and favourite cuisines. Foods you're allergic to or dislike are never included.
           </Text>
-          <PillButton title={expiredPlan ? 'Generate new plan' : 'Create my plan'} onPress={create} loading={busy} />
+          {busy ? (
+            <ProcessingState title="Creating your meal plan…" detail="Choosing meals that fit your targets and preferences." />
+          ) : (
+            <PillButton title={expiredPlan ? 'Generate new plan' : 'Create my plan'} onPress={create} />
+          )}
         </Tile>
         {notice ? <MessageBox {...notice} /> : null}
         {notice?.blocked ? (
@@ -881,13 +886,13 @@ export default function PlanScreen() {
 
           <Modal
             visible={Boolean(sheetSlot)}
-            transparent
+            transparent statusBarTranslucent
             animationType="slide"
             onRequestClose={() => setSheetSlotId(null)}
           >
             <View style={styles.sheetWrap}>
-              <Pressable style={styles.sheetBackdrop} onPress={() => setSheetSlotId(null)} accessibilityLabel="Close" />
-              <View style={styles.sheet} accessibilityViewIsModal>
+              <Pressable style={styles.sheetBackdrop} onPress={() => setSheetSlotId(null)} accessibilityRole="button" accessibilityLabel="Close" />
+              <View style={styles.sheet} accessibilityViewIsModal onAccessibilityEscape={() => setSheetSlotId(null)}>
                 <View style={styles.sheetHandle} />
                 {/* The options scroll inside the sheet. Choosing one closes it; tapping outside closes it too. */}
                 <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetScrollContent} showsVerticalScrollIndicator={false}>
@@ -912,9 +917,16 @@ export default function PlanScreen() {
         </>
       )}
 
-      <Modal visible={menuOpen} transparent animationType="fade" onRequestClose={() => setMenuOpen(false)}>
-        <Pressable style={styles.menuBackdrop} onPress={() => setMenuOpen(false)} accessibilityLabel="Close menu">
-          <View style={styles.menu} accessibilityViewIsModal>
+      <Modal visible={menuOpen} transparent statusBarTranslucent animationType="fade" onRequestClose={() => setMenuOpen(false)}>
+        {/* The backdrop is beside the menu, not around it: around it, VoiceOver sees one single button. */}
+        <View style={styles.menuBackdrop}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setMenuOpen(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Close menu"
+          />
+          <View style={styles.menu} accessibilityViewIsModal onAccessibilityEscape={() => setMenuOpen(false)}>
             {modification.canToggleFreeDay ? (
               <Pressable
                 accessibilityRole="button"
@@ -960,12 +972,12 @@ export default function PlanScreen() {
               <Text style={styles.menuText}>Protein, carbs and fat</Text>
             </Pressable>
           </View>
-        </Pressable>
+        </View>
       </Modal>
 
-      <Modal visible={Boolean(prompt)} transparent animationType="fade" onRequestClose={() => setPendingSlot(null)}>
+      <Modal visible={Boolean(prompt)} transparent statusBarTranslucent animationType="fade" onRequestClose={() => setPendingSlot(null)}>
         <View style={styles.dialogBackdrop}>
-          <View style={styles.dialog} accessibilityViewIsModal>
+          <View style={styles.dialog} accessibilityViewIsModal onAccessibilityEscape={() => setPendingSlot(null)}>
             <Text style={styles.dialogTitle} accessibilityRole="header">
               {prompt?.title}
             </Text>

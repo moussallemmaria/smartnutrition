@@ -536,7 +536,7 @@ export default function FoodPhotoScreen() {
       {busy ? (
         // Analyzing: the chosen photo with a spinner.
         <View style={styles.analyzing}>
-          {picked ? <Image source={{ uri: picked.uri }} style={styles.photo} accessibilityLabel="Your food photo" /> : null}
+          {picked ? <Image source={{ uri: picked.uri }} resizeMethod="resize" style={styles.photo} accessibilityLabel="Your food photo" /> : null}
           <View style={styles.analyzingRow}>
             <ActivityIndicator color={ui.sageInk} />
             <Text style={styles.analyzingText}>Analyzing your meal…</Text>
@@ -684,7 +684,7 @@ export default function FoodPhotoScreen() {
       <>
         <View style={styles.photoWrap}>
           {current.previewUrl ? (
-            <Image source={{ uri: current.previewUrl }} style={styles.photo} accessibilityLabel="Analyzed food photo" />
+            <Image source={{ uri: current.previewUrl }} resizeMethod="resize" style={styles.photo} accessibilityLabel="Analyzed food photo" />
           ) : (
             <View style={[styles.photo, styles.photoEmpty]}>
               <Ionicons name="image-outline" size={36} color={ui.faint} />

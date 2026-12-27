@@ -6,6 +6,8 @@ import {
   pickConversationSummaries,
 } from '../lib/assistantUi';
 
+// Longer than the server's longest AI wait (60 s), and never sent again automatically: a second send could be
+// answered, stored and counted twice (NFR-008).
 const ASK_TIMEOUT_MS = 90000;
 
 function unauthorized() {
@@ -39,6 +41,8 @@ export async function createAssistantConversation(token) {
   const { status, body, networkError } = await request('/api/account/assistant/conversations', {
     method: 'POST',
     token,
+    // Sent once: a repeat would store a second one when only the answer was lost.
+    retry: false,
   });
   if (networkError) return networkFailure(networkError);
   if (status === 401) return unauthorized();
@@ -73,10 +77,8 @@ export async function askAssistant(token, { conversationId, body: text }) {
     method: 'POST',
     token,
     body: { conversationId: conversationId || undefined, body: text },
-    // A question is not safe to send twice: a silent retry after a dropped connection could post (and count)
-    // it again. The server may wait up to 60 s for the AI provider, so the app waits longer than that.
-    retry: false,
     timeoutMs: ASK_TIMEOUT_MS,
+    retry: false,
   });
   if (networkError) return networkFailure(networkError);
   if (status === 401) return unauthorized();

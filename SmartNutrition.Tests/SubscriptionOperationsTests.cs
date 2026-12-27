@@ -170,6 +170,58 @@ public class SubscriptionOperationsTests
         Assert.Equal(StatusCodes.Status503ServiceUnavailable, result.StatusCode);
     }
 
+    [Fact]
+    public async Task Nfr008_a_payment_outage_answers_503_and_changes_nothing_then_works_again()
+    {
+        var (operations, trusted, provider, database) = Setup();
+        var user = new PremiumSubscriptionController(operations, NullLogger<PremiumSubscriptionController>.Instance)
+        {
+            ControllerContext = Context(Principal(UserId))
+        };
+
+        provider.Down = true;
+        var refused = Assert.IsType<ObjectResult>(await user.Checkout(new SubscriptionCheckoutRequest("Card"), CancellationToken.None));
+        Assert.Equal(StatusCodes.Status503ServiceUnavailable, refused.StatusCode);
+        Assert.Contains("Try again", Assert.IsType<ProblemDetails>(refused.Value).Title);
+        Assert.Equal("30", user.Response.Headers.RetryAfter.ToString());
+        Assert.Equal(0, trusted.Commits);
+
+        provider.Down = false;
+        var checkout = await operations.CheckoutAsync(UserId, "Card", CancellationToken.None);
+        provider.Down = true;
+        var notChecked = Assert.IsType<ObjectResult>(await user.Confirm(checkout.Value!.PaymentId, CancellationToken.None));
+        Assert.Equal(StatusCodes.Status503ServiceUnavailable, notChecked.StatusCode);
+        await using (var db = database())
+        {
+            Assert.Equal(DomainRules.PaymentStatuses.Pending, (await db.Payments.SingleAsync()).Status);
+        }
+
+        provider.Down = false;
+        provider.State = ProviderPaymentState.Paid;
+        Assert.IsType<OkObjectResult>(await user.Confirm(checkout.Value.PaymentId, CancellationToken.None));
+        Assert.Equal("Premium", (await operations.OverviewAsync(UserId, CancellationToken.None)).Status);
+    }
+
+    [Fact]
+    public async Task Nfr008_one_unreachable_checkout_does_not_stop_the_sweep_and_is_checked_again_later()
+    {
+        var (operations, _, provider, database) = Setup();
+        var first = await operations.CheckoutAsync(UserId, "Card", CancellationToken.None);
+        var second = await operations.CheckoutAsync(OtherUserId, "Card", CancellationToken.None);
+        provider.Clock.Advance(TimeSpan.FromMinutes(16));
+
+        provider.DownReference = "ref-" + first.Value!.PaymentId;
+        Assert.Equal(1, await operations.ExpireStaleCheckoutsAsync(CancellationToken.None));
+        await using (var db = database())
+        {
+            Assert.Equal(DomainRules.PaymentStatuses.Pending, (await db.Payments.FindAsync(first.Value.PaymentId))!.Status);
+            Assert.Equal(DomainRules.PaymentStatuses.Failed, (await db.Payments.FindAsync(second.Value!.PaymentId))!.Status);
+        }
+
+        provider.DownReference = null;
+        Assert.Equal(1, await operations.ExpireStaleCheckoutsAsync(CancellationToken.None));
+    }
+
     private static (SubscriptionOperations Operations, FakeTrusted Trusted, Provider Provider, Func<ApplicationDbContext> Database) Setup(
         bool trustedConfigured = true)
     {
@@ -240,15 +292,22 @@ public class SubscriptionOperationsTests
     {
         public Clock Clock { get; } = clock;
         public ProviderPaymentState State { get; set; } = ProviderPaymentState.Pending;
+        /// <summary>NFR-008: true = the payment service cannot be reached; a reference = only that checkout fails.</summary>
+        public bool Down { get; set; }
+        public string? DownReference { get; set; }
         public string Name => "Simulated";
         public bool IsTest => true;
         public IReadOnlyList<string> SupportedMethods { get; } = ["Card", "Whish", "OMT"];
 
         public Task<ProviderCheckout> CreateCheckoutAsync(ProviderCheckoutRequest request, CancellationToken cancellationToken) =>
-            Task.FromResult(new ProviderCheckout("ref-" + request.PaymentId, "/pay/" + request.PaymentId, request.ExpiresAt));
+            Down
+                ? throw new PaymentProviderUnavailableException("down")
+                : Task.FromResult(new ProviderCheckout("ref-" + request.PaymentId, "/pay/" + request.PaymentId, request.ExpiresAt));
 
         public Task<ProviderPaymentStatus> GetStatusAsync(string providerReference, CancellationToken cancellationToken) =>
-            Task.FromResult(new ProviderPaymentStatus(
+            Down || providerReference == DownReference
+                ? throw new PaymentProviderUnavailableException("down")
+                : Task.FromResult(new ProviderPaymentStatus(
                 State, State == ProviderPaymentState.Paid ? 25.00m : null, State == ProviderPaymentState.Paid ? "USD" : null, null, null));
 
         public ProviderCallbackReadResult ReadCallback(ProviderCallbackEnvelope envelope) => throw new NotSupportedException();

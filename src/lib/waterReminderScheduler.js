@@ -20,12 +20,16 @@ Notifications.setNotificationHandler({
 
 async function ensureAndroidChannel() {
   if (Platform.OS !== 'android') return;
-  await Notifications.setNotificationChannelAsync(WATER_REMINDER_CHANNEL_ID, {
-    name: 'Water reminders',
-    importance: Notifications.AndroidImportance.DEFAULT,
-    vibrationPattern: [0, 180, 100, 180],
-    lightColor: '#A8D5E5',
-  });
+  try {
+    await Notifications.setNotificationChannelAsync(WATER_REMINDER_CHANNEL_ID, {
+      name: 'Water reminders',
+      importance: Notifications.AndroidImportance.DEFAULT,
+      vibrationPattern: [0, 180, 100, 180],
+      lightColor: '#A8D5E5',
+    });
+  } catch {
+    // NFR-001: Expo Go on Android refuses to make a channel. The reminders still arrive on the phone's standard one.
+  }
 }
 
 export async function getWaterReminderPermissionStatus() {

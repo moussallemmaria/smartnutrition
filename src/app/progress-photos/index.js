@@ -177,7 +177,7 @@ export default function ProgressPhotosScreen() {
         <View style={styles.page}>
           <Text style={styles.kicker}>{formatPhotoDate(viewing.createdAt)}</Text>
           {viewing.url ? (
-            <Image source={{ uri: viewing.url }} style={styles.viewer} resizeMode="contain" accessibilityLabel={`Progress photo from ${formatPhotoDate(viewing.createdAt)}`} />
+            <Image source={{ uri: viewing.url }} resizeMethod="resize" style={styles.viewer} resizeMode="contain" accessibilityLabel={`Progress photo from ${formatPhotoDate(viewing.createdAt)}`} />
           ) : (
             <View style={[styles.viewer, styles.placeholder]}><Text style={styles.muted}>{MESSAGES.noPreview}</Text></View>
           )}
@@ -249,7 +249,7 @@ export default function ProgressPhotosScreen() {
                     {[['Before', pair.before], ['After', pair.after]].map(([label, photo]) => (
                       <View key={label} style={styles.flex}>
                         {photo.url ? (
-                          <Image source={{ uri: photo.url }} style={styles.compareImage} resizeMode="cover" accessibilityLabel={`${label}, ${photo.dateLabel}`} />
+                          <Image source={{ uri: photo.url }} resizeMethod="resize" style={styles.compareImage} resizeMode="cover" accessibilityLabel={`${label}, ${photo.dateLabel}`} />
                         ) : (
                           <View style={[styles.compareImage, styles.placeholder]}><Text style={styles.muted}>No preview</Text></View>
                         )}
@@ -277,7 +277,7 @@ export default function ProgressPhotosScreen() {
                     style={({ pressed }) => [styles.thumbWrap, isSelected && styles.thumbSelected, pressed && styles.pressed]}
                   >
                     {photo.url ? (
-                      <Image source={{ uri: photo.url }} style={styles.thumb} resizeMode="cover" />
+                      <Image source={{ uri: photo.url }} resizeMethod="resize" style={styles.thumb} resizeMode="cover" />
                     ) : (
                       <View style={[styles.thumb, styles.placeholder]}><Ionicons name="image-outline" size={20} color={ui.muted} /></View>
                     )}

@@ -38,11 +38,12 @@ public sealed class DietitianBrowseService
         await using var scope = await _database.BeginAsync(userId, cancellationToken);
         var db = scope.Db;
 
-        var gate = await EnsureRegularUserAsync(db, userId, cancellationToken);
-        if (gate is not null)
+        var nowUtc = _clock.GetUtcNow().UtcDateTime;
+        var found = await LoadVerifiedAsync(db, userId, null, nowUtc, cancellationToken);
+        if (found.Gate is { } gate)
         {
             await scope.CommitAsync(cancellationToken);
-            return MealPlanResult<DietitianListResponse>.Fail(gate.Value);
+            return MealPlanResult<DietitianListResponse>.Fail(gate);
         }
 
         if (query.MaxPrice is < 0)
@@ -62,22 +63,10 @@ public sealed class DietitianBrowseService
                 "Currency must be a three-letter ISO code when provided.");
         }
 
-        var nowUtc = _clock.GetUtcNow().UtcDateTime;
-        var verified = DomainRules.VerificationStatuses.All
-            .First(status => string.Equals(status, "Verified", StringComparison.Ordinal));
-
-        var dietitians = await db.Dietitians.AsNoTracking()
-            .Where(item => item.VerificationStatus == verified)
-            .ToListAsync(cancellationToken);
-
-        var dietitianIds = dietitians.Select(item => item.DietitianID).ToList();
-        var names = await LoadPublicNamesAsync(db, dietitianIds, cancellationToken);
-        var languages = await LoadLanguagesAsync(db, dietitianIds, cancellationToken);
-        var clinics = await LoadClinicsAsync(db, dietitians, cancellationToken);
-        var blockingByDietitian = await AvailabilityEligibility.LoadBlockingIntervalsByDietitianForEligibilityAsync(
-            _trusted, db, dietitianIds, nowUtc, cancellationToken);
-        var availability = await LoadEligibleOpenAvailabilityAsync(
-            db, dietitianIds, nowUtc, blockingByDietitian, cancellationToken);
+        var dietitians = found.Dietitians;
+        var languages = found.Languages;
+        var clinics = found.Clinics;
+        var (names, availability) = await LoadNamesAndAvailabilityAsync(db, found, nowUtc, cancellationToken);
 
         var items = new List<DietitianSummaryResponse>();
         foreach (var dietitian in dietitians.OrderBy(item => names.GetValueOrDefault(item.DietitianID) ?? item.Specialization ?? "")
@@ -142,19 +131,15 @@ public sealed class DietitianBrowseService
         await using var scope = await _database.BeginAsync(userId, cancellationToken);
         var db = scope.Db;
 
-        var gate = await EnsureRegularUserAsync(db, userId, cancellationToken);
-        if (gate is not null)
+        var nowUtc = _clock.GetUtcNow().UtcDateTime;
+        var found = await LoadVerifiedAsync(db, userId, dietitianId, nowUtc, cancellationToken);
+        if (found.Gate is { } gate)
         {
             await scope.CommitAsync(cancellationToken);
-            return MealPlanResult<DietitianProfileResponse>.Fail(gate.Value);
+            return MealPlanResult<DietitianProfileResponse>.Fail(gate);
         }
 
-        var verified = DomainRules.VerificationStatuses.All
-            .First(status => string.Equals(status, "Verified", StringComparison.Ordinal));
-        var dietitian = await db.Dietitians.AsNoTracking()
-            .SingleOrDefaultAsync(
-                item => item.DietitianID == dietitianId && item.VerificationStatus == verified,
-                cancellationToken);
+        var dietitian = found.Dietitians.SingleOrDefault();
         if (dietitian is null)
         {
             await scope.CommitAsync(cancellationToken);
@@ -163,14 +148,9 @@ public sealed class DietitianBrowseService
                 "That dietitian profile is not available.");
         }
 
-        var nowUtc = _clock.GetUtcNow().UtcDateTime;
-        var names = await LoadPublicNamesAsync(db, [dietitianId], cancellationToken);
-        var languages = await LoadLanguagesAsync(db, [dietitianId], cancellationToken);
-        var clinics = await LoadClinicsAsync(db, [dietitian], cancellationToken);
-        var blockingByDietitian = await AvailabilityEligibility.LoadBlockingIntervalsByDietitianForEligibilityAsync(
-            _trusted, db, [dietitianId], nowUtc, cancellationToken);
-        var windows = await LoadEligibleOpenAvailabilityAsync(
-            db, [dietitianId], nowUtc, blockingByDietitian, cancellationToken);
+        var languages = found.Languages;
+        var clinics = found.Clinics;
+        var (names, windows) = await LoadNamesAndAvailabilityAsync(db, found, nowUtc, cancellationToken);
         Clinic? clinic = null;
         if (dietitian.ClinicID is Guid clinicId)
         {
@@ -366,71 +346,85 @@ public sealed class DietitianBrowseService
         public string FullName { get; init; } = string.Empty;
     }
 
-    private static async Task<Dictionary<Guid, IReadOnlyList<string>>> LoadLanguagesAsync(
+    private sealed record Verified(
+        MealPlanOutcome? Gate,
+        IReadOnlyList<Dietitian> Dietitians,
+        IReadOnlyDictionary<Guid, IReadOnlyList<string>> Languages,
+        IReadOnlyDictionary<Guid, Clinic> Clinics,
+        IReadOnlyList<DietitianAvailability> OpenAvailability);
+
+    // NFR-002: every statement is a network round trip, so the caller's role and the public rows travel in one message.
+    private static async Task<Verified> LoadVerifiedAsync(
         ApplicationDbContext db,
-        IReadOnlyList<Guid> dietitianIds,
+        Guid userId,
+        Guid? onlyDietitianId,
+        DateTime nowUtc,
         CancellationToken cancellationToken)
     {
-        if (dietitianIds.Count == 0)
-        {
-            return [];
-        }
-
-        var rows = await db.DietitianLanguages.AsNoTracking()
-            .Where(item => dietitianIds.Contains(item.DietitianID))
-            .OrderBy(item => item.LanguageName)
-            .ToListAsync(cancellationToken);
-
-        return rows
-            .GroupBy(item => item.DietitianID)
-            .ToDictionary(
-                group => group.Key,
-                group => (IReadOnlyList<string>)group.Select(item => item.LanguageName).ToList());
-    }
-
-    private static async Task<Dictionary<Guid, Clinic>> LoadClinicsAsync(
-        ApplicationDbContext db,
-        IReadOnlyList<Dietitian> dietitians,
-        CancellationToken cancellationToken)
-    {
-        var clinicIds = dietitians
-            .Where(item => item.ClinicID is not null)
-            .Select(item => item.ClinicID!.Value)
-            .Distinct()
-            .ToList();
-        if (clinicIds.Count == 0)
-        {
-            return [];
-        }
-
-        return await db.Clinics.AsNoTracking()
-            .Where(clinic => clinicIds.Contains(clinic.ClinicID))
-            .ToDictionaryAsync(clinic => clinic.ClinicID, cancellationToken);
-    }
-
-    private static async Task<Dictionary<Guid, IReadOnlyList<(DateTimeOffset StartsAt, DateTimeOffset EndsAt, string Mode)>>>
-        LoadEligibleOpenAvailabilityAsync(
-            ApplicationDbContext db,
-            IReadOnlyList<Guid> dietitianIds,
-            DateTime nowUtc,
-            IReadOnlyDictionary<Guid, IReadOnlyList<(DateTime StartsAt, DateTime EndsAt)>> blockingByDietitian,
-            CancellationToken cancellationToken)
-    {
-        if (dietitianIds.Count == 0)
-        {
-            return [];
-        }
-
+        var status = DomainRules.VerificationStatuses.All
+            .First(value => string.Equals(value, "Verified", StringComparison.Ordinal));
         var open = DomainRules.AvailabilityStatuses.All
-            .First(status => string.Equals(status, "Open", StringComparison.Ordinal));
-        var rows = await db.DietitianAvailability.AsNoTracking()
-            .Where(item => dietitianIds.Contains(item.DietitianID)
+            .First(value => string.Equals(value, "Open", StringComparison.Ordinal));
+        var verified = db.Dietitians.AsNoTracking()
+            .Where(item => item.VerificationStatus == status)
+            .Where(item => onlyDietitianId == null || item.DietitianID == onlyDietitianId);
+        var batch = new QueryBatch(db);
+        var roleRead = batch.Add(
+            db.Users.AsNoTracking().Where(user => user.UserID == userId).Select(user => user.Role),
+            row => row.GetString(0));
+        var dietitiansRead = batch.Add(verified);
+        var languagesRead = batch.Add(db.DietitianLanguages.AsNoTracking()
+            .Where(item => verified.Any(dietitian => dietitian.DietitianID == item.DietitianID))
+            .OrderBy(item => item.LanguageName));
+        var clinicsRead = batch.Add(db.Clinics.AsNoTracking()
+            .Where(clinic => verified.Any(dietitian => dietitian.ClinicID == clinic.ClinicID)));
+        var availabilityRead = batch.Add(db.DietitianAvailability.AsNoTracking()
+            .Where(item => verified.Any(dietitian => dietitian.DietitianID == item.DietitianID)
                 && item.Status == open
                 && item.EndsAt > nowUtc)
-            .OrderBy(item => item.StartsAt)
-            .ToListAsync(cancellationToken);
+            .OrderBy(item => item.StartsAt));
+        await batch.ExecuteAsync(cancellationToken);
 
-        return rows
+        return new Verified(
+            GateFor(roleRead.Rows.SingleOrDefault()),
+            dietitiansRead.Rows,
+            languagesRead.Rows
+                .GroupBy(item => item.DietitianID)
+                .ToDictionary(
+                    group => group.Key,
+                    group => (IReadOnlyList<string>)group.Select(item => item.LanguageName).ToList()),
+            clinicsRead.Rows.ToDictionary(clinic => clinic.ClinicID),
+            availabilityRead.Rows);
+    }
+
+    private async Task<(
+            IReadOnlyDictionary<Guid, string> Names,
+            IReadOnlyDictionary<Guid, IReadOnlyList<(DateTimeOffset StartsAt, DateTimeOffset EndsAt, string Mode)>> Availability)>
+        LoadNamesAndAvailabilityAsync(
+            ApplicationDbContext db,
+            Verified found,
+            DateTime nowUtc,
+            CancellationToken cancellationToken)
+    {
+        var ids = found.Dietitians.Select(item => item.DietitianID).ToList();
+        if (ids.Count == 0)
+        {
+            return (
+                new Dictionary<Guid, string>(),
+                new Dictionary<Guid, IReadOnlyList<(DateTimeOffset, DateTimeOffset, string)>>());
+        }
+
+        var (blockingByDietitian, names) = await AvailabilityEligibility.LoadBlockingWithAsync(
+            _trusted, db, ids, nowUtc, () => LoadPublicNamesAsync(db, ids, cancellationToken), cancellationToken);
+        return (names, EligibleOpenAvailability(found.OpenAvailability, nowUtc, blockingByDietitian));
+    }
+
+    private static Dictionary<Guid, IReadOnlyList<(DateTimeOffset StartsAt, DateTimeOffset EndsAt, string Mode)>>
+        EligibleOpenAvailability(
+            IReadOnlyList<DietitianAvailability> rows,
+            DateTime nowUtc,
+            IReadOnlyDictionary<Guid, IReadOnlyList<(DateTime StartsAt, DateTime EndsAt)>> blockingByDietitian) =>
+        rows
             .GroupBy(item => item.DietitianID)
             .ToDictionary(
                 group => group.Key,
@@ -452,7 +446,6 @@ public sealed class DietitianBrowseService
                             item.Mode))
                         .ToList();
                 });
-    }
 
     // FR-067: a missing, zero or negative price, or a missing currency, is shown as no price.
     private static (decimal? Price, string? Currency) PublicPrice(decimal? price, string? currency)
@@ -479,23 +472,13 @@ public sealed class DietitianBrowseService
     private static string? EmptyToNull(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 
-    private static async Task<MealPlanOutcome?> EnsureRegularUserAsync(
-        ApplicationDbContext db,
-        Guid userId,
-        CancellationToken cancellationToken)
+    private static MealPlanOutcome? GateFor(string? role)
     {
-        var user = await db.Users.AsNoTracking()
-            .SingleOrDefaultAsync(item => item.UserID == userId, cancellationToken);
-        if (user is null)
+        if (role is null)
         {
             return MealPlanOutcome.NotFound;
         }
 
-        if (!string.Equals(user.Role, DomainRules.Roles.User, StringComparison.Ordinal))
-        {
-            return MealPlanOutcome.NotRegularUser;
-        }
-
-        return null;
+        return string.Equals(role, DomainRules.Roles.User, StringComparison.Ordinal) ? null : MealPlanOutcome.NotRegularUser;
     }
 }

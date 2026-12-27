@@ -1,4 +1,4 @@
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useOuterScrollView } from '../lib/screenShellLayout';
 import { colors, font, ui } from '../theme';
@@ -70,7 +70,7 @@ export function ScreenShell({
     <View style={[styles.root, modern && styles.rootModern]}>
       {modern ? null : <PastelBackdrop />}
       <SafeAreaView style={styles.safe} edges={bottomNavVisible ? ['top'] : ['top', 'bottom']}>
-        <KeyboardAvoidingView style={styles.safe} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView style={styles.safe} behavior="padding">
           {scrollOuter ? (
             <ScrollView
               contentContainerStyle={[styles.content, bottomNavVisible && styles.contentAboveShortcut]}

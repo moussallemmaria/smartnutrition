@@ -211,11 +211,16 @@ public sealed class HomeCookingService
             .Where(item => ingredientCounts.Keys.Contains(item.MealID))
             .ToListAsync(cancellationToken);
 
-        return meals
-            .Where(meal => HasCompleteRecipeData(meal, ingredientCounts[meal.MealID], ResolveSteps(meal)))
+        return EligibleMealIds(meals, ingredientCounts);
+    }
+
+    /// <summary>Which of these meals have a complete recipe, from their ingredients with a quantity.</summary>
+    public static HashSet<Guid> EligibleMealIds(IEnumerable<Meal> meals, IReadOnlyDictionary<Guid, int> ingredientCounts) =>
+        meals
+            .Where(meal => ingredientCounts.TryGetValue(meal.MealID, out var count)
+                && HasCompleteRecipeData(meal, count, ResolveSteps(meal)))
             .Select(meal => meal.MealID)
             .ToHashSet();
-    }
 
     /// <summary>
     /// Prefer stored meal instructions when they are real cooking steps; otherwise use the MealID catalog.

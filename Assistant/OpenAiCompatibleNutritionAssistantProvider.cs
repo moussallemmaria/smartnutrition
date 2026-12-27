@@ -128,10 +128,21 @@ public sealed class OpenAiCompatibleNutritionAssistantProvider : INutritionAssis
         }
 
         await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
-        var payload = await JsonSerializer.DeserializeAsync<ChatCompletionResponse>(
-            stream,
-            JsonOptions,
-            cancellationToken);
+        ChatCompletionResponse? payload;
+        try
+        {
+            payload = await JsonSerializer.DeserializeAsync<ChatCompletionResponse>(
+                stream,
+                JsonOptions,
+                cancellationToken);
+        }
+        catch (JsonException)
+        {
+            // NFR-008: for example a maintenance page sent with status 200.
+            _logger.LogWarning("Nutrition assistant provider returned an unreadable answer.");
+            throw new NutritionAssistantUnavailableException(ClientSafeProviderErrorMessage);
+        }
+
         var text = payload?.Choices?.FirstOrDefault()?.Message?.Content?.Trim();
         if (string.IsNullOrWhiteSpace(text))
         {

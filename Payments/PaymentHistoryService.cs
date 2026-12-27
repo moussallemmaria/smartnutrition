@@ -33,7 +33,8 @@ public sealed record PaymentHistoryResult<T>(PaymentHistoryOutcome Outcome, T? V
 /// payments recorded for those clinics.</item>
 /// </list>
 /// Any other role is refused. A payment outside the caller's view answers exactly like one that does not exist.
-/// Reads use the trusted connection with these filters applied in every query.
+/// Reads use the trusted connection with these filters applied in every query. NFR-002: a request reads the stored
+/// role, then everything it shows in one statement, because each statement is a network round trip.
 /// </summary>
 public sealed class PaymentHistoryService
 {
@@ -66,7 +67,7 @@ public sealed class PaymentHistoryService
         ClinicAdmin,
     }
 
-    private sealed record Viewer(Guid Id, ViewerKind Kind, IReadOnlyList<Guid> ClinicIds)
+    private sealed record Viewer(Guid Id, ViewerKind Kind)
     {
         public string Role => Kind switch
         {
@@ -101,21 +102,21 @@ public sealed class PaymentHistoryService
         }
 
         // Every record is kept: a later failed attempt never hides an earlier one.
-        var rows = await Visible(db, viewer)
-            .OrderByDescending(item => item.CreatedAt)
-            .ThenByDescending(item => item.PaymentID)
+        var rows = await WithDetails(db, Visible(db, viewer))
+            .OrderByDescending(item => item.Payment.CreatedAt)
+            .ThenByDescending(item => item.Payment.PaymentID)
             .Skip(skip)
             .Take(take + 1)
             .ToListAsync(cancellationToken);
         var hasMore = rows.Count > take;
         rows = rows.Take(take).ToList();
-        var context = await LoadContextAsync(db, rows, cancellationToken);
         await scope.CommitAsync(cancellationToken);
+        var context = ContextOf(rows);
 
         return PaymentHistoryResult<PaymentHistoryPageResponse>.Ok(new PaymentHistoryPageResponse
         {
             ViewerRole = viewer.Role,
-            Items = rows.Select(row => Map(row, viewer, context)).ToList(),
+            Items = rows.Select(row => Map(row.Payment, viewer, context)).ToList(),
             Offset = skip,
             Limit = take,
             HasMore = hasMore,
@@ -284,17 +285,15 @@ public sealed class PaymentHistoryService
             return new LoadedOne(null, null, null, (PaymentHistoryOutcome.Forbidden, Messages.Forbidden));
         }
 
-        var payment = await Visible(db, viewer)
-            .FirstOrDefaultAsync(item => item.PaymentID == paymentId, cancellationToken);
-        if (payment is null)
+        var row = await WithDetails(db, Visible(db, viewer).Where(item => item.PaymentID == paymentId))
+            .FirstOrDefaultAsync(cancellationToken);
+        await scope.CommitAsync(cancellationToken);
+        if (row is null)
         {
-            await scope.CommitAsync(cancellationToken);
             return new LoadedOne(null, null, null, (PaymentHistoryOutcome.NotFound, Messages.NotFound));
         }
 
-        var context = await LoadContextAsync(db, [payment], cancellationToken);
-        await scope.CommitAsync(cancellationToken);
-        return new LoadedOne(payment, viewer, context, null);
+        return new LoadedOne(row.Payment, viewer, ContextOf([row]), null);
     }
 
     private static async Task<Viewer?> ResolveViewerAsync(ApplicationDbContext db, Guid viewerId, CancellationToken cancellationToken)
@@ -303,21 +302,13 @@ public sealed class PaymentHistoryService
             .Where(item => item.UserID == viewerId)
             .Select(item => item.Role)
             .FirstOrDefaultAsync(cancellationToken);
-        switch (role)
+        return role switch
         {
-            case DomainRules.Roles.User:
-                return new Viewer(viewerId, ViewerKind.Payer, []);
-            case DomainRules.Roles.Dietitian:
-                return new Viewer(viewerId, ViewerKind.Dietitian, []);
-            case DomainRules.Roles.ClinicAdmin:
-                var clinics = await db.Clinics.AsNoTracking()
-                    .Where(item => item.ManagerUserID == viewerId)
-                    .Select(item => item.ClinicID)
-                    .ToListAsync(cancellationToken);
-                return new Viewer(viewerId, ViewerKind.ClinicAdmin, clinics);
-            default:
-                return null;
-        }
+            DomainRules.Roles.User => new Viewer(viewerId, ViewerKind.Payer),
+            DomainRules.Roles.Dietitian => new Viewer(viewerId, ViewerKind.Dietitian),
+            DomainRules.Roles.ClinicAdmin => new Viewer(viewerId, ViewerKind.ClinicAdmin),
+            _ => null,
+        };
     }
 
     private static IQueryable<Payment> Visible(ApplicationDbContext db, Viewer viewer)
@@ -334,61 +325,94 @@ public sealed class PaymentHistoryService
                     && db.Appointments.Any(appointment =>
                         appointment.AppointmentID == item.AppointmentID && appointment.DietitianID == viewer.Id));
             default:
-                var clinicIds = viewer.ClinicIds.ToList();
-                if (clinicIds.Count == 0)
-                {
-                    return payments.Where(item => false);
-                }
+                // The clinics this administrator manages, read inside the same statement (none: no payment matches).
+                var managed = db.Clinics.Where(clinic => clinic.ManagerUserID == viewer.Id);
 
                 // FR-073: a deposit belongs to the clinic recorded on its appointment at booking time. The
                 // dietitian's current clinic is never used (it showed a new clinic a dietitian's earlier
                 // deposits). Unresolved and Independent appointments have no clinic, so no clinic sees their
                 // deposits. Payments.ClinicID still covers clinic-level records such as fees.
                 return payments.Where(item =>
-                    (item.ClinicID != null && clinicIds.Contains(item.ClinicID.Value))
+                    (item.ClinicID != null && managed.Any(clinic => clinic.ClinicID == item.ClinicID))
                     || (item.Purpose == DomainRules.PaymentPurposes.AppointmentDeposit
                         && item.AppointmentID != null
                         && db.Appointments.Any(appointment =>
                             appointment.AppointmentID == item.AppointmentID
                             && appointment.ClinicID != null
-                            && clinicIds.Contains(appointment.ClinicID.Value))));
+                            && managed.Any(clinic => clinic.ClinicID == appointment.ClinicID))));
         }
     }
 
-    private static async Task<Context> LoadContextAsync(
-        ApplicationDbContext db,
-        IReadOnlyList<Payment> rows,
-        CancellationToken cancellationToken)
+    /// <summary>A visible payment with everything its views show. Of people, only the name is read.</summary>
+    private sealed class PaymentRow
     {
-        var appointmentIds = rows.Where(item => item.AppointmentID != null).Select(item => item.AppointmentID!.Value).Distinct().ToList();
-        var appointments = appointmentIds.Count == 0
-            ? new Dictionary<Guid, Appointment>()
-            : await db.Appointments.AsNoTracking()
-                .Where(item => appointmentIds.Contains(item.AppointmentID))
-                .ToDictionaryAsync(item => item.AppointmentID, cancellationToken);
-        var people = rows.Where(item => item.UserID != null).Select(item => item.UserID!.Value)
-            .Concat(appointments.Values.Select(item => item.DietitianID))
-            .Concat(appointments.Values.Where(item => item.UserID != null).Select(item => item.UserID!.Value))
-            .Distinct()
-            .ToList();
-        var names = people.Count == 0
-            ? new Dictionary<Guid, string>()
-            : await db.Users.AsNoTracking()
-                .Where(item => people.Contains(item.UserID))
-                .Select(item => new { item.UserID, item.FullName })
-                .ToDictionaryAsync(item => item.UserID, item => item.FullName, cancellationToken);
-        var feeIds = rows.Where(item => item.ClinicPlatformFeeID != null).Select(item => item.ClinicPlatformFeeID!.Value).Distinct().ToList();
-        var fees = feeIds.Count == 0
-            ? new Dictionary<Guid, (ClinicPlatformFee Fee, string? ClinicName)>()
-            : (await db.ClinicPlatformFees.AsNoTracking()
-                    .Where(item => feeIds.Contains(item.FeeID))
-                    .Select(item => new
-                    {
-                        Fee = item,
-                        ClinicName = db.Clinics.Where(clinic => clinic.ClinicID == item.ClinicID).Select(clinic => clinic.ClinicName).FirstOrDefault(),
-                    })
-                    .ToListAsync(cancellationToken))
-                .ToDictionary(item => item.Fee.FeeID, item => (item.Fee, (string?)item.ClinicName));
+        public required Payment Payment { get; init; }
+        public Appointment? Appointment { get; init; }
+        public string? PayerName { get; init; }
+        public string? DietitianName { get; init; }
+        public string? ClientName { get; init; }
+        public ClinicPlatformFee? Fee { get; init; }
+        public string? FeeClinicName { get; init; }
+    }
+
+    /// <summary>
+    /// Adds the details to payments already limited by <see cref="Visible"/>. Every join is a left join on a primary
+    /// key, so it never adds, repeats or drops a payment.
+    /// </summary>
+    private static IQueryable<PaymentRow> WithDetails(ApplicationDbContext db, IQueryable<Payment> visible) =>
+        from payment in visible
+        join appointmentRow in db.Appointments.AsNoTracking() on payment.AppointmentID equals (Guid?)appointmentRow.AppointmentID into appointments
+        from appointment in appointments.DefaultIfEmpty()
+        join payerRow in db.Users on payment.UserID equals (Guid?)payerRow.UserID into payers
+        from payer in payers.DefaultIfEmpty()
+        join dietitianRow in db.Users on (Guid?)appointment.DietitianID equals (Guid?)dietitianRow.UserID into dietitians
+        from dietitian in dietitians.DefaultIfEmpty()
+        join clientRow in db.Users on appointment.UserID equals (Guid?)clientRow.UserID into clients
+        from client in clients.DefaultIfEmpty()
+        join feeRow in db.ClinicPlatformFees.AsNoTracking() on payment.ClinicPlatformFeeID equals (Guid?)feeRow.FeeID into fees
+        from fee in fees.DefaultIfEmpty()
+        join feeClinicRow in db.Clinics on (Guid?)fee.ClinicID equals (Guid?)feeClinicRow.ClinicID into feeClinics
+        from feeClinic in feeClinics.DefaultIfEmpty()
+        select new PaymentRow
+        {
+            Payment = payment,
+            Appointment = appointment,
+            PayerName = payer.FullName,
+            DietitianName = dietitian.FullName,
+            ClientName = client.FullName,
+            Fee = fee,
+            FeeClinicName = feeClinic.ClinicName,
+        };
+
+    private static Context ContextOf(IReadOnlyList<PaymentRow> rows)
+    {
+        var appointments = new Dictionary<Guid, Appointment>();
+        var names = new Dictionary<Guid, string>();
+        var fees = new Dictionary<Guid, (ClinicPlatformFee Fee, string? ClinicName)>();
+        void Name(Guid? id, string? name)
+        {
+            if (id is { } known && name is not null)
+            {
+                names[known] = name;
+            }
+        }
+
+        foreach (var row in rows)
+        {
+            Name(row.Payment.UserID, row.PayerName);
+            if (row.Appointment is { } appointment)
+            {
+                appointments[appointment.AppointmentID] = appointment;
+                Name(appointment.DietitianID, row.DietitianName);
+                Name(appointment.UserID, row.ClientName);
+            }
+
+            if (row.Fee is { } fee)
+            {
+                fees[fee.FeeID] = (fee, row.FeeClinicName);
+            }
+        }
+
         return new Context(appointments, names) { Fees = fees };
     }
 

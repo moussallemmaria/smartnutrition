@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using SmartNutrition.Data;
 
@@ -52,19 +51,12 @@ public sealed class UserScopedAccountStatusReader : IAccountStatusReader
 
         try
         {
-            await using var scope = await _database.BeginAsync(userId, cancellationToken).ConfigureAwait(false);
-            var row = await scope.Db.Users
-                .AsNoTracking()
-                .Where(user => user.UserID == userId)
-                .Select(user => new { user.AccountStatus, user.SuspendedAt })
-                .SingleOrDefaultAsync(cancellationToken)
-                .ConfigureAwait(false);
-            await scope.CommitAsync(cancellationToken).ConfigureAwait(false);
+            var row = await _database.ReadAccountStatusAsync(userId, cancellationToken).ConfigureAwait(false);
             return row switch
             {
                 null => new AccountStatusRead(AccountStatusReadStatus.Missing),
-                { AccountStatus: DomainRules.AccountStatuses.Active } => new AccountStatusRead(AccountStatusReadStatus.Active),
-                { AccountStatus: DomainRules.AccountStatuses.Suspended } => new AccountStatusRead(
+                { Status: DomainRules.AccountStatuses.Active } => new AccountStatusRead(AccountStatusReadStatus.Active),
+                { Status: DomainRules.AccountStatuses.Suspended } => new AccountStatusRead(
                     AccountStatusReadStatus.Suspended,
                     row.SuspendedAt is { } at ? DateTime.SpecifyKind(at, DateTimeKind.Utc) : null),
                 // Unknown values cannot be stored (CK_Users_AccountStatus); if one appears, refuse.

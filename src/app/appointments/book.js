@@ -231,6 +231,8 @@ export default function BookAppointmentScreen() {
           return (
             <Pressable
               key={value}
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
               onPress={() => setMode(value)}
               style={[styles.chip, selected ? styles.chipSelected : null]}
             >
@@ -271,6 +273,8 @@ export default function BookAppointmentScreen() {
             return (
               <Pressable
                 key={item.availabilityId}
+                accessibilityRole="button"
+                accessibilityState={{ selected }}
                 onPress={() => setSelectedId(item.availabilityId)}
                 style={[styles.card, selected ? styles.cardSelected : null]}
               >
@@ -320,7 +324,7 @@ const styles = StyleSheet.create({
   chipText: { color: colors.text, fontSize: 14 },
   meta: { fontSize: 13, color: colors.muted, marginBottom: 8 },
   muted: { fontSize: 13, color: colors.muted, lineHeight: 18 },
-  error: { fontSize: 13, color: colors.focus, marginBottom: 8 },
+  error: { fontSize: 13, color: colors.danger, marginBottom: 8 },
   empty: { padding: 16, borderRadius: radius.card, backgroundColor: colors.green, gap: 6, marginBottom: 12 },
   emptyTitle: { fontSize: 16, fontWeight: '600', color: colors.text },
   card: {

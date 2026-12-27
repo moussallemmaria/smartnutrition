@@ -139,6 +139,11 @@ export default function WorkoutTrackingScreen() {
       }
       if (!result.ok) {
         setSheetNotice(result);
+        // The workout may have been stored even though no answer arrived: show the current list.
+        if (result.connection) {
+          const latest = await getWorkoutHistory(token, { days: 30 });
+          if (latest.ok) setHistory(latest.history);
+        }
         return;
       }
       setSheetOpen(false);
@@ -249,10 +254,10 @@ export default function WorkoutTrackingScreen() {
         <PillButton title="+ Add a workout" onPress={openAdd} disabled={saving} />
       </View>
 
-      <Modal visible={sheetOpen} transparent animationType="slide" onRequestClose={closeSheet}>
+      <Modal visible={sheetOpen} transparent statusBarTranslucent animationType="slide" onRequestClose={closeSheet}>
         <View style={styles.sheetWrap}>
-          <Pressable style={styles.sheetBackdrop} onPress={closeSheet} accessibilityLabel="Close" />
-          <View style={styles.sheet} accessibilityViewIsModal>
+          <Pressable style={styles.sheetBackdrop} onPress={closeSheet} accessibilityRole="button" accessibilityLabel="Close" />
+          <View style={styles.sheet} accessibilityViewIsModal onAccessibilityEscape={closeSheet}>
             <View style={styles.sheetHandle} />
             <Text style={styles.sheetTitle}>{editingId ? 'Edit workout' : 'Add a workout'}</Text>
 

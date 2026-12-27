@@ -85,6 +85,45 @@ public class UserScopedDatabaseTests
             NpgsqlUserDatabase.VerifySession(UserId, UserId, "authenticated", loginBypassesRls: true));
     }
 
+    // NFR-002: one message, in an order where every later command depends on the earlier ones. Nothing is sent here.
+    [Fact]
+    public void Session_commands_travel_together_in_order_with_the_user_only_as_a_parameter()
+    {
+        using var batch = NpgsqlUserDatabase.CreateSessionBatch(null, null, UserId);
+
+        Assert.Equal(3, batch.BatchCommands.Count);
+        Assert.Equal("SET LOCAL ROLE authenticated", batch.BatchCommands[0].CommandText);
+        var claims = batch.BatchCommands[1];
+        Assert.Equal(3, claims.CommandText.Split(", true)").Length - 1);
+        Assert.Equal(UserId.ToString("D"), claims.Parameters["sub"].Value);
+        Assert.Equal("authenticated", claims.Parameters["role"].Value);
+        Assert.Equal($"{{\"sub\":\"{UserId:D}\",\"role\":\"authenticated\"}}", claims.Parameters["claims"].Value);
+        Assert.StartsWith("SELECT auth.uid(), current_user,", batch.BatchCommands[2].CommandText, StringComparison.Ordinal);
+        Assert.Contains("rolbypassrls", batch.BatchCommands[2].CommandText, StringComparison.Ordinal);
+        for (var index = 0; index < 3; index++)
+        {
+            Assert.DoesNotContain(UserId.ToString("D"), batch.BatchCommands[index].CommandText, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public void Account_status_command_reads_only_the_callers_status_columns()
+    {
+        var command = NpgsqlUserDatabase.CreateAccountStatusCommand(UserId);
+
+        Assert.Equal(
+            "SELECT \"AccountStatus\", \"SuspendedAt\" FROM public.\"Users\" WHERE \"UserID\" = @user",
+            command.CommandText);
+        Assert.Equal(UserId, Assert.Single(command.Parameters.ToArray()).Value);
+    }
+
+    [Fact]
+    public async Task Account_status_without_a_connection_string_is_unavailable()
+    {
+        await using var database = new NpgsqlUserDatabase(new ConfigurationBuilder().Build());
+        await Assert.ThrowsAsync<UserDatabaseUnavailableException>(() => database.ReadAccountStatusAsync(UserId, default));
+    }
+
     private static IConfiguration Configuration(string connectionString) =>
         new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>

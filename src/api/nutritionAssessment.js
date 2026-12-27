@@ -59,6 +59,8 @@ export async function calculateNutritionAssessment(token) {
   const { status, body, networkError } = await request('/api/account/nutrition-assessments', {
     method: 'POST',
     token,
+    // Sent once: a repeat would store a second one when only the answer was lost.
+    retry: false,
   });
   if (networkError) return networkFailure(networkError);
   if (status === 201 || status === 200) {

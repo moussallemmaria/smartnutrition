@@ -26,7 +26,9 @@ import { font, ui } from '../../theme';
 const RUNNER_PHOTO = require('../../../assets/images/workouts/cardio.jpg');
 
 export default function ActivityTrackingScreen() {
-  const { height } = useWindowDimensions();
+  const { height, fontScale } = useWindowDimensions();
+  // NFR-010. With larger phone text the page no longer fits one screen, so it must scroll.
+  const fitsOneScreen = fontScale <= 1;
   const compact = height < 720;
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -203,7 +205,7 @@ export default function ActivityTrackingScreen() {
   // The page fits one screen (no scrolling), like Home.
   if (loading) {
     return (
-      <ScreenShell variant="modern" title="Activity" onBack={back} disableContentScroll>
+      <ScreenShell variant="modern" title="Activity" onBack={back} disableContentScroll={fitsOneScreen}>
         <View style={styles.center}>
           <ActivityIndicator color={ui.ink} />
           <Text style={styles.muted}>Loading activity…</Text>
@@ -228,7 +230,7 @@ export default function ActivityTrackingScreen() {
   const canSync = connected && !busy;
 
   return (
-    <ScreenShell variant="modern" title="Activity" onBack={back} disableContentScroll>
+    <ScreenShell variant="modern" title="Activity" onBack={back} disableContentScroll={fitsOneScreen}>
       <View style={[styles.page, compact && styles.pageCompact]}>
         {/* Today, like the "Today's plan" card on Home. */}
         <View style={[styles.hero, compact && styles.heroCompact]}>

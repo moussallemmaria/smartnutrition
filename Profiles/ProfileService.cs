@@ -89,8 +89,53 @@ public sealed class ProfileService
         Guid userId,
         CancellationToken cancellationToken)
     {
-        var user = await db.Users.AsNoTracking()
-            .SingleOrDefaultAsync(item => item.UserID == userId, cancellationToken);
+        var batch = new QueryBatch(db);
+        var reads = new ProfileReads(batch, db, userId);
+        await batch.ExecuteAsync(cancellationToken);
+        return Read(reads);
+    }
+
+    /// <summary>NFR-002: the queries behind <see cref="GetAsync(Guid, CancellationToken)"/>, added to a batch.</summary>
+    public sealed class ProfileReads(QueryBatch batch, ApplicationDbContext db, Guid userId)
+    {
+        public QueryBatch.Result<User> User { get; } = batch.Add(db.Users.AsNoTracking().Where(item => item.UserID == userId));
+
+        public QueryBatch.Result<UserProfile> Profile { get; } =
+            batch.Add(db.UserProfiles.AsNoTracking().Where(item => item.UserID == userId));
+
+        public ResponseReads Response { get; } = new(batch, db, userId);
+    }
+
+    public sealed class ResponseReads(QueryBatch batch, ApplicationDbContext db, Guid userId)
+    {
+        public QueryBatch.Result<MedicalCondition> Conditions { get; } = batch.Add(db.MedicalConditions.AsNoTracking()
+            .Where(item => item.UserID == userId)
+            .OrderBy(item => item.RecordedAt));
+
+        public QueryBatch.Result<Guid> AllergenIds { get; } = batch.Add(
+            db.UserAllergies.AsNoTracking().Where(link => link.UserID == userId).Select(link => link.AllergenID),
+            row => row.GetGuid(0));
+
+        public QueryBatch.Result<Guid> DietaryPreferenceIds { get; } = batch.Add(
+            db.UserDietaryPreferences.AsNoTracking().Where(link => link.UserID == userId).Select(link => link.DietaryPreferenceID),
+            row => row.GetGuid(0));
+
+        public QueryBatch.Result<Guid> CuisineIds { get; } = batch.Add(
+            db.UserCuisines.AsNoTracking().Where(link => link.UserID == userId).Select(link => link.CuisineID),
+            row => row.GetGuid(0));
+
+        public QueryBatch.Result<string> FoodDislikes { get; } = batch.Add(
+            db.UserFoodDislikes.AsNoTracking()
+                .Where(item => item.UserID == userId && item.CustomName != null)
+                .OrderBy(item => item.CustomName)
+                .Select(item => item.CustomName!),
+            row => row.GetString(0));
+    }
+
+    /// <summary>The profile from reads that have run.</summary>
+    public ProfileResult<ProfileResponse> Read(ProfileReads reads)
+    {
+        var user = reads.User.Rows.SingleOrDefault();
         if (user is null)
         {
             return ProfileResult<ProfileResponse>.Fail(ProfileOutcome.NotFound);
@@ -101,15 +146,10 @@ public sealed class ProfileService
             return ProfileResult<ProfileResponse>.Fail(ProfileOutcome.NotRegularUser);
         }
 
-        var profile = await db.UserProfiles.AsNoTracking()
-            .SingleOrDefaultAsync(item => item.UserID == userId, cancellationToken);
-        if (profile is null)
-        {
-            return ProfileResult<ProfileResponse>.Fail(ProfileOutcome.NotFound);
-        }
-
-        var response = await BuildResponseAsync(db, user, profile, cancellationToken);
-        return ProfileResult<ProfileResponse>.Success(response);
+        var profile = reads.Profile.Rows.SingleOrDefault();
+        return profile is null
+            ? ProfileResult<ProfileResponse>.Fail(ProfileOutcome.NotFound)
+            : ProfileResult<ProfileResponse>.Success(BuildResponse(reads.Response, user, profile));
     }
 
     // tokenEmail is the email claim from the validated access token. It is used only
@@ -306,11 +346,15 @@ public sealed class ProfileService
         UserProfile profile,
         CancellationToken cancellationToken)
     {
-        var userId = user.UserID;
-        var conditions = await db.MedicalConditions.AsNoTracking()
-            .Where(item => item.UserID == userId)
-            .OrderBy(item => item.RecordedAt)
-            .ToListAsync(cancellationToken);
+        var batch = new QueryBatch(db);
+        var reads = new ResponseReads(batch, db, user.UserID);
+        await batch.ExecuteAsync(cancellationToken);
+        return BuildResponse(reads, user, profile);
+    }
+
+    private ProfileResponse BuildResponse(ResponseReads reads, User user, UserProfile profile)
+    {
+        var conditions = reads.Conditions.Rows;
         var today = DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime);
 
         return new ProfileResponse
@@ -330,23 +374,10 @@ public sealed class ProfileService
             PreferredMealsPerDay = profile.PreferredMealsPerDay,
             PlanningPreferences = profile.PlanningPreferences,
             TimeZone = profile.TimeZone,
-            AllergenIds = await db.UserAllergies.AsNoTracking()
-                .Where(link => link.UserID == userId)
-                .Select(link => link.AllergenID)
-                .ToListAsync(cancellationToken),
-            DietaryPreferenceIds = await db.UserDietaryPreferences.AsNoTracking()
-                .Where(link => link.UserID == userId)
-                .Select(link => link.DietaryPreferenceID)
-                .ToListAsync(cancellationToken),
-            CuisineIds = await db.UserCuisines.AsNoTracking()
-                .Where(link => link.UserID == userId)
-                .Select(link => link.CuisineID)
-                .ToListAsync(cancellationToken),
-            FoodDislikes = await db.UserFoodDislikes.AsNoTracking()
-                .Where(item => item.UserID == userId && item.CustomName != null)
-                .OrderBy(item => item.CustomName)
-                .Select(item => item.CustomName!)
-                .ToListAsync(cancellationToken),
+            AllergenIds = reads.AllergenIds.Rows,
+            DietaryPreferenceIds = reads.DietaryPreferenceIds.Rows,
+            CuisineIds = reads.CuisineIds.Rows,
+            FoodDislikes = reads.FoodDislikes.Rows,
             MedicalConditions = conditions
                 .Select(item => new MedicalConditionResponse(item.ConditionName, item.ReviewStatus))
                 .ToList(),

@@ -46,7 +46,9 @@ import { font, ui } from '../../theme';
 const MAX_DOTS = 16;
 
 export default function WaterRemindersScreen() {
-  const { height } = useWindowDimensions();
+  const { height, fontScale } = useWindowDimensions();
+  // NFR-010. With larger phone text the page no longer fits one screen, so it must scroll.
+  const fitsOneScreen = fontScale <= 1;
   const compact = height < 720;
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -104,7 +106,11 @@ export default function WaterRemindersScreen() {
     setTodayWater(water);
 
     if (next.enabled && permission === 'granted') {
-      await syncWaterReminderSchedule(next, { skipTodayBecauseComplete: skipToday, daysAhead: 2 });
+      // NFR-001: some phones cannot set reminders (Expo Go on Android). The page must still open and say so.
+      const sync = await syncWaterReminderSchedule(next, { skipTodayBecauseComplete: skipToday, daysAhead: 2 }).catch(() => null);
+      if (!sync) {
+        setNotice({ kind: 'warning', title: 'This phone could not set the reminders. Try saving again.' });
+      }
     }
 
     setLoading(false);
@@ -171,10 +177,11 @@ export default function WaterRemindersScreen() {
     await saveLocalWaterReminders(userId || session.user?.id, toStore);
     setPrefs(toStore);
 
+    // NFR-008: a phone notification failure must not leave the page stuck on "saving".
     const sync = await syncWaterReminderSchedule(toStore, {
       skipTodayBecauseComplete: skipTodayComplete,
       daysAhead: 2,
-    });
+    }).catch(() => ({ scheduled: 0, permissionStatus: permission }));
 
     setSaving(false);
     if (!remote.ok && !remote.networkError) {
@@ -184,6 +191,19 @@ export default function WaterRemindersScreen() {
 
     if (toStore.enabled && !canClaimRemindersActive(toStore, sync.permissionStatus)) {
       setNotice({ kind: 'warning', title: permissionStatusLabel(sync.permissionStatus) });
+      return;
+    }
+
+    // NFR-008: never report success when the account did not receive the change, or the phone set no reminder.
+    if (!remote.ok) {
+      setNotice({
+        kind: 'warning',
+        title: 'Saved on this phone only. The server could not be reached, so save again when you are online, or your earlier settings may come back.',
+      });
+      return;
+    }
+    if (toStore.enabled && sync.scheduled === 0) {
+      setNotice({ kind: 'warning', title: 'Your settings are saved, but this phone could not set the reminders. Try saving again.' });
       return;
     }
 
@@ -198,7 +218,7 @@ export default function WaterRemindersScreen() {
   // The page fits one screen (no scrolling), like Home.
   if (loading) {
     return (
-      <ScreenShell variant="modern" title="Water reminders" onBack={() => router.back()} disableContentScroll>
+      <ScreenShell variant="modern" title="Water reminders" onBack={() => router.back()} disableContentScroll={fitsOneScreen}>
         <ActivityIndicator color={ui.ink} />
       </ScreenShell>
     );
@@ -214,7 +234,7 @@ export default function WaterRemindersScreen() {
   const ringSize = compact ? 64 : 78;
 
   return (
-    <ScreenShell variant="modern" title="Water reminders" onBack={() => router.back()} disableContentScroll>
+    <ScreenShell variant="modern" title="Water reminders" onBack={() => router.back()} disableContentScroll={fitsOneScreen && !notice}>
       <View style={[styles.page, compact && styles.pageCompact]}>
         {/* Today: glasses drunk, the next reminder, and the switch. */}
         <View style={[styles.today, compact && styles.todayCompact]}>

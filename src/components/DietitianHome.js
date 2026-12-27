@@ -35,7 +35,9 @@ function dayParts(iso) {
 // greeting, the next visit as the hero card, this week's visits as the ring card,
 // four shortcuts, then the visit after the next one.
 export function DietitianHome({ session, clientCount }) {
-  const { height } = useWindowDimensions();
+  const { height, fontScale } = useWindowDimensions();
+  // NFR-010. With larger phone text the page no longer fits one screen, so it must scroll.
+  const fitsOneScreen = fontScale <= 1;
   const compact = height < 760;
   const [appointments, setAppointments] = useState(null);
 
@@ -68,7 +70,7 @@ export function DietitianHome({ session, clientCount }) {
   const openAppointments = () => router.push('/appointments');
 
   return (
-    <ScreenShell variant="modern" disableContentScroll>
+    <ScreenShell variant="modern" disableContentScroll={fitsOneScreen}>
       <View style={styles.topBar}>
         <View style={styles.greeting}>
           <Text style={styles.hello} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>

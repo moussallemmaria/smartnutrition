@@ -86,15 +86,24 @@ public static class AvailabilityEligibility
         CancellationToken cancellationToken,
         Guid? excludeAppointmentId = null)
     {
-        var rows = await db.Appointments.AsNoTracking()
+        var rows = await BlockingIntervals(db, dietitianId, nowUtc, excludeAppointmentId).ToListAsync(cancellationToken);
+        return rows.Select(item => (item.StartsAt, item.EndsAt)).ToList();
+    }
+
+    public sealed record Interval(DateTime StartsAt, DateTime EndsAt);
+
+    /// <summary>The blocking intervals as a query, so a caller can send it together with its other reads.</summary>
+    public static IQueryable<Interval> BlockingIntervals(
+        ApplicationDbContext db,
+        Guid dietitianId,
+        DateTime nowUtc,
+        Guid? excludeAppointmentId = null) =>
+        db.Appointments.AsNoTracking()
             .Where(AppointmentHold.Blocks(nowUtc))
             .Where(item =>
                 item.DietitianID == dietitianId
                 && (excludeAppointmentId == null || item.AppointmentID != excludeAppointmentId))
-            .Select(item => new { item.StartsAt, item.EndsAt })
-            .ToListAsync(cancellationToken);
-        return rows.Select(item => (item.StartsAt, item.EndsAt)).ToList();
-    }
+            .Select(item => new Interval(item.StartsAt, item.EndsAt));
 
     public static async Task<IReadOnlyDictionary<Guid, IReadOnlyList<(DateTime StartsAt, DateTime EndsAt)>>>
         LoadBlockingIntervalsByDietitianAsync(
@@ -169,5 +178,31 @@ public static class AvailabilityEligibility
         }
 
         return await LoadBlockingIntervalsByDietitianAsync(userDb, dietitianIds, nowUtc, cancellationToken);
+    }
+
+    /// <summary>
+    /// NFR-002: the cross-user blocking intervals together with another read on the user session. The two run at the
+    /// same time only when the intervals use the trusted login's own connection; one connection never runs two reads.
+    /// </summary>
+    public static async Task<(IReadOnlyDictionary<Guid, IReadOnlyList<(DateTime StartsAt, DateTime EndsAt)>> Blocking, T Other)>
+        LoadBlockingWithAsync<T>(
+            ITrustedDatabase? trusted,
+            ApplicationDbContext userDb,
+            IReadOnlyList<Guid> dietitianIds,
+            DateTime nowUtc,
+            Func<Task<T>> other,
+            CancellationToken cancellationToken)
+    {
+        var blocking = LoadBlockingIntervalsByDietitianForEligibilityAsync(
+            trusted, userDb, dietitianIds, nowUtc, cancellationToken);
+        if (trusted is not { IsConfigured: true })
+        {
+            await blocking;
+        }
+
+        var otherRead = other();
+        // Waits for both even when one fails, so nothing is still running when the caller closes its session.
+        await Task.WhenAll(blocking, otherRead);
+        return (await blocking, await otherRead);
     }
 }

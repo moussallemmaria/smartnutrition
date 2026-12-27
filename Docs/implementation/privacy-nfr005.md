@@ -1,6 +1,6 @@
 # NFR-005 Privacy: audit and verification report
 
-**Date:** 2026-12-24. **Status:** IT (P → IT on 2026-12-24, owner approval; see section 11). Sections 1 to 10 are kept as written at the time.
+**Date:** 2026-12-24. **Status:** CV (P → IT on 2026-12-24, section 11; IT → CV on 2026-12-27, section 17). Sections 1 to 10 are kept as written at the time.
 **SRS:** NFR-005 (Must, Whole System).
 
 - User level: "Users shall have control over their personal and body-image data."
@@ -435,3 +435,18 @@ SUMMARY | counted checks 24 | passed 24 | failed 0
 ## 16. Owner decision (2026-12-24)
 
 Relayed by Maria from Sarah: NFR-005 stays **IT**, and NFR-012 may start. Open for CV: the end-to-end check of body-assessment photos (depends on FR-006).
+
+## 17. Continued (2026-12-26)
+
+Approved by Maria. The only open item is the end-to-end check of body-assessment photos.
+
+- **It does not need a real AI provider.** The server on Azure uses the simulated provider (the scan page says "Simulated demo"), so no photo leaves the project and nothing is paid.
+- **Seen today with the demo account:** a front photo was uploaded, its owner sees it on the virtual Android phone, and the scan has a simulated result. The save-or-delete choice was still waiting.
+- **Privacy tests again, on the code uploaded today (`f846aa4`):** 394 of 394. That version reads the summary, profile, readiness and meal plan in a new way (`performance-nfr002.md`, section 20); on a temporary local PostgreSQL its answers equalled the old ones, through the same row-level security.
+- **Still to do on a phone:** save the photos, open the page again, delete them, and see that the photo is gone and the result stays.
+
+**Result (2026-12-26 and 27): passed.** Maria saved and then deleted the photo on her iPhone. A freshly started app on a second phone with the same account then showed "0 of 3 added", "Deleted. Your result is kept." and the result still listed. The app shows that text only when the Storage clean-up is complete too. Saving is Maria's report: a check on the second phone before the deletion still showed no choice, so the saved state was not seen there.
+
+**Nothing is open for the SRS criterion.** Accepted or outside this check: permanent account deletion stays disabled (exception of section 11), the shared project does not have the policy changes, side and back photos and the camera were not used, and a real AI provider was not tried.
+
+**IT → CV on 2026-12-27, approved by Maria Moussallem (project owner),** with the limits above.

@@ -88,7 +88,7 @@ export const Field = forwardRef(function Field({ label, error, hint, style, ...i
       <TextInput
         ref={ref}
         accessibilityLabel={label}
-        placeholderTextColor="#A29E98"
+        placeholderTextColor={colors.muted}
         style={[
           styles.input,
           calm && calmStyles.input,

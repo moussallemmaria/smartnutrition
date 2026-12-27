@@ -16,6 +16,7 @@ import {
 } from '../../api/bodyAssessment';
 import { ScreenShell } from '../../components/ScreenShell';
 import { PillButton, TONES } from '../../components/modern';
+import { ProcessingState } from '../../components/ProcessingState';
 import { BottomSheet, CalmRow, SoftNote } from '../../components/calmPage';
 import { showDevTools } from '../../lib/devFlags';
 import {
@@ -29,6 +30,7 @@ import {
 import {
   CONSENT_VERSION,
   analyzeButtonTitle,
+  analyzingText,
   consentCopy,
   describeAnalysis,
   normalizeProvider,
@@ -699,17 +701,22 @@ export default function AssessmentScreen() {
     setConfirmDeletePhotos(false);
   };
 
+  const analyzing = busy && !busyView && !privacyOpen && !consentOpen;
+
   return (
     <ScreenShell
       variant="modern"
       title="Body scan"
       footer={
-        <PillButton
-          title={busy && !busyView && !privacyOpen ? analyzeButtonTitle(provider, true) : scanDone ? 'Scan again' : analyzeButtonTitle(provider, false)}
-          onPress={() => onAnalyze(false)}
-          loading={busy && !busyView && !privacyOpen && !consentOpen}
-          disabled={busy || consentOpen || uploaded.size === 0}
-        />
+        analyzing ? (
+          <ProcessingState title={analyzingText(provider)} />
+        ) : (
+          <PillButton
+            title={scanDone ? 'Scan again' : analyzeButtonTitle(provider, false)}
+            onPress={() => onAnalyze(false)}
+            disabled={busy || consentOpen || uploaded.size === 0}
+          />
+        )
       }
     >
       <View style={scanHero.card}>
@@ -748,7 +755,7 @@ export default function AssessmentScreen() {
           <Text style={scanHero.title} accessibilityRole="header">
             Understand your progress
           </Text>
-          <Text style={scanHero.subtitle}>Your private AI-powered body scan.</Text>
+          <Text style={scanHero.subtitle}>Your private body scan.</Text>
           <View style={scanHero.chip}>
             <Ionicons name="shield-checkmark" size={11} color={TONES.sage.ink} />
             <Text style={scanHero.chipText}>{provider.external ? 'AI estimate · photos stay private' : 'Simulated demo · photos stay private'}</Text>
@@ -838,10 +845,10 @@ export default function AssessmentScreen() {
         </SoftNote>
       ) : null}
 
-      <Modal visible={privacyOpen} transparent animationType="slide" onRequestClose={closePrivacy}>
+      <Modal visible={privacyOpen} transparent statusBarTranslucent animationType="slide" onRequestClose={closePrivacy}>
         <View style={styles.sheetWrap}>
-          <Pressable style={styles.sheetBackdrop} onPress={closePrivacy} accessibilityLabel="Close" />
-          <View style={styles.sheet} accessibilityViewIsModal>
+          <Pressable style={styles.sheetBackdrop} onPress={closePrivacy} accessibilityRole="button" accessibilityLabel="Close" />
+          <View style={styles.sheet} accessibilityViewIsModal onAccessibilityEscape={closePrivacy}>
             <View style={styles.sheetHandle} />
             <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetContent} showsVerticalScrollIndicator={false}>
               {!confirmDeletePhotos ? (
@@ -926,7 +933,7 @@ function PhotoTile({ view, uploaded, previewUrl, working, disabled, onUpload, on
         {uploaded && previewUrl ? (
           <Image
             key={previewUrl}
-            source={{ uri: previewUrl }}
+            source={{ uri: previewUrl }} resizeMethod="resize"
             style={styles.tileImage}
             accessibilityLabel={`${view} photo preview`}
             resizeMode="cover"
@@ -1047,7 +1054,7 @@ const styles = StyleSheet.create({
 
 // Body scan header only.
 const scanHero = StyleSheet.create({
-  card: { height: 130, borderRadius: 24, overflow: 'hidden', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(94,127,82,0.12)' },
+  card: { minHeight: 130, paddingVertical: 12, borderRadius: 24, overflow: 'hidden', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(94,127,82,0.12)' },
   badge: { position: 'absolute', width: 28, height: 28, borderRadius: 10, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
   text: { width: '62%', paddingLeft: 18, gap: 5 },
   title: { fontFamily: font.bold, fontSize: 19, lineHeight: 24, color: ui.ink, letterSpacing: -0.4 },

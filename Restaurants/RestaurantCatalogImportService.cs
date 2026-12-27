@@ -117,6 +117,16 @@ public sealed class RestaurantCatalogImportService
                 Message = "Restaurant provider request timed out.",
             };
         }
+        catch (JsonException)
+        {
+            // NFR-008: unreadable answer (for example a maintenance page); the saved snapshot is left as it was.
+            _logger.LogWarning("Restaurant provider returned an unreadable answer.");
+            return new RestaurantCatalogImportResult
+            {
+                Succeeded = false,
+                Message = "Restaurant provider returned an unreadable answer.",
+            };
+        }
         catch (HttpRequestException exception)
         {
             _logger.LogWarning(exception, "Restaurant provider refresh failed.");

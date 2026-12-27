@@ -33,10 +33,11 @@ export function SideMenu({ visible, onClose, name, sections = MENU_SECTIONS, foo
   return (
     <Modal visible transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
       <Animated.View style={[styles.backdrop, { opacity: slide }]}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close menu" />
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close menu" />
       </Animated.View>
       <Animated.View
         accessibilityViewIsModal
+        onAccessibilityEscape={onClose}
         style={[
           styles.panel,
           {

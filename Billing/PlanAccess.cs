@@ -61,17 +61,30 @@ public sealed class PlanAccess
         CancellationToken cancellationToken,
         DevelopmentPremiumGate? developmentPremium)
     {
-        var subscribedPlan = await db.Subscriptions.AsNoTracking()
-            .Where(subscription => subscription.UserID == userId
-                && subscription.Status == "Active"
-                && subscription.StartDate <= today
-                && subscription.EndDate >= today)
-            .OrderBy(subscription => subscription.SubscriptionPlanID == DomainRules.Plans.Premium ? 0 : 1)
-            .ThenBy(subscription => subscription.SubscriptionID)
-            .Select(subscription => (Guid?)subscription.SubscriptionPlanID)
-            .FirstOrDefaultAsync(cancellationToken);
+        // NFR-002: the subscription and the small plan catalog in one database trip.
+        var batch = new QueryBatch(db);
+        var subscribedRead = batch.Add(
+            db.Subscriptions.AsNoTracking()
+                .Where(subscription => subscription.UserID == userId
+                    && subscription.Status == "Active"
+                    && subscription.StartDate <= today
+                    && subscription.EndDate >= today)
+                .OrderBy(subscription => subscription.SubscriptionPlanID == DomainRules.Plans.Premium ? 0 : 1)
+                .ThenBy(subscription => subscription.SubscriptionID)
+                .Select(subscription => subscription.SubscriptionPlanID)
+                .Take(1),
+            row => row.GetGuid(0));
+        var plansRead = batch.Add(
+            db.SubscriptionPlans.AsNoTracking().Select(plan => new PlanRow(plan.SubscriptionPlanID, plan.Code)),
+            row => new PlanRow(row.GetGuid(0), row.GetString(1)));
+        var entitlementsRead = batch.Add(
+            db.PlanEntitlements.AsNoTracking()
+                .Select(item => new EntitlementRow(item.SubscriptionPlanID, item.FeatureCode, item.AccessMode, item.UsageLimit)),
+            row => new EntitlementRow(row.GetGuid(0), row.GetString(1), row.GetString(2), row.IsDBNull(3) ? null : row.GetInt32(3)));
+        await batch.ExecuteAsync(cancellationToken);
+        string? CodeOf(Guid id) => plansRead.Rows.SingleOrDefault(plan => plan.PlanId == id)?.Code;
 
-        var planId = subscribedPlan ?? DomainRules.Plans.Free;
+        var planId = subscribedRead.Rows.Count == 0 ? DomainRules.Plans.Free : subscribedRead.Rows[0];
 
         // Real Premium subscription always wins; Development override only lifts Free users.
         if (planId != DomainRules.Plans.Premium
@@ -80,34 +93,29 @@ public sealed class PlanAccess
             planId = DomainRules.Plans.Premium;
         }
 
-        var planCode = await db.SubscriptionPlans.AsNoTracking()
-            .Where(plan => plan.SubscriptionPlanID == planId)
-            .Select(plan => plan.Code)
-            .SingleOrDefaultAsync(cancellationToken);
-
+        var planCode = CodeOf(planId);
         if (string.IsNullOrWhiteSpace(planCode)
             || (planId == DomainRules.Plans.Premium
-                && !await db.PlanEntitlements.AsNoTracking()
-                    .AnyAsync(entitlement => entitlement.SubscriptionPlanID == planId, cancellationToken)))
+                && !entitlementsRead.Rows.Any(entitlement => entitlement.PlanId == planId)))
         {
             // Fail closed: missing Premium plan/entitlements → Free rather than inventing access.
             developmentPremium?.Logger?.LogWarning(
                 "PlanAccess: plan {PlanId} or its entitlements were missing; failing closed to Free.",
                 planId);
             planId = DomainRules.Plans.Free;
-            planCode = await db.SubscriptionPlans.AsNoTracking()
-                .Where(plan => plan.SubscriptionPlanID == planId)
-                .Select(plan => plan.Code)
-                .SingleOrDefaultAsync(cancellationToken) ?? "Free";
+            planCode = CodeOf(planId) ?? "Free";
         }
 
-        var features = await db.PlanEntitlements.AsNoTracking()
-            .Where(entitlement => entitlement.SubscriptionPlanID == planId)
-            .Select(entitlement => new FeatureAccess(entitlement.FeatureCode, entitlement.AccessMode, entitlement.UsageLimit))
-            .ToListAsync(cancellationToken);
+        var features = entitlementsRead.Rows
+            .Where(entitlement => entitlement.PlanId == planId)
+            .Select(entitlement => new FeatureAccess(entitlement.FeatureCode, entitlement.AccessMode, entitlement.UsageLimit));
 
         return new PlanAccess(planId, planCode, features.ToDictionary(feature => feature.FeatureCode, StringComparer.Ordinal));
     }
+
+    private sealed record PlanRow(Guid PlanId, string Code);
+
+    private sealed record EntitlementRow(Guid PlanId, string FeatureCode, string AccessMode, int? UsageLimit);
 
     /// <summary>
     /// Development + Enabled + allowlisted user ID or email. Never true outside Development.

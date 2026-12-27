@@ -520,10 +520,10 @@ export default function NutritionAssessmentScreen() {
         </ScrollView>
       )}
 
-      <Modal visible={Boolean(sheet)} transparent animationType="slide" onRequestClose={() => setSheet(null)}>
+      <Modal visible={Boolean(sheet)} transparent statusBarTranslucent animationType="slide" onRequestClose={() => setSheet(null)}>
         <View style={styles.sheetWrap}>
-          <Pressable style={styles.sheetBackdrop} onPress={() => setSheet(null)} accessibilityLabel="Close" />
-          <View style={styles.sheet} accessibilityViewIsModal>
+          <Pressable style={styles.sheetBackdrop} onPress={() => setSheet(null)} accessibilityRole="button" accessibilityLabel="Close" />
+          <View style={styles.sheet} accessibilityViewIsModal onAccessibilityEscape={() => setSheet(null)}>
             <View style={styles.sheetHandle} />
             <Text style={styles.sheetTitle}>{SHEET_TITLES[sheet] ?? ''}</Text>
             <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetContent} showsVerticalScrollIndicator={false}>

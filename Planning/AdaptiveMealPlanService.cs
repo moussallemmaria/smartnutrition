@@ -490,13 +490,110 @@ public sealed class AdaptiveMealPlanService
         Guid userId,
         CancellationToken cancellationToken)
     {
-        var timeZone = await db.UserProfiles.AsNoTracking()
-            .Where(item => item.UserID == userId)
-            .Select(item => item.TimeZone)
-            .SingleOrDefaultAsync(cancellationToken);
-        var today = Today(timeZone);
+        var pendingQuery = db.PlanQuestionnaires.AsNoTracking()
+            .Where(item => item.UserID == userId && item.Status == "Pending" && item.PreviousPlanID != null)
+            .OrderByDescending(item => item.CreatedAt)
+            .Take(1);
+        var awaitingQuery = db.PlanQuestionnaires.AsNoTracking()
+            .Where(item => item.UserID == userId
+                && item.Status == "Completed"
+                && item.PreviousPlanID != null
+                && item.ResultingPlanID == null)
+            .OrderByDescending(item => item.CompletedAt)
+            .Take(1);
+
+        // NFR-002: one database trip. The day in the user's time zone is at most one after the UTC day.
+        var latest = DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime).AddDays(1);
+        var batch = new QueryBatch(db);
+        var timeZoneRead = batch.Add(
+            db.UserProfiles.AsNoTracking().Where(item => item.UserID == userId).Select(item => item.TimeZone),
+            row => row.IsDBNull(0) ? null : row.GetString(0));
+        var endDatesRead = batch.Add(
+            db.MealPlans.AsNoTracking()
+                .Where(plan => plan.UserID == userId && plan.Status == "Active" && plan.EndDate < latest)
+                .Select(plan => plan.EndDate),
+            row => row.GetFieldValue<DateOnly>(0));
+        var pendingRead = batch.Add(pendingQuery);
+        var awaitingRead = batch.Add(awaitingQuery);
+        await batch.ExecuteAsync(cancellationToken);
+        var pending = pendingRead.Rows.SingleOrDefault();
+        var completedAwaitingGenerate = awaitingRead.Rows.SingleOrDefault();
+        var today = Today(timeZoneRead.Rows.SingleOrDefault());
         var access = await LoadAdaptationAccessAsync(db, userId, today, cancellationToken);
 
+        if (endDatesRead.Rows.Any(endDate => endDate < today))
+        {
+            await CompleteEndedPlanAsync(db, userId, today, cancellationToken);
+            pending = await pendingQuery.SingleOrDefaultAsync(cancellationToken);
+            completedAwaitingGenerate = await awaitingQuery.SingleOrDefaultAsync(cancellationToken);
+        }
+
+        if (pending is not null)
+        {
+            DateOnly? previousEnd = null;
+            if (pending.PreviousPlanID is Guid previousId)
+            {
+                previousEnd = await db.MealPlans.AsNoTracking()
+                    .Where(plan => plan.PlanID == previousId)
+                    .Select(plan => (DateOnly?)plan.EndDate)
+                    .SingleOrDefaultAsync(cancellationToken);
+            }
+
+            return new PlanningReviewStatusResponse
+            {
+                ReviewRequired = true,
+                MainAppLocked = true,
+                QuestionnaireCompleted = false,
+                CanGenerate = false,
+                QuestionnaireId = pending.QuestionnaireID,
+                PreviousPlanId = pending.PreviousPlanID,
+                PreviousPlanEndDate = previousEnd,
+                Access = access,
+                Message = "Your planning period has ended. Complete the next-plan questionnaire to continue."
+            };
+        }
+
+        if (completedAwaitingGenerate is not null)
+        {
+            DateOnly? previousEnd = null;
+            if (completedAwaitingGenerate.PreviousPlanID is Guid previousId)
+            {
+                previousEnd = await db.MealPlans.AsNoTracking()
+                    .Where(plan => plan.PlanID == previousId)
+                    .Select(plan => (DateOnly?)plan.EndDate)
+                    .SingleOrDefaultAsync(cancellationToken);
+            }
+
+            return new PlanningReviewStatusResponse
+            {
+                ReviewRequired = true,
+                MainAppLocked = true,
+                QuestionnaireCompleted = true,
+                CanGenerate = true,
+                QuestionnaireId = completedAwaitingGenerate.QuestionnaireID,
+                PreviousPlanId = completedAwaitingGenerate.PreviousPlanID,
+                PreviousPlanEndDate = previousEnd,
+                Access = access,
+                Message = "Your questionnaire is complete. Generate your next adaptive meal plan to continue."
+            };
+        }
+
+        return new PlanningReviewStatusResponse
+        {
+            ReviewRequired = false,
+            MainAppLocked = false,
+            QuestionnaireCompleted = false,
+            CanGenerate = false,
+            Access = access
+        };
+    }
+
+    private async Task CompleteEndedPlanAsync(
+        ApplicationDbContext db,
+        Guid userId,
+        DateOnly today,
+        CancellationToken cancellationToken)
+    {
         var expired = await db.MealPlans
             .Where(plan => plan.UserID == userId
                 && plan.Status == "Active"
@@ -542,78 +639,6 @@ public sealed class AdaptiveMealPlanService
                 }
             }
         }
-
-        var pending = await db.PlanQuestionnaires.AsNoTracking()
-            .Where(item => item.UserID == userId && item.Status == "Pending" && item.PreviousPlanID != null)
-            .OrderByDescending(item => item.CreatedAt)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        if (pending is not null)
-        {
-            DateOnly? previousEnd = null;
-            if (pending.PreviousPlanID is Guid previousId)
-            {
-                previousEnd = await db.MealPlans.AsNoTracking()
-                    .Where(plan => plan.PlanID == previousId)
-                    .Select(plan => (DateOnly?)plan.EndDate)
-                    .SingleOrDefaultAsync(cancellationToken);
-            }
-
-            return new PlanningReviewStatusResponse
-            {
-                ReviewRequired = true,
-                MainAppLocked = true,
-                QuestionnaireCompleted = false,
-                CanGenerate = false,
-                QuestionnaireId = pending.QuestionnaireID,
-                PreviousPlanId = pending.PreviousPlanID,
-                PreviousPlanEndDate = previousEnd,
-                Access = access,
-                Message = "Your planning period has ended. Complete the next-plan questionnaire to continue."
-            };
-        }
-
-        var completedAwaitingGenerate = await db.PlanQuestionnaires.AsNoTracking()
-            .Where(item => item.UserID == userId
-                && item.Status == "Completed"
-                && item.PreviousPlanID != null
-                && item.ResultingPlanID == null)
-            .OrderByDescending(item => item.CompletedAt)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        if (completedAwaitingGenerate is not null)
-        {
-            DateOnly? previousEnd = null;
-            if (completedAwaitingGenerate.PreviousPlanID is Guid previousId)
-            {
-                previousEnd = await db.MealPlans.AsNoTracking()
-                    .Where(plan => plan.PlanID == previousId)
-                    .Select(plan => (DateOnly?)plan.EndDate)
-                    .SingleOrDefaultAsync(cancellationToken);
-            }
-
-            return new PlanningReviewStatusResponse
-            {
-                ReviewRequired = true,
-                MainAppLocked = true,
-                QuestionnaireCompleted = true,
-                CanGenerate = true,
-                QuestionnaireId = completedAwaitingGenerate.QuestionnaireID,
-                PreviousPlanId = completedAwaitingGenerate.PreviousPlanID,
-                PreviousPlanEndDate = previousEnd,
-                Access = access,
-                Message = "Your questionnaire is complete. Generate your next adaptive meal plan to continue."
-            };
-        }
-
-        return new PlanningReviewStatusResponse
-        {
-            ReviewRequired = false,
-            MainAppLocked = false,
-            QuestionnaireCompleted = false,
-            CanGenerate = false,
-            Access = access
-        };
     }
 
     private async Task<PlanningQuestionnaireResponse> BuildQuestionnaireResponseAsync(

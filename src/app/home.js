@@ -14,7 +14,7 @@ import { getNutritionAssessmentReadiness } from '../api/nutritionAssessment';
 import { getSync } from '../api/sync';
 import { ClinicAdminHome } from '../components/ClinicAdminHome';
 import { DietitianHome } from '../components/DietitianHome';
-import { forgetAccountKindUnless, setAccountKind } from '../lib/bottomNav';
+import { forgetAccountKindUnless, getAccountKind, setAccountKind } from '../lib/bottomNav';
 import { SystemAdminHome } from '../components/SystemAdminHome';
 import { getPlatformFeeSchedule } from '../api/platformFees';
 import { getDietitianApplicationStatus } from '../api/dietitianApplications';
@@ -64,7 +64,9 @@ export default function Home() {
   const [waterBusy, setWaterBusy] = useState(false);
   const [notice, setNotice] = useState(null);
   // Home never scrolls (2026-12-09). Shorter phones (iPhone SE and similar) get a tighter layout.
-  const { height } = useWindowDimensions();
+  const { height, fontScale } = useWindowDimensions();
+  // NFR-010. With larger phone text the page no longer fits one screen, so it must scroll.
+  const fitsOneScreen = fontScale <= 1;
   const compact = height < 760;
 
   const load = useCallback(async () => {
@@ -78,26 +80,30 @@ export default function Home() {
     // Keep the last Home paint visible while cached/soft refreshes complete.
     const keepVisible = readyRef.current;
 
-    // FR-003: warm cache for instant paint when possible, then one forced refresh.
-    // http.js already retries once on connection failures — avoid stacking 3× timeouts.
     forgetAccountKindUnless(session.user?.id ?? null);
-    let syncResult = keepVisible
-      ? await getSync(session.accessToken, { force: false })
-      : { ok: false };
-    const fresh = await getSync(session.accessToken, { force: true });
-    if (fresh.unauthorized) {
+    // NFR-002: everything Home shows is requested at the same time, not one after the other. A professional
+    // account, once recognized, needs only the first request.
+    const loadDetails = () => Promise.all([
+      getNutritionAssessmentReadiness(session.accessToken),
+      getCurrentMealPlan(session.accessToken),
+      getPlanningReviewStatus(session.accessToken),
+      // FR-083 M5: best effort. A failure only hides the Premium renewal reminder.
+      getPremiumOverview(session.accessToken).catch(() => null),
+    ]);
+    const details = getAccountKind() !== 'user' ? null : loadDetails();
+    // Not every path below waits for them.
+    details?.catch(() => {});
+
+    // FR-003: one forced refresh. http.js already retries once on connection failures.
+    const syncResult = await getSync(session.accessToken, { force: true });
+    if (syncResult.unauthorized) {
       await clearSession();
       router.replace('/sign-in?expired=1');
       return;
     }
-    if (fresh.ok) {
-      syncResult = fresh;
-    } else if (!syncResult.ok) {
-      syncResult = fresh;
-    }
-    if (syncResult.unauthorized) {
-      await clearSession();
-      router.replace('/sign-in?expired=1');
+    // A failed refresh leaves the Home that is already shown.
+    if (keepVisible && !syncResult.ok && !syncResult.forbidden) {
+      timer.end({ sync: 'failed' });
       return;
     }
     if (!syncResult.ok) {
@@ -200,13 +206,7 @@ export default function Home() {
       });
     }
 
-    const [readinessResult, planResult, reviewResult, premiumResult] = await Promise.all([
-      getNutritionAssessmentReadiness(session.accessToken),
-      getCurrentMealPlan(session.accessToken),
-      getPlanningReviewStatus(session.accessToken),
-      // FR-083 M5: best effort. A failure only hides the Premium renewal reminder.
-      getPremiumOverview(session.accessToken).catch(() => null),
-    ]);
+    const [readinessResult, planResult, reviewResult, premiumResult] = await (details ?? loadDetails());
     if (
       readinessResult.unauthorized
       || planResult.unauthorized
@@ -335,7 +335,7 @@ export default function Home() {
   const ringSize = compact ? 80 : 116;
 
   return (
-    <ScreenShell variant="modern" disableContentScroll>
+    <ScreenShell variant="modern" disableContentScroll={fitsOneScreen}>
       <View style={styles.topBar}>
         {/* The menu button sits on the left, the same side the menu slides in from. */}
         <Pressable

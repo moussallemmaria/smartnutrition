@@ -121,12 +121,12 @@ export function FilterChips({ options, value, onChange, disabled = false }) {
 
 export function BottomSheet({ visible, title, onClose, children }) {
   return (
-    <Modal visible={Boolean(visible)} transparent animationType="slide" onRequestClose={onClose}>
+    <Modal visible={Boolean(visible)} transparent statusBarTranslucent animationType="slide" onRequestClose={onClose}>
       <View style={styles.sheetWrap}>
-        <Pressable style={styles.sheetBackdrop} onPress={onClose} accessibilityLabel="Close" />
-        <View style={styles.sheet} accessibilityViewIsModal>
+        <Pressable style={styles.sheetBackdrop} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
+        <View style={styles.sheet} accessibilityViewIsModal onAccessibilityEscape={onClose}>
           <View style={styles.sheetHandle} />
-          {title ? <Text style={styles.sheetTitle}>{title}</Text> : null}
+          {title ? <Text style={styles.sheetTitle} accessibilityRole="header">{title}</Text> : null}
           <ScrollView style={styles.sheetScroll} contentContainerStyle={styles.sheetContent}>
             {children}
           </ScrollView>

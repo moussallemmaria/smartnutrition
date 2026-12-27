@@ -59,51 +59,41 @@ public sealed class SyncService
         var db = scope.Db;
         var today = DateOnly.FromDateTime(_clock.GetUtcNow().UtcDateTime);
 
-        var user = await db.Users.AsNoTracking()
-            .SingleOrDefaultAsync(item => item.UserID == userId, cancellationToken);
-        if (user is not null && !string.Equals(user.Role, DomainRules.Roles.User, StringComparison.Ordinal))
+        // NFR-002: one database trip for the account, profile, plans, progress, counts and deletion request.
+        var visibleStatuses = DeletionRequestStatuses.Active
+            .Append(DeletionRequestStatuses.Unreviewed)
+            .ToArray();
+        var batch = new QueryBatch(db);
+        var profileReads = new ProfileService.ProfileReads(batch, db, userId);
+        var plansRead = batch.Add(db.MealPlans.AsNoTracking().Where(plan => plan.UserID == userId));
+        var progressRead = batch.Add(db.ProgressRecords.AsNoTracking().Where(record => record.UserID == userId));
+        var foodLogCount = AddCount(batch, db.FoodLogs.Where(log => log.UserID == userId).GroupBy(log => log.UserID));
+        var waterLogCount = AddCount(batch, db.WaterLogs.Where(log => log.UserID == userId).GroupBy(log => log.UserID));
+        var activityLogCount = AddCount(batch, db.ActivityLogs.Where(log => log.UserID == userId).GroupBy(log => log.UserID));
+        var deletionRead = batch.Add(db.AccountDeletionRequests.AsNoTracking()
+            .Where(request => request.UserID == userId && visibleStatuses.Contains(request.Status))
+            .OrderBy(request => request.RequestedAt)
+            .Take(1));
+        await batch.ExecuteAsync(cancellationToken);
+
+        var user = profileReads.User.Rows.SingleOrDefault();
+        var profileResult = _profiles.Read(profileReads);
+        if (profileResult.Outcome == ProfileOutcome.NotRegularUser)
         {
             await scope.CommitAsync(cancellationToken);
             return SyncResult.NotRegularUser();
         }
 
-        var plans = await db.MealPlans.AsNoTracking()
-            .Where(plan => plan.UserID == userId)
-            .ToListAsync(cancellationToken);
-        var progress = await db.ProgressRecords.AsNoTracking()
-            .Where(record => record.UserID == userId)
-            .ToListAsync(cancellationToken);
+        var profile = profileResult.Outcome == ProfileOutcome.Success ? profileResult.Value : null;
+        var plans = plansRead.Rows;
+        var progress = progressRead.Rows;
+        var deletion = deletionRead.Rows.SingleOrDefault();
         var tracking = new TrackingSync
         {
-            FoodLogCount = await db.FoodLogs.CountAsync(log => log.UserID == userId, cancellationToken),
-            WaterLogCount = await db.WaterLogs.CountAsync(log => log.UserID == userId, cancellationToken),
-            ActivityLogCount = await db.ActivityLogs.CountAsync(log => log.UserID == userId, cancellationToken)
+            FoodLogCount = foodLogCount.Rows.SingleOrDefault(),
+            WaterLogCount = waterLogCount.Rows.SingleOrDefault(),
+            ActivityLogCount = activityLogCount.Rows.SingleOrDefault()
         };
-        var hasProfile = user is not null && await db.UserProfiles.AsNoTracking()
-            .AnyAsync(profile => profile.UserID == userId, cancellationToken);
-        var visibleStatuses = DeletionRequestStatuses.Active
-            .Append(DeletionRequestStatuses.Unreviewed)
-            .ToArray();
-        var deletion = await db.AccountDeletionRequests.AsNoTracking()
-            .Where(request => request.UserID == userId && visibleStatuses.Contains(request.Status))
-            .OrderBy(request => request.RequestedAt)
-            .FirstOrDefaultAsync(cancellationToken);
-
-        ProfileResponse? profile = null;
-        if (hasProfile)
-        {
-            var profileResult = await _profiles.GetAsync(db, userId, cancellationToken);
-            if (profileResult.Outcome == ProfileOutcome.NotRegularUser)
-            {
-                await scope.CommitAsync(cancellationToken);
-                return SyncResult.NotRegularUser();
-            }
-
-            if (profileResult.Outcome == ProfileOutcome.Success)
-            {
-                profile = profileResult.Value;
-            }
-        }
 
         var nutrition = await LoadNutritionSummaryAsync(db, userId, cancellationToken);
         if (nutrition is null)
@@ -158,6 +148,10 @@ public sealed class SyncService
             Nutrition = nutrition
         });
     }
+
+    // One row with the number of rows, or no row for none.
+    private static QueryBatch.Result<int> AddCount<T>(QueryBatch batch, IQueryable<IGrouping<Guid, T>> rows) =>
+        batch.Add(rows.Select(group => group.Count()), row => row.GetInt32(0));
 
     private async Task<NutritionSync?> LoadNutritionSummaryAsync(
         ApplicationDbContext db,
