@@ -155,7 +155,11 @@ test('frontend names no model, sends no credentials and uses the admin endpoints
 
 test('System Admin home links to the AI settings screen', () => {
   const home = read('src/components/SystemAdminHome.js');
-  assert.match(home, /title="AI settings"/);
-  assert.match(home, /router\.push\('\/admin\/ai-settings'\)/);
+  // Opened from the System Admin side menu (Platform operations), not a Home tile.
+  assert.match(home, /<SideMenu visible=\{menuOpen\}[^\n]*sections=\{ADMIN_MENU_SECTIONS\}/);
+  assert.match(home, /onPress=\{\(\) => setMenuOpen\(true\)\}/);
+  assert.match(home, /key: 'operations',\s+title: 'Platform operations'/);
+  assert.match(home, /label: 'AI settings', href: '\/admin\/ai-settings'/);
+  assert.doesNotMatch(home, /title="AI settings"/);
   assert.ok(fs.existsSync(path.join(root, 'src/app/admin/ai-settings.js')));
 });

@@ -270,8 +270,10 @@ test('the API never sends ExternalReference, status, times or ids, retries nothi
 
 test('the screen is reachable from the System Admin home and offers no delete', () => {
   const screen = read('app/admin/restaurants.js');
-  assert.match(read('components/SystemAdminHome.js'), /router\.push\('\/admin\/restaurants'\)/);
-  assert.equal((read('components/SystemAdminHome.js').match(/title="Restaurants"/g) || []).length, 1);
+  // A System Administrator bottom-navigation tab (once), not a Home tile.
+  const nav = require('./bottomNav');
+  assert.equal(nav.SYSTEM_ADMIN_NAV_TABS.filter((tab) => tab.href === '/admin/restaurants').length, 1);
+  assert.equal(nav.activeTabFor('/admin/restaurants', 'systemAdmin')?.label, 'Restaurants');
   assert.match(screen, /listAdminRestaurants\(session\.accessToken/);
   assert.match(screen, /from '\.\.\/\.\.\/api\/adminRestaurants'/);
   assert.match(screen, /changeAdminRestaurant\(session\.accessToken, action, restaurant\?\.restaurantId, body\)/);

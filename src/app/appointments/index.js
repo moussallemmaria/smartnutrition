@@ -1,17 +1,17 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { listDietitianAppointments, listMyAppointments } from '../../api/appointments';
 import { ScreenShell } from '../../components/ScreenShell';
-import { PhotoHero, SoftNote, TopTitle } from '../../components/calmPage';
+import { SoftNote, TopTitle } from '../../components/calmPage';
 import { PillButton, PillToggle, TONES } from '../../components/modern';
 import { describeAppointmentsListState, holdListLabel } from '../../lib/appointmentBookingUi';
 import { syncAppointmentReminders } from '../../lib/appointmentReminderScheduler';
 import { clearSession, loadSession } from '../../session';
 import { font, ui } from '../../theme';
 
-const HERO = require('../../../assets/images/dietitians/desk.jpg');
 
 const VIEW_OPTIONS = [
   { value: 'upcoming', label: 'Upcoming' },
@@ -135,24 +135,51 @@ export default function MyAppointmentsScreen() {
       }
       footer={!isDietitian ? <PillButton title="Find a dietitian" onPress={() => router.push('/dietitians')} /> : null}
     >
-      <PhotoHero source={HERO} height={124}>
+      <View style={styles.apptHero}>
+        <Svg style={StyleSheet.absoluteFill} viewBox="0 0 360 140" preserveAspectRatio="none">
+          <Defs>
+            <LinearGradient id="apptHeroBg" x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0" stopColor="#E2EDD9" />
+              <Stop offset="0.6" stopColor="#F3F2E9" />
+              <Stop offset="1" stopColor="#ECE6F6" />
+            </LinearGradient>
+          </Defs>
+          <Rect x="0" y="0" width="360" height="140" fill="url(#apptHeroBg)" />
+        </Svg>
+        <View style={styles.apptHeroTop}>
+          <View style={styles.apptHeroText}>
+            <Text style={styles.apptHeroTitle} accessibilityRole="header">
+              Your care, at your pace
+            </Text>
+            <Text style={styles.apptHeroSubtitle}>Stay on top of your nutrition consultations.</Text>
+          </View>
+          <View style={styles.apptHeroBadge} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <Ionicons name="calendar" size={14} color="#6B5C8E" />
+          </View>
+        </View>
         <Pressable
           accessibilityRole={next ? 'button' : undefined}
           disabled={!next}
           onPress={() => next && router.push(`/appointments/${next.appointmentId}`)}
-          style={styles.heroLabel}
+          style={({ pressed }) => [styles.apptNext, pressed && next ? { opacity: 0.85 } : null]}
         >
-          <Text style={styles.kicker}>{next ? 'Next visit' : 'No visit booked'}</Text>
-          <Text style={styles.heroTitle} numberOfLines={1}>
-            {next ? [next.dateLabel, next.startTimeLabel].filter(Boolean).join(' · ') : isDietitian ? 'Nothing booked with you yet' : 'Book from a dietitian profile'}
-          </Text>
-          {next ? (
-            <Text style={styles.meta} numberOfLines={1}>
-              {nameOf(next)} · {next.modeLabel}
+          <View style={styles.apptNextIcon}>
+            <Ionicons name={next ? 'time-outline' : 'calendar-outline'} size={15} color={TONES.sage.ink} />
+          </View>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={styles.kicker}>{next ? 'Next visit' : 'No visit booked'}</Text>
+            <Text style={styles.heroTitle} numberOfLines={1}>
+              {next ? [next.dateLabel, next.startTimeLabel].filter(Boolean).join(' · ') : isDietitian ? 'Nothing booked with you yet' : 'Book from a dietitian profile'}
             </Text>
-          ) : null}
+            {next ? (
+              <Text style={styles.meta} numberOfLines={1}>
+                {nameOf(next)} · {next.modeLabel}
+              </Text>
+            ) : null}
+          </View>
+          {next ? <Ionicons name="chevron-forward" size={16} color={ui.muted} /> : null}
         </Pressable>
-      </PhotoHero>
+      </View>
 
       <PillToggle
         options={VIEW_OPTIONS.map((option) => ({
@@ -247,9 +274,16 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.8 },
   grow: { flex: 1, gap: 2 },
   roundButton: { width: 40, height: 40, borderRadius: 20, backgroundColor: ui.card, borderWidth: 1, borderColor: ui.line, alignItems: 'center', justifyContent: 'center' },
-  heroLabel: { position: 'absolute', left: 12, bottom: 12, right: 60, backgroundColor: ui.card, borderRadius: 16, paddingVertical: 8, paddingHorizontal: 12, gap: 1 },
+  apptHero: { gap: 10, paddingHorizontal: 14, paddingTop: 12, paddingBottom: 12, borderRadius: 20, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(94,127,82,0.12)' },
+  apptHeroTop: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  apptHeroText: { flex: 1, minWidth: 0, gap: 2 },
+  apptHeroTitle: { fontFamily: font.bold, fontSize: 17, lineHeight: 22, color: ui.ink, letterSpacing: -0.3 },
+  apptHeroSubtitle: { fontFamily: font.regular, fontSize: 12, lineHeight: 16, color: ui.inkSoft },
+  apptHeroBadge: { width: 26, height: 26, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: '#ECE6F6' },
+  apptNext: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 10, paddingVertical: 8, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.88)' },
+  apptNextIcon: { width: 32, height: 32, borderRadius: 11, alignItems: 'center', justifyContent: 'center', backgroundColor: ui.sage },
   kicker: { fontFamily: font.medium, fontSize: 12, color: ui.inkSoft },
-  heroTitle: { fontFamily: font.bold, fontSize: 17, color: ui.ink },
+  heroTitle: { fontFamily: font.bold, fontSize: 15, color: ui.ink },
   group: { backgroundColor: ui.card, borderRadius: 20, borderWidth: 1, borderColor: ui.line, paddingHorizontal: 12 },
   divider: { height: 1, backgroundColor: ui.line },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12 },

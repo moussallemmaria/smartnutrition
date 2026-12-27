@@ -1,14 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { listDietitianAppointments } from '../api/appointments';
 import { displayFirstName, greetingFor } from '../lib/homeToday';
 import { ScreenShell } from './ScreenShell';
 import { Ring, TONES } from './modern';
 import { font, ui } from '../theme';
 
-const HERO_PHOTO = require('../../assets/images/dietitians/desk.jpg');
 const ACCENT = ui.ink;
 
 // Same four-square shortcut row as the Regular User Home, with dietitian tools.
@@ -106,7 +106,35 @@ export function DietitianHome({ session, clientCount }) {
             <Ionicons name="arrow-forward" size={15} color={ui.card} />
           </View>
         </View>
-        <Image source={HERO_PHOTO} style={[styles.heroPhoto, compact && styles.heroPhotoCompact]} resizeMode="cover" />
+        <View style={[styles.heroPhoto, compact && styles.heroPhotoCompact, { overflow: 'hidden' }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          {/* Illustration: a consultation card with a leaf and a checked visit, on a sage-to-lavender ground. */}
+          <Svg width="100%" height="100%" viewBox="0 0 112 112">
+            <Defs>
+              <LinearGradient id="visitBg" x1="0" y1="0" x2="1" y2="1">
+                <Stop offset="0" stopColor="#DCEBD3" />
+                <Stop offset="1" stopColor="#E3DAF3" />
+              </LinearGradient>
+              <LinearGradient id="visitLeaf" x1="0" y1="0" x2="1" y2="1">
+                <Stop offset="0" stopColor="#A8C69A" />
+                <Stop offset="1" stopColor="#6F9A62" />
+              </LinearGradient>
+            </Defs>
+            <Rect x="0" y="0" width="112" height="112" fill="url(#visitBg)" />
+            <Circle cx="88" cy="22" r="20" fill="#FFFFFF" fillOpacity="0.35" />
+            <Circle cx="18" cy="94" r="16" fill="#F6EAD7" fillOpacity="0.7" />
+            <Rect x="30" y="30" width="52" height="54" rx="12" fill="#FFFFFF" />
+            <Rect x="30" y="30" width="52" height="14" rx="12" fill="#C9BCE6" />
+            <Rect x="30" y="38" width="52" height="6" fill="#C9BCE6" />
+            <Circle cx="42" cy="30" r="3" fill="#6B5C8E" />
+            <Circle cx="70" cy="30" r="3" fill="#6B5C8E" />
+            <Rect x="38" y="52" width="22" height="4" rx="2" fill="#E6E1EE" />
+            <Rect x="38" y="61" width="30" height="4" rx="2" fill="#E6E1EE" />
+            <Path d="M58 80 C 58 66 68 58 82 58 C 82 72 72 80 58 80 Z" fill="url(#visitLeaf)" />
+            <Path d="M61 77 C 66 71 72 66 78 62" stroke="#FFFFFF" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+            <Circle cx="40" cy="75" r="7" fill="#F2B8B5" />
+            <Path d="M36.8 75.2 L 39.2 77.4 L 43.4 72.8" stroke="#FFFFFF" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          </Svg>
+        </View>
       </Pressable>
 
       {compact ? null : (

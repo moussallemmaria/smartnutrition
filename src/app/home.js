@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { getPlanningReviewStatus } from '../api/adaptivePlan';
 import { listManagedClinics } from '../api/clinicAdmin';
 import { listDietitianClients } from '../api/dietitianClients';
@@ -20,7 +21,7 @@ import { getDietitianApplicationStatus } from '../api/dietitianApplications';
 import { hasApplicationDraft } from '../lib/dietitianApplicationDraftStore';
 import { ScreenShell } from '../components/ScreenShell';
 import { PillButton, Ring, TONES } from '../components/modern';
-import { dishPhotoFor, otherMealPhotoFor } from '../components/mealPhotos';
+import { dishPhotoFor } from '../components/mealPhotos';
 import { SideMenu } from '../components/SideMenu';
 import { MessageBox } from '../components/ui';
 import {
@@ -36,7 +37,22 @@ import {
 import { todayIndex, usablePlan } from '../lib/mealPlanUi';
 import { showDevTools } from '../lib/devFlags';
 import { startTimer } from '../lib/perf';
-import { clearSession, loadSession } from '../session';
+import { clearSession, loadSession, signOutSession } from '../session';
+
+// Regular User drawer footer: the same Profile / Sign out actions as the Clinic Manager drawer.
+const USER_MENU_FOOTER = [
+  { key: 'profile', label: 'Profile', iconName: 'person-circle-outline', tone: 'mist', href: '/profile' },
+  {
+    key: 'signout',
+    label: 'Sign out',
+    iconName: 'log-out-outline',
+    tone: 'blush',
+    onPress: async () => {
+      await signOutSession();
+      router.replace('/welcome');
+    },
+  },
+];
 import { font, ui } from '../theme';
 
 // Signed-in "Today" overview: reminders (renew plan, drink water), today's progress and
@@ -134,6 +150,7 @@ export default function Home() {
         return;
       }
       if (adminResult.ok) {
+        setAccountKind('systemAdmin', session.user?.id ?? null);
         readyRef.current = true;
         setState({ status: 'systemAdmin', session });
         timer.end({ sync: 'system-admin-hub' });
@@ -389,7 +406,92 @@ export default function Home() {
               <Ionicons name="arrow-forward" size={15} color={ui.card} />
             </View>
           </View>
-          <Image source={otherMealPhotoFor(nextMeal?.label)} style={[styles.heroPhoto, compact && styles.heroPhotoCompact]} resizeMode="cover" />
+          <View style={[styles.heroPhoto, compact && styles.heroPhotoCompact, { overflow: 'hidden' }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            {/* Illustration: a lit ceramic bowl of greens, avocado and cherry tomatoes, drawn with gradients for depth. */}
+            <Svg width="100%" height="100%" viewBox="0 0 112 112">
+              <Defs>
+                <RadialGradient id="pBg" cx="0.3" cy="0.2" r="0.95">
+                  <Stop offset="0" stopColor="#FFFDF6" />
+                  <Stop offset="0.55" stopColor="#F3EEDF" />
+                  <Stop offset="1" stopColor="#D9E6CF" />
+                </RadialGradient>
+                <RadialGradient id="pShadow" cx="0.5" cy="0.5" r="0.5">
+                  <Stop offset="0" stopColor="#5E6B52" stopOpacity="0.35" />
+                  <Stop offset="1" stopColor="#5E6B52" stopOpacity="0" />
+                </RadialGradient>
+                <LinearGradient id="pBowl" x1="0" y1="0" x2="0" y2="1">
+                  <Stop offset="0" stopColor="#FBF7EE" />
+                  <Stop offset="0.6" stopColor="#E9DFCB" />
+                  <Stop offset="1" stopColor="#CFC1A6" />
+                </LinearGradient>
+                <LinearGradient id="pRim" x1="0" y1="0" x2="1" y2="0">
+                  <Stop offset="0" stopColor="#E4D8C2" />
+                  <Stop offset="0.45" stopColor="#FFFFFF" />
+                  <Stop offset="1" stopColor="#DCCFB6" />
+                </LinearGradient>
+                <RadialGradient id="pGreens" cx="0.4" cy="0.3" r="0.8">
+                  <Stop offset="0" stopColor="#B7D3A5" />
+                  <Stop offset="1" stopColor="#5F8A55" />
+                </RadialGradient>
+                <LinearGradient id="pLeaf" x1="0" y1="0" x2="1" y2="1">
+                  <Stop offset="0" stopColor="#A9CB95" />
+                  <Stop offset="1" stopColor="#4F7A47" />
+                </LinearGradient>
+                <RadialGradient id="pAvo" cx="0.4" cy="0.35" r="0.7">
+                  <Stop offset="0" stopColor="#E7EFB8" />
+                  <Stop offset="0.7" stopColor="#C4D88C" />
+                  <Stop offset="1" stopColor="#6E8F45" />
+                </RadialGradient>
+                <RadialGradient id="pPit" cx="0.35" cy="0.3" r="0.75">
+                  <Stop offset="0" stopColor="#C99A6B" />
+                  <Stop offset="1" stopColor="#7A5332" />
+                </RadialGradient>
+                <RadialGradient id="pTomato" cx="0.35" cy="0.3" r="0.75">
+                  <Stop offset="0" stopColor="#F7B3A6" />
+                  <Stop offset="0.6" stopColor="#E0796A" />
+                  <Stop offset="1" stopColor="#B4554A" />
+                </RadialGradient>
+                <RadialGradient id="pChick" cx="0.35" cy="0.3" r="0.75">
+                  <Stop offset="0" stopColor="#FBEBCB" />
+                  <Stop offset="1" stopColor="#D2B07B" />
+                </RadialGradient>
+              </Defs>
+              <Rect x="0" y="0" width="112" height="112" fill="url(#pBg)" />
+              {/* Botanical sprig behind the bowl */}
+              <Path d="M84 14 C 80 26 78 36 76 48" stroke="#7FA070" strokeWidth="1.4" strokeLinecap="round" fill="none" />
+              <Path d="M82 22 C 90 20 94 24 94 28 C 88 30 84 27 82 22 Z" fill="url(#pLeaf)" opacity="0.85" />
+              <Path d="M80 31 C 72 28 70 33 71 36 C 76 37 79 35 80 31 Z" fill="url(#pLeaf)" opacity="0.8" />
+              <Path d="M78 40 C 86 39 89 43 88 46 C 83 47 79 45 78 40 Z" fill="url(#pLeaf)" opacity="0.75" />
+              {/* Soft contact shadow */}
+              <Ellipse cx="56" cy="92" rx="36" ry="7" fill="url(#pShadow)" />
+              {/* Bowl body and rim */}
+              <Path d="M18 58 C 20 80 36 92 56 92 C 76 92 92 80 94 58 Z" fill="url(#pBowl)" />
+              <Ellipse cx="56" cy="58" rx="38" ry="11" fill="url(#pRim)" />
+              <Ellipse cx="56" cy="58.5" rx="34" ry="8.5" fill="#5F8A55" />
+              {/* Greens */}
+              <Ellipse cx="56" cy="56" rx="32" ry="8" fill="url(#pGreens)" />
+              <Path d="M28 56 C 32 46 42 44 48 50 C 42 54 34 57 28 56 Z" fill="url(#pLeaf)" />
+              <Path d="M84 56 C 80 46 70 45 64 50 C 70 54 78 57 84 56 Z" fill="url(#pLeaf)" />
+              <Path d="M44 52 C 48 42 58 40 62 47 C 56 51 50 53 44 52 Z" fill="#8DB57C" />
+              {/* Chickpeas */}
+              <Circle cx="38" cy="55" r="3.2" fill="url(#pChick)" />
+              <Circle cx="43" cy="57.5" r="3" fill="url(#pChick)" />
+              <Circle cx="34.5" cy="58.5" r="2.8" fill="url(#pChick)" />
+              {/* Avocado half */}
+              <Ellipse cx="66" cy="50" rx="11" ry="8.5" fill="#3F5F35" />
+              <Ellipse cx="66" cy="49.5" rx="9.6" ry="7.4" fill="url(#pAvo)" />
+              <Circle cx="66.5" cy="50" r="3.9" fill="url(#pPit)" />
+              <Circle cx="65.2" cy="48.6" r="1.1" fill="#FFFFFF" fillOpacity="0.55" />
+              {/* Cherry tomatoes */}
+              <Circle cx="52" cy="54" r="5.2" fill="url(#pTomato)" />
+              <Circle cx="50.3" cy="52.2" r="1.4" fill="#FFFFFF" fillOpacity="0.7" />
+              <Path d="M52 48.8 L 53.6 50 L 52 50.6 L 50.4 50 Z" fill="#5F8A55" />
+              <Circle cx="78" cy="56" r="4.4" fill="url(#pTomato)" />
+              <Circle cx="76.6" cy="54.6" r="1.1" fill="#FFFFFF" fillOpacity="0.65" />
+              {/* Rim highlight */}
+              <Path d="M24 62 C 30 72 40 78 50 80" stroke="#FFFFFF" strokeOpacity="0.6" strokeWidth="1.6" strokeLinecap="round" fill="none" />
+            </Svg>
+          </View>
         </Pressable>
       ) : null}
 
@@ -521,7 +623,7 @@ export default function Home() {
         </>
       ) : null}
 
-      <SideMenu visible={menuOpen} onClose={() => setMenuOpen(false)} name={firstName} />
+      <SideMenu visible={menuOpen} onClose={() => setMenuOpen(false)} name={firstName} footer={USER_MENU_FOOTER} />
     </ScreenShell>
   );
 }

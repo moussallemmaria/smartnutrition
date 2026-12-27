@@ -235,5 +235,6 @@ test('the Clinics screen handles every state, refreshes after creating and sends
   }
   assert.deepEqual(code.match(/\brole\s*:\s*'[A-Za-z]+'/g), ["role: 'ClinicAdmin'"]);
   assert.ok(!/\{clinic\.clinicId\}/.test(screen.replace(/key=\{clinic\.clinicId\}/g, '')), 'the id is a list key only');
-  assert.match(read('components/SystemAdminHome.js'), /router\.push\('\/admin\/clinics'\)/);
+  // A System Administrator bottom-navigation tab.
+  assert.equal(require('./bottomNav').activeTabFor('/admin/clinics', 'systemAdmin')?.label, 'Clinics');
 });

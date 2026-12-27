@@ -10,6 +10,7 @@ import {
   getPlanningReviewStatus,
 } from '../../api/adaptivePlan';
 import { Chip, IconBadge, InfoNote, MealRow, PillButton, TextLink, TextLinks } from '../../components/modern';
+import { PlanBuildingView } from '../../components/PlanBuildingView';
 import { ScreenShell } from '../../components/ScreenShell';
 import { MessageBox } from '../../components/ui';
 import {
@@ -287,11 +288,7 @@ export default function PlanningReviewScreen() {
   if (state.status === 'building') {
     return (
       <ScreenShell variant="modern">
-        <View style={styles.hero}>
-          <ActivityIndicator size="large" color={ui.sageInk} />
-          <Text style={styles.heroTitle}>Building your plan…</Text>
-          <Text style={styles.heroBody}>Choosing meals that fit your targets, preferences and answers.</Text>
-        </View>
+        <PlanBuildingView />
       </ScreenShell>
     );
   }

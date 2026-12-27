@@ -919,6 +919,8 @@ public partial class FoodPhotoAnalysisServiceTests
 
         public int Calls { get; private set; }
         public bool Fail { get; set; }
+        // FR-024: when set, the provider finds no food in the photo (an empty item list).
+        public bool NoFood { get; set; }
         public bool IsConfigured => true;
 
         public Task<FoodPhotoAnalysisProviderResult> AnalyzeAsync(
@@ -929,6 +931,11 @@ public partial class FoodPhotoAnalysisServiceTests
             if (Fail)
             {
                 throw new FoodPhotoAnalysisUnavailableException("Provider failed for tests.");
+            }
+
+            if (NoFood)
+            {
+                return Task.FromResult(new FoodPhotoAnalysisProviderResult([], IsLiveProvider: false, ProviderName: "Test"));
             }
 
             return Task.FromResult(new FoodPhotoAnalysisProviderResult(
@@ -954,16 +961,21 @@ public partial class FoodPhotoAnalysisServiceTests
 
     private sealed class RecordingStorage : IBodyPhotoStorage
     {
+        public int Uploads { get; private set; }
+
         public Task<BodyPhotoStorageResult> UploadAsync(
             Guid userId,
             string accessToken,
             string safeFileName,
             string contentType,
             Stream content,
-            CancellationToken cancellationToken) =>
-            Task.FromResult(new BodyPhotoStorageResult(
+            CancellationToken cancellationToken)
+        {
+            Uploads++;
+            return Task.FromResult(new BodyPhotoStorageResult(
                 BodyPhotoStorageStatus.Success,
                 StoragePath: $"{userId:D}/{safeFileName}"));
+        }
 
         public Task<BodyPhotoStorageResult> DeleteAsync(
             Guid userId,
@@ -1013,7 +1025,10 @@ public partial class FoodPhotoAnalysisServiceTests
             CreateService(provider, new FixedTimeProvider(ClockNow));
 
         public FoodPhotoAnalysisService CreateService(IFoodPhotoAnalysisProvider provider, TimeProvider clock) =>
-            new(this, new RecordingStorage(), provider, clock, PassthroughPlanAccessLoader.Instance);
+            new(this, Storage, provider, clock, PassthroughPlanAccessLoader.Instance);
+
+        // FR-024: shared by every service this test database creates, so tests can see uploads.
+        public RecordingStorage Storage { get; } = new();
 
         public async Task AddSubscriptionAsync(string planCode)
         {

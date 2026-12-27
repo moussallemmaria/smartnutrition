@@ -166,8 +166,11 @@ test('screens and home: routes, endpoints, no retry on changes, no delete', () =
   assert.match(api, /retry: false/);
   assert.doesNotMatch(api, /DELETE/);
   const home = read('src/components/SystemAdminHome.js');
-  assert.match(home, /router\.push\('\/admin\/foods'\)/);
-  assert.match(home, /router\.push\('\/admin\/meals'\)/);
+  // In the Admin side menu's Platform management section.
+  assert.match(home, /<SideMenu visible=\{menuOpen\}[^\n]*sections=\{ADMIN_MENU_SECTIONS\}/);
+  assert.match(home, /key: 'management',\s+title: 'Platform management'/);
+  assert.match(home, /label: 'Foods', href: '\/admin\/foods'/);
+  assert.match(home, /label: 'Meals and recipes', href: '\/admin\/meals'/);
   assert.match(read('src/app/admin/foods.js'), /kindKey="food"/);
   const meals = read('src/app/admin/meals.js');
   assert.match(meals, /kindKey="meal"/);

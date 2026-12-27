@@ -66,11 +66,13 @@ test('meal plan creation: words replace the button while the plan is made', () =
 test('next adaptive plan: a full screen says the plan is being built', () => {
   const source = read('app/planning-review/index.js');
   assertFlagAroundRequest(source, "status: 'building' }));", 'let result = await generateNextAdaptivePlan(', 'setBusy(false);');
-  assert.match(source, /state\.status === 'building'\) \{[\s\S]{0,200}<ActivityIndicator[\s\S]{0,120}Building your plan…/);
+  assert.match(source, /state\.status === 'building'\) \{[\s\S]{0,120}<PlanBuildingView \/>/);
+  // The moving bar takes the place of the spinner.
+  assert.match(read('components/PlanBuildingView.js'), /accessibilityLiveRegion="polite"[\s\S]*Building your plan…<\/Text>[\s\S]*<Animated\.View style=\{\[styles\.sweep/);
 });
 
 test('AI assistant: "Thinking…" while the answer is prepared', () => {
   const source = read('app/assistant/index.js');
-  assertFlagAroundRequest(source, 'setBusy(true);', 'const result = await askAssistant(', 'setBusy(false);');
+  assertFlagAroundRequest(source, 'setBusy(true);', 'result = await askAssistant(', 'setBusy(false);');
   assert.match(source, /busy \? \([\s\S]{0,500}<ActivityIndicator[\s\S]{0,120}Thinking…/);
 });

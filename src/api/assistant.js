@@ -8,7 +8,7 @@ import {
 
 // Longer than the server's longest AI wait (60 s), and never sent again automatically: a second send could be
 // answered, stored and counted twice (NFR-008).
-const ASK_TIMEOUT_MS = 75000;
+const ASK_TIMEOUT_MS = 90000;
 
 function unauthorized() {
   return {

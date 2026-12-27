@@ -292,9 +292,11 @@ test('the dish API module sends GET, one POST create, one PUT and status POSTs o
 
 test('the screen is reachable after Restaurants, never renames, moves or deletes', () => {
   const home = read('components/SystemAdminHome.js');
-  assert.match(home, /router\.push\('\/admin\/dishes'\)/);
-  assert.ok(home.indexOf("'/admin/restaurants'") < home.indexOf("'/admin/dishes'"));
-  assert.equal((home.match(/title="Dishes"/g) || []).length, 1);
+  // Dishes is the first Platform management entry in the Admin side menu; Restaurants is a bottom tab.
+  assert.match(home, /<SideMenu visible=\{menuOpen\}[^\n]*sections=\{ADMIN_MENU_SECTIONS\}/);
+  assert.equal((home.match(/label: 'Dishes', href: '\/admin\/dishes'/g) || []).length, 1);
+  const nav = require('./bottomNav');
+  assert.ok(nav.SYSTEM_ADMIN_NAV_TABS.some((tab) => tab.href === '/admin/restaurants'));
   const screen = read('app/admin/dishes.js');
   assert.match(screen, /from '\.\.\/\.\.\/api\/adminDishes'/);
   assert.match(screen, /listAdminRestaurants\(session\.accessToken, \{ \.\.\.query, status: activeOnly \? 'Active' : null/);

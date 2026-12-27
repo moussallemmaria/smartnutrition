@@ -47,6 +47,10 @@ public sealed class FoodPhotoResult<T> where T : class
 /// </summary>
 public sealed class FoodPhotoAnalysisService
 {
+    /// <summary>FR-024: shown when the provider finds no food; the attempt does not use the allowance.</summary>
+    public const string NoFoodDetectedMessage =
+        "No food was detected in that photo. Try a photo of a meal or snack. This didn't use your monthly allowance.";
+
     private readonly IUserDatabase _database;
     private readonly IBodyPhotoStorage _storage;
     private readonly IFoodPhotoAnalysisProvider _provider;
@@ -247,6 +251,16 @@ public sealed class FoodPhotoAnalysisService
             return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(
                 FoodPhotoOutcome.ProviderUnavailable,
                 "Food photo analysis is temporarily unavailable. Try again in a moment.");
+        }
+
+        // FR-024: no food in the photo is not a successful analysis. Stop before uploading or saving anything,
+        // so nothing is stored and the monthly allowance is not used.
+        if (completion.Items is not { Count: > 0 })
+        {
+            await scope.CommitAsync(cancellationToken);
+            return FoodPhotoResult<FoodPhotoAnalysisResponse>.Fail(
+                FoodPhotoOutcome.InvalidRequest,
+                NoFoodDetectedMessage);
         }
 
         // Re-check after the provider so concurrent analyses cannot easily double-spend the monthly cap.

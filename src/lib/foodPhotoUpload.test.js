@@ -197,3 +197,81 @@ test('executeFoodPhotoAnalyze maps network failures without reaching the server'
   assert.equal(result.networkError, true);
   assert.match(result.title, /Could not reach the server/);
 });
+
+// FR-024: run the real src/api/foodPhoto.js (and http.js) with a fake fetch. Only Expo / React Native / config are
+// stubbed; the files are transpiled by the project's Babel. No network, no real upload, no AI call.
+function loadFoodPhotoApi() {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const Module = require('node:module');
+  const babel = require('@babel/core');
+  const stubs = {
+    'react-native': { Platform: { OS: 'ios' } },
+    'expo/fetch': { fetch: async () => { throw new Error('real fetch must not be used'); } },
+    'expo-file-system': { File: class {} },
+    [path.join(__dirname, '../config')]: { API_BASE_URL: 'http://192.168.0.110:5228', API_CONFIG_ERROR: null },
+    [path.join(__dirname, 'apiCache')]: { invalidateUserData: () => {} },
+  };
+  const cache = new Map();
+  function load(file) {
+    if (cache.has(file)) return cache.get(file).exports;
+    const source = fs.readFileSync(file, 'utf8');
+    const isEsm = /^\s*(import|export)\s/m.test(source);
+    if (!isEsm) return require(file);
+    const { code } = babel.transformSync(source, {
+      filename: file,
+      babelrc: false,
+      configFile: false,
+      plugins: ['@babel/plugin-transform-modules-commonjs'],
+    });
+    const mod = { exports: {} };
+    cache.set(file, mod);
+    const localRequire = (request) => {
+      if (stubs[request]) return stubs[request];
+      if (request.startsWith('.')) {
+        const base = path.resolve(path.dirname(file), request);
+        if (stubs[base]) return stubs[base];
+        const resolved = fs.existsSync(`${base}.js`) ? `${base}.js` : path.join(base, 'index.js');
+        return load(resolved);
+      }
+      return Module.createRequire(file)(request);
+    };
+    new Function('exports', 'require', 'module', '__filename', '__dirname', code)(
+      mod.exports, localRequire, mod, file, path.dirname(file));
+    return mod.exports;
+  }
+  return load(path.join(__dirname, '../api/foodPhoto.js'));
+}
+
+async function analyzeWith400(body) {
+  const { analyzeFoodPhoto } = loadFoodPhotoApi();
+  return analyzeFoodPhoto('tok', { uri: 'file:///photo.jpg', mimeType: 'image/jpeg', name: 'photo.jpg' }, {
+    platform: 'ios',
+    createExpoFile: () => fakeExpoFile(),
+    FormDataCtor: FakeFormData,
+    nativeFetch: async () => ({ status: 400, ok: false, json: async () => body }),
+    baseUrl: 'http://192.168.0.110:5228',
+  });
+}
+
+const NO_FOOD = "No food was detected in that photo. Try a photo of a meal or snack. This didn't use your monthly allowance.";
+
+test('FR-024: a 400 with errors.photo shows that exact message as the title', async () => {
+  const result = await analyzeWith400({
+    title: 'One or more validation errors occurred.',
+    status: 400,
+    errors: { photo: [NO_FOOD] },
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.title, NO_FOOD);
+  assert.equal(result.kind, 'danger');
+});
+
+test('FR-024: a 400 without errors keeps the current title', async () => {
+  const withTitle = await analyzeWith400({ title: 'Use a JPEG, PNG, or WebP food photo.' });
+  assert.equal(withTitle.ok, false);
+  assert.equal(withTitle.title, 'Use a JPEG, PNG, or WebP food photo.');
+  const empty = await analyzeWith400({});
+  assert.equal(empty.ok, false);
+  assert.equal(empty.title, 'Check the photo and try again.');
+});

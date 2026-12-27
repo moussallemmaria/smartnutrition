@@ -222,8 +222,8 @@ test('the Clinics screen offers the right action, confirms first, disables while
   assert.match(screen, /confirm: confirmAction/);
   assert.match(screen, /listAdminUsers\(session\.accessToken, \{ \.\.\.query, role: 'ClinicAdmin', status: 'Active', pageSize: LIMITS\.pageSize \}\)/);
   assert.match(screen, /const managers = eligibleManagers\(list, clinic\);/);
-  assert.match(screen, /<Text style=\{styles\.lineLabel\}>Current manager<\/Text>/);
-  assert.match(screen, /<Text style=\{styles\.lineLabel\}>New manager<\/Text>/);
+  assert.match(screen, /<Text style=\{styles\.swapLabel\}>Current manager<\/Text>/);
+  assert.match(screen, /<Text style=\{styles\.swapLabel\}>New manager<\/Text>/);
   assert.match(screen, /disabled=\{!selected \|\| busy\}/);
   assert.match(screen, /disabled=\{assigning \|\| data\.loading\}/);
   assert.match(screen, /emptyManagersMessage\(query\.search\)/);

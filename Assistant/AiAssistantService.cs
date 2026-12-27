@@ -369,7 +369,17 @@ public sealed class AiAssistantService
                         "The AI nutrition assistant returned an empty answer. Try again in a moment.");
                 }
 
-                assistantOutcome = "Answered";
+                // FR-023: the provider's own refusal is a refusal too: standard message, not counted.
+                if (NutritionAssistantScope.IsModelRefusal(assistantBody))
+                {
+                    assistantBody = NutritionAssistantScope.RefusalMessage;
+                    assistantOutcome = "Refused";
+                }
+                else
+                {
+                    assistantOutcome = "Answered";
+                }
+
                 providerIsLive = completion.IsLiveProvider;
             }
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
@@ -416,7 +426,9 @@ public sealed class AiAssistantService
             MessageID = Guid.NewGuid(),
             ConversationID = conversation.ConversationID,
             Sender = "User",
-            Outcome = "Answered",
+            // FR-023: the question carries its reply's outcome, so a refused off-topic question is stored as Refused
+            // and never counts against the monthly allowance (only answered questions are counted).
+            Outcome = assistantOutcome,
             Body = text,
             CreatedAt = now
         };
@@ -530,6 +542,7 @@ public sealed class AiAssistantService
                 on message.ConversationID equals conversation.ConversationID
             where conversation.UserID == userId
                 && message.Sender == "User"
+                && message.Outcome == "Answered"
                 && message.CreatedAt >= monthStartUtc
                 && message.CreatedAt < monthEndUtcExclusive
             select message.MessageID).CountAsync(cancellationToken);

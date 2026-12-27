@@ -76,8 +76,8 @@ public sealed class OpenAiCompatibleNutritionAssistantProvider : INutritionAssis
                     "You are SmartNutrition's nutrition assistant. Answer only questions about "
                     + "nutrition, food, calories, macronutrients, meal planning, recipes, water, "
                     + "dietary preferences, and the user's nutrition plan. Be concise and practical. "
-                    + "Do not give medical diagnoses. If asked something unrelated, say you can only "
-                    + "help with nutrition topics."
+                    + "Do not give medical diagnoses. If the question is not about nutrition, reply with exactly "
+                    + NutritionAssistantScope.ModelRefusalMarker + " and nothing else."
                     + (request.UserContext?.ToPromptText() is { Length: > 0 } restrictions ? " " + restrictions : string.Empty)
             }
         };

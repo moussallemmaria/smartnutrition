@@ -1,7 +1,8 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { listDietitians } from '../../api/dietitians';
 import { ScreenShell } from '../../components/ScreenShell';
 import { BottomSheet, SoftNote } from '../../components/calmPage';
@@ -15,7 +16,6 @@ import {
 import { clearSession, loadSession } from '../../session';
 import { font, ui } from '../../theme';
 
-const HERO = require('../../../assets/images/dietitians/notebook.jpg');
 const AVATAR_TONES = ['sage', 'lavender', 'blush', 'mist', 'sand'];
 
 const EMPTY_FILTERS = {
@@ -136,14 +136,47 @@ export default function DietitiansBrowseScreen() {
   return (
     <ScreenShell variant="modern" title="Dietitians">
       <View style={styles.hero}>
-        <Image source={HERO} style={styles.heroImage} resizeMode="cover" accessibilityIgnoresInvertColors />
-        <View style={styles.heroLabel}>
-          <Text style={styles.heroTitle}>Find a dietitian</Text>
-          <Text style={styles.meta}>
-            {state.status === 'ready' && state.totalVerified != null
-              ? `${state.totalVerified} verified dietitian${Number(state.totalVerified) === 1 ? '' : 's'}`
-              : 'Verified dietitians'}
+        <Svg style={StyleSheet.absoluteFill} viewBox="0 0 360 140" preserveAspectRatio="xMidYMid slice">
+          <Defs>
+            <LinearGradient id="dietHeroBg" x1="0" y1="0" x2="1" y2="1">
+              <Stop offset="0" stopColor="#E4EEDC" />
+              <Stop offset="0.65" stopColor="#F1F2EA" />
+              <Stop offset="1" stopColor="#EEE8F6" />
+            </LinearGradient>
+            <LinearGradient id="dietHeroBlob" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor="#E3DAF3" stopOpacity="0.95" />
+              <Stop offset="1" stopColor="#D5E6CB" stopOpacity="0.9" />
+            </LinearGradient>
+          </Defs>
+          <Rect x="0" y="0" width="360" height="140" fill="url(#dietHeroBg)" />
+          <Path d="M244 -14 C 310 -10 376 26 372 84 C 368 134 316 158 264 148 C 220 140 200 104 210 66 C 218 34 206 -16 244 -14 Z" fill="url(#dietHeroBlob)" />
+          <Circle cx="296" cy="72" r="34" fill="#FFFFFF" fillOpacity="0.7" />
+          <Circle cx="296" cy="62" r="11" fill="#A8C69A" />
+          <Path d="M274 94 C 276 80 286 76 296 76 C 306 76 316 80 318 94 Z" fill="#A8C69A" />
+          <Path d="M322 42 C 336 40 344 50 340 62 C 328 62 320 54 322 42 Z" fill="#8FB27F" fillOpacity="0.8" />
+          <Circle cx="22" cy="132" r="32" fill="#FFFFFF" fillOpacity="0.4" />
+          <Circle cx="198" cy="14" r="3" fill="#B9A9D9" fillOpacity="0.8" />
+          <Circle cx="214" cy="122" r="2.5" fill="#A8C69A" />
+        </Svg>
+        <View style={[styles.heroBadge, { top: 16, right: 104, backgroundColor: '#ECE6F6' }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Ionicons name="nutrition" size={15} color="#6B5C8E" />
+        </View>
+        <View style={[styles.heroBadge, { top: 98, right: 22, backgroundColor: 'rgba(255,255,255,0.85)' }]} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Ionicons name="heart" size={14} color="#A0606A" />
+        </View>
+        <View style={styles.heroText}>
+          <Text style={styles.heroTitle} accessibilityRole="header">
+            Your nutrition journey starts here
           </Text>
+          <Text style={styles.heroSubtitle}>Connect with verified dietitians who understand your goals.</Text>
+          <View style={styles.heroCount}>
+            <Ionicons name="shield-checkmark" size={11} color={TONES.sage.ink} />
+            <Text style={styles.heroCountText}>
+              {state.status === 'ready' && state.totalVerified != null
+                ? `${state.totalVerified} verified dietitian${Number(state.totalVerified) === 1 ? '' : 's'}`
+                : 'Verified dietitians'}
+            </Text>
+          </View>
         </View>
       </View>
 
@@ -311,10 +344,13 @@ const styles = StyleSheet.create({
   centerText: { textAlign: 'center' },
   pressed: { opacity: 0.8 },
   grow: { flex: 1, gap: 2 },
-  hero: { height: 140, borderRadius: 24, overflow: 'hidden', backgroundColor: ui.sage },
-  heroImage: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
-  heroLabel: { position: 'absolute', left: 12, bottom: 12, backgroundColor: ui.card, borderRadius: 16, paddingVertical: 8, paddingHorizontal: 12, gap: 1 },
-  heroTitle: { fontFamily: font.bold, fontSize: 16, color: ui.ink },
+  hero: { height: 140, borderRadius: 24, overflow: 'hidden', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(94,127,82,0.12)' },
+  heroBadge: { position: 'absolute', width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
+  heroText: { width: '64%', paddingLeft: 18, gap: 5 },
+  heroTitle: { fontFamily: font.bold, fontSize: 19, lineHeight: 24, color: ui.ink, letterSpacing: -0.4 },
+  heroSubtitle: { fontFamily: font.regular, fontSize: 12, lineHeight: 17, color: ui.inkSoft },
+  heroCount: { flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 4, marginTop: 2, paddingHorizontal: 9, paddingVertical: 3, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.85)', borderWidth: 1, borderColor: ui.sage },
+  heroCountText: { fontFamily: font.semibold, fontSize: 11, color: TONES.sage.ink },
   selected: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: ui.sage, borderRadius: 22, paddingVertical: 12, paddingLeft: 12, paddingRight: 8 },
   selectedMain: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   kicker: { fontFamily: font.medium, fontSize: 12, color: ui.inkSoft },

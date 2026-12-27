@@ -195,7 +195,19 @@ test('both screens handle loading, empty, error, forbidden and signed-out states
 
 test('the System Administrator home links to the overview and the user directory, keeping the existing tiles', () => {
   const home = read('components/SystemAdminHome.js');
-  for (const route of ['/admin/overview', '/admin/users', '/admin/platform-fees', '/admin/dietitian-applications', '/profile']) {
-    assert.ok(home.includes(`router.push('${route}')`), route);
-  }
+  assert.ok(home.includes("router.push('/admin/overview')"));
+  // Users and Profile are bottom tabs; the drawer also pins Profile and Sign out at the bottom.
+  const nav = require('./bottomNav');
+  assert.deepEqual(
+    nav.SYSTEM_ADMIN_NAV_TABS.map((tab) => [tab.label, tab.href]),
+    [['Home', '/home'], ['Users', '/admin/users'], ['Clinics', '/admin/clinics'], ['Restaurants', '/admin/restaurants'], ['Profile', '/profile']],
+  );
+  assert.match(home, /sections=\{ADMIN_MENU_SECTIONS\} footer=\{ADMIN_MENU_FOOTER\}/);
+  assert.match(home, /key: 'profile', label: 'Profile'[^\n]*href: '\/profile'/);
+  assert.match(home, /key: 'signout'[\s\S]*?await signOutSession\(\);\s+router\.replace\('\/welcome'\)/);
+  assert.match(home, /label: 'Dietitian applications', href: '\/admin\/dietitian-applications'/);
+  assert.match(read('app/home.js'), /setAccountKind\('systemAdmin', session\.user\?\.id \?\? null\)/);
+  // Platform fees moved to the side menu's Platform operations section.
+  assert.match(home, /<SideMenu visible=\{menuOpen\}[^\n]*sections=\{ADMIN_MENU_SECTIONS\}/);
+  assert.match(home, /label: 'Platform fees', href: '\/admin\/platform-fees'/);
 });
