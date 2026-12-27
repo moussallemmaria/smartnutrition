@@ -19,7 +19,7 @@ An active person opens Home (5 requests) and then does something every 3 to 7 se
 
 **On this computer only.** The complete API (commit `25e9672`) ran against a throwaway local PostgreSQL 17 with the project's row-level security and synthetic data (50,400 meals, 151,200 meal options, 134,400 water rows, 100,000 water logs). Test sign-ins were signed with a random key made for the test. Azure, Supabase and AI services were not contacted. Everything was deleted afterwards.
 
-It imitated the hosted setup: one processor core (Azure Basic B1 has one), 0.1 s for each trip to the database, and the number of database connections. Supabase lists 15 as the default pool size and 60 as the database maximum for a free project ([compute sizes](https://supabase.com/docs/guides/platform/compute-and-disk)). The isolated project's own setting was not looked up.
+It imitated the hosted setup: one processor core (Azure Basic B1 has one), 0.1 s for each trip to the database, and the number of database connections. Supabase lists 15 as the default pool size and 60 as the database maximum for a free project ([compute sizes](https://supabase.com/docs/guides/platform/compute-and-disk)). The isolated project was at 15 too (seen 2026-12-27, before the change in section 5).
 
 Tools: `Scripts/nfr011-load-test/` (`seed.sql`, `latency-proxy.mjs`, `load.mjs`). They refuse other databases and other computers.
 
@@ -52,10 +52,10 @@ New users who all pressed the button at the same moment (40 connections):
 
 The first runs, without warm-up, were slower (50 people, 40 connections: Home median 2.3 s), because opening a database connection takes several trips.
 
-## 5. Proposed changes (not made)
+## 5. Changes
 
-1. Raise the pool size of the isolated project from 15 to 40 (Supabase dashboard, Database settings). It is free and needs no code. The database allows 60 in total, so Supabase's own services keep some.
-2. Fewer trips when choosing a meal and saving water, as already done for Home.
+1. **Done 2026-12-27, approved by Maria Moussallem:** pool size of the isolated project raised from 15 to 40 (Supabase dashboard, Database settings), free and without code. The page still showed 40 after a reload. The setting counts per database login, and the database allows 60 in total: the main login can use 40, and the second login used 3 in the tests. If the total ever runs out, lower it. The hosted app was not load tested afterwards. To undo: set it back to 15.
+2. **Proposed, not made:** fewer trips when choosing a meal and saving water, as already done for Home.
 
 ## 6. Limits
 
