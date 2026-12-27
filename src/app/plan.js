@@ -886,7 +886,7 @@ export default function PlanScreen() {
 
           <Modal
             visible={Boolean(sheetSlot)}
-            transparent
+            transparent statusBarTranslucent
             animationType="slide"
             onRequestClose={() => setSheetSlotId(null)}
           >
@@ -917,7 +917,7 @@ export default function PlanScreen() {
         </>
       )}
 
-      <Modal visible={menuOpen} transparent animationType="fade" onRequestClose={() => setMenuOpen(false)}>
+      <Modal visible={menuOpen} transparent statusBarTranslucent animationType="fade" onRequestClose={() => setMenuOpen(false)}>
         {/* The backdrop is beside the menu, not around it: around it, VoiceOver sees one single button. */}
         <View style={styles.menuBackdrop}>
           <Pressable
@@ -975,7 +975,7 @@ export default function PlanScreen() {
         </View>
       </Modal>
 
-      <Modal visible={Boolean(prompt)} transparent animationType="fade" onRequestClose={() => setPendingSlot(null)}>
+      <Modal visible={Boolean(prompt)} transparent statusBarTranslucent animationType="fade" onRequestClose={() => setPendingSlot(null)}>
         <View style={styles.dialogBackdrop}>
           <View style={styles.dialog} accessibilityViewIsModal onAccessibilityEscape={() => setPendingSlot(null)}>
             <Text style={styles.dialogTitle} accessibilityRole="header">

@@ -153,7 +153,7 @@ function DeleteAccountDialog({
   const google = confirmMethod === 'google';
   const blocked = deleting || (!google && !password);
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={deleting ? undefined : onCancel}>
+    <Modal visible={visible} transparent statusBarTranslucent animationType="fade" onRequestClose={deleting ? undefined : onCancel}>
       <View style={styles.dialogBackdrop}>
         <View style={styles.dialog} accessibilityViewIsModal accessibilityRole="alert">
           <View style={styles.dialogIcon}>

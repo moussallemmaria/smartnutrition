@@ -26,3 +26,38 @@ test('NFR-001: every photo loaded from an address is shrunk on Android', () => {
   }
   assert.ok(found >= 6, `only ${found} photos found`);
 });
+
+test('NFR-001 water reminders open even when the phone cannot set a reminder', () => {
+  const screen = fs.readFileSync(path.join(__dirname, '../app/water-reminders/index.js'), 'utf8');
+  const calls = screen.split('await syncWaterReminderSchedule(').slice(1);
+  assert.equal(calls.length, 2);
+  for (const call of calls) assert.match(call.slice(0, call.indexOf(';')), /\.catch\(/);
+  assert.match(screen, /if \(!sync\) \{\s*setNotice\(\{ kind: 'warning'/);
+});
+
+test('NFR-001 the page moves above the keyboard on every phone, also on Android 10', () => {
+  for (const name of ['ScreenShell', 'AuthLayout', 'StepShell']) {
+    const shell = fs.readFileSync(path.join(__dirname, `../components/${name}.js`), 'utf8');
+    assert.match(shell, /<KeyboardAvoidingView[^>]*behavior="padding"/, name);
+  }
+});
+
+test('NFR-001 every sheet reaches the bottom of the screen on Android 10', () => {
+  const files = [path.join(__dirname, '../app'), path.join(__dirname, '../components')].flatMap((folder) =>
+    fs.readdirSync(folder, { recursive: true }).filter((file) => file.endsWith('.js')).map((file) => path.join(folder, file)));
+  let sheets = 0;
+  for (const file of files) {
+    for (const [tag] of fs.readFileSync(file, 'utf8').matchAll(/<Modal\b[^>]*/g)) {
+      sheets += 1;
+      assert.match(tag, /statusBarTranslucent/, file);
+    }
+  }
+  assert.ok(sheets >= 10);
+});
+
+test('NFR-001 a refused notification channel does not stop the reminders', () => {
+  for (const name of ['waterReminderScheduler', 'appointmentReminderScheduler']) {
+    const source = fs.readFileSync(path.join(__dirname, `${name}.js`), 'utf8');
+    assert.match(source, /try \{\s*await Notifications\.setNotificationChannelAsync\([\s\S]*?\}\);\s*\} catch \{/, name);
+  }
+});

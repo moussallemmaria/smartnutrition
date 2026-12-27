@@ -24,12 +24,16 @@ export const openAppointmentReminderSettings = openSystemNotificationSettings;
 
 async function ensureAndroidChannel() {
   if (Platform.OS !== 'android') return;
-  await Notifications.setNotificationChannelAsync(APPOINTMENT_REMINDER_CHANNEL_ID, {
-    name: 'Appointment reminders',
-    importance: Notifications.AndroidImportance.HIGH,
-    vibrationPattern: [0, 250, 150, 250],
-    lightColor: '#7FB77E',
-  });
+  try {
+    await Notifications.setNotificationChannelAsync(APPOINTMENT_REMINDER_CHANNEL_ID, {
+      name: 'Appointment reminders',
+      importance: Notifications.AndroidImportance.HIGH,
+      vibrationPattern: [0, 250, 150, 250],
+      lightColor: '#7FB77E',
+    });
+  } catch {
+    // NFR-001: Expo Go on Android refuses to make a channel. The reminders still arrive on the phone's standard one.
+  }
 }
 
 /** Sign-out / no session: remove appointment reminders only. */

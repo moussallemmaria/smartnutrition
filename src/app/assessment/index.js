@@ -808,7 +808,7 @@ export default function AssessmentScreen() {
         </SoftNote>
       ) : null}
 
-      <Modal visible={privacyOpen} transparent animationType="slide" onRequestClose={closePrivacy}>
+      <Modal visible={privacyOpen} transparent statusBarTranslucent animationType="slide" onRequestClose={closePrivacy}>
         <View style={styles.sheetWrap}>
           <Pressable style={styles.sheetBackdrop} onPress={closePrivacy} accessibilityRole="button" accessibilityLabel="Close" />
           <View style={styles.sheet} accessibilityViewIsModal onAccessibilityEscape={closePrivacy}>

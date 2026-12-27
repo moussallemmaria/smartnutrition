@@ -106,7 +106,11 @@ export default function WaterRemindersScreen() {
     setTodayWater(water);
 
     if (next.enabled && permission === 'granted') {
-      await syncWaterReminderSchedule(next, { skipTodayBecauseComplete: skipToday, daysAhead: 2 });
+      // NFR-001: some phones cannot set reminders (Expo Go on Android). The page must still open and say so.
+      const sync = await syncWaterReminderSchedule(next, { skipTodayBecauseComplete: skipToday, daysAhead: 2 }).catch(() => null);
+      if (!sync) {
+        setNotice({ kind: 'warning', title: 'This phone could not set the reminders. Try saving again.' });
+      }
     }
 
     setLoading(false);
@@ -230,7 +234,7 @@ export default function WaterRemindersScreen() {
   const ringSize = compact ? 64 : 78;
 
   return (
-    <ScreenShell variant="modern" title="Water reminders" onBack={() => router.back()} disableContentScroll={fitsOneScreen}>
+    <ScreenShell variant="modern" title="Water reminders" onBack={() => router.back()} disableContentScroll={fitsOneScreen && !notice}>
       <View style={[styles.page, compact && styles.pageCompact]}>
         {/* Today: glasses drunk, the next reminder, and the switch. */}
         <View style={[styles.today, compact && styles.todayCompact]}>

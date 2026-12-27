@@ -310,7 +310,7 @@ export default function ComparisonScreen() {
           ))
         : null}
 
-      <Modal visible={Boolean(sheet)} transparent animationType="slide" onRequestClose={() => setSheet(null)}>
+      <Modal visible={Boolean(sheet)} transparent statusBarTranslucent animationType="slide" onRequestClose={() => setSheet(null)}>
         <View style={styles.sheetWrap}>
           <Pressable style={styles.sheetBackdrop} onPress={() => setSheet(null)} accessibilityRole="button" accessibilityLabel="Close" />
           <View style={styles.sheet} accessibilityViewIsModal onAccessibilityEscape={() => setSheet(null)}>

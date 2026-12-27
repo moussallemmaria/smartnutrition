@@ -254,7 +254,7 @@ export default function WorkoutTrackingScreen() {
         <PillButton title="+ Add a workout" onPress={openAdd} disabled={saving} />
       </View>
 
-      <Modal visible={sheetOpen} transparent animationType="slide" onRequestClose={closeSheet}>
+      <Modal visible={sheetOpen} transparent statusBarTranslucent animationType="slide" onRequestClose={closeSheet}>
         <View style={styles.sheetWrap}>
           <Pressable style={styles.sheetBackdrop} onPress={closeSheet} accessibilityRole="button" accessibilityLabel="Close" />
           <View style={styles.sheet} accessibilityViewIsModal onAccessibilityEscape={closeSheet}>
