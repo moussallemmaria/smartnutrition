@@ -755,7 +755,7 @@ export default function AssessmentScreen() {
           <Text style={scanHero.title} accessibilityRole="header">
             Understand your progress
           </Text>
-          <Text style={scanHero.subtitle}>Your private AI-powered body scan.</Text>
+          <Text style={scanHero.subtitle}>Your private body scan.</Text>
           <View style={scanHero.chip}>
             <Ionicons name="shield-checkmark" size={11} color={TONES.sage.ink} />
             <Text style={scanHero.chipText}>{provider.external ? 'AI estimate · photos stay private' : 'Simulated demo · photos stay private'}</Text>
