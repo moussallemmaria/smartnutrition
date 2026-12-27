@@ -145,6 +145,8 @@ test('larger phone text is allowed and never cut off without scrolling', () => {
   for (const { name, code } of screens()) {
     // A page without scrolling must hold its own list, or scroll when the text is larger.
     if (/<ScreenShell[^>]*disableContentScroll(?!=)/.test(code)) assert.match(code, /<(ScrollView|FlatList)/, name);
+    // A picture header that hides what does not fit must grow with its text.
+    assert.doesNotMatch(code, /\{ height: \d{3}, [^}\n]*overflow: 'hidden', justifyContent/, name);
     assert.doesNotMatch(code, /allowFontScaling=\{false\}|allowFontScaling: false|maxFontSizeMultiplier=\{1\}/, name);
   }
 });

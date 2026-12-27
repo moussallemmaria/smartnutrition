@@ -21,6 +21,18 @@ All app screens and components were inspected as source code: 219 `Pressable` bu
 - In the web version with fake data: the plan menu opens, each item is a separate button, choosing one works, and touching outside closes it. With text size simulated at 1.6, Activity scrolls.
 - iPhone check by Maria on 2026-12-26 (Expo Go, commit `6beff66`) with larger text: Home, Water reminders and Activity scroll to the bottom and every button is fully visible. With VoiceOver, the plan menu is read line by line and the two-finger Z closes it.
 
+## Recheck of the redesigned screens (2026-12-27)
+
+Sarah Hijazi's redesign (merge `420d27a`) changed Home, the assistant, body scan, restaurants, dietitians, nutrition, appointments, profile, the plan choice, and the administrator and clinic pages. The inspection was repeated on all of them as source code: every button has a role and a name, every field has a label, and the new text colors reach 4.5 to 1 on white.
+
+| Found | Fixed |
+|---|---|
+| The picture headers of body scan, restaurants and dietitians had a fixed height, so large text would be cut off | They grow with the text |
+| "Building your plan" was not marked as a running process, was not announced on iPhone, and its spoken label changed every few seconds | Announced once, with a fixed text |
+| With large text, "Next visit" in My appointments hid the time | It may use two lines |
+
+Seen on a virtual Android 10 phone with normal and with 1.6 times larger text: Home, body scan, restaurants, dietitians, nutrition, assistant, profile, appointments. The assistant's new menu gives a name to each of its buttons. The administrator and clinic pages, the plan choice and "Building your plan" were only read as code. No screen reader was used in this recheck.
+
 ## Limits
 
 - With VoiceOver, only the plan menu was checked on an iPhone, not every page. TalkBack (Android) is not checked.

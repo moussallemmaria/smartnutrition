@@ -47,6 +47,8 @@ Earlier checks on Android phones (FR-003, FR-063, FR-067, FR-068) did not record
 - Android 17 was looked at again after the fixes, on the sign-in page only: the page still moves above the keyboard, without extra space.
 - `src/lib/mobileCompatibility.test.js` checks all four fixes.
 
+**After Sarah Hijazi's redesign (merge `420d27a`, 2026-12-27):** Home, body scan, restaurants, dietitians, nutrition, assistant, profile, appointments and food log were opened again on Android 10 and shown correctly. The assistant's new menu opens, the back button closes it, and the text box stays above the keyboard. Maria looked at the new screens on her iPhone and reported no problem. The administrator and clinic pages were not opened on Android.
+
 The app code for iOS and Android was also built without errors on 2026-12-26 (`expo export`).
 
 ## Limits

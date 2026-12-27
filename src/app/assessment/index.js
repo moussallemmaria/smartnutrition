@@ -1054,7 +1054,7 @@ const styles = StyleSheet.create({
 
 // Body scan header only.
 const scanHero = StyleSheet.create({
-  card: { height: 130, borderRadius: 24, overflow: 'hidden', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(94,127,82,0.12)' },
+  card: { minHeight: 130, paddingVertical: 12, borderRadius: 24, overflow: 'hidden', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(94,127,82,0.12)' },
   badge: { position: 'absolute', width: 28, height: 28, borderRadius: 10, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
   text: { width: '62%', paddingLeft: 18, gap: 5 },
   title: { fontFamily: font.bold, fontSize: 19, lineHeight: 24, color: ui.ink, letterSpacing: -0.4 },

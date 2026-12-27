@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, Text, View } from 'react-native';
 import { font, ui, uiRadius } from '../theme';
 
 // Friendly hints that rotate while the plan is built. They describe what the planner works on;
@@ -11,6 +11,8 @@ const STEPS = [
   { icon: 'restaurant-outline', text: 'Preparing your meal plan' },
 ];
 
+const SPOKEN = 'Building your plan. This can take a little while. Please keep the app open.';
+
 /**
  * FR-051–055 "Building your plan" screen. Purely visual: it never calls the API, shows no
  * percentage and no completed stages. The screen keeps its own request, error and navigation flow.
@@ -19,6 +21,11 @@ export function PlanBuildingView() {
   const pulse = useRef(new Animated.Value(0)).current;
   const sweep = useRef(new Animated.Value(0)).current;
   const [step, setStep] = useState(0);
+
+  useEffect(() => {
+    // NFR-010: said once. The rotating hints are not read out, or a screen reader would talk every few seconds.
+    if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(SPOKEN);
+  }, []);
 
   useEffect(() => {
     const pulseLoop = Animated.loop(
@@ -45,7 +52,7 @@ export function PlanBuildingView() {
   const sweepX = sweep.interpolate({ inputRange: [0, 1], outputRange: [-90, 230] });
 
   return (
-    <View style={styles.root} accessibilityLiveRegion="polite" accessibilityLabel={`Building your plan. ${STEPS[step].text}.`}>
+    <View style={styles.root} accessible accessibilityRole="progressbar" accessibilityLiveRegion="polite" accessibilityLabel={SPOKEN}>
       <View style={styles.card}>
         <View style={styles.markWrap}>
           <Animated.View style={[styles.ring, { opacity: ringOpacity, transform: [{ scale: ringScale }] }]} />

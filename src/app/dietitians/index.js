@@ -344,7 +344,7 @@ const styles = StyleSheet.create({
   centerText: { textAlign: 'center' },
   pressed: { opacity: 0.8 },
   grow: { flex: 1, gap: 2 },
-  hero: { height: 140, borderRadius: 24, overflow: 'hidden', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(94,127,82,0.12)' },
+  hero: { minHeight: 140, paddingVertical: 12, borderRadius: 24, overflow: 'hidden', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(94,127,82,0.12)' },
   heroBadge: { position: 'absolute', width: 30, height: 30, borderRadius: 10, alignItems: 'center', justifyContent: 'center', shadowColor: '#000', shadowOpacity: 0.06, shadowRadius: 4, shadowOffset: { width: 0, height: 2 }, elevation: 1 },
   heroText: { width: '64%', paddingLeft: 18, gap: 5 },
   heroTitle: { fontFamily: font.bold, fontSize: 19, lineHeight: 24, color: ui.ink, letterSpacing: -0.4 },
