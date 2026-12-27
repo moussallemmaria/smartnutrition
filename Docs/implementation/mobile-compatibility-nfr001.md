@@ -7,7 +7,7 @@
 | System | Supported | Why |
 |---|---|---|
 | iOS | 26 or newer | Chosen by Maria Moussallem on 2026-12-26: the version tested on a real iPhone |
-| Android | 10 or newer (proposed, waiting for Maria) | Android 10 and Android 17 are tested on virtual phones |
+| Android | 10 or newer | Chosen by Maria Moussallem on 2026-12-27: Android 10 and Android 17 are tested on virtual phones |
 
 Expo SDK 58 itself allows iOS 16.4 and Android 7 or newer. The app may run on those versions, but they are not promised, because they were not tested.
 
@@ -59,4 +59,4 @@ The app code for iOS and Android was also built without errors on 2026-12-26 (`e
 
 ## Status
 
-IT. The tests are done. CV needs Maria's approval, together with the choice "Android 10 or newer".
+CV, approved by Maria Moussallem on 2026-12-27, with the limits above.
