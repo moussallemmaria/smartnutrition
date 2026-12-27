@@ -54,7 +54,7 @@ The first runs, without warm-up, were slower (50 people, 40 connections: Home me
 
 ## 5. Changes
 
-1. **Done 2026-12-27, approved by Maria Moussallem:** pool size of the isolated project raised from 15 to 40 (Supabase dashboard, Database settings), free and without code. The page still showed 40 after a reload. The setting counts per database login, and the database allows 60 in total: the main login can use 40, and the second login used 3 in the tests. If the total ever runs out, lower it. The hosted app was not load tested afterwards. To undo: set it back to 15.
+1. **Done 2026-12-27, approved by Maria Moussallem:** pool size of the isolated project raised from 15 to 40 (Supabase dashboard, Database settings), free and without code. The page still showed 40 after a reload. The setting counts per database login, and the database allows 60 in total: the main login can use 40, and the second login used 3 in the tests. If the total ever runs out, lower it. Afterwards Maria confirmed that Home opens on her iPhone; the log shows one first load of 4.1 s (1.8 s was logged on 2026-12-26), one value only and the cause was not looked into. The hosted app was not load tested afterwards. To undo: set it back to 15.
 2. **Proposed, not made:** fewer trips when choosing a meal and saving water, as already done for Home.
 
 ## 6. Limits
