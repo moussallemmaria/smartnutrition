@@ -37,15 +37,21 @@
 
 ## Executive summary
 
-### Status totals (82 FRs) — updated 2026-12-23 (FR-010, FR-012, FR-021, FR-061 and FR-062 IT → CV; FR-052 and FR-054 P → CV; later FR-003 IT → CV)
+### Status totals (82 FRs) — updated 2026-12-23 (FR-010, FR-012, FR-021, FR-061 and FR-062 IT → CV; FR-052 and FR-054 P → CV; later FR-003 IT → CV; 2026-12-26: FR-006 P → CV and FR-023, FR-024, FR-058 IT → CV)
 
 | Status | Count | FRs |
 |---|---:|---|
-| **CV** | 78 | FR-001–FR-005, FR-007–FR-022, FR-025–FR-057, FR-059, FR-060–FR-082 |
-| **IT** | 3 | FR-023, FR-024, FR-058 |
-| **P** | 1 | FR-006 |
+| **CV** | 82 | FR-001–FR-082 |
+| **IT** | 0 | — |
+| **P** | 0 | — |
 | **M** | 0 | — |
-| **Total** | **82** | 78 + 3 + 1 + 0 = 82; each FR appears exactly once |
+| **Total** | **82** | 82 + 0 + 0 + 0 = 82; each FR appears exactly once |
+
+*2026-12-26 (owner-approved status update: FR-006, FR-023, FR-024, FR-058 → CV; FR-083 → CV, addendum):*
+- **FR-023, FR-024, FR-058 IT → CV.** Owner phone tests on the isolated project (2026-12-25/26): AI assistant and food photo analysis, including the Free-plan limits (5 questions, 3 analyses a month), off-topic refusals not counted, the Get Premium button at the limit, and a non-food photo rejected without using the allowance. The OFF_TOPIC and no-food fixes are covered by automated tests (`NutritionAssistantRefusalMarkerTests`, `FoodPhotoAnalysisServiceTests.NoFood`). Limitations kept: the Free limits rely on `UsageLimit` values on each host (SQL still Pending Approval for other hosts); a real AI provider with credits is required.
+- **FR-006 P → CV.** Owner phone test (2026-12-25) after AI credits were added: the real vision provider (Option A, approved 2026-12-22) returned the assessment as expected. Limitation kept: the simulated provider remains the fallback when no provider is configured, and it does **not** produce body-composition estimates.
+- **FR-083 IT → CV** (addendum, outside the 82 totals). Owner phone tests of registration and subscription flows, plus the redesigned Choose Plan screen and Plan Building screen, checked and approved by the owner on 2026-12-26. Items marked Not Device-Tested, Blocked or Deferred in [`fr083-acceptance-test-matrix.md`](fr083-acceptance-test-matrix.md) stay as recorded there.
+- Automated results on 2026-12-26: backend safe suite 2,576/2,576; frontend 962/962.
 
 *2026-12-24 (FR-083 added as an addendum requirement, IT):*
 - **FR-083 Subscription Management → IT** (implemented; device acceptance pending). It is outside the 82-FR SRS v0.2 baseline, so it is tracked separately (see "Addendum requirements" below) and the 82-FR totals above are unchanged.
@@ -388,17 +394,17 @@ All other 79 FRs keep their baseline category. The only code changed since the b
 
 **Why this document's earlier totals differed.** Before this audit the table here still showed CV 45 · IT 5 · P 14 · M 18 because the FR-051–FR-066 and FR-076–FR-079 rows had not been updated after the 2026-12-14 audit (for example FR-060, FR-064–FR-066 were listed as Missing though implemented and verified, and FR-058/FR-059/FR-082 as Partial). Those rows are corrected below to the audited categories; they are corrections of this document, not changes to the requirements.
 
-### Complete and verified (78)
+### Complete and verified (82)
 
 FR-001 (isolated prototype scope), FR-002 (isolated prototype scope; home-plan budget ranking excluded by the approved scope decision), FR-003 (two-device live verification 2026-12-23, regular user; restaurant picks device-local by design), FR-004 (isolated prototype scope; permanent processing implemented but disabled and not live-verified, approved exception), FR-005, FR-007, FR-008, FR-009, FR-010 (real-price budget ranking unverified: `FoodPrices` empty, owner-accepted exception 2026-12-23; budget is a soft preference, not a spending cap), FR-011, FR-012 (phone-verified 2026-12-23), FR-013 (default three / BR-007), FR-014, FR-015, FR-016 (app), FR-017–FR-020, FR-021 (isolated prototype scope; phone-verified 2026-12-23; real-price budget ranking unverified, accepted exception), FR-022, FR-025–FR-050, FR-051, FR-052 (owner-accepted deviation 2026-12-23; owner-approved behaviour phone-verified 2026-12-23; SRS automatic-review criterion not implemented), FR-053, FR-054 (owner-accepted deviation 2026-12-23; owner-approved behaviour phone-verified 2026-12-23; SRS full access lock not implemented), FR-055, FR-056, FR-057, FR-059, FR-060, FR-061 (isolated prototype scope; phone-verified 2026-12-23), FR-062 (isolated prototype scope; owner phone-verified), FR-063, FR-064, FR-065, FR-066, FR-067, FR-068, FR-069 (simulated prototype scope), FR-070 (isolated prototype scope), FR-071 (isolated prototype scope), FR-072 (isolated prototype scope), FR-073 (isolated prototype scope), FR-074 (isolated prototype scope), FR-075 (owner-accepted; January 2027 live billing verification deferred), FR-076 (isolated prototype scope), FR-077 (isolated prototype scope; owner-accepted verification exceptions), FR-078 (isolated prototype scope), FR-079 (isolated prototype scope; weekly progress notice verified live 2026-12-22, earlier exception resolved), FR-080 (isolated prototype scope; owner-accepted exception: body-assessment preservation check not verifiable), FR-081 (isolated prototype scope), FR-082 (isolated prototype scope).
 
-### Implemented but insufficiently tested (3)
+### Implemented but insufficiently tested (0)
 
-FR-023, FR-024, FR-058.
+None. *(2026-12-26: FR-023, FR-024, FR-058 → CV.)*
 
-### Partial (1)
+### Partial (0)
 
-FR-006.
+None. *(2026-12-26: FR-006 → CV.)*
 
 ### Missing (0)
 
@@ -453,8 +459,8 @@ Request/cancel + 30-day wait; permanent processing off by default. *2026-12-22:*
 ### FR-005 — Assessment — **CV**
 Calculator + assessment service/controller tests.
 
-### FR-006 — AI Assessment — **P** / **B** *(simulated approved)*
-Upload/analyze works; **no** body-composition estimates (`SimulatedBodyAssessmentAiProvider`).
+### FR-006 — AI Assessment — **CV** *(2026-12-26, owner phone test with the real vision provider)*
+Upload/analyze works with the real vision provider (Option A, 2026-12-22). The simulated fallback (`SimulatedBodyAssessmentAiProvider`) still gives **no** body-composition estimates when no provider is configured.
 
 ### FR-007 — Body Private Assessment — **CV**
 `BodyPhotoRetentionTests` + retention API.
@@ -495,10 +501,10 @@ HTTP 402 + UI prompt. No in-app purchase.
 ### FR-021 — Multiple Meal Swaps — **CV**
 Multi-swap AC verified. *2026-12-22:* swaps rank by the saved budget from real `FoodPrices` (same rules as FR-010); tests: generator swap test plus a Premium two-swaps-same-day service test. Unverified with real data: `FoodPrices` is empty. *2026-12-23:* IT → CV after the `enforce_meal_swap()` record-field fix and owner phone verification (Lunch, Dinner and Drinks replaced on one day as Premium; selections persisted; restrictions respected; Free allowance enforced). **Accepted exception:** real-price budget ranking not verified.
 ### FR-022 — Multi-Day Plan Editing — **CV**
-### FR-023 — AI Nutrition Assistant Access — **IT**
-Free 5/month when `UsageLimit` seeded; host NULL-limit risk until SQL applied.
-### FR-024 — Food Photo Analysis Access — **IT**
-Free 3/month when seeded; same host risk; vision provider required.
+### FR-023 — AI Nutrition Assistant Access — **CV** *(2026-12-26, owner phone test)*
+Free 5/month when `UsageLimit` seeded; refusals not counted; host NULL-limit risk until SQL applied on other hosts.
+### FR-024 — Food Photo Analysis Access — **CV** *(2026-12-26, owner phone test)*
+Free 3/month when seeded; non-food photos not counted; same host risk; vision provider required.
 ### FR-025 — Adaptive Meal Plans — **CV**
 ### FR-026 — Smart Grocery Lists — **CV**
 **Phone verification (owner-confirmed, isolated project, 2026-12-23):** the Free user received the basic grocery list and the Premium user received the optimized grocery list.
@@ -571,7 +577,7 @@ Audited 2026-12-15 (code, tests, documents and recorded manual evidence; see the
 | FR-055 | Next Plan Generation | CV | `AdaptiveMealPlanServiceTests`, `adaptivePlanUi.test.js` | — |
 | FR-056 | Review/Modifying | CV | Review & modify card (`describeDayModification`); `mealPlanUi.test.js`; actions from FR-014, FR-015, FR-034 | — |
 | FR-057 | Free Day | CV | `PUT …/days/{id}/flexible`; `FreeDayFr057Tests`, `mealPlanUi.test.js` | Drinks on a free day only via food photos. Priority: Should |
-| FR-058 | AI Assistant | IT | Ask AI on every tab; `bottomNav.test.js`, `AiAssistantServiceTests`, `NutritionAssistantUpstreamErrorTests` | Provider and host checks as for FR-023 |
+| FR-058 | AI Assistant | CV | Ask AI on every tab; `bottomNav.test.js`, `AiAssistantServiceTests`, `NutritionAssistantUpstreamErrorTests`; owner phone test 2026-12-25/26 (with FR-023) | Provider and host checks as for FR-023 |
 | FR-059 | AI Assistant Scope Restriction | CV | `NutritionAssistantScope`; `NutritionAssistantScopeFr059Tests` | Keyword-based classifier |
 | FR-060 | Dietitian Search and Profiles | CV | Directory and browse filters; `DietitianDirectoryFr060Tests`, `DietitianBrowseServiceTests`, `dietitianUi.test.js`; used in the Android FR-067 check and the FR-069/FR-070 iPhone bookings | Only Verified dietitians listed; name SQL function status per host not recorded |
 | FR-061 | Dietitian Client Management | CV | `DietitianClientManagementServiceTests` (22/22), `dietitianClientUi.test.js` (6/6; email never returned) | **2026-12-23:** phone-verified on the isolated project: assign, client detail (real name, overview, nutrition, plans, appointments, progress), no email, end assignment with confirmation. `ProposedAssignedClientPublicNames.sql` not executed and not required here (optional hardening). Isolated prototype scope |
@@ -636,13 +642,13 @@ Not counted in the 82 FR totals. No NFR is CV: none has been measured or tested 
 
 | ID | Title | Status | Evidence | Remaining / limitations |
 |---|---|---|---|---|
-| FR-083 | Subscription Management (Free and Premium) | **IT** (final acceptance pending) | Rules D1–D15, M1–M7, C1–C8 approved 2026-12-23; [`../requirements/srs-addendum-fr083.md`](../requirements/srs-addendum-fr083.md); [`subscription-management-fr083.md`](subscription-management-fr083.md). Backend related tests 551/551; frontend 913/913; isolated PostgreSQL verifier PASS (2026-12-23, `oyfkgluxjnflnppkijyb` only); owner iPhone: email onboarding → plan choice → profile → Premium, Card purchase confirmed by the server, purchase terms, meal-change and weekly-report upgrade prompts. Simulated payments only. | Not device-tested: Whish/OMT, decline/cancel, cancel and undo renewal, subscription and payment history, 201 registration path, Google path, admin audit view. Blocked: renewal window and Home reminder (no account in its window), AI and food-photo prompts (no AI provider), email delivery, suspension (gates off). Excluded: A2 payment-history detail, Google plan choice (Option B), promotions and trials. See [`fr083-acceptance-test-matrix.md`](fr083-acceptance-test-matrix.md). |
+| FR-083 | Subscription Management (Free and Premium) | **CV** (owner-accepted 2026-12-26) | Rules D1–D15, M1–M7, C1–C8 approved 2026-12-23; [`../requirements/srs-addendum-fr083.md`](../requirements/srs-addendum-fr083.md); [`subscription-management-fr083.md`](subscription-management-fr083.md). Backend related tests 551/551; frontend 913/913; isolated PostgreSQL verifier PASS (2026-12-23, `oyfkgluxjnflnppkijyb` only); owner iPhone: email onboarding → plan choice → profile → Premium, Card purchase confirmed by the server, purchase terms, meal-change and weekly-report upgrade prompts. Simulated payments only. | Not device-tested: Whish/OMT, decline/cancel, cancel and undo renewal, subscription and payment history, 201 registration path, Google path, admin audit view. Blocked: renewal window and Home reminder (no account in its window), AI and food-photo prompts (no AI provider), email delivery, suspension (gates off). Excluded: A2 payment-history detail, Google plan choice (Option B), promotions and trials. See [`fr083-acceptance-test-matrix.md`](fr083-acceptance-test-matrix.md). |
 
 ## Product decisions still required
 
 3. BR-008 option counts.  
 4. FR-010/021 home budget ranking vs FR-028-only.  
-5. FR-006: keep simulated forever or require real composition AI.  
+5. FR-006: keep simulated forever or require real composition AI. *(Decided 2026-12-22: Option A, real provider with simulated fallback; FR-006 CV 2026-12-26.)*  
 6. Desktop SRS summary/traceability fix + replace outdated repo `.docx`.
 
 ---
@@ -655,7 +661,7 @@ Not counted in the 82 FR totals. No NFR is CV: none has been measured or tested 
 | FR-037 | Allergies (**CV**) |
 | FR-040 | Photo Analysis (**CV** analyze-only) |
 | FR-041 | Confirmation (**CV**) — confirm + concurrency/quantity hardening complete; isolated-project concurrency run is an owner-accepted exception (2026-12-23) |
-| FR-023/024 | **IT** until host UsageLimit proven |
+| FR-023/024 | **CV** (2026-12-26, owner phone test); host UsageLimit SQL still Pending Approval for other hosts |
 | FR-067 | Dietitian Pricing (**CV**) — no migration; existing appointment snapshots preserved; only the isolated Supabase project used |
 | FR-069 / FR-070 | **CV** for the approved prototype scope; limitations kept in their rows |
 | FR-068 | Deposit (**CV**) — migration `20261213120000_AddAppointmentCreatedAt` + companion SQL applied to the isolated project only (shared project **Pending Approval**); existing appointment and payment records verified unchanged; TargetMigration unchanged |

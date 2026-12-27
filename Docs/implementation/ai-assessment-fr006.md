@@ -1,6 +1,6 @@
 # FR-006 — AI Assessment: real vision provider (evidence report)
 
-**Status:** unchanged (**P**). This report records the implementation and automated evidence. FR-006 is **not** marked CV until the provider is configured and the live checks below pass.
+**Status:** **CV** (2026-12-26): owner phone test on 2026-12-25 after AI credits were added; the assessment worked as expected with the real provider. The simulated provider remains the fallback. Earlier status: **P**. This report records the implementation and automated evidence. FR-006 is **not** marked CV until the provider is configured and the live checks below pass.
 **Date:** 2026-12-22
 **SRS:** v0.2 merged (2026-12-12), unchanged:
 - System-level: "The system shall allow the user to upload multiple body photographs, such as front, side, and back views, and shall produce AI-based estimates related to body composition and visible physical characteristics."

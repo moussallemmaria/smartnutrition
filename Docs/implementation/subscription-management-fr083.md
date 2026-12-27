@@ -1,6 +1,6 @@
 # FR-083 — Subscription Management (Free and Premium)
 
-**Status: IT (implemented; device acceptance pending).** Not CV. Final acceptance remains pending the owner's decision after the remaining device checks (see [`fr083-acceptance-test-matrix.md`](fr083-acceptance-test-matrix.md)).
+**Status: CV (owner-accepted 2026-12-26).** Earlier status: IT (implemented; device acceptance pending). Final acceptance remains pending the owner's decision after the remaining device checks (see [`fr083-acceptance-test-matrix.md`](fr083-acceptance-test-matrix.md)).
 - **Requirement and rules:** [`../requirements/srs-addendum-fr083.md`](../requirements/srs-addendum-fr083.md) and [`fr083-business-rules-proposal.md`](fr083-business-rules-proposal.md) (D1–D15, M1–M7, C1–C8, approved 2026-12-23).
 - **Scope:** isolated prototype only (Supabase project `oyfkgluxjnflnppkijyb`). The shared project was not used.
 - **Payments are simulated.** No real money is charged.

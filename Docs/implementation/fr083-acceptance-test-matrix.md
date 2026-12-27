@@ -1,6 +1,6 @@
 # FR-083 — Acceptance criteria and test matrix
 
-**Status: final acceptance pending.** FR-083 is not CV. Rules: [`../requirements/srs-addendum-fr083.md`](../requirements/srs-addendum-fr083.md). Report: [`subscription-management-fr083.md`](subscription-management-fr083.md).
+**Status: CV (owner-accepted 2026-12-26).** Owner phone tests of the registration and subscription flows, and the redesigned Choose Plan and Plan Building screens, were checked and approved by the owner on 2026-12-26. Rows below keep their recorded status; Not Device-Tested, Blocked and Deferred rows remain limitations. Rules: [`../requirements/srs-addendum-fr083.md`](../requirements/srs-addendum-fr083.md). Report: [`subscription-management-fr083.md`](subscription-management-fr083.md).
 
 **Evidence types:** **Auto** = automated tests (backend 551/551 related; frontend 913/913, latest run 2026-12-24). **PG** = PostgreSQL verifier on the isolated project, 2026-12-23. **Device** = owner-confirmed iPhone check. **Proxy** = request and status in the dev proxy log (no response bodies).
 
