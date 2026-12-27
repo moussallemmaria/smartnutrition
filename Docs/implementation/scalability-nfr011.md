@@ -1,12 +1,12 @@
 # NFR-011 Scalability: load test
 
-**Date:** 2026-12-27. **Status:** IT, unchanged. CV needs the owner's approval of the workload in section 1.
+**Date:** 2026-12-27. **Status:** CV (IT → CV on 2026-12-27). Maria Moussallem (project owner) approved the workload in section 1 and the status, with the limits in section 6.
 
 The SRS asks: "Load testing shall evaluate the system under the projected project-scale workload." It gives no numbers.
 
-## 1. Proposed workload (needs the owner's approval)
+## 1. Projected workload (approved 2026-12-27)
 
-| | Proposed for this project | Also tested |
+| | Projected for this project | Also tested |
 |---|---|---|
 | Accounts | 1,000 users, 50 dietitians, 10 clinics | |
 | People active at the same moment | 25 | 50 and 100 |
@@ -47,7 +47,7 @@ New users who all pressed the button at the same moment (40 connections):
 
 - **Nothing failed**, also with 100 active people. The app becomes slower, it does not break.
 - **The limit is the number of database connections, not the server.** The processor was mostly idle (about 25 seconds of work in runs of about 100 seconds). With 40 connections instead of 15, 50 active people get Home in 1.0 s instead of 5.9 s.
-- With 40 connections the proposed 25 people, and also 50, are served as fast as a few people. At 100 it becomes slow again.
+- With 40 connections the projected 25 people, and also 50, are served as fast as a few people. At 100 it becomes slow again.
 - Two saves are slow even with few people, because they make many trips one after the other: choosing a meal (2.7 s) and a glass of water (1.8 s). They are most of the requests over 2 s in the rows with 40 connections. Creating a meal plan takes about 4 s and shows a progress message (NFR-003).
 
 The first runs, without warm-up, were slower (50 people, 40 connections: Home median 2.3 s), because opening a database connection takes several trips.
